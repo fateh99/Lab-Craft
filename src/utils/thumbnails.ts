@@ -1,0 +1,147 @@
+import simMicroStreak from '../assets/images/sim_micro_streak_1795210785890.jpg';
+import simFungalMycology from '../assets/images/sim_fungal_mycology_1795210786087.jpg';
+import simAnalyticalHplc from '../assets/images/sim_analytical_hplc_1795210786685.jpg';
+import simBiochemElisa from '../assets/images/sim_biochem_elisa_1795210786557.jpg';
+import simBioPhysicsLab from '../assets/images/sim_bio_physics_lab_1795210786685.jpg';
+import simMobilePhaseStirrer from '../assets/images/sim_mobile_phase_stirrer_1796124316389.jpg';
+import simPcrGel from '../assets/images/sim_pcr_gel_1796204085783.jpg';
+import simUspDissolution from '../assets/images/sim_usp_dissolution_1796211862922.jpg';
+import simAcidBaseTitration from '../assets/images/sim_acid_base_titration_1796239963981.jpg';
+import simSterilityFiltration from '../assets/images/sterility_membrane_filtration_thumb_1796403717544.jpg';
+import simWaterMembraneFiltration from '../assets/images/water_membrane_filtration_thumb_1796406478628.jpg';
+import simSandwichElisa from '../assets/images/sandwich_elisa_thumb_1796408615868.jpg';
+import simRapidBiochem from '../assets/images/rapid_biochem_thumb_1796553461479.jpg';
+import simFoodPlateCount from '../assets/images/food_plate_count_thumb_1796496885036.jpg';
+import simKirbyBauerAst from '../assets/images/kirby_bauer_ast_thumb_1796705136846.jpg';
+import simUsp81WellDiffusion from '../assets/images/usp81_agar_well_clean_1796724116394.jpg';
+import simImvicTsiId from '../assets/images/sim_imvic_tsi_id_1796764815209.jpg';
+import simZiehlNeelsenAfb from '../assets/images/sim_ziehl_neelsen_afb_1796819348336.jpg';
+import simGptUsp61 from '../assets/images/sim_gpt_usp61_1796825868862.jpg';
+import simAetUsp51 from '../assets/images/sim_aet_usp51_1796830219563.jpg';
+import simMpnColiform from '../assets/images/sim_mpn_coliform_1796926149053.jpg';
+import simSurfaceHygiene from '../assets/images/sim_surface_hygiene_1796927689011.jpg';
+import simSalmonellaIso from '../assets/images/sim_salmonella_iso6579_1796929016474.jpg';
+import simUrineCled from '../assets/images/sim_urine_cled_1796931201813.jpg';
+import simMicMicrodilution from '../assets/images/sim_mic_microdilution_1796936080375.jpg';
+import simCosmeticsIso11930 from '../assets/images/sim_cosmetics_iso11930_1796986078209.jpg';
+import simCleanroomEm from '../assets/images/sim_cleanroom_em_usp1116_1796989612022.jpg';
+import simCosmeticsIso21149 from '../assets/images/sim_cosmetics_iso21149_enumeration_1796996015250.jpg';
+import { ThumbnailKey } from '../types/lab';
+
+export const SIMULATION_THUMBNAILS: Record<
+  ThumbnailKey,
+  { src: string; fallbackGradient: string }
+> = {
+  'micro-streak': {
+    src: simMicroStreak,
+    fallbackGradient: 'from-sky-100 via-amber-50 to-emerald-50',
+  },
+  'fungal-mycology': {
+    src: simFungalMycology,
+    fallbackGradient: 'from-emerald-100 via-amber-50 to-slate-100',
+  },
+  'analytical-hplc': {
+    src: simAnalyticalHplc,
+    fallbackGradient: 'from-sky-100 via-slate-100 to-indigo-50',
+  },
+  'biochem-elisa': {
+    src: simBiochemElisa,
+    fallbackGradient: 'from-amber-100 via-sky-50 to-violet-50',
+  },
+  'bio-physics': {
+    src: simBioPhysicsLab,
+    fallbackGradient: 'from-emerald-100 via-sky-50 to-slate-100',
+  },
+  'mobile-phase': {
+    src: simMobilePhaseStirrer,
+    fallbackGradient: 'from-sky-100 via-indigo-50 to-amber-50',
+  },
+  'pcr-gel': {
+    src: simPcrGel,
+    fallbackGradient: 'from-cyan-100 via-sky-50 to-emerald-50',
+  },
+  'usp-dissolution': {
+    src: simUspDissolution,
+    fallbackGradient: 'from-sky-100 via-cyan-50 to-slate-100',
+  },
+  'acid-base-titration': {
+    src: simAcidBaseTitration,
+    fallbackGradient: 'from-rose-50 via-sky-50 to-amber-50',
+  },
+  'sterility-filtration': {
+    src: simSterilityFiltration,
+    fallbackGradient: 'from-sky-100 via-slate-50 to-amber-50',
+  },
+  'water-membrane-filtration': {
+    src: simWaterMembraneFiltration,
+    fallbackGradient: 'from-sky-100 via-cyan-50 to-amber-50',
+  },
+  'sandwich-elisa': {
+    src: simSandwichElisa,
+    fallbackGradient: 'from-sky-100 via-blue-50 to-amber-50',
+  },
+  'rapid-biochem-bench': {
+    src: simRapidBiochem,
+    fallbackGradient: 'from-sky-100 via-indigo-50 to-emerald-50',
+  },
+  'food-plate-count': {
+    src: simFoodPlateCount,
+    fallbackGradient: 'from-amber-100 via-sky-50 to-emerald-50',
+  },
+  'kirby-bauer-ast': {
+    src: simKirbyBauerAst,
+    fallbackGradient: 'from-amber-100 via-sky-50 to-emerald-50',
+  },
+  'usp81-well-diffusion': {
+    src: simUsp81WellDiffusion,
+    fallbackGradient: 'from-sky-100 via-amber-50 to-emerald-50',
+  },
+  'imvic-tsi-id': {
+    src: simImvicTsiId,
+    fallbackGradient: 'from-amber-100 via-rose-50 to-sky-100',
+  },
+  'ziehl-neelsen-afb': {
+    src: simZiehlNeelsenAfb,
+    fallbackGradient: 'from-rose-100 via-sky-50 to-blue-100',
+  },
+  'growth-promotion-test': {
+    src: simGptUsp61,
+    fallbackGradient: 'from-amber-100 via-sky-50 to-emerald-50',
+  },
+  'antimicrobial-effectiveness-test': {
+    src: simAetUsp51,
+    fallbackGradient: 'from-violet-100 via-sky-50 to-amber-50',
+  },
+  'mpn-coliform-detection': {
+    src: simMpnColiform,
+    fallbackGradient: 'from-amber-100 via-emerald-50 to-sky-100',
+  },
+  'surface-hygiene-swabbing': {
+    src: simSurfaceHygiene,
+    fallbackGradient: 'from-sky-100 via-teal-50 to-slate-100',
+  },
+  'salmonella-detection': {
+    src: simSalmonellaIso,
+    fallbackGradient: 'from-rose-100 via-sky-50 to-amber-50',
+  },
+  'urine-culture-cled': {
+    src: simUrineCled,
+    fallbackGradient: 'from-teal-100 via-sky-50 to-amber-50',
+  },
+  'mic-broth-microdilution': {
+    src: simMicMicrodilution,
+    fallbackGradient: 'from-sky-100 via-teal-50 to-amber-50',
+  },
+  'cosmetics-iso11930-challenge': {
+    src: simCosmeticsIso11930,
+    fallbackGradient: 'from-sky-100 via-amber-50 to-emerald-50',
+  },
+  'cleanroom-em-usp1116': {
+    src: simCleanroomEm,
+    fallbackGradient: 'from-sky-100 via-slate-50 to-teal-50',
+  },
+  'cosmetics-iso21149-enumeration': {
+    src: simCosmeticsIso21149,
+    fallbackGradient: 'from-amber-100 via-sky-50 to-teal-50',
+  },
+};

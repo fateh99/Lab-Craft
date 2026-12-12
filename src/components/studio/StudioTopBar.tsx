@@ -1,0 +1,176 @@
+import React from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  HelpCircle,
+  RotateCcw,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import { useI18n } from '../../i18n/I18nContext';
+import { labAudio } from '../../utils/audio';
+import { useTestGuide } from './TestGuideContext';
+import { VoiceNarratorIndicator } from './VoiceNarratorIndicator';
+
+export interface StudioTopBarProps {
+  backLabel: string;
+  onBack: () => void;
+  onReset: () => void;
+  resetLabel?: string;
+  goalText: string;
+  goalIcon?: React.ReactNode;
+  muted: boolean;
+  onToggleMute: () => void;
+  /** Optional small badge next to back/reset (e.g. Exam Mode badge) */
+  badgeSlot?: React.ReactNode;
+  /** Optional extra button before mute (e.g. Media Guide icon) */
+  extraRightSlot?: React.ReactNode;
+  backTestId?: string;
+  resetTestId?: string;
+  goalTestId?: string;
+  muteTestId?: string;
+  langTestId?: string;
+}
+
+/**
+ * Unified Single-Hero Tactile Studio top bar shared across Mobile Phase,
+ * HPLC Assay, and Microbiology Streak Plate simulations.
+ * Desktop: Back + Reset | Centered sleek dark Objective Pill | Mute + AR/EN.
+ * Mobile (<640px): Objective Pill drops cleanly beneath header with zero overlap.
+ */
+export function StudioTopBar({
+  backLabel,
+  onBack,
+  onReset,
+  resetLabel,
+  goalText,
+  goalIcon,
+  muted,
+  onToggleMute,
+  badgeSlot,
+  extraRightSlot,
+  backTestId = 'studio-back-btn',
+  resetTestId = 'studio-reset-btn',
+  goalTestId = 'studio-goal-pill',
+  muteTestId = 'studio-mute-btn',
+  langTestId = 'studio-lang-toggle',
+}: StudioTopBarProps) {
+  const { lang, setLang, t } = useI18n();
+  const { canOpenGuide, openGuide } = useTestGuide();
+  const BackIcon = lang === 'ar' ? ArrowRight : ArrowLeft;
+  const resolvedResetLabel = resetLabel ?? t('mobilePhase.resetBtn');
+  const guideLabel = lang === 'ar' ? 'دليل' : 'Guide';
+  const guideAriaLabel =
+    lang === 'ar'
+      ? 'فتح دليل البدء السريع للاختبار'
+      : 'Open Pre-Lab Quick Start Guide';
+
+  return (
+    <>
+      <header className="shrink-0 h-13 sm:h-14 px-2.5 sm:px-5 bg-white/85 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between gap-2 z-30">
+        {/* Start: Back + Reset + optional badge */}
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+          <button
+            type="button"
+            data-testid={backTestId}
+            onClick={() => {
+              labAudio.playClick();
+              onBack();
+            }}
+            className="h-9 px-2.5 sm:px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs sm:text-sm inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <BackIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{backLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            data-testid={resetTestId}
+            onClick={() => {
+              labAudio.playClick();
+              onReset();
+            }}
+            aria-label={resolvedResetLabel}
+            title={resolvedResetLabel}
+            className="h-9 px-2.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-600 hover:text-slate-900 font-bold text-xs inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden md:inline">{resolvedResetLabel}</span>
+          </button>
+
+          {badgeSlot}
+        </div>
+
+        {/* Center: Sleek Dark Objective Pill (Desktop/Tablet) */}
+        <div
+          data-testid={goalTestId}
+          className="hidden sm:flex px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold tracking-tight shadow-xs items-center gap-2 max-w-[48vw] lg:max-w-xl truncate"
+        >
+          {goalIcon}
+          <span className="truncate">{goalText}</span>
+        </div>
+
+        {/* End: Optional Extra + Quick Start Guide + Mute + AR/EN */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          {extraRightSlot}
+
+          {canOpenGuide && (
+            <button
+              type="button"
+              data-testid="studio-guide-btn"
+              onClick={() => {
+                labAudio.playClick();
+                openGuide();
+              }}
+              aria-label={guideAriaLabel}
+              title={guideAriaLabel}
+              className="h-9 px-2 sm:px-2.5 rounded-xl bg-white border border-slate-200 hover:border-sky-300 text-slate-700 hover:text-sky-700 font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            >
+              <HelpCircle className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline">{guideLabel}</span>
+            </button>
+          )}
+
+          <VoiceNarratorIndicator muted={muted} variant="studio" />
+
+          <button
+            type="button"
+            data-testid={muteTestId}
+            onClick={() => {
+              labAudio.playClick();
+              onToggleMute();
+            }}
+            aria-label={muted ? t('header.unmuteAudio') : t('header.muteAudio')}
+            className="w-9 h-9 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-700 flex items-center justify-center cursor-pointer transition-colors"
+          >
+            {muted ? (
+              <VolumeX className="w-4 h-4 text-slate-400" aria-hidden="true" />
+            ) : (
+              <Volume2 className="w-4 h-4 text-sky-600" aria-hidden="true" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            data-testid={langTestId}
+            onClick={() => {
+              labAudio.playClick();
+              setLang(lang === 'ar' ? 'en' : 'ar');
+            }}
+            className="h-9 px-2.5 rounded-xl bg-white border border-slate-200 hover:border-sky-300 text-xs font-extrabold text-slate-700 cursor-pointer whitespace-nowrap transition-colors"
+          >
+            {lang === 'ar' ? 'EN' : 'عربي'}
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Compact Objective Pill (Zero header overlap on 390px viewports) */}
+      <div className="sm:hidden shrink-0 px-2.5 pt-1.5 flex justify-center z-20">
+        <div className="px-3 py-1 rounded-full bg-slate-900 text-white text-[10.5px] font-bold tracking-tight shadow-xs inline-flex items-center gap-1.5 max-w-full">
+          {goalIcon}
+          <span className="truncate">{goalText}</span>
+        </div>
+      </div>
+    </>
+  );
+}

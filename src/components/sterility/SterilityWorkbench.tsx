@@ -1,0 +1,821 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, ShieldCheck } from 'lucide-react';
+import {
+  IncubatorChamberId,
+  STERILITY_COMPENDIAL_REFERENCE,
+  STERILITY_FTM_TEMP_RANGE,
+  STERILITY_TSB_TEMP_RANGE,
+  SterilityEvaluationResult,
+  SterilityState,
+  SterilityTubeId,
+  SterilityVerdictId,
+  TubeClarityObservation,
+  advanceIncubationDays,
+  advanceMembraneCut,
+  advanceToInoculationScene,
+  areAllSterilityTubesInspected,
+  assignTubeToIncubator,
+  computeTubeObservations,
+  createInitialSterilityState,
+  enterIncubationScene,
+  evaluateSterilityRun,
+  inspectSterilityTube,
+  isInoculationComplete,
+  liftMembraneToCuttingPad,
+  pourFluidARinse,
+  pourSampleIntoFunnel,
+  sanitizeInjectableVial,
+  startSterilityIncubation,
+  stepVacuumFiltration,
+  toggleVacuumPump,
+  transferMembraneHalf,
+} from '../../engine/sterilityEngine';
+import {
+  createHistoryState,
+  isLabCraftHistoryState,
+} from '../../engine/navHistoryEngine';
+import { useI18n } from '../../i18n/I18nContext';
+import { labAudio } from '../../utils/audio';
+import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
+import { StudioTopBar } from '../studio/StudioTopBar';
+import {
+  StudioComparisonRow,
+  StudioDiagnosisItem,
+  StudioResultModal,
+} from '../studio/StudioResultModal';
+import { SterilityLabPadModal } from './SterilityLabPadModal';
+import { SterilityScene1Filtration } from './SterilityScene1Filtration';
+import { SterilityScene2Inoculation } from './SterilityScene2Inoculation';
+import { SterilityScene3Incubation } from './SterilityScene3Incubation';
+
+export interface SterilityWorkbenchProps {
+  muted: boolean;
+  onToggleMute: () => void;
+  onExit: () => void;
+  onCompleted: (score: number, passed: boolean) => void;
+}
+
+interface ToastState {
+  id: number;
+  tone: 'info' | 'success' | 'warning' | 'error';
+  text: string;
+}
+
+/**
+ * Hands-on 3-Scene Pharmaceutical QC Simulation:
+ * Sterility Testing — Membrane Filtration Method (USP <71> / EP 2.6.1).
+ * Strictly complies with LabCraft's Zero-Button Tactile Lab Policy:
+ * direct pointer manipulation across all 3 scenes, 100dvh, brand-neutral & bilingual.
+ */
+export function SterilityWorkbench({
+  muted,
+  onToggleMute,
+  onExit,
+  onCompleted,
+}: SterilityWorkbenchProps) {
+  const { lang } = useI18n();
+  const isAr = lang === 'ar';
+
+  const [state, setState] = useState<SterilityState>(() =>
+    createInitialSterilityState()
+  );
+  const [labPadOpen, setLabPadOpen] = useState(false);
+  const [resultModalOpen, setResultModalOpen] = useState(false);
+  const [evaluation, setEvaluation] =
+    useState<SterilityEvaluationResult | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  // History API back-gesture management
+  const overlayHistoryDepthRef = useRef(0);
+  const ignoringPopRef = useRef(false);
+
+  const showToast = useCallback(
+    (tone: ToastState['tone'], text: string) => {
+      setToast({ id: Date.now(), tone, text });
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => {
+      setToast((prev) => (prev?.id === toast.id ? null : prev));
+    }, 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const pushOverlayHistory = useCallback(() => {
+    try {
+      window.history.pushState(
+        createHistoryState(overlayHistoryDepthRef.current + 2, 'sterility_overlay'),
+        ''
+      );
+      overlayHistoryDepthRef.current += 1;
+    } catch {
+      // Ignore restricted iframe history
+    }
+  }, []);
+
+  const closeOverlayCleanly = useCallback((closeFn: () => void) => {
+    closeFn();
+    if (overlayHistoryDepthRef.current > 0) {
+      overlayHistoryDepthRef.current -= 1;
+      ignoringPopRef.current = true;
+      try {
+        window.history.back();
+      } catch {
+        ignoringPopRef.current = false;
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      if (ignoringPopRef.current) {
+        ignoringPopRef.current = false;
+        return;
+      }
+      if (resultModalOpen) {
+        overlayHistoryDepthRef.current = Math.max(
+          0,
+          overlayHistoryDepthRef.current - 1
+        );
+        setResultModalOpen(false);
+        return;
+      }
+      if (labPadOpen) {
+        overlayHistoryDepthRef.current = Math.max(
+          0,
+          overlayHistoryDepthRef.current - 1
+        );
+        setLabPadOpen(false);
+        return;
+      }
+      if (!isLabCraftHistoryState(e.state) || e.state.route === 'dashboard') {
+        onExit();
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [labPadOpen, resultModalOpen, onExit]);
+
+  // Scene 1: Smooth vacuum pump liquid filtration loop (pure state updates)
+  useEffect(() => {
+    if (!state.vacuumPumpOn || state.funnelFillPct <= 0) return;
+    const timer = window.setInterval(() => {
+      setState((prev) => stepVacuumFiltration(prev, 12.5));
+    }, 110);
+    return () => window.clearInterval(timer);
+  }, [state.vacuumPumpOn, state.funnelFillPct]);
+
+  // Scene 1: Trigger audio/narration cleanly when filtration milestones complete
+  const prevSampleFilteredRef = useRef(state.sampleFiltered);
+  const prevRinseFilteredRef = useRef(state.rinseFiltered);
+  useEffect(() => {
+    if (state.sampleFiltered && !prevSampleFilteredRef.current) {
+      labAudio.playGlassClink();
+    }
+    if (state.rinseFiltered && !prevRinseFilteredRef.current) {
+      labAudio.playSuccess();
+      void narrateCue('step_sterility_filtered', lang);
+    }
+    prevSampleFilteredRef.current = state.sampleFiltered;
+    prevRinseFilteredRef.current = state.rinseFiltered;
+  }, [state.sampleFiltered, state.rinseFiltered, lang]);
+
+  // Scene 3: Accelerated 14-day incubation progression loop (pure state updates)
+  useEffect(() => {
+    if (
+      state.scene !== 'incubation' ||
+      !state.incubationStarted ||
+      state.incubationComplete
+    ) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setState((prev) => advanceIncubationDays(prev, 0.75));
+    }, 105);
+    return () => window.clearInterval(timer);
+  }, [state.scene, state.incubationStarted, state.incubationComplete]);
+
+  // Scene 3: Trigger audio/narration cleanly when 14-day incubation completes
+  const prevIncubationCompleteRef = useRef(state.incubationComplete);
+  useEffect(() => {
+    if (state.incubationComplete && !prevIncubationCompleteRef.current) {
+      labAudio.playSuccess();
+      void narrateCue('step_sterility_incubated', lang);
+    }
+    prevIncubationCompleteRef.current = state.incubationComplete;
+  }, [state.incubationComplete, lang]);
+
+  // ==================== SCENE 1 HANDLERS ====================
+  const handleSanitizeVial = useCallback(() => {
+    if (state.vialSanitized) return;
+    labAudio.playSuccess();
+    setState((prev) => sanitizeInjectableVial(prev));
+    showToast(
+      'success',
+      isAr
+        ? 'تم تعقيم سدادة الفايال بمسحة 70% IPA بنسبة 100% ✓'
+        : 'Vial septum 100% sanitized with 70% IPA swab ✓'
+    );
+  }, [state.vialSanitized, isAr, showToast]);
+
+  const handlePourSample = useCallback(() => {
+    const res = pourSampleIntoFunnel(state);
+    if (!res.accepted) return;
+    setState(res.nextState);
+    labAudio.playGlassClink();
+    if (res.reason === 'unsterile-vial-risk') {
+      labAudio.playFailureTone();
+      showToast(
+        'warning',
+        isAr
+          ? 'تحذير تعقيم: صببت الفايال قبل تعقيم السدادة بـ 70% IPA — خطر تلوث إيجابي كاذب!'
+          : 'Aseptic Breach: Vial poured before 70% IPA swab — false-positive contamination risk!'
+      );
+    } else {
+      showToast(
+        'info',
+        isAr
+          ? 'تم صب العينة الحقنية — شغّل مفتاح التفريغ على الجهاز الآن.'
+          : 'Sample poured — flip the Vacuum Switch on the filtration manifold.'
+      );
+    }
+  }, [state, isAr, showToast]);
+
+  const handlePourFluidA = useCallback(() => {
+    const res = pourFluidARinse(state);
+    if (!res.accepted) return;
+    setState(res.nextState);
+    labAudio.playGlassClink();
+    showToast(
+      'info',
+      isAr
+        ? 'تم صب محلول Fluid A — شغّل مفتاح التفريغ لمعادلة المواد الحافظة.'
+        : 'Fluid A poured — flip the Vacuum Switch to flush preservatives.'
+    );
+  }, [state, isAr, showToast]);
+
+  const handleTogglePump = useCallback(() => {
+    if (!state.vacuumPumpOn && state.funnelFillPct <= 0) {
+      showToast(
+        'warning',
+        isAr
+          ? 'القمع فارغ — اسحب الفايال أو Fluid A لصب السائل أولاً.'
+          : 'Funnel is empty — drag the vial or Fluid A over the funnel to pour first.'
+      );
+      return;
+    }
+    labAudio.playClick();
+    setState((prev) => toggleVacuumPump(prev));
+  }, [state.vacuumPumpOn, state.funnelFillPct, isAr, showToast]);
+
+  const handleAdvanceToScene2 = useCallback(() => {
+    const res = advanceToInoculationScene(state);
+    if (!res.accepted) return;
+    labAudio.playClick();
+    if (res.skippedRinseWarning) {
+      showToast(
+        'warning',
+        isAr
+          ? 'تنبيه SOP: تم تخطي غسيل Fluid A — قد تبقى مواد حافظة تسبب سلبية كاذبة!'
+          : 'SOP Caution: Fluid A rinse skipped — residual antimicrobials risk a false-negative!'
+      );
+    }
+    setState(liftMembraneToCuttingPad(res.nextState));
+  }, [state, isAr, showToast]);
+
+  // ==================== SCENE 2 HANDLERS ====================
+  const handleAdvanceCut = useCallback(
+    (progress01: number) => {
+      const next = advanceMembraneCut(state, progress01);
+      setState(next);
+      if (next.membraneSliced && !state.membraneSliced) {
+        labAudio.playSuccess();
+        showToast(
+          'success',
+          isAr
+            ? 'تم قص الغشاء لنصفين (A و B) — استخدم الملقط لنقلهما إلى FTM و TSB.'
+            : 'Membrane cleanly bisected (Half A & Half B) — transfer with Forceps into FTM & TSB.'
+        );
+      }
+    },
+    [state, isAr, showToast]
+  );
+
+  const handleTransferHalf = useCallback(
+    (half: 'half-1-ftm' | 'half-2-tsb') => {
+      const next = transferMembraneHalf(state, half);
+      if (next === state) return;
+      setState(next);
+      showToast(
+        'success',
+        half === 'half-1-ftm'
+          ? isAr
+            ? 'تم غمر النصف A داخل أنبوب FTM (30–35 °C) ✓'
+            : 'Half A transferred into FTM (30–35 °C) ✓'
+          : isAr
+            ? 'تم غمر النصف B داخل أنبوب TSB (20–25 °C) ✓'
+            : 'Half B transferred into TSB (20–25 °C) ✓'
+      );
+    },
+    [state, isAr, showToast]
+  );
+
+  const handleProceedToIncubation = useCallback(() => {
+    if (!isInoculationComplete(state)) return;
+    labAudio.playClick();
+    setState((prev) => enterIncubationScene(prev));
+  }, [state]);
+
+  // ==================== SCENE 3 HANDLERS ====================
+  const handleAssignTubeToChamber = useCallback(
+    (tube: 'ftm' | 'tsb', chamber: IncubatorChamberId) => {
+      let next = assignTubeToIncubator(state, tube, chamber);
+      if (next.ftmChamber !== null && next.tsbChamber !== null) {
+        next = startSterilityIncubation(next);
+      }
+      setState(next);
+      const chamberLabel =
+        chamber === 'chamber-30-35'
+          ? STERILITY_FTM_TEMP_RANGE
+          : STERILITY_TSB_TEMP_RANGE;
+      showToast(
+        'info',
+        isAr
+          ? `تم وضع أنبوب ${tube.toUpperCase()} داخل حاضنة ${chamberLabel}.`
+          : `${tube.toUpperCase()} placed inside ${chamberLabel} incubator.`
+      );
+    },
+    [state, isAr, showToast]
+  );
+
+  const handleInspectTube = useCallback(
+    (tube: SterilityTubeId, tiltDeg: number) => {
+      setState((prev) => inspectSterilityTube(prev, tube, tiltDeg));
+    },
+    []
+  );
+
+  const handleSubmitVerdict = useCallback(
+    (verdict: SterilityVerdictId) => {
+      const res = evaluateSterilityRun(state, verdict);
+      setState((prev) => ({ ...prev, submittedVerdict: verdict }));
+      setEvaluation(res);
+      setResultModalOpen(true);
+      pushOverlayHistory();
+      if (res.passed) {
+        labAudio.playSuccess();
+        void narrateCue('verdict_sterility_pass', lang);
+      } else {
+        labAudio.playError();
+        void narrateCue('verdict_sterility_fail', lang);
+      }
+      onCompleted(res.accuracyScore, res.passed);
+    },
+    [state, pushOverlayHistory, lang, onCompleted]
+  );
+
+  const handleReset = useCallback(() => {
+    stopNarration();
+    labAudio.stopAllLoops();
+    labAudio.playClick();
+    setState(createInitialSterilityState());
+    setEvaluation(null);
+    setResultModalOpen(false);
+    setToast(null);
+  }, []);
+
+  const observations = useMemo(() => computeTubeObservations(state), [state]);
+  const allInspected = areAllSterilityTubesInspected(state);
+  const inoculationDone = isInoculationComplete(state);
+
+  const goalText = useMemo(() => {
+    if (state.scene === 'filtration') {
+      if (!state.vialSanitized && !state.samplePoured) {
+        return isAr
+          ? '1. افرك سدادة الفايال بمسحة 70% IPA'
+          : '1. Rub vial septum with 70% IPA swab';
+      }
+      if (!state.samplePoured) {
+        return isAr
+          ? '2. اسحب الفايال فوق القمع وأمِله للصبّ'
+          : '2. Tilt & pour vial into 0.45 µm funnel';
+      }
+      if (!state.sampleFiltered) {
+        return isAr
+          ? '3. شغّل مفتاح التفريغ على الجهاز'
+          : '3. Flip Vacuum Switch on filtration unit';
+      }
+      if (!state.rinsePoured) {
+        return isAr
+          ? '4. اسكب محلول Fluid A فوق القمع'
+          : '4. Tilt & pour Fluid A rinse solution';
+      }
+      if (!state.rinseFiltered) {
+        return isAr
+          ? '5. شغّل مفتاح التفريغ لتصفية Fluid A'
+          : '5. Flip Vacuum Switch to filter Fluid A';
+      }
+      return isAr ? 'اكتمل الترشيح — انتقل لقص الغشاء' : 'Filtration complete — bisect membrane';
+    }
+
+    if (state.scene === 'inoculation') {
+      if (!state.membraneSliced) {
+        return isAr
+          ? '1. اسحب المقص عبر منتصف غشاء 0.45 µm'
+          : '1. Drag Scissors across membrane center';
+      }
+      if (!inoculationDone) {
+        return isAr
+          ? '2. انقل النصفين بالملقط إلى FTM و TSB'
+          : '2. Drag halves with Forceps to FTM & TSB';
+      }
+      return isAr ? 'تم التلقيح — انتقل لحضن 14 يوماً' : 'Inoculated — enter 14-day incubation';
+    }
+
+    if (state.ftmChamber === null || state.tsbChamber === null) {
+      return isAr
+        ? '1. اسحب FTM (30–35 °C) و TSB (20–25 °C) للحاضنات'
+        : '1. Drag FTM (30–35 °C) & TSB (20–25 °C) to incubators';
+    }
+    if (!state.incubationComplete) {
+      return isAr
+        ? `حضن 14 يوماً — اليوم ${Math.round(state.incubationDay)} / 14`
+        : `14-Day Incubation — Day ${Math.round(state.incubationDay)} / 14`;
+    }
+    if (!allInspected) {
+      return isAr
+        ? '2. المس وأمِل كل أنبوب لفحص العكارة'
+        : '2. Touch & tilt each tube to check turbidity';
+    }
+    return isAr ? '3. أصدر قرار العقامة (PASS / FAIL)' : '3. Submit Sterility Verdict (PASS / FAIL)';
+  }, [state, isAr, inoculationDone, allInspected]);
+
+  const { resultRows, resultDiagnoses } = useMemo(() => {
+    if (!evaluation) {
+      return {
+        resultRows: [] as StudioComparisonRow[],
+        resultDiagnoses: [] as StudioDiagnosisItem[],
+      };
+    }
+
+    const clarityLabel = (obs: TubeClarityObservation) => {
+      if (obs === 'clear') return isAr ? 'شفاف (Clear)' : 'Clear';
+      if (obs === 'turbid-pellicle') return isAr ? 'عكارة + غشاء' : 'Turbid + Pellicle';
+      return isAr ? 'عكارة + راسب' : 'Turbid + Sediment';
+    };
+
+    const rows: StudioComparisonRow[] = [
+      {
+        id: 'ipa',
+        parameter: isAr ? 'تعقيم الفايال بـ 70% IPA' : '70% IPA Vial Disinfection',
+        target: isAr ? 'قبل الفتح' : 'Before opening',
+        yours: evaluation.disinfectionOk
+          ? isAr
+            ? 'مُعقّم'
+            : 'Sanitized'
+          : isAr
+            ? 'تم تخطيه'
+            : 'Skipped',
+        inSpec: evaluation.disinfectionOk,
+        monoValues: false,
+      },
+      {
+        id: 'rinse',
+        parameter: isAr ? 'غسيل المعادلة (Fluid A)' : 'Fluid A Neutralizing Rinse',
+        target: isAr ? 'مرشّح بعد العينة' : 'Filtered post-sample',
+        yours: evaluation.rinseOk
+          ? isAr
+            ? 'مكتمل'
+            : 'Completed'
+          : isAr
+            ? 'تم تخطيه'
+            : 'Skipped',
+        inSpec: evaluation.rinseOk,
+        monoValues: false,
+      },
+      {
+        id: 'temps',
+        parameter: isAr ? 'حرارة الحاضنات (FTM / TSB)' : 'Incubator Temps (FTM / TSB)',
+        target: '30–35 / 20–25 °C',
+        yours: `${state.ftmChamber === 'chamber-30-35' ? '30–35' : '20–25'} / ${state.tsbChamber === 'chamber-20-25' ? '20–25' : '30–35'} °C`,
+        inSpec: evaluation.incubationTempsOk,
+        monoValues: true,
+      },
+      {
+        id: 'ftm-clarity',
+        parameter: isAr ? 'نتيجة أنبوب FTM (اليوم 14)' : 'FTM Tube (Day 14)',
+        target:
+          evaluation.trueBatchVerdict === 'pass'
+            ? isAr
+              ? 'شفاف'
+              : 'Clear'
+            : isAr
+              ? 'رصد العكارة'
+              : 'Detect growth',
+        yours: clarityLabel(evaluation.observations.ftm),
+        inSpec:
+          !evaluation.observations.falsePositiveFromSkippedIpa &&
+          !evaluation.observations.falseNegativeFromSkippedRinse,
+        monoValues: false,
+      },
+      {
+        id: 'tsb-clarity',
+        parameter: isAr ? 'نتيجة أنبوب TSB (اليوم 14)' : 'TSB Tube (Day 14)',
+        target:
+          evaluation.trueBatchVerdict === 'pass'
+            ? isAr
+              ? 'شفاف'
+              : 'Clear'
+            : isAr
+              ? 'رصد العكارة'
+              : 'Detect growth',
+        yours: clarityLabel(evaluation.observations.tsb),
+        inSpec: !evaluation.observations.falseNegativeFromSkippedRinse,
+        monoValues: false,
+      },
+      {
+        id: 'verdict',
+        parameter: isAr ? 'قرار مراقبة الجودة' : 'QC Release Verdict',
+        target:
+          evaluation.expectedObservedVerdict === 'pass'
+            ? isAr
+              ? 'عقيم (PASS)'
+              : 'Sterile (PASS)'
+            : isAr
+              ? 'ملوث (FAIL)'
+              : 'Non-Sterile (FAIL)',
+        yours:
+          evaluation.submittedVerdict === 'pass'
+            ? isAr
+              ? 'عقيم (PASS)'
+              : 'Sterile (PASS)'
+            : isAr
+              ? 'ملوث (FAIL)'
+              : 'Non-Sterile (FAIL)',
+        inSpec: evaluation.verdictMatchesObserved,
+        monoValues: false,
+      },
+    ];
+
+    const diags: StudioDiagnosisItem[] = [];
+    if (evaluation.passed) {
+      diags.push({
+        id: 'pass-summary',
+        severity: 'success',
+        title: isAr
+          ? 'تطبيق مثالي لدستور الأدوية USP <71> / EP 2.6.1'
+          : 'Textbook USP <71> / EP 2.6.1 Execution',
+        body: isAr
+          ? 'أدّيت جميع خطوات التعقيم والترشيح والغسيل بمحلول Fluid A والقص المعقّم والحضن المزدوج بدقة كاملة، وأصدرت قرار العقامة الصحيح.'
+          : 'You completed 70% IPA disinfection, 0.45 µm filtration, Fluid A preservative neutralization, sterile membrane bisection, and dual-temperature incubation accurately.',
+      });
+    }
+    if (!evaluation.disinfectionOk) {
+      diags.push({
+        id: 'err-ipa',
+        severity: 'error',
+        title: isAr
+          ? 'تخطي تعقيم السدادة بـ 70% IPA (خطر إيجابية كاذبة)'
+          : 'Skipped 70% IPA Septum Disinfection (False-Positive Risk)',
+        body: isAr
+          ? 'صب العينة دون فرك سدادة الفايال بمسحة 70% IPA ينقل الجراثيم السطحية إلى القمع ويسبب تلوثاً إيجابياً كاذباً.'
+          : 'Pouring before scrubbing the rubber stopper with 70% IPA transfers surface flora into the funnel and risks a false-positive contamination.',
+      });
+    }
+    if (!evaluation.rinseOk) {
+      diags.push({
+        id: 'err-rinse',
+        severity: 'error',
+        title: isAr
+          ? 'تخطي غسيل Fluid A (خطر سلبية كاذبة)'
+          : 'Skipped Fluid A Rinse (False-Negative Trap)',
+        body: isAr
+          ? 'إهمال غسيل الغشاء بمحلول Fluid A يترك بقايا المواد الحافظة على الغشاء فتثبّط نمو الجراثيم وتخفي التلوث.'
+          : 'Skipping sterile Fluid A leaves antimicrobial preservatives trapped on the membrane, suppressing microbial growth and masking contamination.',
+      });
+    }
+    if (!evaluation.incubationTempsOk) {
+      diags.push({
+        id: 'err-temps',
+        severity: 'warning',
+        title: isAr
+          ? 'تبديل حرارة الحاضنتين (FTM / TSB)'
+          : 'Swapped Incubator Temperatures (FTM / TSB)',
+        body: isAr
+          ? 'وفق USP <71> يُحضن FTM عند 30–35 °C ويُحضن TSB عند 20–25 °C.'
+          : 'Per USP <71>, FTM must incubate at 30–35 °C and TSB at 20–25 °C.',
+      });
+    }
+    if (!evaluation.verdictMatchesObserved) {
+      diags.push({
+        id: 'err-verdict',
+        severity: 'error',
+        title: isAr
+          ? 'عدم تطابق قرار العقامة مع قراءة الأنابيب'
+          : 'QC Verdict Mismatches Visual Turbidity Reading',
+        body: isAr
+          ? 'ظهور أي عكارة أو راسب أو غشاء في FTM أو TSB يستوجب رفض التشغيلة (FAIL)، والصفاء التام يستوجب القبول (PASS).'
+          : 'Any turbidity, sediment, or pellicle in FTM or TSB requires Non-Sterile FAIL; crystal-clear tubes correspond to Sterile PASS.',
+      });
+    }
+
+    return { resultRows: rows, resultDiagnoses: diags };
+  }, [evaluation, isAr, state.ftmChamber, state.tsbChamber]);
+
+  const sceneSteps: Array<{
+    id: SterilityState['scene'];
+    num: string;
+    ar: string;
+    en: string;
+  }> = [
+    { id: 'filtration', num: '1', ar: 'الترشيح و Fluid A', en: 'Filtration' },
+    { id: 'inoculation', num: '2', ar: 'القص والتلقيح', en: 'Cut & Media' },
+    { id: 'incubation', num: '3', ar: 'حضن 14 يوماً', en: '14-Day Read' },
+  ];
+
+  return (
+    <div
+      data-testid="sterility-workbench"
+      className="h-[100dvh] w-full overflow-hidden flex flex-col studio-backdrop text-slate-900 select-none"
+    >
+      {/* UNIFIED STUDIO TOP BAR */}
+      <StudioTopBar
+        backLabel={isAr ? 'المختبر' : 'Labs'}
+        onBack={onExit}
+        onReset={handleReset}
+        resetLabel={isAr ? 'إعادة' : 'Reset'}
+        goalText={goalText}
+        goalIcon={
+          <ShieldCheck
+            className="w-3.5 h-3.5 text-sky-400 shrink-0"
+            aria-hidden="true"
+          />
+        }
+        muted={muted}
+        onToggleMute={onToggleMute}
+        backTestId="sterility-back-btn"
+        resetTestId="sterility-reset-btn"
+        goalTestId="sterility-goal-pill"
+        extraRightSlot={
+          <button
+            type="button"
+            data-testid="sterility-labpad-btn"
+            data-tour="labpad-trigger"
+            onClick={() => {
+              labAudio.playClick();
+              setLabPadOpen(true);
+              pushOverlayHistory();
+            }}
+            className="h-9 px-2.5 sm:px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-sky-400/70 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-transform duration-150 active:scale-95"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">LabPad</span>
+          </button>
+        }
+      />
+
+      {/* COMPACT 3-SCENE STEP INDICATOR */}
+      <div className="shrink-0 px-3 pt-1.5 pb-1 flex items-center justify-center">
+        <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-white/90 border border-slate-200 shadow-xs max-w-full overflow-x-auto scrollbar-none">
+          {sceneSteps.map((step) => {
+            const isCurrent = state.scene === step.id;
+            const isPast =
+              (step.id === 'filtration' && state.scene !== 'filtration') ||
+              (step.id === 'inoculation' && state.scene === 'incubation');
+            return (
+              <div
+                key={step.id}
+                data-testid={`sterility-step-${step.id}`}
+                className={`px-2.5 py-1 rounded-xl text-[10.5px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                  isCurrent
+                    ? 'bg-sky-600 text-white shadow-xs'
+                    : isPast
+                      ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                      : 'text-slate-500'
+                }`}
+              >
+                <span
+                  dir="ltr"
+                  className={`w-4 h-4 rounded-full font-lab-mono text-[10px] flex items-center justify-center shrink-0 ${
+                    isCurrent
+                      ? 'bg-white/20 text-white'
+                      : isPast
+                        ? 'bg-emerald-500 text-white'
+                        : 'bg-slate-200 text-slate-600'
+                  }`}
+                >
+                  {isPast ? '✓' : step.num}
+                </span>
+                <span>{isAr ? step.ar : step.en}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* FLOATING TOAST NOTIFICATION */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="sterility-toast"
+          className={`fixed bottom-16 sm:bottom-6 left-1/2 -translate-x-1/2 z-40 pointer-events-none max-w-[92vw] px-3.5 py-1.5 rounded-2xl border-2 shadow-lg text-xs font-extrabold text-center leading-snug ${
+            toast.tone === 'success'
+              ? 'bg-emerald-600 border-emerald-700 text-white'
+              : toast.tone === 'warning'
+                ? 'bg-amber-400 border-amber-600 text-slate-950'
+                : toast.tone === 'error'
+                  ? 'bg-rose-600 border-rose-700 text-white'
+                  : 'bg-slate-900 border-slate-700 text-white'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+
+      {/* MAIN TACTILE WORKBENCH STAGE */}
+      <main className="flex-1 min-h-0 overflow-hidden flex flex-col px-3 sm:px-6 pb-2 pt-1">
+        {state.scene === 'filtration' && (
+          <SterilityScene1Filtration
+            state={state}
+            onSanitizeVial={handleSanitizeVial}
+            onPourSample={handlePourSample}
+            onPourFluidA={handlePourFluidA}
+            onTogglePump={handleTogglePump}
+            onAdvanceToScene2={handleAdvanceToScene2}
+            onWarn={(msg) => showToast('warning', msg)}
+          />
+        )}
+
+        {state.scene === 'inoculation' && (
+          <SterilityScene2Inoculation
+            state={state}
+            onAdvanceCut={handleAdvanceCut}
+            onTransferHalf={handleTransferHalf}
+            onProceedToIncubation={handleProceedToIncubation}
+            onWarn={(msg) => showToast('warning', msg)}
+          />
+        )}
+
+        {state.scene === 'incubation' && (
+          <SterilityScene3Incubation
+            state={state}
+            observations={observations}
+            onAssignTubeToChamber={handleAssignTubeToChamber}
+            onInspectTube={handleInspectTube}
+            onSubmitVerdict={handleSubmitVerdict}
+          />
+        )}
+      </main>
+
+      {/* LABPAD MODAL */}
+      <SterilityLabPadModal
+        open={labPadOpen}
+        state={state}
+        onClose={() => closeOverlayCleanly(() => setLabPadOpen(false))}
+      />
+
+      {/* STANDARDIZED STUDIO RESULT MODAL */}
+      {evaluation && (
+        <StudioResultModal
+          open={resultModalOpen}
+          testId="sterility-result-modal"
+          passed={evaluation.passed}
+          accuracyScore={evaluation.accuracyScore}
+          xpBadge={evaluation.passed ? '+380 XP' : undefined}
+          title={
+            evaluation.passed
+              ? isAr
+                ? 'تقرير اختبار العقامة (USP <71>) — مطابق ✓'
+                : 'USP <71> Sterility Report — Passed ✓'
+              : isAr
+                ? 'تقرير اختبار العقامة (USP <71>) — يتطلب مراجعة'
+                : 'USP <71> Sterility Report — Review Needed'
+          }
+          subtitle={
+            isAr
+              ? `التشغيلة ${state.batchId} · قرارك: ${evaluation.submittedVerdict === 'pass' ? 'عقيم (PASS)' : 'ملوث (FAIL)'}`
+              : `Batch ${state.batchId} · Your Verdict: ${evaluation.submittedVerdict === 'pass' ? 'Sterile (PASS)' : 'Non-Sterile (FAIL)'}`
+          }
+          rows={resultRows}
+          diagnoses={resultDiagnoses}
+          compendialReference={STERILITY_COMPENDIAL_REFERENCE}
+          onClose={() => closeOverlayCleanly(() => setResultModalOpen(false))}
+          onRetry={() => {
+            closeOverlayCleanly(() => setResultModalOpen(false));
+            handleReset();
+          }}
+          onBack={() => {
+            closeOverlayCleanly(() => setResultModalOpen(false));
+            onExit();
+          }}
+          retryLabel={isAr ? 'إعادة التجربة بعينة جديدة' : 'Retry with New Batch'}
+          backLabel={isAr ? 'العودة إلى قائمة التجارب' : 'Return to Lab Catalog'}
+        />
+      )}
+    </div>
+  );
+}

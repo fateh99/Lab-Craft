@@ -1,0 +1,886 @@
+@import "tailwindcss";
+@import "driver.js/dist/driver.css";
+
+@layer base {
+  :root {
+    --font-ar: 'IBM Plex Sans Arabic', 'Noto Sans Arabic', 'Segoe UI', Tahoma, system-ui, -apple-system, sans-serif;
+    --font-en: 'Plus Jakarta Sans', 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+    --font-signature: 'Amiri', 'IBM Plex Sans Arabic', 'Noto Naskh Arabic', Georgia, serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  html[lang="ar"] body {
+    font-family: var(--font-ar);
+  }
+
+  html[lang="en"] body {
+    font-family: var(--font-en);
+  }
+
+  html,
+  body {
+    background-color: #F8FAFC;
+    color: #0F172A;
+    overflow-x: clip;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+}
+
+.font-display-en {
+  font-family: var(--font-en);
+}
+
+.font-display-ar {
+  font-family: var(--font-ar);
+}
+
+.font-signature {
+  font-family: var(--font-signature);
+}
+
+.font-lab-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Single-Hero Tactile Studio global surfaces */
+.studio-backdrop {
+  background: radial-gradient(circle at 50% 38%, #FFFFFF 0%, #F8FAFC 54%, #EFF6FF 100%);
+}
+
+.studio-contact-shadow {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(15, 23, 42, 0.22) 0%,
+    rgba(15, 23, 42, 0.08) 46%,
+    transparent 74%
+  );
+}
+
+.studio-glass {
+  background-color: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+}
+
+/* Tactile Modern EdTech surface utilities */
+.tactile-card {
+  background-color: #FFFFFF;
+  border: 2px solid #E2E8F0;
+  border-bottom-width: 4px;
+  border-radius: 1rem;
+}
+
+.tactile-btn {
+  border-width: 2px;
+  border-bottom-width: 4px;
+  transition: transform 120ms cubic-bezier(0.16, 1, 0.3, 1),
+              border-bottom-width 120ms cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 150ms ease,
+              box-shadow 150ms ease;
+}
+
+.tactile-btn:active:not(:disabled) {
+  border-bottom-width: 2px;
+  transform: translateY(2px);
+}
+
+.tactile-btn:focus-visible {
+  outline: 2px solid #0EA5E9;
+  outline-offset: 2px;
+}
+
+/* Subtle flame flicker for Bunsen burner */
+@keyframes flame-flicker {
+  0%, 100% {
+    transform: scaleX(1) scaleY(1) translateY(0);
+    opacity: 0.96;
+  }
+  33% {
+    transform: scaleX(0.95) scaleY(1.05) translateY(-1px);
+    opacity: 1;
+  }
+  66% {
+    transform: scaleX(1.04) scaleY(0.97) translateY(0.5px);
+    opacity: 0.94;
+  }
+}
+
+.animate-flame {
+  transform-origin: bottom center;
+  animation: flame-flicker 0.35s ease-in-out infinite;
+}
+
+@keyframes steam-rise {
+  0% {
+    transform: translate(-50%, 0) scale(0.5);
+    opacity: 0.9;
+  }
+  60% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate(-50%, -48px) scale(1.65);
+    opacity: 0;
+  }
+}
+
+.animate-steam {
+  animation: steam-rise 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pulse-drop-ring {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+}
+
+.animate-drop-hover {
+  animation: pulse-drop-ring 0.6s ease-in-out infinite;
+}
+
+/* Welcome Splash lightweight compositor-only floating accents */
+@keyframes splash-drift-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(10px, -14px, 0) rotate(6deg);
+  }
+}
+
+@keyframes splash-drift-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(-12px, 12px, 0) rotate(-7deg);
+  }
+}
+
+@keyframes splash-badge-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+@keyframes splash-arrow-ltr {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+
+@keyframes splash-arrow-rtl {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(-4px, 0, 0);
+  }
+}
+
+.animate-splash-drift-a {
+  animation: splash-drift-a 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-splash-drift-b {
+  animation: splash-drift-b 15s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-splash-badge {
+  animation: splash-badge-float 4.5s ease-in-out infinite;
+  will-change: transform;
+}
+
+.animate-splash-arrow-ltr {
+  animation: splash-arrow-ltr 1.8s ease-in-out infinite;
+}
+
+.animate-splash-arrow-rtl {
+  animation: splash-arrow-rtl 1.8s ease-in-out infinite;
+}
+
+/* HPLC Scene 2 real-time solvent pouring stream & surface ripples */
+@keyframes hplc-stream-flow {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes hplc-surface-ripple {
+  0%, 100% {
+    transform: scaleX(0.92) translateY(0);
+    opacity: 0.85;
+  }
+  50% {
+    transform: scaleX(1.08) translateY(-1px);
+    opacity: 1;
+  }
+}
+
+@keyframes hplc-bubble-rise {
+  0% {
+    transform: translate3d(0, 8px, 0) scale(0.7);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translate3d(0, -26px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.animate-hplc-stream {
+  animation: hplc-stream-flow 0.32s linear infinite;
+}
+
+.animate-hplc-ripple {
+  animation: hplc-surface-ripple 0.45s ease-in-out infinite;
+  transform-origin: center;
+}
+
+.animate-hplc-bubble {
+  animation: hplc-bubble-rise 0.75s ease-out infinite;
+}
+
+/* ==========================================================================
+   LabCraft Animated SVG Logo (lc-logo-*) & Landing Choreography
+   Strictly GPU-composited (transform & opacity only) for 60fps mobile perf.
+   ========================================================================== */
+@keyframes lc-logo-flask-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.84);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, -5px, 0) scale(1.05);
+  }
+  82% {
+    transform: translate3d(0, 2px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes lc-logo-hop {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  14% {
+    transform: translate3d(0, -7px, 0) rotate(-3deg);
+  }
+  28% {
+    transform: translate3d(0, 1px, 0) rotate(2deg);
+  }
+  40% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+}
+
+@keyframes lc-logo-wave-slide {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-88px, 0, 0);
+  }
+}
+
+@keyframes lc-logo-wave-slide-compact {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-44px, 0, 0);
+  }
+}
+
+@keyframes lc-logo-bubble-up {
+  0% {
+    transform: translate3d(0, 14px, 0) scale(0.55);
+    opacity: 0;
+  }
+  22% {
+    opacity: 0.92;
+  }
+  80% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(0, -44px, 0) scale(1.08);
+    opacity: 0;
+  }
+}
+
+@keyframes lc-logo-blink {
+  0%, 44%, 49%, 100% {
+    transform: scaleY(1);
+  }
+  46.5% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes lc-logo-shoot {
+  from {
+    opacity: 0;
+    transform: translate(-8px, 30px) scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, 0) scale(0.9);
+  }
+}
+
+@keyframes lc-logo-arr {
+  0%, 100% {
+    transform: translate(0, 0) scale(0.9);
+  }
+  50% {
+    transform: translate(10px, -12px) scale(1.1);
+  }
+}
+
+@keyframes lc-logo-letter-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.72);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes lc-logo-tagline-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.lc-logo-flask-hero {
+  transform-origin: 100px 210px;
+  animation:
+    lc-logo-flask-enter 0.65s cubic-bezier(0.16, 1, 0.3, 1) both,
+    lc-logo-hop 3.4s cubic-bezier(0.36, 0, 0.2, 1) 0.9s infinite;
+  will-change: transform, opacity;
+}
+
+.lc-logo-wave {
+  animation: lc-logo-wave-slide 2.8s linear infinite;
+  will-change: transform;
+}
+
+.lc-logo-wave-calm {
+  animation: lc-logo-wave-slide-compact 3.6s linear infinite;
+  will-change: transform;
+}
+
+.lc-logo-bubble-1 {
+  animation: lc-logo-bubble-up 2.3s ease-out 0.1s infinite;
+  will-change: transform, opacity;
+}
+
+.lc-logo-bubble-2 {
+  animation: lc-logo-bubble-up 2.8s ease-out 0.85s infinite;
+  will-change: transform, opacity;
+}
+
+.lc-logo-bubble-3 {
+  animation: lc-logo-bubble-up 2.5s ease-out 1.55s infinite;
+  will-change: transform, opacity;
+}
+
+.lc-logo-eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: lc-logo-blink 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+.lc-logo-arrow {
+  transform-origin: 105px 185px;
+  animation:
+    lc-logo-shoot 0.7s 1.4s cubic-bezier(0.3, 1.6, 0.5, 1) both,
+    lc-logo-arr 1.6s 2.1s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.lc-logo-letter {
+  display: inline-block;
+  animation: lc-logo-letter-pop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.lc-logo-tagline {
+  animation: lc-logo-tagline-in 0.48s cubic-bezier(0.16, 1, 0.3, 1) 0.56s both;
+  will-change: transform, opacity;
+}
+
+/* Landing Screen Living Scientific Backdrop & Staggered Entrance */
+@keyframes lc-splash-cascade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lc-bg-orb-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(18px, -16px, 0) scale(1.07);
+    opacity: 0.78;
+  }
+}
+
+@keyframes lc-bg-orb-drift-alt {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.48;
+  }
+  50% {
+    transform: translate3d(-20px, 14px, 0) scale(1.08);
+    opacity: 0.72;
+  }
+}
+
+@keyframes lc-bg-micro-bubble {
+  0% {
+    transform: translate3d(0, 24px, 0) scale(0.75);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  82% {
+    opacity: 0.42;
+  }
+  100% {
+    transform: translate3d(10px, -160px, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+@keyframes lc-cta-shimmer-sweep {
+  0%, 62% {
+    transform: translate3d(-140%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.48;
+  }
+  88% {
+    transform: translate3d(260%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-20deg);
+    opacity: 0;
+  }
+}
+
+.lc-splash-enter {
+  animation: lc-splash-cascade 0.52s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.lc-bg-orb-a {
+  animation: lc-bg-orb-drift 13s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.lc-bg-orb-b {
+  animation: lc-bg-orb-drift-alt 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.lc-bg-micro-bubble {
+  animation: lc-bg-micro-bubble 9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.lc-cta-shimmer {
+  animation: lc-cta-shimmer-sweep 4.2s ease-in-out 1.2s infinite;
+  will-change: transform, opacity;
+}
+
+/* ==========================================================================
+   Interactive Lab Catalog / Library Micro-Interactions (lc-cat-*)
+   Strictly GPU-composited (transform & opacity only) for 60fps scrolling.
+   ========================================================================== */
+@keyframes lc-cat-fade-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes lc-cat-card-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes lc-cat-count-pop {
+  0% {
+    transform: scale(0.88);
+    opacity: 0.7;
+  }
+  60% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes lc-cat-badge-sheen {
+  0%, 66% {
+    transform: translate3d(-150%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  74% {
+    opacity: 0.65;
+  }
+  92% {
+    transform: translate3d(260%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(260%, 0, 0) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes lc-cat-ppe-glow {
+  0%, 100% {
+    opacity: 0.22;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.68;
+    transform: scale(1.025);
+  }
+}
+
+@keyframes lc-cat-subbar-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.lc-cat-enter {
+  animation: lc-cat-fade-up 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.lc-cat-subbar-in {
+  animation: lc-cat-subbar-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.lc-cat-card-enter {
+  animation: lc-cat-card-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+.lc-cat-count-pop {
+  display: inline-block;
+  animation: lc-cat-count-pop 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+  will-change: transform, opacity;
+}
+
+.lc-cat-badge-sheen {
+  animation: lc-cat-badge-sheen 4.4s ease-in-out 0.8s infinite;
+  will-change: transform, opacity;
+}
+
+.lc-cat-ppe-glow {
+  animation: lc-cat-ppe-glow 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flame,
+  .animate-steam,
+  .animate-drop-hover,
+  .animate-splash-drift-a,
+  .animate-splash-drift-b,
+  .animate-splash-badge,
+  .animate-splash-arrow-ltr,
+  .animate-splash-arrow-rtl,
+  .animate-hplc-stream,
+  .animate-hplc-ripple,
+  .animate-hplc-bubble,
+  .lc-logo-flask-hero,
+  .lc-logo-wave,
+  .lc-logo-wave-calm,
+  .lc-logo-bubble-1,
+  .lc-logo-bubble-2,
+  .lc-logo-bubble-3,
+  .lc-logo-eye,
+  .lc-logo-arrow,
+  .lc-logo-letter,
+  .lc-logo-tagline,
+  .lc-splash-enter,
+  .lc-bg-orb-a,
+  .lc-bg-orb-b,
+  .lc-bg-micro-bubble,
+  .lc-cta-shimmer,
+  .lc-cat-enter,
+  .lc-cat-subbar-in,
+  .lc-cat-card-enter,
+  .lc-cat-count-pop,
+  .lc-cat-badge-sheen,
+  .lc-cat-ppe-glow {
+    animation: none;
+  }
+  .tactile-btn {
+    transition: none;
+  }
+}
+
+/* Custom LabCraft tactile styling for driver.js visual spotlight hints */
+.driver-popover.labcraft-driver-popover {
+  background-color: #FFFDF9;
+  color: #0F172A;
+  border: 2px solid #0EA5E9;
+  border-bottom-width: 4px;
+  border-radius: 1rem;
+  box-shadow: 0 20px 40px -12px rgba(15, 23, 42, 0.25);
+  padding: 14px 16px;
+  max-width: 290px;
+}
+
+.driver-popover.labcraft-driver-popover.rtl {
+  direction: rtl;
+  font-family: var(--font-ar);
+  text-align: right;
+}
+
+.driver-popover.labcraft-driver-popover.ltr {
+  direction: ltr;
+  font-family: var(--font-en);
+  text-align: left;
+}
+
+.driver-popover.labcraft-driver-popover .driver-popover-title {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #0F172A;
+  margin-bottom: 4px;
+}
+
+.driver-popover.labcraft-driver-popover .driver-popover-description {
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.45;
+  color: #475569;
+}
+
+.driver-popover.labcraft-driver-popover .driver-popover-close-btn {
+  color: #64748B;
+}
+
+.driver-popover.labcraft-driver-popover .driver-popover-close-btn:hover {
+  color: #0F172A;
+}
+
+/* Container-query guaranteed 1:1 square fit (never overflows flex-1 height or width) */
+.studio-square-fit {
+  container-type: size;
+}
+
+.studio-square-fit-inner {
+  width: min(100cqw, 100cqh, 356px);
+  height: min(100cqw, 100cqh, 356px);
+}
+
+@media (min-width: 1024px) {
+  .studio-square-fit-inner {
+    width: min(100cqw, 100cqh, 430px);
+    height: min(100cqw, 100cqh, 430px);
+  }
+}
+
+/* Voice Narrator Audio Wave Indicator (GPU transform only, 60fps) */
+@keyframes lc-voice-wave {
+  0%, 100% {
+    transform: scaleY(0.32);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.lc-voice-bar {
+  transform-origin: center bottom;
+  will-change: transform;
+  animation: lc-voice-wave 0.76s ease-in-out infinite;
+}
+
+.lc-voice-bar-1 {
+  animation-delay: 0ms;
+}
+
+.lc-voice-bar-2 {
+  animation-delay: 180ms;
+}
+
+.lc-voice-bar-3 {
+  animation-delay: 340ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lc-voice-bar {
+    animation: none;
+    transform: scaleY(0.75);
+  }
+}
+
+/* Rapid Biochemical ID — Catalase O2 Effervescence & Slide Coagulase Rocking */
+@keyframes lc-catalase-bubble {
+  0% {
+    transform: translate3d(0, 4px, 0) scale(0.45);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.78;
+  }
+  100% {
+    transform: translate3d(var(--bubble-dx, 0px), -34px, 0) scale(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes lc-slide-rock {
+  0%, 100% {
+    transform: rotate(0deg);
+  }
+  25% {
+    transform: rotate(-5.5deg);
+  }
+  75% {
+    transform: rotate(5.5deg);
+  }
+}
+
+.lc-catalase-bubble {
+  will-change: transform, opacity;
+  animation: lc-catalase-bubble 0.9s ease-out infinite;
+}
+
+.lc-slide-rocking {
+  transform-origin: center;
+  will-change: transform;
+  animation: lc-slide-rock 0.55s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lc-catalase-bubble,
+  .lc-slide-rocking,
+  .lc-paddle-left,
+  .lc-paddle-right {
+    animation: none;
+  }
+}
+
+/* Food Homogenization — Rhythmic Alternating Paddle Blender Motion */
+@keyframes lc-paddle-beat-left {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+  50% {
+    transform: translate3d(6px, 0, 0) scaleX(0.92);
+  }
+}
+
+@keyframes lc-paddle-beat-right {
+  0%, 100% {
+    transform: translate3d(-6px, 0, 0) scaleX(0.92);
+  }
+  50% {
+    transform: translate3d(0, 0, 0) scaleX(1);
+  }
+}
+
+.lc-paddle-left {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+  animation: lc-paddle-beat-left 0.28s ease-in-out infinite;
+}
+
+.lc-paddle-right {
+  transform-box: fill-box;
+  transform-origin: center;
+  will-change: transform;
+  animation: lc-paddle-beat-right 0.28s ease-in-out infinite;
+}
+
+
+

@@ -1,0 +1,547 @@
+import {
+  getSafeLocalStorage,
+  safeStorageGetJson,
+  safeStorageSetJson,
+} from '../utils/safeStorage';
+import type { StorageLike } from '../engine/welcomeSplashState';
+
+export type TestStartGuideId =
+  | 'micro-isolation-identification'
+  | 'micro-gram-stain'
+  | 'bio-mitosis-microscopy'
+  | 'chem-mobile-phase-prep'
+  | 'chem-hplc-paracetamol-assay'
+  | 'pcr-gel-electrophoresis'
+  | 'usp-dissolution-paddle'
+  | 'acid-base-titration'
+  | 'uv-vis-calibration-curve';
+
+export type GuideStepIconId =
+  | 'flame'
+  | 'drag'
+  | 'flask'
+  | 'microscope'
+  | 'gauge'
+  | 'dropper'
+  | 'pipette'
+  | 'chart'
+  | 'check';
+
+export type GuideControlGestureId =
+  | 'drag-drop'
+  | 'press-hold'
+  | 'tap-equip'
+  | 'tap-arrows'
+  | 'swipe-wipe'
+  | 'tap-tag';
+
+export interface TestStartGuideStep {
+  icon: GuideStepIconId;
+  ar: string;
+  en: string;
+}
+
+export interface TestStartGuideControl {
+  id: GuideControlGestureId;
+  ar: string;
+  en: string;
+}
+
+export interface TestStartGuideDefinition {
+  id: TestStartGuideId;
+  title: { ar: string; en: string };
+  objective: { ar: string; en: string };
+  steps: readonly TestStartGuideStep[];
+  controls: readonly TestStartGuideControl[];
+  labTip: { ar: string; en: string };
+}
+
+export const TEST_START_GUIDES: Readonly<
+  Record<TestStartGuideId, TestStartGuideDefinition>
+> = {
+  'micro-isolation-identification': {
+    id: 'micro-isolation-identification',
+    title: {
+      ar: 'التخطيط الرباعي والعزل الميكروبي',
+      en: '4-Quadrant Streak Plate & Microbial Isolation',
+    },
+    objective: {
+      ar: 'عزل مستعمرات بكتيرية أو فطرية منفردة على وسط الآغار المناسب باستخدام تقنية التخطيط الرباعي المعقّم.',
+      en: 'Isolate discrete bacterial or fungal colonies on the appropriate agar medium using aseptic 4-quadrant streaking.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'اسحب طبق الآغار المناسب (TSA أو MSA أو MacConkey أو SDA) وضعه في منتصف طاولة العمل.',
+        en: 'Drag the target agar plate (TSA, MSA, MacConkey, or SDA) onto the center work zone.',
+      },
+      {
+        icon: 'flame',
+        ar: 'أشعل الموقد واسحب العروة إلى اللهب حتى الاحمرار للتعقيم ثم اتركها تبرد قبل أخذ العينة.',
+        en: 'Light the burner, flame the inoculating loop until red-hot, and allow it to cool before sampling.',
+      },
+      {
+        icon: 'drag',
+        ar: 'خطّط الأرباع الأربعة بالتتابع (Q1 ← Q4) مع إعادة تعقيم العروة وتبريدها بين كل ربع وآخر.',
+        en: 'Streak Quadrants 1 to 4 sequentially, re-flaming and cooling the loop between every quadrant.',
+      },
+      {
+        icon: 'check',
+        ar: 'أغلق الطبق واقلبه رأساً على عقب ثم اسحبه إلى الحاضنة واضبط الحرارة والزمن لتحليل المستعمرات.',
+        en: 'Close and invert the plate, move it into the incubator, and set temperature and time to evaluate growth.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب وأفلت', en: 'Drag & Drop' },
+      { id: 'press-hold', ar: 'اضغط مطولاً للتعقيم', en: 'Press & Hold to Flame' },
+      { id: 'tap-equip', ar: 'انقر للتجهيز والفتح', en: 'Tap to Equip & Toggle' },
+    ],
+    labTip: {
+      ar: 'لا تنسَ تعقيم العروة وتبريدها بين الأرباع؛ نسيان التعقيم يسبب نمواً كثيفاً متداخلاً، والعروة الساخنة تقتل الميكروب.',
+      en: 'Always flame and cool the loop between quadrants—skipping sterilization causes lawn overgrowth, while a hot loop kills cells.',
+    },
+  },
+
+  'micro-gram-stain': {
+    id: 'micro-gram-stain',
+    title: {
+      ar: 'صبغ غرام والفطريات بالمجهر الضوئي 3D',
+      en: 'Gram / LPCB Staining & 3D Optical Microscopy',
+    },
+    objective: {
+      ar: 'تحضير شريحة ميكروبية مصبوغة بدقة وفحصها عبر المجهر الضوئي ثلاثي الأبعاد حتى عدسة الغمر الزيتي 100x.',
+      en: 'Prepare a properly stained microbial slide and inspect morphology on the 3D optical microscope up to 100x oil immersion.',
+    },
+    steps: [
+      {
+        icon: 'flame',
+        ar: 'ثبّت المسحة البكتيرية بالحرارة برفق فوق اللهب (أو حضّر غطاء 45° لصبغة LPCB الفطرية).',
+        en: 'Gently heat-fix the bacterial smear over the flame (or mount a 45° coverslip for fungal LPCB).',
+      },
+      {
+        icon: 'dropper',
+        ar: 'اسحب قطارات الصبغات بالترتيب: الكريستال البنفسجي، اليود، مزيل اللون الكحولي (≤ 20 ثانية)، ثم السفرانين.',
+        en: 'Apply reagents in sequence: Crystal Violet, Iodine, Alcohol decolorizer (≤ 20 s), and Safranin counterstain.',
+      },
+      {
+        icon: 'microscope',
+        ar: 'انتقل للمجهر 3D، ثبّت الشريحة، شغّل الإضاءة، ودرّج العدسات (4x ← 10x ← 40x ← 100x مع زيت الغمر).',
+        en: 'Mount the slide on the 3D stage, power on illumination, and step objectives (4x → 10x → 40x → 100x with immersion oil).',
+      },
+      {
+        icon: 'check',
+        ar: 'اضبط البؤرة بالضابط الكبير والدقيق ثم وسّم النتيجة (موجبة/سالبة غرام والشكل المجهري).',
+        en: 'Sharpen focus with Coarse & Fine arrows, then classify Gram reaction and cellular morphology.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب القطارات والزيت', en: 'Drag Droppers & Oil' },
+      { id: 'tap-arrows', ar: 'أسهم الضبط ▲▼◀▶', en: 'Focus & Stage Arrows' },
+      { id: 'tap-equip', ar: 'انقر على أجزاء 3D', en: 'Tap 3D Parts' },
+    ],
+    labTip: {
+      ar: 'تجاوز 20 ثانية بمزيل اللون الكحولي يزيل صبغة البكتيريا موجبة غرام ويعطي نتيجة سالبة كاذبة.',
+      en: 'Over-decolorizing beyond 20 seconds strips Crystal Violet from Gram-positive walls, causing a false Gram-negative result.',
+    },
+  },
+
+  'bio-mitosis-microscopy': {
+    id: 'bio-mitosis-microscopy',
+    title: {
+      ar: 'رصد مراحل الانقسام المتساوي بالمجهر الضوئي',
+      en: 'Observing Mitosis Phases Under the Optical Microscope',
+    },
+    objective: {
+      ar: 'تحضير شريحة نباتية أو حيوانية يدوياً، فحصها بالمجهر الضوئي 3D، ووسم الأطوار الخمسة لحساب المؤشر الانقسامي MI.',
+      en: 'Prepare a plant squash or animal blastula slide hands-on, focus the 3D microscope, and tag all 5 phases to compute the Mitotic Index.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'اختر العينة (قمة جذر البصل، أريمة الوايت فيش، أو الفول) واقطع 1–2 مم من الميريستيم القمي بالمشرط.',
+        en: 'Choose a specimen (Onion Root, Whitefish Blastula, or Broad Bean) and slice the 1–2 mm apical meristem with the scalpel.',
+      },
+      {
+        icon: 'dropper',
+        ar: 'طبّق التحلل بـ 1M HCl والشطف والصبغ، ثم اسحب الغطاء بزاوية 45° واضغط مطولاً للسحق الأحادي الطبقة.',
+        en: 'Apply 1M HCl hydrolysis, water rinse, and chromosome stain, mount the 45° coverslip, and press-and-hold to form a monolayer.',
+      },
+      {
+        icon: 'microscope',
+        ar: 'ركّب الشريحة على المجهر 3D، شغّل الإضاءة، ارفع التكبير إلى 40x واضبط البؤرة بأسهم ▲ / ▼.',
+        en: 'Mount the slide on the 3D microscope, switch power ON, rotate to 40x, and focus sharply with ▲ / ▼ arrows.',
+      },
+      {
+        icon: 'check',
+        ar: 'كبّر العدسة العينية وانقر مباشرة على الخلايا لوسم الأطوار الخمسة وقارنها بالصور المجهرية الحقيقية.',
+        en: 'Expand the ocular view, tap cells directly to tag all 5 mitosis phases, and compare with real optical micrographs.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب المشرط والصبغات', en: 'Drag Scalpel & Stains' },
+      { id: 'press-hold', ar: 'اضغط مطولاً للسحق', en: 'Press & Hold Squash' },
+      { id: 'tap-tag', ar: 'انقر على الخلايا للوسم', en: 'Tap Cells to Tag' },
+    ],
+    labTip: {
+      ar: 'القطع بعيداً عن أول 1–2 مم يقلل الخلايا المنقسمة، والضغط الزائد فوق 78% يهشّم الخلايا والكروموسومات.',
+      en: 'Slicing beyond the 1–2 mm meristem yields fewer dividing cells, while pressing above 78% crushes the cell walls.',
+    },
+  },
+
+  'chem-mobile-phase-prep': {
+    id: 'chem-mobile-phase-prep',
+    title: {
+      ar: 'تحضير الطور المتحرك وضبط pH للمحلول المنظم',
+      en: 'HPLC Mobile Phase & Buffer pH Preparation',
+    },
+    objective: {
+      ar: 'تحضير محلول منظم فوسفاتي بدقة وزنية ومزج الطور المتحرك وضبط درجة الحموضة pH على القيمة المستهدفة.',
+      en: 'Weigh phosphate buffer salt accurately, dissolve on the magnetic stirrer, and adjust mobile phase pH to specification.',
+    },
+    steps: [
+      {
+        icon: 'gauge',
+        ar: 'صفّر الميزان التحليلي (Tare) ثم زن كمية الملح المطلوبة بدقة وانقلها إلى الدورق الزجاجي.',
+        en: 'Tare the analytical balance, weigh the exact buffer salt mass, and transfer it to the beaker.',
+      },
+      {
+        icon: 'flask',
+        ar: 'أضف الماء المقطّر وضع القضيب المغناطيسي وشغّل محرك التقليب حتى الذوبان الكامل.',
+        en: 'Add purified water, drop in the magnetic stir bar, and run the magnetic stirrer until fully dissolved.',
+      },
+      {
+        icon: 'dropper',
+        ar: 'اغمر قطب مقياس pH وأضف قطرات الحمض/القاعدة ببطء حتى تستقر القراءة ضمن النطاق المطلوب.',
+        en: 'Immerse the pH electrode and titrate acid/base drops carefully until pH stabilizes inside the target window.',
+      },
+      {
+        icon: 'check',
+        ar: 'أكمل الحجم بالمذيب العضوي (الميثانول/الأسيتونيتريل) واعرض تقرير التقييم النهائي.',
+        en: 'Complete the aqueous-organic mixture ratio and review your accuracy debrief.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الأدوات والمحاليل', en: 'Drag Labware & Reagents' },
+      { id: 'press-hold', ar: 'اضغط مطولاً للتنقيط', en: 'Press & Hold Dosing' },
+      { id: 'tap-equip', ar: 'انقر لتشغيل الأجهزة', en: 'Tap Controls' },
+    ],
+    labTip: {
+      ar: 'تجاهل تصفير الميزان (Tare) أو تجاوز قيمة pH المستهدفة يسبب انزياح زمن الاحتجاز وتشوه القمم في جهاز HPLC.',
+      en: 'Skipping balance Tare or overshooting target pH shifts retention time and ruins chromatographic peak shape.',
+    },
+  },
+
+  'chem-hplc-paracetamol-assay': {
+    id: 'chem-hplc-paracetamol-assay',
+    title: {
+      ar: 'معايرة الباراسيتامول الكمي بجهاز HPLC',
+      en: 'Quantitative HPLC Paracetamol Assay',
+    },
+    objective: {
+      ar: 'تحضير عينة الباراسيتامول وترشيحها عبر مرشح 0.45 µm ثم حقنها وتشغيل جهاز HPLC ثلاثي الأبعاد لتحليل الكروماتوغرام.',
+      en: 'Prepare and 0.45 µm syringe-filter a Paracetamol sample, inject it into the 3D HPLC system, and evaluate the chromatogram.',
+    },
+    steps: [
+      {
+        icon: 'gauge',
+        ar: 'انقر على محطة الميزان والوزن لتحضير العينة وإذابتها في الطور المتحرك داخل الدورق الحجمي.',
+        en: 'Open the analytical balance station to weigh and dissolve the sample in mobile phase.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'رشّح المحلول عبر مرشح المحقنة (0.45 µm) داخل قنينة الحقن الزجاجية لحماية العمود الكروماتوغرافي.',
+        en: 'Filter the sample through the 0.45 µm syringe filter into an autosampler vial to protect the column.',
+      },
+      {
+        icon: 'chart',
+        ar: 'افتح وحدة جهاز HPLC 3D، اضبط معدل التدفق والطول الموجي، ثم شغّل الحقن وراقب الضغط والقمم.',
+        en: 'Open the 3D HPLC station, verify flow rate and UV wavelength, and start injection to monitor pressure and peaks.',
+      },
+      {
+        icon: 'check',
+        ar: 'تحقق من زمن الاحتجاز (RT) ومساحة القمة ونسبة المعايرة الكميّة في التقرير النهائي.',
+        en: 'Review retention time (RT), peak area, and % assay accuracy in the final report.',
+      },
+    ],
+    controls: [
+      { id: 'tap-equip', ar: 'انقر للتكبير على المحطات', en: 'Tap 3D Stations' },
+      { id: 'drag-drop', ar: 'اسحب العينات والمحقنة', en: 'Drag Vials & Syringe' },
+      { id: 'press-hold', ar: 'اضغط للترشيح والوزن', en: 'Press to Filter & Weigh' },
+    ],
+    labTip: {
+      ar: 'حقن عينة دون ترشيح عبر مرشح 0.45 µm يؤدي لانسداد العمود وارتفاع الضغط التشغيلي بشكل حرج.',
+      en: 'Injecting unfiltered samples without a 0.45 µm syringe filter clogs the column frit and triggers overpressure.',
+    },
+  },
+
+  'pcr-gel-electrophoresis': {
+    id: 'pcr-gel-electrophoresis',
+    title: {
+      ar: 'تفاعل البوليميراز المتسلسل PCR والترحيل الكهربائي',
+      en: 'PCR Amplification & Agarose Gel Electrophoresis',
+    },
+    objective: {
+      ar: 'سحب كواشف PCR بالماصة الدقيقة وتغيير الرؤوس، تشغيل الدورات الحرارية، وترحيل شظايا الـ DNA على هلام الآغاروز.',
+      en: 'Pipette PCR master mix reagents with clean tips, run thermal cycling, and separate DNA bands on agarose gel.',
+    },
+    steps: [
+      {
+        icon: 'pipette',
+        ar: 'ركّب رأس ماصة معقّم جديد، اسحب الكواشف بالترتيب داخل أنبوب PCR، وتخلّص من الرأس بعد كل كاشف.',
+        en: 'Attach a fresh sterile pipette tip, dispense each PCR reagent into the tube, and eject the tip between reagents.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'انقل الأنبوب إلى جهاز التدوير الحراري (Thermal Cycler) واضبط درجات المسخ والالتصاق والاستطالة.',
+        en: 'Load the PCR tube into the thermal cycler and verify denaturation, annealing, and extension temperatures.',
+      },
+      {
+        icon: 'drag',
+        ar: 'حمّل سلم الـ DNA القياسي وعينة PCR داخل آبار هلام الآغاروز برفق دون ثقب الجل.',
+        en: 'Load the DNA ladder and amplified PCR sample gently into the agarose gel wells.',
+      },
+      {
+        icon: 'check',
+        ar: 'شغّل مصدر الجهد الكهربائي وافحص حزم الـ DNA تحت الإضاءة فوق البنفسجية لتأكيد الحجم المتوقع.',
+        en: 'Run electrophoresis voltage and inspect UV transilluminator bands against the DNA ladder.',
+      },
+    ],
+    controls: [
+      { id: 'tap-equip', ar: 'انقر لتركيب وطرد الرؤوس', en: 'Tap Tip Mount & Eject' },
+      { id: 'drag-drop', ar: 'اسحب الماصة والأنابيب', en: 'Drag Pipette & Tubes' },
+      { id: 'tap-arrows', ar: 'ضبط الحرارة والجهد', en: 'Adjust Temp & Voltage' },
+    ],
+    labTip: {
+      ar: 'إعادة استخدام نفس رأس الماصة بين الكواشف يسبب تلوثاً متبادلاً (Cross-Contamination) ويُفشل تفاعل الـ PCR.',
+      en: 'Reusing a pipette tip across different reagents causes cross-contamination and compromises PCR specificity.',
+    },
+  },
+
+  'usp-dissolution-paddle': {
+    id: 'usp-dissolution-paddle',
+    title: {
+      ar: 'اختبار الذوبان الدوائي USP <711> والتحليل الطيفي',
+      en: 'USP <711> Dissolution Testing & Analytical Assay',
+    },
+    objective: {
+      ar: 'تشغيل جهاز الذوبان بالمجداف عند 37.0 °C، سحب عينات زمنية مرشحة، وتحديد نسبة التحرر الدوائي عند 30 دقيقة.',
+      en: 'Operate the paddle dissolution bath at 37.0 °C, withdraw filtered aliquots, and quantify % drug release at 30 minutes.',
+    },
+    steps: [
+      {
+        icon: 'gauge',
+        ar: 'تحقق من حرارة الحمام المائي (37.0 ± 0.5 °C) وسرعة دوران المجداف (50 RPM) وتفريغ الغازات.',
+        en: 'Verify bath temperature (37.0 ± 0.5 °C), paddle speed (50 RPM), and deaerated medium.',
+      },
+      {
+        icon: 'drag',
+        ar: 'أسقط القرص الدوائي داخل الوعاء وشغّل اختبار الذوبان لبدء التحرر التدريجي.',
+        en: 'Drop the tablet into the dissolution vessel and start paddle rotation.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'اسحب العينة عند النقاط الزمنية ومررها عبر المرشح ثم انقلها لمرحلة التحليل الكمي.',
+        en: 'Withdraw aliquots at scheduled timepoints, filter cleanly, and route them to quantitative analysis.',
+      },
+      {
+        icon: 'check',
+        ar: 'قارن نسبة الذوبان المقاسة مع معيار دستور الأدوية (Q ≥ 80% عند 30 دقيقة).',
+        en: 'Compare measured % release against the pharmacopeial Q ≥ 80% (30 min) acceptance threshold.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب القرص والمحقنة', en: 'Drag Tablet & Syringe' },
+      { id: 'tap-equip', ar: 'انقر لضبط الجهاز والسحب', en: 'Tap Controls & Sample' },
+      { id: 'tap-arrows', ar: 'ضبط الحرارة والسرعة', en: 'Adjust Temp & RPM' },
+    ],
+    labTip: {
+      ar: 'عدم استقرار الحرارة عند 37.0 °C أو سحب العينة دون ترشيح يغير سرعة الذوبان ويعطي قراءة غير مطابقة للمواصفة.',
+      en: 'Temperature drift away from 37.0 °C or skipping aliquot filtration distorts release kinetics and fails QC limits.',
+    },
+  },
+
+  'acid-base-titration': {
+    id: 'acid-base-titration',
+    title: {
+      ar: 'المعايرة الحجمية حمض–قاعدة ومنحنى pH',
+      en: 'Acid-Base Volumetric Titration & pH Curve',
+    },
+    objective: {
+      ar: 'تحديد نقطة التكافؤ بدقة عبر تنقيط السحاحة، مراقبة تحول لون الكاشف ومنحنى pH، وحساب المولارية المجهولة.',
+      en: 'Reach the equivalence endpoint via precision burette dosing, observe indicator & pH transitions, and compute unknown molarity.',
+    },
+    steps: [
+      {
+        icon: 'dropper',
+        ar: 'اختر اتجاه المعايرة وأضف بضع قطرات من الكاشف المناسب (مثل الفينولفثالين) إلى الدورق المخروطي.',
+        en: 'Select the titration direction and add drops of the proper indicator (e.g., Phenolphthalein) to the Erlenmeyer flask.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'افتح صمام السحاحة لتدفق مستمر في البداية، ثم انتقل للتنقيط البطيء قطرة بقطرة عند الاقتراب من نقطة التكافؤ.',
+        en: 'Open the burette stopcock steadily at first, then slow to drop-by-drop dosing near the equivalence point.',
+      },
+      {
+        icon: 'flask',
+        ar: 'رجّ الدورق (Swirl) لدمج اللون المؤقت ومراقبة لحظة ثبات اللون الوردي الباهت أو انعطاف منحنى pH.',
+        en: 'Swirl the flask to blend lingering color and catch the first persistent faint endpoint hue.',
+      },
+      {
+        icon: 'check',
+        ar: 'أوقف السحاحة فور الوصول لنقطة النهاية وأكّد الحساب للحصول على المولارية الحقيقية.',
+        en: 'Close the stopcock immediately at the endpoint and confirm your molarity calculation.',
+      },
+    ],
+    controls: [
+      { id: 'press-hold', ar: 'اضغط مطولاً للتدفق', en: 'Press & Hold Stream' },
+      { id: 'tap-equip', ar: 'انقر للتنقيط والرجّ', en: 'Tap Drop & Swirl' },
+      { id: 'drag-drop', ar: 'اسحب قطارة الكاشف', en: 'Drag Indicator Dropper' },
+    ],
+    labTip: {
+      ar: 'التوقف المتأخر ولو بـ 0.5 mL بعد نقطة التكافؤ يسبب تجاوزاً لونياً (Overshoot) ويرفع نسبة الخطأ في المولارية.',
+      en: 'Overshooting the endpoint by even 0.5 mL shifts the solution deep pink and introduces significant molarity error.',
+    },
+  },
+
+  'uv-vis-calibration-curve': {
+    id: 'uv-vis-calibration-curve',
+    title: {
+      ar: 'التحليل الطيفي بالـ UV-Vis ومنحنى المعايرة',
+      en: 'UV-Vis Spectrophotometry & Calibration Curve',
+    },
+    objective: {
+      ar: 'ضبط λmax على 243 nm، تصفير Blank، بناء منحنى معايرة خطي للباراسيتامول (R² ≥ 0.995)، وتقدير تركيز العينة المجهولة.',
+      en: 'Set λmax to 243 nm, zero Blank, build a linear Paracetamol calibration curve (R² ≥ 0.995), and quantify the unknown sample.',
+    },
+    steps: [
+      {
+        icon: 'gauge',
+        ar: 'استخدم أسهم ▲ / ▼ على المطياف لضبط الطول الموجي على ذروة الباراسيتامول λmax = 243 nm.',
+        en: 'Use the ▲ / ▼ instrument arrows to set wavelength to Paracetamol λmax = 243 nm.',
+      },
+      {
+        icon: 'drag',
+        ar: 'اسحب ورق العدسات فوق الكيوفيت لمسح بصمات الأصابع، ثم اسحبها داخل الحجرة وأغلق الغطاء المعتم.',
+        en: 'Drag Lens Tissue across the cuvette faces to wipe smudges, insert into the chamber, and close the dark lid.',
+      },
+      {
+        icon: 'chart',
+        ar: 'صفّر الجهاز بمحلول Blank (ZERO / BLANK = 0.000)، ثم قس القياسيات الأربعة (5–20 µg/mL) لرسم المنحنى.',
+        en: 'Press ZERO / BLANK with Blank solvent (0.000 Abs), then measure all 4 standards (5–20 µg/mL) to plot the curve.',
+      },
+      {
+        icon: 'check',
+        ar: 'امسح وقس العينة المجهولة (?) ثم أكّد التركيز المحسوب C = (A − b) / m لعرض تقرير التقييم.',
+        en: 'Wipe and measure the Unknown Sample (?), then confirm C = (A − b) / m to view your graded report.',
+      },
+    ],
+    controls: [
+      { id: 'swipe-wipe', ar: 'اسحب لمسح الكيوفيت', en: 'Drag to Wipe Optics' },
+      { id: 'drag-drop', ar: 'اسحب الكيوفيت للحجرة', en: 'Drag Cuvette to Slot' },
+      { id: 'tap-arrows', ar: 'أزرار ▲▼ و ZERO/READ', en: '▲▼ & ZERO/READ Keys' },
+    ],
+    labTip: {
+      ar: 'تخطي مسح بصمات الكيوفيت يضيف تشتتاً (+0.18 Abs)، والقياس بغطاء مفتوح يسبب خطأ الضوء الشارد المحيطي.',
+      en: 'Unwiped fingerprint smudges add +0.18 Abs scatter, and leaving the lid open causes an Ambient Stray Light Error.',
+    },
+  },
+};
+
+export const ALL_TEST_START_GUIDE_IDS: readonly TestStartGuideId[] = Object.keys(
+  TEST_START_GUIDES
+) as TestStartGuideId[];
+
+const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
+  // Mission aliases
+  'micro-isolation-identification': 'micro-isolation-identification',
+  'micro-gram-stain': 'micro-gram-stain',
+  'bio-mitosis-microscopy': 'bio-mitosis-microscopy',
+  'chem-mobile-phase-prep': 'chem-mobile-phase-prep',
+  'chem-hplc-paracetamol-assay': 'chem-hplc-paracetamol-assay',
+  'pharma-hplc-assay': 'chem-hplc-paracetamol-assay',
+  'troubleshoot-hplc-gc': 'chem-hplc-paracetamol-assay',
+  'pcr-gel-electrophoresis': 'pcr-gel-electrophoresis',
+  'instrument-pcr-cycler': 'pcr-gel-electrophoresis',
+  'usp-dissolution-paddle': 'usp-dissolution-paddle',
+  'acid-base-titration': 'acid-base-titration',
+  'uv-vis-calibration-curve': 'uv-vis-calibration-curve',
+  'physics-uv-vis-optics': 'uv-vis-calibration-curve',
+  // Playable instrument simulator IDs
+  generic_hplc: 'chem-hplc-paracetamol-assay',
+  generic_magnetic_stirrer: 'chem-mobile-phase-prep',
+  generic_biological_microscope: 'micro-gram-stain',
+  generic_pcr_thermal_cycler: 'pcr-gel-electrophoresis',
+  generic_electrophoresis_system: 'pcr-gel-electrophoresis',
+  generic_dissolution: 'usp-dissolution-paddle',
+  generic_uv_vis: 'uv-vis-calibration-curve',
+  generic_digital_burette: 'acid-base-titration',
+  generic_photometric_titrator: 'acid-base-titration',
+};
+
+export function resolveTestStartGuideId(
+  missionId: string | null | undefined,
+  instrumentSimulatorId?: string | null
+): TestStartGuideId | null {
+  if (instrumentSimulatorId && GUIDE_ALIAS_MAP[instrumentSimulatorId]) {
+    return GUIDE_ALIAS_MAP[instrumentSimulatorId];
+  }
+  if (missionId && GUIDE_ALIAS_MAP[missionId]) {
+    return GUIDE_ALIAS_MAP[missionId];
+  }
+  return null;
+}
+
+export function getTestStartGuide(
+  guideId: TestStartGuideId | null | undefined
+): TestStartGuideDefinition | null {
+  if (!guideId) return null;
+  return TEST_START_GUIDES[guideId] ?? null;
+}
+
+export const DISMISSED_TEST_GUIDES_STORAGE_KEY = 'labcraft_dismissed_test_guides_v1';
+
+function sanitizeDismissedGuideIds(raw: unknown): TestStartGuideId[] {
+  if (!Array.isArray(raw)) return [];
+  return Array.from(
+    new Set(
+      raw.filter(
+        (item): item is TestStartGuideId =>
+          typeof item === 'string' && item in TEST_START_GUIDES
+      )
+    )
+  );
+}
+
+export function readDismissedTestGuides(
+  storage: StorageLike | null = getSafeLocalStorage()
+): TestStartGuideId[] {
+  return safeStorageGetJson<TestStartGuideId[]>(
+    storage,
+    DISMISSED_TEST_GUIDES_STORAGE_KEY,
+    sanitizeDismissedGuideIds,
+    []
+  );
+}
+
+export function isTestGuideDismissed(
+  guideId: TestStartGuideId,
+  storage: StorageLike | null = getSafeLocalStorage()
+): boolean {
+  return readDismissedTestGuides(storage).includes(guideId);
+}
+
+export function setTestGuideDismissed(
+  guideId: TestStartGuideId,
+  dismissed: boolean,
+  storage: StorageLike | null = getSafeLocalStorage()
+): TestStartGuideId[] {
+  const current = new Set(readDismissedTestGuides(storage));
+  if (dismissed) {
+    current.add(guideId);
+  } else {
+    current.delete(guideId);
+  }
+  const next = Array.from(current);
+  safeStorageSetJson(storage, DISMISSED_TEST_GUIDES_STORAGE_KEY, next);
+  return next;
+}

@@ -1,0 +1,23 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+
+# Environment & Secrets (never push to GitHub)
+.env
+.env.local
+.env.*.local
+.env*
+!.env.example
+
+# Private keys, certificates & cloud service accounts
+*.pem
+*.key
+*.p12
+*.pfx
+*service-account*.json
+*credentials*.json
+.vercel/
+

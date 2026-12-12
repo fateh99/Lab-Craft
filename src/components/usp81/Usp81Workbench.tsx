@@ -1,0 +1,1138 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, BookOpen, FlaskConical, Microscope, ShieldCheck } from 'lucide-react';
+import {
+  USP81_ASSAY_PROFILES,
+  USP81_COMPENDIAL_REFERENCE,
+  USP81_STOCK_VOLUME_ML,
+  Usp81AssayMode,
+  Usp81DilutionSource,
+  Usp81DilutionTarget,
+  Usp81Evaluation,
+  Usp81State,
+  Usp81VerdictChoice,
+  Usp81WellId,
+  advanceToPipettingScene,
+  advanceToPotencyScene,
+  advanceToPunchingScene,
+  advanceToSerialDilutionScene,
+  areAllDilutionsPrepared,
+  areAllWellsFilled,
+  areAllWellsPunchedAndCleared,
+  aspirateDilutionSource,
+  aspirateFromVial,
+  attachDilutionTip,
+  attachSterileTip,
+  createInitialUsp81State,
+  discardAgarPlug,
+  dispenseDilutionTarget,
+  dispenseIntoWell,
+  dispensePowderIncrement,
+  ejectDilutionTip,
+  ejectPipetteTip,
+  evaluateUsp81Run,
+  getUsp81Profile,
+  isReadyToSubmitUsp81,
+  isStockSolutionReady,
+  isWeightInSpec,
+  logUsp81ZoneMm,
+  placeBoatOnBalance,
+  pourDiluentIntoFlask,
+  punchAgarWell,
+  selectUsp81AssayMode,
+  selectUsp81PotencyChoice,
+  selectUsp81Verdict,
+  startUsp81Incubation,
+  stepUsp81Incubation,
+  swirlVolumetricFlask,
+  tareAnalyticalBalance,
+  transferPowderToFlask,
+} from '../../engine/usp81Engine';
+import {
+  createHistoryState,
+  isLabCraftHistoryState,
+} from '../../engine/navHistoryEngine';
+import { useI18n } from '../../i18n/I18nContext';
+import { labAudio } from '../../utils/audio';
+import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
+import { StudioTopBar } from '../studio/StudioTopBar';
+import {
+  StudioComparisonRow,
+  StudioDiagnosisItem,
+  StudioResultModal,
+} from '../studio/StudioResultModal';
+import { Usp81LabPadModal } from './Usp81LabPadModal';
+import { Usp81Scene1Weighing } from './Usp81Scene1Weighing';
+import { Usp81Scene2Dilution } from './Usp81Scene2Dilution';
+import { Usp81Scene1Punching } from './Usp81Scene1Punching';
+import { Usp81Scene2Pipetting } from './Usp81Scene2Pipetting';
+import { Usp81Scene3Potency } from './Usp81Scene3Potency';
+
+export interface Usp81WorkbenchProps {
+  muted: boolean;
+  onToggleMute: () => void;
+  onExit: () => void;
+  onCompleted: (score: number, passed: boolean) => void;
+}
+
+interface ToastState {
+  id: number;
+  tone: 'info' | 'success' | 'warning' | 'error';
+  text: string;
+}
+
+/**
+ * Complete End-to-End 4-Scene Pharmacopoeial QC Simulation:
+ * Microbiological Assay of Antibiotics & Antifungals — Agar Well Diffusion (USP <81>).
+ * - Official Tracks:
+ *   1) Antibacterial: Gentamicin · S. epidermidis ATCC 12228 · Medium No. 11 (pH 8.0) · Buffer No. 3 (pH 8.0) · 32–35 °C (16–18 h)
+ *   2) Antifungal: Nystatin · S. cerevisiae ATCC 2601 · Medium No. 19 (pH 6.0) · DMF -> Buffer No. 6 (pH 6.0) · 29–31 °C (18–24 h)
+ * - 4 Hands-On Kinetic Scenes:
+ *   1) Analytical Weighing (40.0 ± 0.5 mg) & 100 mL Stock Solution (400 µg/mL)
+ *   2) 1:10 & 1:2 Serial Dilution Series (S3: 40 -> S2: 20 -> S1: 10 µg/mL)
+ *   3) Punching Ø 8 mm Wells, 100 µL Aseptic Dosing & Incubation
+ *   4) Millimeter Ruler, Semi-Log Standard Curve & USP <81> Potency Verdict
+ */
+export function Usp81Workbench({
+  muted,
+  onToggleMute,
+  onExit,
+  onCompleted,
+}: Usp81WorkbenchProps) {
+  const { lang, isRtl } = useI18n();
+  const isAr = lang === 'ar';
+  const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
+
+  const [state, setState] = useState<Usp81State>(() =>
+    createInitialUsp81State('antibacterial', 'mode-select')
+  );
+  const [labPadOpen, setLabPadOpen] = useState(false);
+  const [resultModalOpen, setResultModalOpen] = useState(false);
+  const [evaluation, setEvaluation] = useState<Usp81Evaluation | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  const overlayHistoryDepthRef = useRef(0);
+  const ignoringPopRef = useRef(false);
+
+  const profile = getUsp81Profile(state.mode);
+
+  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
+    setToast({ id: Date.now(), tone, text });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => {
+      setToast((prev) => (prev?.id === toast.id ? null : prev));
+    }, 3400);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const pushOverlayHistory = useCallback(() => {
+    try {
+      window.history.pushState(
+        createHistoryState(overlayHistoryDepthRef.current + 2, 'usp81_overlay'),
+        ''
+      );
+      overlayHistoryDepthRef.current += 1;
+    } catch {
+      // Ignore restricted iframe history
+    }
+  }, []);
+
+  const closeOverlayCleanly = useCallback((closeFn: () => void) => {
+    closeFn();
+    if (overlayHistoryDepthRef.current > 0) {
+      overlayHistoryDepthRef.current -= 1;
+      ignoringPopRef.current = true;
+      try {
+        window.history.back();
+      } catch {
+        ignoringPopRef.current = false;
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      if (ignoringPopRef.current) {
+        ignoringPopRef.current = false;
+        return;
+      }
+      if (resultModalOpen) {
+        overlayHistoryDepthRef.current = Math.max(0, overlayHistoryDepthRef.current - 1);
+        setResultModalOpen(false);
+        return;
+      }
+      if (labPadOpen) {
+        overlayHistoryDepthRef.current = Math.max(0, overlayHistoryDepthRef.current - 1);
+        setLabPadOpen(false);
+        return;
+      }
+      if (!isLabCraftHistoryState(e.state) || e.state.route === 'dashboard') {
+        onExit();
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [labPadOpen, resultModalOpen, onExit]);
+
+  // Accelerated incubation loop (18 h for Gentamicin at 35 °C; 24 h for Nystatin at 30 °C)
+  useEffect(() => {
+    if (
+      state.scene !== 'pipetting-incubation' ||
+      !state.incubationStarted ||
+      state.incubationComplete
+    ) {
+      return;
+    }
+    const stepHours = profile.incubationHours / 18;
+    const timer = window.setInterval(() => {
+      setState((prev) => stepUsp81Incubation(prev, stepHours));
+    }, 115);
+    return () => window.clearInterval(timer);
+  }, [
+    state.scene,
+    state.incubationStarted,
+    state.incubationComplete,
+    profile.incubationHours,
+  ]);
+
+  // Milestone voice & audio cues across all 4 scenes
+  const prevStockDoneRef = useRef(false);
+  const prevDilutionsDoneRef = useRef(false);
+  const prevPunchedDoneRef = useRef(false);
+  const prevIncubatedDoneRef = useRef(false);
+
+  useEffect(() => {
+    const stockDone = isStockSolutionReady(state);
+    const dilutionsDone = areAllDilutionsPrepared(state);
+    const punchedDone = areAllWellsPunchedAndCleared(state);
+
+    if (stockDone && !prevStockDoneRef.current) {
+      labAudio.playSuccess();
+      void narrateCue('step_usp81_stock_ready', lang);
+    }
+    if (dilutionsDone && !prevDilutionsDoneRef.current) {
+      labAudio.playSuccess();
+      void narrateCue('step_usp81_dilutions_ready', lang);
+    }
+    if (punchedDone && !prevPunchedDoneRef.current) {
+      labAudio.playSuccess();
+      void narrateCue('step_usp81_punched', lang);
+    }
+    if (state.incubationComplete && !prevIncubatedDoneRef.current) {
+      labAudio.playSuccess();
+      void narrateCue('step_usp81_incubated', lang);
+    }
+
+    prevStockDoneRef.current = stockDone;
+    prevDilutionsDoneRef.current = dilutionsDone;
+    prevPunchedDoneRef.current = punchedDone;
+    prevIncubatedDoneRef.current = state.incubationComplete;
+  }, [state, lang]);
+
+  // ==================== HANDLERS ====================
+  const handleChooseMode = useCallback((mode: Usp81AssayMode) => {
+    labAudio.playClick();
+    setState(selectUsp81AssayMode(mode));
+    setEvaluation(null);
+    setResultModalOpen(false);
+    setToast(null);
+  }, []);
+
+  // --- Scene 1: Analytical Weighing & Stock Solution ---
+  const handlePlaceBoat = useCallback(() => {
+    setState((prev) => placeBoatOnBalance(prev));
+    showToast(
+      'info',
+      isAr
+        ? 'تم وضع قارب الوزن على الكفة — اضغط زر TARE على الميزان لتصفير القراءة (0.0000 g).'
+        : 'Weighing boat placed on pan — press the hardware TARE key to zero (0.0000 g).'
+    );
+  }, [isAr, showToast]);
+
+  const handleTareBalance = useCallback(() => {
+    setState((prev) => tareAnalyticalBalance(prev));
+    showToast(
+      'success',
+      isAr
+        ? 'تم التصفير (0.0000 g) ✓ — اغرف المعيار المرجعي بالملوق وزن 40.0 mg (±0.5 mg).'
+        : 'Balance tared to 0.0000 g ✓ — scoop Reference Standard with spatula to weigh 40.0 mg (±0.5 mg).'
+    );
+  }, [isAr, showToast]);
+
+  const handleDispensePowder = useCallback(() => {
+    let out = dispensePowderIncrement(state);
+    setState((prev) => {
+      const res = dispensePowderIncrement(prev);
+      out = res;
+      return res.nextState;
+    });
+    return out.status;
+  }, [state]);
+
+  const handleTransferPowder = useCallback(() => {
+    let out = transferPowderToFlask(state);
+    setState((prev) => {
+      const res = transferPowderToFlask(prev);
+      out = res;
+      return res.nextState;
+    });
+    if (out.status === 'transferred') {
+      showToast(
+        'success',
+        isAr
+          ? `تم نقل المعيار الموزون إلى الدورق الحجمي 100 mL ✓ — أضف ${profile.diluentBottleShortAr} حتى العلامة.`
+          : `Weighed Reference Standard transferred to 100 mL flask ✓ — bring to volume with ${profile.diluentBottleShortEn}.`
+      );
+    }
+    return out.status;
+  }, [state, isAr, profile.diluentBottleShortAr, profile.diluentBottleShortEn, showToast]);
+
+  const handlePourDiluent = useCallback(
+    (deltaMl: number) => {
+      let out = pourDiluentIntoFlask(state, deltaMl);
+      setState((prev) => {
+        const res = pourDiluentIntoFlask(prev, deltaMl);
+        out = res;
+        return res.nextState;
+      });
+      if (out.status === 'filled') {
+        showToast(
+          'info',
+          isAr
+            ? 'وصل السائل إلى علامة 100 mL ✓ — اسحب الدورق يميناً ويساراً بلطف لإذابة المحلول الأم.'
+            : 'Meniscus reached 100 mL calibration mark ✓ — swirl flask gently to dissolve Stock Solution.'
+        );
+      }
+      return out.status;
+    },
+    [state, isAr, showToast]
+  );
+
+  const handleSwirlFlask = useCallback((deltaProgress: number) => {
+    setState((prev) => swirlVolumetricFlask(prev, deltaProgress));
+  }, []);
+
+  const handleProceedToDilution = useCallback(() => {
+    setState((prev) => advanceToSerialDilutionScene(prev));
+  }, []);
+
+  // --- Scene 2: 1:2 Serial Dilution Series ---
+  const handleAttachDilutionTip = useCallback(() => {
+    setState((prev) => attachDilutionTip(prev));
+    showToast(
+      'info',
+      isAr
+        ? 'تم تثبيت طرف معقم جديد — اسحب من المحلول المصدر لتنفيذ التخفيف.'
+        : 'Fresh sterile tip attached — aspirate from the source solution.'
+    );
+  }, [isAr, showToast]);
+
+  const handleEjectDilutionTip = useCallback(() => {
+    setState((prev) => ejectDilutionTip(prev));
+    showToast(
+      'success',
+      isAr
+        ? 'تم التخلص من الطرف المستعمل ✓ — التقط طرفاً جديداً للتخفيف التالي.'
+        : 'Used tip ejected ✓ — attach a fresh sterile tip for the next dilution.'
+    );
+  }, [isAr, showToast]);
+
+  const handleAspirateDilutionSource = useCallback(
+    (source: Usp81DilutionSource) => {
+      let out = aspirateDilutionSource(state, source);
+      setState((prev) => {
+        const res = aspirateDilutionSource(prev, source);
+        out = res;
+        return res.nextState;
+      });
+      if (out.status === 'aspirated') {
+        const nextTube = source === 'STOCK' ? 'S3 (40 µg/mL)' : source === 'S3' ? 'S2 (20 µg/mL)' : 'S1 (10 µg/mL)';
+        showToast(
+          'info',
+          isAr
+            ? `تم السحب من ${source} — فرّغ الآن في الأنبوب ${nextTube}.`
+            : `Aspirated from ${source} — dispense into tube ${nextTube}.`
+        );
+      }
+      return out.status;
+    },
+    [state, isAr, showToast]
+  );
+
+  const handleDispenseDilutionTarget = useCallback(
+    (target: Usp81DilutionTarget) => {
+      let out = dispenseDilutionTarget(state, target);
+      setState((prev) => {
+        const res = dispenseDilutionTarget(prev, target);
+        out = res;
+        return res.nextState;
+      });
+      if (out.status === 'dispensed') {
+        showToast(
+          'success',
+          isAr
+            ? `تم تحضير المعيار ${target} بنجاح ✓ — ألقِ الطرف في السلة لمنع التلوث الانتقالي.`
+            : `Standard ${target} diluted cleanly ✓ — eject tip into bin to prevent carryover.`
+        );
+      }
+      return out.status;
+    },
+    [state, isAr, showToast]
+  );
+
+  const handleProceedToPlateAssay = useCallback(() => {
+    setState((prev) => advanceToPunchingScene(prev));
+  }, []);
+
+  // --- Scene 3: Well Punching, Pipetting & Incubation ---
+  const handlePunchWell = useCallback(
+    (xMm: number, yMm: number) => {
+      let out = punchAgarWell(state, xMm, yMm);
+      setState((prev) => {
+        const res = punchAgarWell(prev, xMm, yMm);
+        out = res;
+        return res.nextState;
+      });
+      if (out.punchedId) {
+        showToast(
+          'info',
+          isAr
+            ? `تم قطع البئر ${out.punchedId} (Ø 8 مم) — اسحب ثاقب الفلين لإلقاء سدادة الآغار في طبق النفايات.`
+            : `Well ${out.punchedId} cut (Ø 8 mm) — drop the agar plug into the Biohazard Plug Dish.`
+        );
+      }
+      return {
+        validation: out.validation,
+        punchedId: out.punchedId,
+        blockedByPlug: out.blockedByPlug,
+      };
+    },
+    [state, isAr, showToast]
+  );
+
+  const handleDiscardPlug = useCallback(() => {
+    setState((prev) => discardAgarPlug(prev));
+    showToast(
+      'success',
+      isAr
+        ? 'تم التخلص من سدادة الآغار ✓ — ثاقب الفلين جاهز للبئر التالي.'
+        : 'Agar plug discarded cleanly ✓ — cork borer ready for next well.'
+    );
+  }, [isAr, showToast]);
+
+  const handleProceedToPipetting = useCallback(() => {
+    setState((prev) => advanceToPipettingScene(prev));
+  }, []);
+
+  const handleAttachTip = useCallback(() => {
+    setState((prev) => attachSterileTip(prev));
+    showToast(
+      'info',
+      isAr
+        ? 'تم تثبيت طرف معقّم جديد (100 µL) — اسحب الماصة إلى الأنبوب المطلوب.'
+        : 'Fresh sterile 100 µL tip attached — dip into target standard or sample tube.'
+    );
+  }, [isAr, showToast]);
+
+  const handleEjectTip = useCallback(() => {
+    setState((prev) => ejectPipetteTip(prev));
+    showToast(
+      'success',
+      isAr
+        ? 'تم إلقاء الطرف المستعمل في السلة ✓ — التقط طرفاً معقماً جديداً للتركيز التالي.'
+        : 'Used tip ejected cleanly ✓ — attach a fresh sterile tip for the next concentration.'
+    );
+  }, [isAr, showToast]);
+
+  const handleAspirateVial = useCallback(
+    (vialId: Usp81WellId) => {
+      let out = aspirateFromVial(state, vialId);
+      setState((prev) => {
+        const res = aspirateFromVial(prev, vialId);
+        out = res;
+        return res.nextState;
+      });
+      if (out.status === 'aspirated') {
+        showToast(
+          'info',
+          isAr
+            ? `تم سحب 100 µL من ${vialId} — فرّغها الآن في البئر ${vialId} المطابق.`
+            : `Aspirated 100 µL of ${vialId} — dispense into matching agar well ${vialId}.`
+        );
+      }
+      return out.status;
+    },
+    [state, isAr, showToast]
+  );
+
+  const handleDispenseWell = useCallback(
+    (wellId: Usp81WellId) => {
+      let out = dispenseIntoWell(state, wellId);
+      setState((prev) => {
+        const res = dispenseIntoWell(prev, wellId);
+        out = res;
+        return res.nextState;
+      });
+      if (out.status === 'dispensed') {
+        showToast(
+          'success',
+          isAr
+            ? `تم ملء البئر ${wellId} بـ 100 µL ✓ — تخلّص من الطرف في السلة.`
+            : `Well ${wellId} filled with 100 µL ✓ — eject tip into bin.`
+        );
+      }
+      return out.status;
+    },
+    [state, isAr, showToast]
+  );
+
+  const handleLoadPlateIntoIncubator = useCallback(() => {
+    setState((prev) => startUsp81Incubation(prev));
+    showToast(
+      'info',
+      isAr
+        ? `بدأ حضن ${profile.atccStrain} عند ${profile.incubationTempC} °C لمدة ${profile.incubationHours} ساعة.`
+        : `Incubating ${profile.atccStrain} at ${profile.incubationTempC} °C for ${profile.incubationHours} hours.`
+    );
+  }, [isAr, profile.atccStrain, profile.incubationTempC, profile.incubationHours, showToast]);
+
+  const handleProceedToPotency = useCallback(() => {
+    setState((prev) => advanceToPotencyScene(prev));
+  }, []);
+
+  // --- Scene 4: Ruler, Curve & Verdict ---
+  const handleLogZoneMm = useCallback((wellId: Usp81WellId, mm: number) => {
+    setState((prev) => logUsp81ZoneMm(prev, wellId, mm));
+  }, []);
+
+  const handleSelectPotency = useCallback((pct: number) => {
+    setState((prev) => selectUsp81PotencyChoice(prev, pct));
+  }, []);
+
+  const handleSelectVerdict = useCallback((verdict: Usp81VerdictChoice) => {
+    setState((prev) => selectUsp81Verdict(prev, verdict));
+  }, []);
+
+  const handleSubmitVerdict = useCallback(() => {
+    if (!isReadyToSubmitUsp81(state)) return;
+    const res = evaluateUsp81Run(state);
+    setState((prev) => ({ ...prev, submitted: true }));
+    setEvaluation(res);
+    setResultModalOpen(true);
+    pushOverlayHistory();
+    if (res.passed) {
+      labAudio.playSuccess();
+      void narrateCue('verdict_usp81_pass', lang);
+    } else {
+      labAudio.playError();
+      void narrateCue('verdict_usp81_fail', lang);
+    }
+    onCompleted(res.accuracyScore, res.passed);
+  }, [state, pushOverlayHistory, lang, onCompleted]);
+
+  const handleReset = useCallback(() => {
+    stopNarration();
+    labAudio.stopAllLoops();
+    labAudio.playClick();
+    setState(createInitialUsp81State('antibacterial', 'mode-select'));
+    setEvaluation(null);
+    setResultModalOpen(false);
+    setToast(null);
+  }, []);
+
+  // ==================== LIVE GOAL TEXT ====================
+  const allPunched = areAllWellsPunchedAndCleared(state);
+  const allFilled = areAllWellsFilled(state);
+
+  const goalText = useMemo(() => {
+    if (state.scene === 'mode-select') {
+      return isAr
+        ? 'اختر مسار المعايرة الميكروبيولوجية الدستوري (USP <81>)'
+        : 'Select Official USP <81> Reference Strain & Assay Track';
+    }
+    if (state.scene === 'weighing-stock') {
+      if (!state.boatOnPan && !state.powderInFlask) {
+        return isAr
+          ? 'اسحب قارب الوزن إلى كفة الميزان التحليلي ثم اضغط TARE'
+          : 'Drag weighing boat onto analytical balance pan, then press TARE';
+      }
+      if (state.boatOnPan && !state.tared) {
+        return isAr
+          ? 'اضغط زر TARE على الميزان لتصفير القراءة (0.0000 g)'
+          : 'Press hardware TARE key on balance to zero (0.0000 g)';
+      }
+      if (state.boatOnPan && !isWeightInSpec(state.weighedMg)) {
+        return isAr
+          ? `زن 40.0 mg (±0.5 mg) من المعيار المرجعي بالملوق (${state.weighedMg.toFixed(1)} mg)`
+          : `Weigh 40.0 mg (±0.5 mg) Reference Standard with spatula (${state.weighedMg.toFixed(1)} mg)`;
+      }
+      if (state.boatOnPan && isWeightInSpec(state.weighedMg)) {
+        return isAr
+          ? 'انقل قارب الوزن الموزون إلى الدورق الحجمي 100 mL'
+          : 'Drag weighed boat over 100 mL Volumetric Flask to transfer powder';
+      }
+      if (state.diluentVolMl < USP81_STOCK_VOLUME_ML) {
+        return isAr
+          ? `أضف ${profile.diluentBottleShortAr} حتى علامة 100 mL (${Math.round(state.diluentVolMl)} mL)`
+          : `Pour ${profile.diluentBottleShortEn} to the 100 mL mark (${Math.round(state.diluentVolMl)} mL)`;
+      }
+      if (!state.stockReady) {
+        return isAr
+          ? `حرّك الدورق الحجمي للإذابة (${state.swirlProgress}%) → 400 µg/mL`
+          : `Swirl volumetric flask gently to dissolve (${state.swirlProgress}%) → 400 µg/mL`;
+      }
+      return isAr
+        ? 'تم تحضير المحلول الأم 400 µg/mL — انتقل إلى سلسلة التخفيفات'
+        : '400 µg/mL Stock Solution ready — proceed to 1:2 serial dilutions';
+    }
+    if (state.scene === 'serial-dilution') {
+      if (!state.preparedStandards.S3) {
+        return isAr
+          ? 'تخفيف 1:10 — اسحب من المحلول الأم (400) إلى S3 (40 µg/mL)'
+          : '1:10 Dilution — transfer Stock (400) → S3 (40 µg/mL) with fresh tip';
+      }
+      if (!state.preparedStandards.S2) {
+        return isAr
+          ? 'بدّل الطرف العقيم ثم انقل 1:2 من S3 إلى S2 (20 µg/mL)'
+          : 'Swap to fresh sterile tip, then dilute 1:2 from S3 → S2 (20 µg/mL)';
+      }
+      if (!state.preparedStandards.S1) {
+        return isAr
+          ? 'بدّل الطرف العقيم ثم انقل 1:2 من S2 إلى S1 (10 µg/mL)'
+          : 'Swap to fresh sterile tip, then dilute 1:2 from S2 → S1 (10 µg/mL)';
+      }
+      return isAr
+        ? 'اكتملت التخفيفات (S3–S1) — انتقل إلى حفر آبار الآغار'
+        : 'Serial standards (S3–S1) ready — proceed to agar well assay';
+    }
+    if (state.scene === 'punching') {
+      if (state.borerCarryingPlugFor) {
+        return isAr
+          ? 'أفرغ سدادة الآغار في طبق النفايات الحيوية'
+          : 'Drop removed agar plug into Biohazard Plug Dish';
+      }
+      if (!allPunched) {
+        return isAr
+          ? `احفر الآبار الأربعة بثاقب الفلين (${state.punchedWells.length}/4 · ${profile.atccStrain})`
+          : `Punch 4 Ø 8 mm wells on ${profile.atccStrain} plate (${state.punchedWells.length}/4)`;
+      }
+      return isAr ? 'اكتمل الحفر — انتقل لملء الحفر بالماصة' : 'Wells ready — proceed to micropipette dosing';
+    }
+    if (state.scene === 'pipetting-incubation') {
+      if (!allFilled) {
+        const filled = state.punchedWells.filter((w) => w.filledVolUl >= 100).length;
+        return isAr
+          ? `املأ الحفر بـ 100 µL مع تبديل الطرف لكل أنبوب (${filled}/4)`
+          : `Pipette 100 µL per well with fresh sterile tips (${filled}/4)`;
+      }
+      if (!state.plateInIncubator) {
+        return isAr
+          ? `اسحب طبق ${profile.atccStrain} إلى حاضنة ${profile.incubationTempC} °C`
+          : `Drag ${profile.atccStrain} plate into ${profile.incubationTempC} °C Incubator`;
+      }
+      if (!state.incubationComplete) {
+        return isAr
+          ? `حضن ${profile.atccStrain} · ${Math.round(state.incubationHours)} / ${profile.incubationHours} ساعة`
+          : `Incubating ${profile.atccStrain} · ${Math.round(state.incubationHours)} / ${profile.incubationHours} h`;
+      }
+      return isAr ? 'اكتمل الحضن — قِس الهالات واحسب الفعالية' : 'Incubated — measure zones & calculate potency';
+    }
+    return isAr
+      ? 'قِس أقطار الهالات بالمسطرة وارسم المنحنى واحسب الفعالية (%)'
+      : 'Measure zones with ruler, plot semi-log curve & verify % Potency';
+  }, [state, isAr, allPunched, allFilled, profile]);
+
+  // ==================== RESULT MODAL ROWS & DIAGNOSES ====================
+  const { resultRows, resultDiagnoses } = useMemo(() => {
+    if (!evaluation) {
+      return {
+        resultRows: [] as StudioComparisonRow[],
+        resultDiagnoses: [] as StudioDiagnosisItem[],
+      };
+    }
+
+    const rows: StudioComparisonRow[] = [
+      {
+        id: 'weighing-stock',
+        parameter: isAr ? 'الوزن التحليلي والمحلول الأم' : 'Analytical Weight & Stock',
+        target: '40.0 mg (±0.5) · 400 µg/mL',
+        yours: `${state.weighedMg.toFixed(1)} mg · ${state.stockConcUgPerMl.toFixed(0)} µg/mL`,
+        inSpec: evaluation.weighingOk,
+        monoValues: true,
+      },
+      {
+        id: 'serial-dilutions',
+        parameter: isAr ? 'سلسلة التخفيفات القياسية (1:2)' : '1:2 Serial Dilution Series',
+        target: isAr ? 'S3→S2→S1 (0 تلوث)' : 'S3→S2→S1 (0 carryover)',
+        yours: isAr
+          ? `${state.dilutionCarryoverCount} تلوث انتقالي`
+          : `${state.dilutionCarryoverCount} carryover`,
+        inSpec: evaluation.dilutionAsepticOk,
+        monoValues: false,
+      },
+      ...evaluation.wellRows.map((row) => ({
+        id: `well-${row.id}`,
+        parameter: `${row.id} (${row.concUgPerMl} µg/mL${row.id === 'U' ? ' Lbl' : ''})`,
+        target: `${row.trueZoneMm} mm (±1)`,
+        yours: row.loggedMm !== null ? `${row.loggedMm} mm` : '—',
+        inSpec: row.measurementOk,
+        monoValues: true,
+      })),
+      {
+        id: 'potency-pct',
+        parameter: isAr ? 'الفعالية المحسوبة (% Potency)' : 'Calculated % Potency',
+        target: `${evaluation.expectedPotencyPct.toFixed(1)}%`,
+        yours:
+          state.selectedPotencyPct !== null ? `${state.selectedPotencyPct.toFixed(1)}%` : '—',
+        inSpec: evaluation.potencyChoiceOk,
+        monoValues: true,
+      },
+      {
+        id: 'qc-verdict',
+        parameter: isAr ? 'قرار USP <81> (90.0%–115.0%)' : 'USP <81> Verdict (90.0%–115.0%)',
+        target:
+          evaluation.expectedVerdict === 'PASS'
+            ? isAr
+              ? 'مطابق · PASS'
+              : 'In Spec · PASS'
+            : isAr
+              ? 'خارج المواصفة · OOS FAIL'
+              : 'Out of Spec · OOS FAIL',
+        yours:
+          state.selectedVerdict === 'PASS'
+            ? isAr
+              ? 'مطابق · PASS'
+              : 'In Spec · PASS'
+            : state.selectedVerdict === 'FAIL'
+              ? isAr
+                ? 'خارج المواصفة · OOS FAIL'
+                : 'Out of Spec · OOS FAIL'
+              : '—',
+        inSpec: evaluation.verdictOk,
+        monoValues: false,
+      },
+    ];
+
+    const diags: StudioDiagnosisItem[] = [];
+    if (evaluation.passed) {
+      diags.push({
+        id: 'usp81-pass',
+        severity: 'success',
+        title: isAr
+          ? `تقرير معايرة ميكروبيولوجية دقيق وفق USP <81> (${profile.atccStrain})`
+          : `Accurate USP <81> Potency QC Report (${profile.atccStrain})`,
+        body:
+          evaluation.expectedVerdict === 'PASS'
+            ? isAr
+              ? `أتممت الوزن التحليلي وسلسلة التخفيفات 1:2 ومقايسة ${profile.drugAr} (${profile.batchCode}) ضد ${profile.atccStrain} بفعالية ${evaluation.expectedPotencyPct.toFixed(1)}% ضمن حدود 90.0%–115.0% (R² ≥ 0.99).`
+              : `You completed analytical weighing, 1:2 serial dilutions, and agar well diffusion for ${profile.drugEn} (${profile.batchCode}) against ${profile.atccStrain}, confirming ${evaluation.expectedPotencyPct.toFixed(1)}% potency within 90.0%–115.0% (R² ≥ 0.99).`
+            : isAr
+              ? `اكتشفت بدقة أن دُفعة ${profile.drugAr} (${profile.batchCode}) ضد ${profile.atccStrain} ضعيفة الفعالية (${evaluation.expectedPotencyPct.toFixed(1)}% < 90.0%) وأصدرت حكم رفض خارج المواصفة (OOS FAIL).`
+              : `You accurately identified sub-potent ${profile.drugEn} batch ${profile.batchCode} against ${profile.atccStrain} at ${evaluation.expectedPotencyPct.toFixed(1)}% (< 90.0%) and issued the required OOS FAIL verdict.`,
+      });
+    }
+    if (evaluation.totalCarryoverCount > 0) {
+      diags.push({
+        id: 'usp81-carryover',
+        severity: 'error',
+        title: isAr
+          ? 'تلوث انتقالي بسبب إعادة استخدام طرف الماصة'
+          : 'Pipette Tip Carryover / Cross-Contamination',
+        body: isAr
+          ? 'إعادة استخدام الطرف نفسه بين التخفيفات أو بين قوارير المعايير يفسد دقة التراكيز وخطية المنحنى القياسي؛ يجب إلقاء الطرف بعد كل نقل.'
+          : 'Reusing a pipette tip across serial dilutions or standard vials compromises concentration accuracy and curve linearity; always swap to a fresh sterile tip per transfer.',
+      });
+    }
+    if (!evaluation.spacingOk) {
+      diags.push({
+        id: 'usp81-spacing',
+        severity: 'warning',
+        title: isAr ? 'مخالفة تباعد الآبار المحفورة' : 'Agar Well Spacing Violation',
+        body: isAr
+          ? 'تأكد من حفر الآبار (Ø 8 مم) بمسافة ≥ 22 مم عن بعضها و ≥ 14 مم عن حافة الطبق لتجنب تداخل هالات الانتشار.'
+          : 'Punch Ø 8 mm wells ≥ 22 mm center-to-center and ≥ 14 mm from the plate rim to prevent overlapping inhibition halos.',
+      });
+    }
+    if (!evaluation.allMeasurementsOk || !evaluation.potencyChoiceOk || !evaluation.verdictOk) {
+      diags.push({
+        id: 'usp81-math',
+        severity: 'error',
+        title: isAr
+          ? 'فروقات في قياس الأقطار أو حساب الفعالية'
+          : 'Zone Measurement or Potency Calculation Discrepancy',
+        body: isAr
+          ? 'قِس أقطار الهالات الأربعة بدقة (±1 مم) باستخدام المسطرة المليمترية، ثم طبّق معادلة الانحدار الخطي C_calc = 10^((D_U − b)/m) وقارن النسبة مع مجال 90.0%–115.0%.'
+          : 'Measure all four zone diameters within ±1 mm using the ruler, apply C_calc = 10^((D_U − b)/m), and verify % Potency against the 90.0%–115.0% specification.',
+      });
+    }
+
+    return { resultRows: rows, resultDiagnoses: diags };
+  }, [
+    evaluation,
+    isAr,
+    profile,
+    state.weighedMg,
+    state.stockConcUgPerMl,
+    state.dilutionCarryoverCount,
+    state.selectedPotencyPct,
+    state.selectedVerdict,
+  ]);
+
+  const activeStepIndex =
+    state.scene === 'weighing-stock'
+      ? 0
+      : state.scene === 'serial-dilution'
+        ? 1
+        : state.scene === 'punching' || state.scene === 'pipetting-incubation'
+          ? 2
+          : 3;
+
+  const sceneSteps: Array<{ id: string; num: string; ar: string; en: string }> = [
+    { id: 'weighing-stock', num: '1', ar: 'الوزن والمحلول الأم', en: 'Weigh & Stock' },
+    { id: 'serial-dilution', num: '2', ar: 'التخفيفات 1:2', en: '1:2 Dilutions' },
+    { id: 'plate-assay', num: '3', ar: 'الآبار والحضن', en: 'Wells & Incubate' },
+    { id: 'potency', num: '4', ar: 'المنحنى والفعالية', en: 'Curve & Potency' },
+  ];
+
+  return (
+    <div
+      data-testid="usp81-workbench"
+      className="h-[100dvh] w-full overflow-hidden flex flex-col studio-backdrop text-slate-900 select-none"
+    >
+      {/* UNIFIED STUDIO TOP BAR */}
+      <StudioTopBar
+        backLabel={isAr ? 'المختبر' : 'Labs'}
+        onBack={onExit}
+        onReset={handleReset}
+        resetLabel={isAr ? 'إعادة' : 'Reset'}
+        goalText={goalText}
+        goalIcon={<ShieldCheck className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />}
+        muted={muted}
+        onToggleMute={onToggleMute}
+        backTestId="usp81-back-btn"
+        resetTestId="usp81-reset-btn"
+        goalTestId="usp81-goal-pill"
+        extraRightSlot={
+          <button
+            type="button"
+            data-testid="usp81-labpad-btn"
+            data-tour="labpad-trigger"
+            onClick={() => {
+              labAudio.playClick();
+              setLabPadOpen(true);
+              pushOverlayHistory();
+            }}
+            className="h-9 px-2.5 sm:px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-sky-400/70 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-transform duration-150 active:scale-95"
+          >
+            <BookOpen className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+            <span className="hidden sm:inline">LabPad</span>
+          </button>
+        }
+      />
+
+      {/* COMPACT 4-SCENE STEP INDICATOR */}
+      {state.scene !== 'mode-select' && (
+        <div className="shrink-0 px-3 pt-1.5 pb-1 flex items-center justify-center">
+          <div className="inline-flex items-center gap-1 p-1 rounded-2xl bg-white/90 border border-slate-200 shadow-xs max-w-full overflow-x-auto scrollbar-none">
+            {sceneSteps.map((step, idx) => {
+              const isCurrent = idx === activeStepIndex;
+              const isPast = idx < activeStepIndex;
+              return (
+                <div
+                  key={step.id}
+                  data-testid={`usp81-step-${step.id}`}
+                  className={`px-2 sm:px-2.5 py-1 rounded-xl text-[10px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                    isCurrent
+                      ? 'bg-sky-600 text-white shadow-xs'
+                      : isPast
+                        ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                        : 'text-slate-500'
+                  }`}
+                >
+                  <span
+                    dir="ltr"
+                    className={`w-4 h-4 rounded-full font-lab-mono text-[10px] flex items-center justify-center shrink-0 ${
+                      isCurrent
+                        ? 'bg-white/20 text-white'
+                        : isPast
+                          ? 'bg-emerald-500 text-white'
+                          : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {isPast ? '✓' : step.num}
+                  </span>
+                  <span>{isAr ? step.ar : step.en}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* FLOATING TOAST NOTIFICATION */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="usp81-toast"
+          className={`fixed bottom-20 sm:bottom-16 left-1/2 -translate-x-1/2 z-40 pointer-events-none max-w-[92vw] px-3.5 py-1.5 rounded-2xl border-2 shadow-lg text-xs font-extrabold text-center leading-snug ${
+            toast.tone === 'success'
+              ? 'bg-emerald-600 border-emerald-700 text-white'
+              : toast.tone === 'warning'
+                ? 'bg-amber-400 border-amber-600 text-slate-950'
+                : toast.tone === 'error'
+                  ? 'bg-rose-600 border-rose-700 text-white'
+                  : 'bg-slate-900 border-slate-700 text-white'
+          }`}
+        >
+          {toast.text}
+        </div>
+      )}
+
+      {/* MAIN CONTENT STAGE */}
+      <main className="flex-1 min-h-0 overflow-hidden flex flex-col px-3 sm:px-6 pb-2 pt-1">
+        {/* PRE-BENCH OFFICIAL USP <81> ATCC TRACK SELECTOR */}
+        {state.scene === 'mode-select' && (
+          <div
+            data-testid="usp81-mode-select"
+            className="flex-1 min-h-0 overflow-y-auto flex items-start sm:items-center justify-center py-3 sm:py-4 pb-8"
+          >
+            <div className="w-full max-w-4xl space-y-4 sm:space-y-5">
+              <div className="text-center space-y-1.5 px-2">
+                <p className="text-xs font-lab-mono font-bold text-sky-700">
+                  <span dir="ltr" className="inline-block">USP &lt;81&gt;</span> ·{' '}
+                  {isAr ? 'مختبر ضبط الجودة الدوائي — سلالات ATCC المرجعية' : 'Official Pharmacopoeial ATCC Reference Assays'}
+                </p>
+                <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 text-balance">
+                  {isAr ? (
+                    <>
+                      اختر مسار المعايرة الميكروبيولوجية الدستوري (
+                      <span dir="ltr" className="inline-block">USP &lt;81&gt;</span>)
+                    </>
+                  ) : (
+                    'Select Official USP <81> Microbiological Assay Track'
+                  )}
+                </h1>
+                <p className="text-xs sm:text-sm font-medium text-slate-600 max-w-2xl mx-auto">
+                  {isAr ? (
+                    <>
+                      سير عمل دوائي كامل من 4 مراحل: الوزن التحليلي (
+                      <span dir="ltr" className="inline-block font-lab-mono">40.0 mg → 400 µg/mL</span>
+                      )، سلسلة التخفيفات <span dir="ltr" className="inline-block font-lab-mono">1:2</span>، حفر وملء آبار الآغار والحضن، ثم المنحنى نصف اللوغاريتمي وقرار الفعالية.
+                    </>
+                  ) : (
+                    'End-to-end 4-stage pharmacopoeial workflow: Analytical Weighing (40.0 mg → 400 µg/mL), 1:2 Serial Dilutions, Ø 8 mm Agar Well Diffusion & Incubation, and Semi-Log % Potency Verdict.'
+                  )}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {(['antibacterial', 'antifungal'] as const).map((modeKey) => {
+                  const p = USP81_ASSAY_PROFILES[modeKey];
+                  const isBacteria = modeKey === 'antibacterial';
+                  return (
+                    <button
+                      key={modeKey}
+                      type="button"
+                      data-testid={`usp81-select-${modeKey}`}
+                      onClick={() => handleChooseMode(modeKey)}
+                      className="group text-start rounded-3xl bg-white border border-slate-200 hover:border-sky-500 p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div
+                            className={`w-11 h-11 rounded-2xl flex items-center justify-center ${
+                              isBacteria
+                                ? 'bg-sky-50 text-sky-700 border border-sky-200'
+                                : 'bg-amber-50 text-amber-700 border border-amber-200'
+                            }`}
+                          >
+                            {isBacteria ? (
+                              <FlaskConical className="w-5 h-5" aria-hidden="true" />
+                            ) : (
+                              <Microscope className="w-5 h-5" aria-hidden="true" />
+                            )}
+                          </div>
+                          <span
+                            dir="ltr"
+                            className="font-lab-mono text-xs font-extrabold text-slate-600 inline-block"
+                          >
+                            {p.incubationRangeLabel}
+                          </span>
+                        </div>
+
+                        <div className="space-y-1">
+                          <div className="text-xs font-extrabold text-sky-700">
+                            {isBacteria
+                              ? isAr
+                                ? 'مسار 1 · المعايرة الجرثومية (Antibacterial)'
+                                : 'Track 1 · Antibacterial Assay'
+                              : isAr
+                                ? 'مسار 2 · المعايرة الفطرية (Antifungal)'
+                                : 'Track 2 · Antifungal Assay'}
+                          </div>
+                          <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+                            {isAr ? p.drugAr : p.drugEn}
+                          </h2>
+                          <p className="text-xs font-bold text-slate-700">
+                            <span>{isAr ? p.organismAr : p.organismEn}</span>{' '}
+                            <span dir="ltr" className="font-lab-mono font-extrabold text-sky-800 inline-block">
+                              {p.atccStrain}
+                            </span>
+                          </p>
+                        </div>
+
+                        <div className="pt-2.5 border-t border-slate-100 text-xs font-medium text-slate-600 space-y-1.5">
+                          <div>
+                            <span className="font-bold text-slate-800">
+                              {isAr ? 'الوسط: ' : 'Medium: '}
+                            </span>
+                            <span>{isAr ? p.mediumAr : p.mediumEn}</span>
+                          </div>
+                          <div>
+                            <span className="font-bold text-slate-800">
+                              {isAr ? 'الممدّد: ' : 'Diluent: '}
+                            </span>
+                            <span>{isAr ? p.diluentAr : p.diluentEn}</span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] text-slate-500">
+                            <span>
+                              {isAr ? 'الدفعة: ' : 'Batch: '}
+                              <span dir="ltr" className="font-lab-mono font-bold text-slate-700 inline-block">
+                                {p.batchCode}
+                              </span>
+                            </span>
+                            <span dir="ltr" className="font-lab-mono font-bold text-slate-700 inline-block">
+                              RS {p.certifiedPotencyUgPerMg} µg/mg
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="h-10 px-4 rounded-xl bg-sky-600 group-hover:bg-sky-700 text-white text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-colors">
+                        <span>{isAr ? 'ابدأ المعايرة الدستورية (4 مراحل)' : 'Start 4-Stage Assay'}</span>
+                        <ForwardIcon className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* SCENE 1 — ANALYTICAL WEIGHING & STOCK SOLUTION */}
+        {state.scene === 'weighing-stock' && (
+          <Usp81Scene1Weighing
+            state={state}
+            onPlaceBoat={handlePlaceBoat}
+            onTareBalance={handleTareBalance}
+            onDispensePowder={handleDispensePowder}
+            onTransferPowder={handleTransferPowder}
+            onPourDiluent={handlePourDiluent}
+            onSwirlFlask={handleSwirlFlask}
+            onProceedToDilution={handleProceedToDilution}
+            onWarn={(msg) => showToast('warning', msg)}
+          />
+        )}
+
+        {/* SCENE 2 — 1:2 SERIAL DILUTION SERIES */}
+        {state.scene === 'serial-dilution' && (
+          <Usp81Scene2Dilution
+            state={state}
+            onAttachTip={handleAttachDilutionTip}
+            onEjectTip={handleEjectDilutionTip}
+            onAspirateSource={handleAspirateDilutionSource}
+            onDispenseTarget={handleDispenseDilutionTarget}
+            onProceedToPlateAssay={handleProceedToPlateAssay}
+            onWarn={(msg) => showToast('error', msg)}
+          />
+        )}
+
+        {/* SCENE 3A — PUNCHING Ø 8 mm AGAR WELLS */}
+        {state.scene === 'punching' && (
+          <Usp81Scene1Punching
+            state={state}
+            onPunchWell={handlePunchWell}
+            onDiscardPlug={handleDiscardPlug}
+            onProceedToScene2={handleProceedToPipetting}
+            onWarn={(msg) => showToast('warning', msg)}
+          />
+        )}
+
+        {/* SCENE 3B — FILLING 100 µL & INCUBATION */}
+        {state.scene === 'pipetting-incubation' && (
+          <Usp81Scene2Pipetting
+            state={state}
+            onAttachTip={handleAttachTip}
+            onEjectTip={handleEjectTip}
+            onAspirateVial={handleAspirateVial}
+            onDispenseWell={handleDispenseWell}
+            onLoadPlateIntoIncubator={handleLoadPlateIntoIncubator}
+            onProceedToScene3={handleProceedToPotency}
+            onWarn={(msg) => showToast('error', msg)}
+          />
+        )}
+
+        {/* SCENE 4 — MILLIMETER RULER, SEMI-LOG CURVE & USP <81> POTENCY VERDICT */}
+        {state.scene === 'potency' && (
+          <Usp81Scene3Potency
+            state={state}
+            onLogZoneMm={handleLogZoneMm}
+            onSelectPotency={handleSelectPotency}
+            onSelectVerdict={handleSelectVerdict}
+            onSubmitVerdict={handleSubmitVerdict}
+          />
+        )}
+      </main>
+
+      {/* LABPAD MODAL */}
+      <Usp81LabPadModal
+        open={labPadOpen}
+        state={state}
+        onClose={() => closeOverlayCleanly(() => setLabPadOpen(false))}
+      />
+
+      {/* STANDARDIZED STUDIO RESULT MODAL */}
+      {evaluation && (
+        <StudioResultModal
+          open={resultModalOpen}
+          testId="usp81-result-modal"
+          passed={evaluation.passed}
+          accuracyScore={evaluation.accuracyScore}
+          xpBadge={evaluation.passed ? '+460 XP' : undefined}
+          title={
+            evaluation.passed
+              ? isAr
+                ? 'تقرير المعايرة الميكروبيولوجية (USP <81>) — مطابق ✓'
+                : 'USP <81> Potency QC Report — Passed ✓'
+              : isAr
+                ? 'تقرير المعايرة الميكروبيولوجية (USP <81>) — يتطلب مراجعة'
+                : 'USP <81> Potency QC Report — Review Needed'
+          }
+          subtitle={
+            isAr
+              ? `${profile.drugAr} · ${profile.atccStrain} · الدفعة ${profile.batchCode} · الدقة ${evaluation.accuracyScore}%`
+              : `${profile.drugEn} · ${profile.atccStrain} · Batch ${profile.batchCode} · Accuracy ${evaluation.accuracyScore}%`
+          }
+          rows={resultRows}
+          diagnoses={resultDiagnoses}
+          compendialReference={USP81_COMPENDIAL_REFERENCE}
+          onClose={() => closeOverlayCleanly(() => setResultModalOpen(false))}
+          onRetry={() => {
+            closeOverlayCleanly(() => setResultModalOpen(false));
+            handleReset();
+          }}
+          onBack={() => {
+            closeOverlayCleanly(() => setResultModalOpen(false));
+            onExit();
+          }}
+          retryLabel={isAr ? 'تجربة مسار آخر أو إعادة الاختبار' : 'Switch Assay Track / Retry'}
+          backLabel={isAr ? 'العودة إلى قائمة التجارب' : 'Return to Lab Catalog'}
+        />
+      )}
+    </div>
+  );
+}

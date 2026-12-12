@@ -1,0 +1,834 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
+import confetti from 'canvas-confetti';
+import {
+  Activity,
+  CheckCircle2,
+  Droplets,
+  FlaskConical,
+  Gauge,
+} from 'lucide-react';
+import {
+  DISSOLUTION_DURATION_MIN,
+  DISSOLUTION_TARGET_TEMP_C,
+  DISSOLUTION_TARGET_VOLUME_ML,
+  DissolutionAnalyzerId,
+  DissolutionSceneId,
+  DissolutionState,
+  adjustBathTempC,
+  adjustPaddleRpm,
+  advanceDegassingStep,
+  advanceHplcSeparationProgress,
+  configureDissolutionTest,
+  createInitialDissolutionState,
+  dropTabletIntoVessel,
+  evaluateDissolutionRun,
+  getFormulationProfile,
+  insertAndReadUvSample,
+  insertAndZeroUvBlank,
+  isBathTempInSpec,
+  isMediaVolumeInSpec,
+  isQuantificationComplete,
+  loadHplcVialIntoAutosampler,
+  lowerPaddleHead,
+  pourDissolutionMediaStep,
+  pullSamplingSyringeByDeltaPct,
+  resolveDissolutionBackAction,
+  selectAnalyticalInstrument,
+  transferAliquotToHplcVial,
+  wipeQuartzCuvette,
+} from '../../engine/dissolutionEngine';
+import {
+  createHistoryState,
+  isLabCraftHistoryState,
+} from '../../engine/navHistoryEngine';
+import { useI18n } from '../../i18n/I18nContext';
+import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
+import { labAudio } from '../../utils/audio';
+import { StudioTopBar } from '../studio/StudioTopBar';
+import { StudioLabPadFab } from '../studio/StudioLabPadFab';
+import {
+  StudioComparisonRow,
+  StudioDiagnosisItem,
+  StudioResultModal,
+} from '../studio/StudioResultModal';
+import { DissolutionMediaScene } from './DissolutionMediaScene';
+import { DissolutionPaddleScene } from './DissolutionPaddleScene';
+import { DissolutionQuantifyScene } from './DissolutionQuantifyScene';
+import {
+  DissolutionProfileChartSvg,
+  DissolutionProfileScene,
+} from './DissolutionProfileScene';
+import {
+  DissolutionLabPadModal,
+  DissolutionLabPadTab,
+} from './DissolutionLabPadModal';
+
+interface DissolutionWorkbenchProps {
+  muted: boolean;
+  launchedFromInstruments?: boolean;
+  startAtUvVisBench?: boolean;
+  onToggleMute: () => void;
+  onExit: () => void;
+  onCompleted?: (score: number, passed: boolean) => void;
+}
+
+export function DissolutionWorkbench({
+  muted,
+  launchedFromInstruments = false,
+  startAtUvVisBench = false,
+  onToggleMute,
+  onExit,
+  onCompleted,
+}: DissolutionWorkbenchProps) {
+  const { lang, t, dir } = useI18n();
+
+  const [state, setState] = useState<DissolutionState>(() =>
+    createInitialDissolutionState({ startAtUvVisBench })
+  );
+  const [activeScene, setActiveScene] = useState<DissolutionSceneId>(
+    startAtUvVisBench ? 'quantify' : 'media'
+  );
+  const [degassingActive, setDegassingActive] = useState(false);
+  const [viewedProfile, setViewedProfile] = useState(false);
+  const [labPadOpen, setLabPadOpen] = useState(false);
+  const [labPadTab, setLabPadTab] = useState<DissolutionLabPadTab>('mission');
+  const [showResult, setShowResult] = useState(false);
+
+  const activeSceneRef = useRef(activeScene);
+  const labPadOpenRef = useRef(labPadOpen);
+  const showResultRef = useRef(showResult);
+  const onExitRef = useRef(onExit);
+  const degasTimerRef = useRef<number | null>(null);
+  const runTimerRef = useRef<number | null>(null);
+  const hplcTimerRef = useRef<number | null>(null);
+
+  activeSceneRef.current = activeScene;
+  labPadOpenRef.current = labPadOpen;
+  showResultRef.current = showResult;
+  onExitRef.current = onExit;
+
+  const evaluation = useMemo(() => evaluateDissolutionRun(state), [state]);
+  const formulation = useMemo(
+    () => getFormulationProfile(state.dosageForm, state.formulationType),
+    [state.dosageForm, state.formulationType]
+  );
+
+  const stopTimers = useCallback(() => {
+    if (degasTimerRef.current !== null) {
+      window.clearInterval(degasTimerRef.current);
+      degasTimerRef.current = null;
+    }
+    if (runTimerRef.current !== null) {
+      window.clearInterval(runTimerRef.current);
+      runTimerRef.current = null;
+    }
+    if (hplcTimerRef.current !== null) {
+      window.clearInterval(hplcTimerRef.current);
+      hplcTimerRef.current = null;
+    }
+    setDegassingActive(false);
+    labAudio.stopPourLoop();
+  }, []);
+
+  // ================= HISTORY API MULTI-LEVEL BACK STACK =================
+  useEffect(() => {
+    const cur = window.history.state;
+    const initialDepth = startAtUvVisBench ? 3 : 1;
+    if (!isLabCraftHistoryState(cur)) {
+      window.history.replaceState(createHistoryState(0, 'dashboard'), '');
+      window.history.pushState(
+        createHistoryState(initialDepth, 'dissolution_scene'),
+        ''
+      );
+    } else if (cur.depth === 0) {
+      window.history.pushState(
+        createHistoryState(initialDepth, 'dissolution_scene'),
+        ''
+      );
+    }
+
+    const handlePopState = () => {
+      const action = resolveDissolutionBackAction({
+        showResult: showResultRef.current,
+        labPadOpen: labPadOpenRef.current,
+        activeScene: activeSceneRef.current,
+      });
+
+      if (action.type === 'close_result') {
+        setShowResult(false);
+        return;
+      }
+      if (action.type === 'close_labpad') {
+        setLabPadOpen(false);
+        return;
+      }
+      if (action.type === 'prev_scene') {
+        setActiveScene(action.target);
+        return;
+      }
+      stopTimers();
+      onExitRef.current();
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+      stopTimers();
+    };
+  }, [stopTimers, startAtUvVisBench]);
+
+  const navigateToScene = useCallback((target: DissolutionSceneId) => {
+    if (target === 'profile') setViewedProfile(true);
+    if (activeSceneRef.current === target) return;
+    activeSceneRef.current = target;
+    setActiveScene(target);
+    const depth =
+      target === 'media'
+        ? 1
+        : target === 'paddle'
+          ? 2
+          : target === 'quantify'
+            ? 3
+            : 4;
+    try {
+      window.history.pushState(
+        createHistoryState(depth, 'dissolution_scene'),
+        ''
+      );
+    } catch {
+      // Ignore iframe history API restrictions
+    }
+  }, []);
+
+  const triggerUnifiedBack = useCallback(() => {
+    const action = resolveDissolutionBackAction({
+      showResult: showResultRef.current,
+      labPadOpen: labPadOpenRef.current,
+      activeScene: activeSceneRef.current,
+    });
+    if (action.type === 'close_result') {
+      setShowResult(false);
+      return;
+    }
+    if (action.type === 'close_labpad') {
+      setLabPadOpen(false);
+      return;
+    }
+    if (action.type === 'prev_scene') {
+      setActiveScene(action.target);
+      return;
+    }
+    stopTimers();
+    const cur = window.history.state;
+    if (isLabCraftHistoryState(cur) && cur.depth > 0) {
+      window.history.replaceState(createHistoryState(0, 'dashboard'), '');
+    }
+    onExitRef.current();
+  }, [stopTimers]);
+
+  // ================= SCENE 1: VACUUM DEGASSING ANIMATION =================
+  const handleStartDegas = useCallback(() => {
+    if (degasTimerRef.current !== null) return;
+    setDegassingActive(true);
+    degasTimerRef.current = window.setInterval(() => {
+      setState((prev) => {
+        const next = advanceDegassingStep(prev, 12);
+        if (next.degassed) {
+          if (degasTimerRef.current !== null) {
+            window.clearInterval(degasTimerRef.current);
+            degasTimerRef.current = null;
+          }
+          setDegassingActive(false);
+          labAudio.playThermalBeep();
+        }
+        return next;
+      });
+    }, 110);
+  }, []);
+
+  // ================= SCENE 2: 30-MINUTE ACCELERATED DISSOLUTION TIME-LAPSE =================
+  const handleStartRun = useCallback(() => {
+    if (runTimerRef.current !== null) return;
+    setState((prev) => ({
+      ...prev,
+      runStatus: 'running',
+      elapsedMin: 0.5,
+    }));
+
+    const startMs = performance.now();
+    const durationMs = 2800;
+
+    runTimerRef.current = window.setInterval(() => {
+      const tNorm = Math.min(1, (performance.now() - startMs) / durationMs);
+      const mins = Number((tNorm * DISSOLUTION_DURATION_MIN).toFixed(1));
+      setState((prev) => {
+        if (tNorm >= 1) {
+          if (runTimerRef.current !== null) {
+            window.clearInterval(runTimerRef.current);
+            runTimerRef.current = null;
+          }
+          labAudio.playThermalBeep();
+          return {
+            ...prev,
+            runStatus: 'complete',
+            elapsedMin: DISSOLUTION_DURATION_MIN,
+          };
+        }
+        return { ...prev, elapsedMin: mins };
+      });
+    }, 60);
+  }, []);
+
+  // ================= SCENE 3: HPLC CHROMATOGRAPHIC SEPARATION ANIMATION =================
+  const handleRunHplcSeparation = useCallback(() => {
+    if (hplcTimerRef.current !== null) return;
+    setState((prev) => advanceHplcSeparationProgress(prev, 4));
+
+    const startMs = performance.now();
+    const durationMs = 1400;
+
+    hplcTimerRef.current = window.setInterval(() => {
+      const tNorm = Math.min(1, (performance.now() - startMs) / durationMs);
+      const pct = Math.round(tNorm * 100);
+      setState((prev) => {
+        const next = advanceHplcSeparationProgress(prev, pct);
+        if (tNorm >= 1) {
+          if (hplcTimerRef.current !== null) {
+            window.clearInterval(hplcTimerRef.current);
+            hplcTimerRef.current = null;
+          }
+          labAudio.playThermalBeep();
+        }
+        return next;
+      });
+    }, 50);
+  }, []);
+
+  const handleResetAnalyzerChoice = useCallback(() => {
+    if (hplcTimerRef.current !== null) {
+      window.clearInterval(hplcTimerRef.current);
+      hplcTimerRef.current = null;
+    }
+    setState((prev) => ({
+      ...prev,
+      selectedAnalyzer: null,
+      uvOverlapWarningShown: false,
+      uvCuvetteWiped: false,
+      uvBlankInserted: false,
+      uvBlankZeroed: false,
+      uvSampleInserted: false,
+      uvMeasuredWithSmudge: false,
+      uvMeasuredAbs: null,
+      hplcVialFilled: false,
+      hplcVialInAutosampler: false,
+      hplcRunStatus: 'idle',
+      hplcProgressPct: 0,
+    }));
+  }, []);
+
+  // ================= RESULT OVERLAY & RESET =================
+  const handleOpenResult = useCallback(() => {
+    setShowResult(true);
+    window.history.pushState(
+      createHistoryState(5, 'dissolution_overlay', { overlay: 'result' }),
+      ''
+    );
+    onCompleted?.(evaluation.accuracyScore, evaluation.passed);
+
+    if (evaluation.passed) {
+      labAudio.playSuccessFanfare();
+      void narrateCue('verdict_dissolution_pass', lang);
+      try {
+        confetti({
+          particleCount: 55,
+          spread: 68,
+          origin: { y: 0.62 },
+        });
+      } catch {
+        // Ignore headless canvas restrictions
+      }
+    } else {
+      labAudio.playFailureTone();
+      void narrateCue('verdict_dissolution_fail', lang);
+    }
+  }, [evaluation, lang, onCompleted]);
+
+  const handleReset = useCallback(() => {
+    stopNarration();
+    stopTimers();
+    setState(createInitialDissolutionState({ startAtUvVisBench }));
+    setActiveScene(startAtUvVisBench ? 'quantify' : 'media');
+    setViewedProfile(false);
+    setShowResult(false);
+    setLabPadOpen(false);
+  }, [stopTimers, startAtUvVisBench]);
+
+  const apparatusName =
+    state.apparatus === 'basket'
+      ? t('dissolution.apparatusBasket')
+      : t('dissolution.apparatusPaddle');
+
+  const goalText =
+    activeScene === 'media'
+      ? t('dissolution.goalMedia')
+      : activeScene === 'paddle'
+        ? t('dissolution.goalPaddle', {
+            rpm: String(evaluation.targetRpm),
+            apparatus: apparatusName,
+          })
+        : activeScene === 'quantify'
+          ? t('dissolution.goalQuantify')
+          : t('dissolution.goalProfile');
+
+  const recommendedApparatusName =
+    formulation.recommendedApparatus === 'basket'
+      ? t('dissolution.apparatusBasket')
+      : t('dissolution.apparatusPaddle');
+
+  const dosageName =
+    state.dosageForm === 'capsule'
+      ? t('dissolution.dosageCapsule')
+      : t('dissolution.dosageTablet');
+
+  const targetAnalyzerLabel =
+    formulation.recommendedAnalyzer === 'hplc' ? 'HPLC / GC' : 'UV-Vis';
+  const chosenAnalyzerLabel =
+    state.selectedAnalyzer === 'uv_vis'
+      ? 'UV-Vis'
+      : state.selectedAnalyzer === 'hplc'
+        ? 'HPLC'
+        : '—';
+
+  const resultRows: StudioComparisonRow[] = [
+    {
+      id: 'apparatus',
+      parameter: t('dissolution.rowApparatus'),
+      target: recommendedApparatusName,
+      yours: `${apparatusName} (${dosageName})`,
+      inSpec: evaluation.apparatusAppropriate,
+      monoValues: false,
+    },
+    {
+      id: 'routing',
+      parameter: t('dissolution.rowRouting'),
+      target: targetAnalyzerLabel,
+      yours: chosenAnalyzerLabel,
+      inSpec: evaluation.routingValid && evaluation.quantificationComplete,
+      monoValues: false,
+    },
+    {
+      id: 'volume',
+      parameter: t('dissolution.rowVolume'),
+      target: `${DISSOLUTION_TARGET_VOLUME_ML} mL`,
+      yours: `${Math.round(state.mediaVolumeMl)} mL`,
+      inSpec: evaluation.volumeInSpec,
+    },
+    {
+      id: 'degassing',
+      parameter: t('dissolution.rowDegassing'),
+      target: t('dissolution.statusYes'),
+      yours: state.degassed
+        ? t('dissolution.statusYes')
+        : t('dissolution.statusNo'),
+      inSpec: state.degassed,
+      monoValues: false,
+    },
+    {
+      id: 'temp',
+      parameter: t('dissolution.rowTemp'),
+      target: `${DISSOLUTION_TARGET_TEMP_C.toFixed(1)} ± 0.5 °C`,
+      yours: `${state.bathTempC.toFixed(1)} °C`,
+      inSpec: evaluation.tempInSpec,
+    },
+    {
+      id: 'rpm',
+      parameter: t('dissolution.rowRpm'),
+      target: `${evaluation.targetRpm} RPM`,
+      yours: `${state.rpm} RPM`,
+      inSpec: evaluation.rpmInSpec,
+    },
+    {
+      id: 'sampling',
+      parameter: t('dissolution.rowSampling'),
+      target: '10.0 mL',
+      yours: `${evaluation.sampledVolumeMl.toFixed(1)} mL`,
+      inSpec: evaluation.sampleWithdrawn,
+    },
+    {
+      id: 'release30',
+      parameter: t('dissolution.rowRelease30'),
+      target: '≥ 85% (Q+5%)',
+      yours:
+        evaluation.releaseApi2At30MinPct !== null
+          ? `${evaluation.releaseAt30MinPct.toFixed(1)}% / ${evaluation.releaseApi2At30MinPct.toFixed(1)}%`
+          : `${evaluation.releaseAt30MinPct.toFixed(1)}%`,
+      inSpec: evaluation.uspStage1Pass,
+    },
+  ];
+
+  const resultDiagnoses: StudioDiagnosisItem[] = useMemo(() => {
+    const items: StudioDiagnosisItem[] = [];
+
+    if (evaluation.passed) {
+      items.push({
+        id: 'perfect',
+        severity: 'success',
+        title: t('dissolution.diagPerfectTitle'),
+        body: t('dissolution.diagPerfectBody'),
+      });
+      if (evaluation.hplcSingleApiAdvisory) {
+        items.push({
+          id: 'hplc_single_tip',
+          severity: 'warning',
+          title: t('dissolution.diagHplcSingleTipTitle'),
+          body: t('dissolution.diagHplcSingleTipBody'),
+        });
+      }
+      return items;
+    }
+
+    if (evaluation.faults.includes('capsule_floating_paddle')) {
+      items.push({
+        id: 'capsule_floating_paddle',
+        severity: 'error',
+        title: t('dissolution.diagFloatingTitle'),
+        body: t('dissolution.diagFloatingBody'),
+      });
+    }
+    if (evaluation.faults.includes('uv_not_wiped')) {
+      items.push({
+        id: 'uv_not_wiped',
+        severity: 'error',
+        title: t('dissolution.diagUvSmudgeTitle'),
+        body: t('dissolution.diagUvSmudgeBody'),
+      });
+    }
+    if (evaluation.faults.includes('uv_not_zeroed')) {
+      items.push({
+        id: 'uv_not_zeroed',
+        severity: 'error',
+        title: t('dissolution.diagUvUnzeroedTitle'),
+        body: t('dissolution.diagUvUnzeroedBody'),
+      });
+    }
+    if (evaluation.faults.includes('not_degassed')) {
+      items.push({
+        id: 'not_degassed',
+        severity: 'error',
+        title: t('dissolution.diagNotDegassedTitle'),
+        body: t('dissolution.diagNotDegassedBody'),
+      });
+    }
+    if (
+      evaluation.faults.includes('temp_low') ||
+      evaluation.faults.includes('temp_high')
+    ) {
+      items.push({
+        id: 'temp',
+        severity: 'error',
+        title: t('dissolution.diagTempTitle'),
+        body: t('dissolution.diagTempBody'),
+      });
+    }
+    if (
+      evaluation.faults.includes('rpm_low') ||
+      evaluation.faults.includes('rpm_high')
+    ) {
+      items.push({
+        id: 'rpm',
+        severity: 'error',
+        title: t('dissolution.diagRpmTitle'),
+        body: t('dissolution.diagRpmBody'),
+      });
+    }
+    if (evaluation.faults.includes('volume_off')) {
+      items.push({
+        id: 'volume',
+        severity: 'warning',
+        title: t('dissolution.diagVolumeTitle'),
+        body: t('dissolution.diagVolumeBody'),
+      });
+    }
+    if (evaluation.faults.includes('not_sampled')) {
+      items.push({
+        id: 'sampling',
+        severity: 'warning',
+        title: t('dissolution.diagSampleTitle'),
+        body: t('dissolution.diagSampleBody'),
+      });
+    }
+    if (evaluation.faults.includes('not_quantified')) {
+      items.push({
+        id: 'not_quantified',
+        severity: 'warning',
+        title: t('dissolution.diagNotQuantifiedTitle'),
+        body: t('dissolution.diagNotQuantifiedBody'),
+      });
+    }
+    if (evaluation.hplcSingleApiAdvisory) {
+      items.push({
+        id: 'hplc_single_tip',
+        severity: 'warning',
+        title: t('dissolution.diagHplcSingleTipTitle'),
+        body: t('dissolution.diagHplcSingleTipBody'),
+      });
+    }
+    return items;
+  }, [evaluation, t]);
+
+  const stagesNav: Array<{
+    id: DissolutionSceneId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    done: boolean;
+  }> = [
+    {
+      id: 'media',
+      label: t('dissolution.stageMedia'),
+      icon: Droplets,
+      done:
+        isMediaVolumeInSpec(state.mediaVolumeMl) &&
+        state.degassed &&
+        isBathTempInSpec(state.bathTempC),
+    },
+    {
+      id: 'paddle',
+      label: t('dissolution.stagePaddle'),
+      icon: Gauge,
+      done: state.runStatus === 'complete' && state.sampleWithdrawn,
+    },
+    {
+      id: 'quantify',
+      label: t('dissolution.stageQuantify'),
+      icon: FlaskConical,
+      done: isQuantificationComplete(state),
+    },
+    {
+      id: 'profile',
+      label: t('dissolution.stageProfile'),
+      icon: Activity,
+      done:
+        viewedProfile &&
+        state.runStatus === 'complete' &&
+        isQuantificationComplete(state),
+    },
+  ];
+
+  return (
+    <div
+      dir={dir}
+      data-testid="dissolution-workbench"
+      className="h-dvh w-screen overflow-hidden flex flex-col select-none touch-none studio-backdrop text-slate-900"
+    >
+      {/* UNIFIED SINGLE-HERO STUDIO TOP BAR */}
+      <StudioTopBar
+        backLabel={
+          launchedFromInstruments
+            ? t('dissolution.backToInstruments')
+            : t('dissolution.backToLabs')
+        }
+        onBack={triggerUnifiedBack}
+        onReset={handleReset}
+        goalText={goalText}
+        goalIcon={
+          <Droplets className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+        }
+        muted={muted}
+        onToggleMute={onToggleMute}
+        backTestId="diss-back-btn"
+        resetTestId="diss-reset-btn"
+        goalTestId="diss-goal-pill"
+        muteTestId="diss-mute-btn"
+        langTestId="diss-lang-toggle"
+      />
+
+      {/* ACTIVE SCENE STAGE (100dvh ZERO-SCROLL, NON-BLOCKING TRANSITION) */}
+      <main data-tour="diss-hero-stage" className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <motion.div
+          key={activeScene}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.16 }}
+          className="flex-1 min-h-0 flex flex-col"
+        >
+          {activeScene === 'media' && (
+            <DissolutionMediaScene
+              state={state}
+              degassingActive={degassingActive}
+              onConfigure={(patch) =>
+                setState((prev) => configureDissolutionTest(prev, patch))
+              }
+              onPourStep={(dt) =>
+                setState((prev) => pourDissolutionMediaStep(prev, dt))
+              }
+              onStartDegas={handleStartDegas}
+              onAdjustTemp={(delta) =>
+                setState((prev) => adjustBathTempC(prev, delta))
+              }
+              onProceedToPaddle={() => navigateToScene('paddle')}
+            />
+          )}
+
+          {activeScene === 'paddle' && (
+            <DissolutionPaddleScene
+              state={state}
+              onAdjustRpm={(delta) =>
+                setState((prev) => adjustPaddleRpm(prev, delta))
+              }
+              onDropTablet={() =>
+                setState((prev) => dropTabletIntoVessel(prev))
+              }
+              onLowerPaddle={() => setState((prev) => lowerPaddleHead(prev))}
+              onStartRun={handleStartRun}
+              onPullSyringeDelta={(deltaPct) =>
+                setState((prev) => pullSamplingSyringeByDeltaPct(prev, deltaPct))
+              }
+              onProceedToQuantify={() => navigateToScene('quantify')}
+            />
+          )}
+
+          {activeScene === 'quantify' && (
+            <DissolutionQuantifyScene
+              state={state}
+              evaluation={evaluation}
+              onSelectAnalyzer={(analyzer: DissolutionAnalyzerId) =>
+                setState((prev) => selectAnalyticalInstrument(prev, analyzer))
+              }
+              onResetAnalyzerChoice={handleResetAnalyzerChoice}
+              onWipeCuvette={() =>
+                setState((prev) => wipeQuartzCuvette(prev))
+              }
+              onZeroUvBlank={() =>
+                setState((prev) => insertAndZeroUvBlank(prev))
+              }
+              onReadUvSample={() =>
+                setState((prev) => insertAndReadUvSample(prev))
+              }
+              onTransferHplcVial={() =>
+                setState((prev) => transferAliquotToHplcVial(prev))
+              }
+              onLoadHplcAutosampler={() =>
+                setState((prev) => loadHplcVialIntoAutosampler(prev))
+              }
+              onRunHplcSeparation={handleRunHplcSeparation}
+              onProceedToProfile={() => navigateToScene('profile')}
+            />
+          )}
+
+          {activeScene === 'profile' && (
+            <DissolutionProfileScene
+              state={state}
+              evaluation={evaluation}
+              onOpenResult={handleOpenResult}
+            />
+          )}
+        </motion.div>
+      </main>
+
+      {/* BOTTOM 4-STAGE NAVIGATION BAR (Strictly clear of LabPad FAB on 390px mobile) */}
+      <footer className="shrink-0 ps-2 pe-14 sm:px-5 pb-2.5 sm:pb-3.5 pt-1 flex items-center justify-start sm:justify-center z-20">
+        <nav
+          data-tour="diss-stage-nav"
+          aria-label={t('dissolution.title')}
+          className="inline-flex items-center gap-0.5 sm:gap-1.5 p-1 rounded-2xl border border-slate-200 bg-white/92 shadow-sm max-w-full overflow-hidden"
+        >
+          {stagesNav.map(({ id, label, icon: Icon, done }) => {
+            const active = activeScene === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                data-testid={`diss-nav-${id}`}
+                onClick={() => {
+                  labAudio.playClick();
+                  navigateToScene(id);
+                }}
+                className={`h-8 sm:h-9 px-1.5 sm:px-3 rounded-xl text-[9px] sm:text-xs font-extrabold inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+                  active
+                    ? 'bg-sky-500 text-white shadow-xs'
+                    : 'text-slate-600 hover:bg-slate-100'
+                }`}
+              >
+                <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                <span className="truncate">{label}</span>
+                {done && (
+                  <CheckCircle2
+                    className={`w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 shrink-0 ${
+                      active ? 'text-white' : 'text-emerald-500'
+                    }`}
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            );
+          })}
+        </nav>
+      </footer>
+
+      {/* CORNER LABPAD TRIGGER & MODAL */}
+      <StudioLabPadFab
+        onClick={() => {
+          window.history.pushState(
+            createHistoryState(5, 'dissolution_overlay', { overlay: 'labpad' }),
+            ''
+          );
+          setLabPadOpen(true);
+        }}
+        testId="diss-labpad-btn"
+      />
+
+      <DissolutionLabPadModal
+        open={labPadOpen}
+        activeTab={labPadTab}
+        onChangeTab={setLabPadTab}
+        onClose={() => setLabPadOpen(false)}
+        state={state}
+        evaluation={evaluation}
+        viewedProfile={viewedProfile}
+        onSelectScene={navigateToScene}
+      />
+
+      {/* STANDARDIZED BLURRED RESULT OVERLAY WITH DISSOLUTION PROFILE VISUAL */}
+      <StudioResultModal
+        open={showResult}
+        testId="diss-result-modal"
+        passed={evaluation.passed}
+        title={
+          evaluation.passed
+            ? t('dissolution.resultTitlePass')
+            : t('dissolution.resultTitleFail')
+        }
+        subtitle={
+          evaluation.passed
+            ? t('dissolution.resultSubtitlePass')
+            : t('dissolution.resultSubtitleFail')
+        }
+        accuracyScore={evaluation.accuracyScore}
+        xpBadge={evaluation.passed ? '+400 XP' : undefined}
+        wideLayout
+        visualSlot={
+          <DissolutionProfileChartSvg
+            evaluation={evaluation}
+            actualLabel={t('dissolution.legendActual')}
+            actualApi2Label={t('dissolution.legendActualApi2')}
+            targetLabel={t('dissolution.legendTarget')}
+            uspQLabel={t('dissolution.legendUspQ')}
+          />
+        }
+        rows={resultRows}
+        diagnoses={resultDiagnoses}
+        onClose={() => setShowResult(false)}
+        onRetry={handleReset}
+        onBack={() => {
+          stopTimers();
+          onExitRef.current();
+        }}
+        scoreTestId="diss-result-score"
+        closeTestId="diss-result-close-btn"
+        retryTestId="diss-result-retry-btn"
+        backTestId="diss-result-back-btn"
+      />
+    </div>
+  );
+}

@@ -1,0 +1,8 @@
+{
+  "name": "LabCraft: Interactive Lab Simulator",
+  "description": "An interactive bilingual microbiology and QC wet-lab simulator featuring quadrant streaking physics, aseptic technique validation, time-lapse incubation, and procedural colony growth.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

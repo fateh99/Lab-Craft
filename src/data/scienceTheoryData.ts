@@ -1,0 +1,390 @@
+import { LocalizedText, MissionDefinition } from '../types/lab';
+
+export interface SdfAtom {
+  x: number;
+  y: number;
+  z: number;
+  element: string;
+}
+
+export interface SdfBond {
+  from: number;
+  to: number;
+  order: number;
+}
+
+export interface ParsedMolecule {
+  atoms: SdfAtom[];
+  bonds: SdfBond[];
+}
+
+export interface MissionScienceSpec {
+  moleculeName: LocalizedText;
+  chemicalFormula: string;
+  moleculeRole: LocalizedText;
+  sdf: string;
+  equationLatex: string;
+  equationCaption: LocalizedText;
+}
+
+/**
+ * Compact valid V2000 SDF coordinates for D-Glucose (alpha-D-glucopyranose ring)
+ */
+export const SDF_GLUCOSE = `D-Glucose
+  LabCraft3D
+
+ 12 12  0  0  0  0  0  0  0  0999 V2000
+    0.7200   -0.4100    0.2500 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -0.6800   -0.9600   -0.0200 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.7200    0.1100    0.2800 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.3500    1.3900   -0.4600 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0800    1.8000   -0.1200 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.0100    0.7700   -0.5200 O   0  0  0  0  0  0  0  0  0  0  0  0
+    1.6800   -1.3600   -0.1800 O   0  0  0  0  0  0  0  0  0  0  0  0
+   -0.9500   -2.1200    0.7500 O   0  0  0  0  0  0  0  0  0  0  0  0
+   -3.0200   -0.3600   -0.0400 O   0  0  0  0  0  0  0  0  0  0  0  0
+   -2.2500    2.4400   -0.1200 O   0  0  0  0  0  0  0  0  0  0  0  0
+    0.4700    3.0800   -0.8400 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.7800    3.4800   -0.4600 O   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0  0  0  0
+  2  3  1  0  0  0  0
+  3  4  1  0  0  0  0
+  4  5  1  0  0  0  0
+  5  6  1  0  0  0  0
+  6  1  1  0  0  0  0
+  1  7  1  0  0  0  0
+  2  8  1  0  0  0  0
+  3  9  1  0  0  0  0
+  4 10  1  0  0  0  0
+  5 11  1  0  0  0  0
+ 11 12  1  0  0  0  0
+M  END
+$$$$`;
+
+/**
+ * Compact valid V2000 SDF coordinates for D-Mannitol (C6H14O6 linear polyol)
+ */
+export const SDF_MANNITOL = `D-Mannitol
+  LabCraft3D
+
+ 12 11  0  0  0  0  0  0  0  0999 V2000
+   -3.1500   -0.4200    0.1800 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.8800    0.4200   -0.0800 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -0.6200   -0.4400    0.0400 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.6400    0.4300   -0.0600 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.9000   -0.4200    0.0800 C   0  0  0  0  0  0  0  0  0  0  0  0
+    3.1600    0.4200   -0.1600 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -4.3000    0.3800    0.0500 O   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.8600    1.5400    0.7800 O   0  0  0  0  0  0  0  0  0  0  0  0
+   -0.6400   -1.4800   -0.9100 O   0  0  0  0  0  0  0  0  0  0  0  0
+    0.6500    1.4900    0.8800 O   0  0  0  0  0  0  0  0  0  0  0  0
+    1.8800   -1.5200   -0.8000 O   0  0  0  0  0  0  0  0  0  0  0  0
+    4.3200   -0.3600   -0.0400 O   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0  0  0  0
+  2  3  1  0  0  0  0
+  3  4  1  0  0  0  0
+  4  5  1  0  0  0  0
+  5  6  1  0  0  0  0
+  1  7  1  0  0  0  0
+  2  8  1  0  0  0  0
+  3  9  1  0  0  0  0
+  4 10  1  0  0  0  0
+  5 11  1  0  0  0  0
+  6 12  1  0  0  0  0
+M  END
+$$$$`;
+
+/**
+ * Compact valid V2000 SDF coordinates for Lactose disaccharide core (Galactose-O-Glucose)
+ */
+export const SDF_LACTOSE = `Lactose
+  LabCraft3D
+
+ 15 16  0  0  0  0  0  0  0  0999 V2000
+   -2.4000   -0.6500    0.2000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -3.6500    0.1500   -0.1200 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -3.4500    1.5800    0.3200 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -2.0800    2.1200   -0.0600 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -0.9600    1.2200    0.4200 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.2200   -0.1200   -0.0200 O   0  0  0  0  0  0  0  0  0  0  0  0
+    0.3200    1.7200   -0.0200 O   0  0  0  0  0  0  0  0  0  0  0  0
+    1.4600    0.9400    0.3400 C   0  0  0  0  0  0  0  0  0  0  0  0
+    2.7400    1.6200   -0.1200 C   0  0  0  0  0  0  0  0  0  0  0  0
+    3.9200    0.7600    0.2800 C   0  0  0  0  0  0  0  0  0  0  0  0
+    3.6800   -0.6800   -0.1600 C   0  0  0  0  0  0  0  0  0  0  0  0
+    2.3200   -1.2200    0.2600 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.2800   -0.3600   -0.1400 O   0  0  0  0  0  0  0  0  0  0  0  0
+   -4.8200   -0.4400    0.3600 O   0  0  0  0  0  0  0  0  0  0  0  0
+    5.1000    1.3200   -0.1800 O   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0  0  0  0
+  2  3  1  0  0  0  0
+  3  4  1  0  0  0  0
+  4  5  1  0  0  0  0
+  5  6  1  0  0  0  0
+  6  1  1  0  0  0  0
+  5  7  1  0  0  0  0
+  7  8  1  0  0  0  0
+  8  9  1  0  0  0  0
+  9 10  1  0  0  0  0
+ 10 11  1  0  0  0  0
+ 11 12  1  0  0  0  0
+ 12 13  1  0  0  0  0
+ 13  8  1  0  0  0  0
+  2 14  1  0  0  0  0
+ 10 15  1  0  0  0  0
+M  END
+$$$$`;
+
+/**
+ * Compact valid V2000 SDF coordinates for D-Xylose (pentose pyranose ring, XLD differential substrate)
+ */
+export const SDF_XYLOSE = `D-Xylose
+  LabCraft3D
+
+ 10 10  0  0  0  0  0  0  0  0999 V2000
+    0.7000   -0.4200    0.2400 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -0.6800   -0.9400   -0.0400 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.7000    0.1200    0.2600 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.3200    1.3800   -0.4400 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0800    1.7600   -0.1000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.9800    0.7400   -0.4800 O   0  0  0  0  0  0  0  0  0  0  0  0
+    1.6600   -1.3400   -0.1600 O   0  0  0  0  0  0  0  0  0  0  0  0
+   -0.9600   -2.1000    0.7200 O   0  0  0  0  0  0  0  0  0  0  0  0
+   -2.9800   -0.3400   -0.0600 O   0  0  0  0  0  0  0  0  0  0  0  0
+   -2.2200    2.4000   -0.1000 O   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  1  0  0  0  0
+  2  3  1  0  0  0  0
+  3  4  1  0  0  0  0
+  4  5  1  0  0  0  0
+  5  6  1  0  0  0  0
+  6  1  1  0  0  0  0
+  1  7  1  0  0  0  0
+  2  8  1  0  0  0  0
+  3  9  1  0  0  0  0
+  4 10  1  0  0  0  0
+M  END
+$$$$`;
+
+/**
+ * Compact valid V2000 SDF coordinates for Pyocyanin phenazine core (P. aeruginosa blue-green pigment on Cetrimide)
+ */
+export const SDF_PYOCYANIN = `Pyocyanin
+  LabCraft3D
+
+ 16 18  0  0  0  0  0  0  0  0999 V2000
+   -2.4200   -0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -2.4200    0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.2100    1.4000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0000    0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    0.0000   -0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.2100   -1.4000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.2100    1.4000    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0
+    2.4200    0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    2.4200   -0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.2100   -1.4000    0.0000 N   0  0  0  0  0  0  0  0  0  0  0  0
+    3.6300    1.4000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    4.8400    0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    4.8400   -0.7000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    3.6300   -1.4000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+    1.2100    2.8000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0
+   -1.2100    2.7800    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0
+  1  2  2  0  0  0  0
+  2  3  1  0  0  0  0
+  3  4  2  0  0  0  0
+  4  5  1  0  0  0  0
+  5  6  2  0  0  0  0
+  6  1  1  0  0  0  0
+  4  7  1  0  0  0  0
+  7  8  1  0  0  0  0
+  8  9  2  0  0  0  0
+  9 10  1  0  0  0  0
+ 10  5  2  0  0  0  0
+  8 11  1  0  0  0  0
+ 11 12  2  0  0  0  0
+ 12 13  1  0  0  0  0
+ 13 14  2  0  0  0  0
+ 14  9  1  0  0  0  0
+  7 15  1  0  0  0  0
+  3 16  2  0  0  0  0
+M  END
+$$$$`;
+
+/**
+ * Pure V2000 SDF parser used by the zero-crash interactive 3D Canvas fallback
+ * when WebGL or 3Dmol is unavailable.
+ */
+export function parseSdfStructure(sdf: string): ParsedMolecule {
+  const lines = sdf.split(/\r?\n/);
+  if (lines.length < 5) return { atoms: [], bonds: [] };
+
+  const countsLine = lines[3] ?? '';
+  const atomCount = parseInt(countsLine.slice(0, 3).trim(), 10);
+  const bondCount = parseInt(countsLine.slice(3, 6).trim(), 10);
+
+  if (!Number.isFinite(atomCount) || atomCount <= 0) {
+    return { atoms: [], bonds: [] };
+  }
+
+  const atoms: SdfAtom[] = [];
+  for (let i = 0; i < atomCount; i++) {
+    const line = lines[4 + i];
+    if (!line) break;
+    const x = parseFloat(line.slice(0, 10).trim());
+    const y = parseFloat(line.slice(10, 20).trim());
+    const z = parseFloat(line.slice(20, 30).trim());
+    const element = line.slice(31, 34).trim() || 'C';
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z)) {
+      atoms.push({ x, y, z, element });
+    }
+  }
+
+  const bonds: SdfBond[] = [];
+  const safeBondCount = Number.isFinite(bondCount) && bondCount > 0 ? bondCount : 0;
+  for (let j = 0; j < safeBondCount; j++) {
+    const line = lines[4 + atomCount + j];
+    if (!line) break;
+    const from = parseInt(line.slice(0, 3).trim(), 10) - 1;
+    const to = parseInt(line.slice(3, 6).trim(), 10) - 1;
+    const order = parseInt(line.slice(6, 9).trim(), 10) || 1;
+    if (from >= 0 && to >= 0 && from < atoms.length && to < atoms.length) {
+      bonds.push({ from, to, order });
+    }
+  }
+
+  return { atoms, bonds };
+}
+
+/**
+ * Maps each mission to its scientifically accurate 3D substrate molecule
+ * and KaTeX biochemical/kinetics equation for the LabPad Theory tab.
+ */
+export function getMissionScienceSpec(
+  mission: MissionDefinition
+): MissionScienceSpec {
+  const medium = mission.expectedMedium;
+
+  if (medium === 'msa') {
+    return {
+      moleculeName: {
+        ar: 'مانيتول (D-Mannitol)',
+        en: 'D-Mannitol Substrate',
+      },
+      chemicalFormula: 'C₆H₁₄O₆',
+      moleculeRole: {
+        ar: 'تخمّر S. aureus المانيتول إلى أحماض عضوية تخفض الـ pH فيتحول الفينول الأحمر إلى أصفر.',
+        en: 'S. aureus ferments D-mannitol into organic acids, dropping pH and turning Phenol Red yellow.',
+      },
+      sdf: SDF_MANNITOL,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{C_6H_{14}O_6} \\xrightarrow{\\text{S. aureus}} 2\\,\\mathrm{C_3H_6O_3} + \\mathrm{H^+}\\\\ \\mathrm{pH} < 6.8 \\;\\Rightarrow\\; \\text{Yellow Halo}\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة تخمّر المانيتول وتغيّر لون كاشف الفينول الأحمر',
+        en: 'Mannitol fermentation & Phenol Red pH indicator shift',
+      },
+    };
+  }
+
+  if (medium === 'macconkey') {
+    return {
+      moleculeName: {
+        ar: 'لاكتوز (Lactose Disaccharide)',
+        en: 'Lactose Disaccharide',
+      },
+      chemicalFormula: 'C₁₂H₂₂O₁₁',
+      moleculeRole: {
+        ar: 'تخمّر الإشريكية القولونية اللاكتوز عبر β-galactosidase فتنتج أحماضاً تلوّن المستعمرات بالوردي.',
+        en: 'E. coli cleaves lactose via β-galactosidase to yield organic acids and pink Neutral Red colonies.',
+      },
+      sdf: SDF_LACTOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{C_{12}H_{22}O_{11}} + \\mathrm{H_2O} \\xrightarrow{\\beta\\text{-gal}} \\mathrm{C_6H_{12}O_6} + \\text{Acid}\\\\ \\mathrm{pH} < 6.8 \\;\\Rightarrow\\; \\text{Pink Colonies}\\end{gathered}',
+      equationCaption: {
+        ar: 'تفكيك اللاكتوز وتفعيل كاشف الأحمر المتعادل (Neutral Red)',
+        en: 'Lactose hydrolysis & Neutral Red colorimetric shift',
+      },
+    };
+  }
+
+  if (medium === 'xld') {
+    return {
+      moleculeName: {
+        ar: 'د-زايلوز (D-Xylose) وتفاعل H₂S',
+        en: 'D-Xylose & Ferric Sulfide (H₂S)',
+      },
+      chemicalFormula: 'C₅H₁₀O₅ / FeS',
+      moleculeRole: {
+        ar: 'تنزع السالمونيلا كربوكسيل اللايسين لتعيد اللون للأحمر وترسّب كبريتيد الحديد الأسود (FeS) في مركز المستعمرة.',
+        en: 'Salmonella decarboxylates lysine back to alkaline red and precipitates black FeS (H₂S) colony centers.',
+      },
+      sdf: SDF_XYLOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{S_2O_3^{2-}} \\xrightarrow{\\text{Salmonella}} \\mathrm{H_2S} \\xrightarrow{\\mathrm{Fe^{3+}}} \\mathrm{FeS}\\downarrow\\;(\\text{Black Center})\\\\ \\text{Lysine} \\xrightarrow{\\text{decarboxylase}} \\mathrm{pH}\\uparrow \\Rightarrow \\text{Red Margin}\\end{gathered}',
+      equationCaption: {
+        ar: 'آلية تمييز السالمونيلا بمركز أسود (H₂S) على آجار XLD وفق USP <62>',
+        en: 'Salmonella red colony & black FeS (H₂S) differentiation on XLD (USP <62>)',
+      },
+    };
+  }
+
+  if (medium === 'cetrimide') {
+    return {
+      moleculeName: {
+        ar: 'صبغة البيوسيانين (Pyocyanin)',
+        en: 'Pyocyanin Phenazine Pigment',
+      },
+      chemicalFormula: 'C₁₃H₁₀N₂O',
+      moleculeRole: {
+        ar: 'يثبّط السيتريميد (0.03%) البكتيريا المنافسة بينما تحفّز أملاح MgCl₂ و K₂SO₄ إنتاج البيوسيانين الأزرق المخضر لـ P. aeruginosa.',
+        en: 'Cetrimide (0.03%) inhibits competing flora while MgCl₂/K₂SO₄ induce blue-green pyocyanin in P. aeruginosa.',
+      },
+      sdf: SDF_PYOCYANIN,
+      equationLatex:
+        '\\begin{gathered}\\text{Cetrimide } (0.03\\%) \\;\\Rightarrow\\; \\text{Selective for } \\textit{P. aeruginosa}\\\\ \\text{MgCl}_2 + \\text{K}_2\\text{SO}_4 \\xrightarrow{\\textit{P. aeruginosa}} \\mathrm{C_{13}H_{10}N_2O}\\;(\\text{Blue-Green})\\end{gathered}',
+      equationCaption: {
+        ar: 'انتقائية السيتريميد وإنتاج صبغة البيوسيانين وفق USP <62> و EP 2.6.13',
+        en: 'Cetrimide selectivity & pyocyanin synthesis per USP <62> / EP 2.6.13',
+      },
+    };
+  }
+
+  if (medium === 'sda') {
+    return {
+      moleculeName: {
+        ar: 'دكستروز (D-Glucose / Dextrose)',
+        en: 'D-Glucose (Dextrose 4%)',
+      },
+      chemicalFormula: 'C₆H₁₂O₆',
+      moleculeRole: {
+        ar: 'التركيز العالي للدكستروز (40 g/L) ودرجة الحموضة pH 5.6 يفضّلان نمو الفطريات ويثبطان البكتيريا.',
+        en: 'High dextrose (40 g/L) at acidic pH 5.6 selectively favors fungal & yeast growth over bacteria.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{pH} = 5.6 \\pm 0.2, \\quad T_{\\text{opt}} = 28^{\\circ}\\mathrm{C}\\\\ N(t) = N_0 \\cdot 2^{\\,t / g}\\end{gathered}',
+      equationCaption: {
+        ar: 'الوسط الحمضي وحركية النمو الفطري على Sabouraud Dextrose Agar',
+        en: 'Acidic selectivity & fungal growth kinetics on SDA',
+      },
+    };
+  }
+
+  // Default (TSA & general microbiology)
+  return {
+    moleculeName: {
+      ar: 'ألفا-د-غلوكوز (α-D-Glucose)',
+      en: 'α-D-Glucose Nutrient',
+    },
+    chemicalFormula: 'C₆H₁₂O₆',
+    moleculeRole: {
+      ar: 'مصدر كربون وطاقة أساسي يدعم الانقسام الثنائي المتسارع للبكتيريا على وسط TSA.',
+      en: 'Primary carbon & energy source supporting rapid binary fission of pure colonies on TSA.',
+    },
+    sdf: SDF_GLUCOSE,
+    equationLatex:
+      '\\begin{gathered}N(t) = N_0 \\cdot 2^{\\,t/g}\\\\ \\log_{10} N(t) = \\log_{10} N_0 + \\frac{t}{g}\\log_{10} 2\\end{gathered}',
+    equationCaption: {
+      ar: 'معادلة النمو الأسي البكتيري خلال الطور اللوغاريتمي (Log Phase)',
+      en: 'Exponential bacterial growth kinetics during Log Phase',
+    },
+  };
+}

@@ -1,0 +1,823 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import confetti from 'canvas-confetti';
+import { Activity, FlaskConical, Scale } from 'lucide-react';
+import { useI18n } from '../../i18n/I18nContext';
+import { labAudio } from '../../utils/audio';
+import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
+import {
+  FirstPersonHplcState,
+  HplcEvaluationResult,
+  HPLC_CLOGGED_PRESSURE_BAR,
+  HPLC_NORMAL_PRESSURE_BAR,
+  HPLC_TARGET_RT_MIN,
+  advanceFilterPaperFold,
+  createInitialFirstPersonHplcState,
+  dispenseSyringeIntoVial,
+  drawFiltrateIntoSyringe,
+  evaluateFirstPersonHplc,
+  placeConeInFunnel,
+  pourFlaskIntoFunnel,
+  pourPowderGrainOntoFoil,
+  pourSolventIntoFlask,
+  scoopPowderWithSpatula,
+  toHplcWorkflowLog,
+  transferFoilToFlask,
+} from '../../engine/hplcBenchEngine';
+import {
+  HplcFaultCode,
+  generateChromatogramSeries,
+} from '../../engine/hplcEngine';
+import { getUnlockedTheoryNotes } from '../../engine/lab3dEngine';
+import {
+  createHistoryState,
+  isLabCraftHistoryState,
+} from '../../engine/navHistoryEngine';
+import {
+  HplcStudioSceneId,
+  computeHplcAccuracyScore,
+  resolveHplcStudioBackAction,
+} from '../../engine/studioScoring';
+import { StudioTopBar } from '../studio/StudioTopBar';
+import { StudioLabPadFab } from '../studio/StudioLabPadFab';
+import {
+  StudioComparisonRow,
+  StudioDiagnosisItem,
+  StudioResultModal,
+} from '../studio/StudioResultModal';
+import { ChromatogramCanvas } from './ChromatogramCanvas';
+import { HplcLabPadModal, HplcLabPadTab } from './HplcLabPadModal';
+import { HplcBalanceScene } from './HplcBalanceScene';
+import { HplcPrepFiltrationScene } from './HplcPrepFiltrationScene';
+import { HplcInstrumentScene } from './HplcInstrumentScene';
+
+interface HplcWorkbenchProps {
+  muted: boolean;
+  onToggleMute: () => void;
+  onExit: () => void;
+}
+
+const SCENE_ORDER: HplcStudioSceneId[] = ['balance', 'prep', 'hplc'];
+
+export function HplcWorkbench({
+  muted,
+  onToggleMute,
+  onExit,
+}: HplcWorkbenchProps) {
+  const { lang, t } = useI18n();
+
+  // Core HPLC physical simulation state
+  const [bench, setBench] = useState<FirstPersonHplcState>(() =>
+    createInitialFirstPersonHplcState()
+  );
+
+  // Unified 3 Single-Hero Tactile Scenes + Scene 4 Blurred Result Overlay
+  const [activeScene, setActiveScene] = useState<HplcStudioSceneId>('balance');
+  const [prepSubStage, setPrepSubStage] = useState<'dilution' | 'filtration'>(
+    'dilution'
+  );
+
+  // Corner LabPad modal & unread theory badge
+  const [labPadOpen, setLabPadOpen] = useState(false);
+  const [labPadTab, setLabPadTab] = useState<HplcLabPadTab>('mission');
+  const [seenNotesCount, setSeenNotesCount] = useState(1);
+
+  // Live HPLC analysis & chromatogram state
+  const [runStatus, setRunStatus] = useState<
+    'idle' | 'running' | 'complete' | 'alarm_overpressure'
+  >('idle');
+  const [chromProgress, setChromProgress] = useState(0);
+  const [livePressureBar, setLivePressureBar] = useState(0);
+  const [evaluation, setEvaluation] = useState<HplcEvaluationResult | null>(
+    null
+  );
+  const [showReportSheet, setShowReportSheet] = useState(false);
+
+  const benchRef = useRef(bench);
+  benchRef.current = bench;
+
+  const navStateRef = useRef({
+    showReportSheet,
+    labPadOpen,
+    activeScene,
+  });
+  navStateRef.current = {
+    showReportSheet,
+    labPadOpen,
+    activeScene,
+  };
+
+  const onExitRef = useRef(onExit);
+  onExitRef.current = onExit;
+
+  const isMountedRef = useRef(true);
+  const bathRafRef = useRef<number | null>(null);
+  const runRafRef = useRef<number | null>(null);
+  const reportTimeoutRef = useRef<number | null>(null);
+
+  const stopActiveAnimations = useCallback(() => {
+    if (bathRafRef.current !== null) {
+      cancelAnimationFrame(bathRafRef.current);
+      bathRafRef.current = null;
+    }
+    if (runRafRef.current !== null) {
+      cancelAnimationFrame(runRafRef.current);
+      runRafRef.current = null;
+    }
+    if (reportTimeoutRef.current !== null) {
+      window.clearTimeout(reportTimeoutRef.current);
+      reportTimeoutRef.current = null;
+    }
+    labAudio.stopAllLoops();
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      stopActiveAnimations();
+    };
+  }, [stopActiveAnimations]);
+
+  // ================= HISTORY API BACK-GESTURE STACK =================
+  useEffect(() => {
+    const cur = window.history.state;
+    if (!isLabCraftHistoryState(cur)) {
+      window.history.replaceState(createHistoryState(0, 'dashboard'), '');
+      window.history.pushState(
+        createHistoryState(1, 'hplc_station', { station: 'weighing' }),
+        ''
+      );
+    } else if (cur.depth === 0) {
+      window.history.pushState(
+        createHistoryState(1, 'hplc_station', { station: 'weighing' }),
+        ''
+      );
+    }
+
+    const handlePopState = () => {
+      const action = resolveHplcStudioBackAction(navStateRef.current);
+      switch (action.type) {
+        case 'close_report':
+          setShowReportSheet(false);
+          break;
+        case 'close_labpad':
+          setLabPadOpen(false);
+          break;
+        case 'prev_scene':
+          labAudio.playClick();
+          setActiveScene(action.target);
+          break;
+        case 'exit_to_dashboard':
+          labAudio.playClick();
+          onExitRef.current();
+          break;
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, []);
+
+  const triggerUnifiedBack = useCallback(() => {
+    const action = resolveHplcStudioBackAction(navStateRef.current);
+    switch (action.type) {
+      case 'close_report':
+        setShowReportSheet(false);
+        break;
+      case 'close_labpad':
+        setLabPadOpen(false);
+        break;
+      case 'prev_scene':
+        setActiveScene(action.target);
+        break;
+      case 'exit_to_dashboard':
+        onExitRef.current();
+        break;
+    }
+    const cur = window.history.state;
+    if (isLabCraftHistoryState(cur) && cur.depth > 0) {
+      window.history.replaceState(
+        createHistoryState(Math.max(0, cur.depth - 1), cur.depth <= 1 ? 'dashboard' : 'hplc_overview'),
+        ''
+      );
+    }
+  }, []);
+
+  const pushOverlayHistory = useCallback((overlay: string) => {
+    const cur = window.history.state;
+    const baseDepth = isLabCraftHistoryState(cur) ? cur.depth : 1;
+    window.history.pushState(
+      createHistoryState(baseDepth + 1, 'hplc_overlay', { overlay }),
+      ''
+    );
+  }, []);
+
+  const goToScene = useCallback((target: HplcStudioSceneId) => {
+    const prev = navStateRef.current.activeScene;
+    if (target === prev) return;
+    const prevIdx = SCENE_ORDER.indexOf(prev);
+    const nextIdx = SCENE_ORDER.indexOf(target);
+    const cur = window.history.state;
+    const curDepth = isLabCraftHistoryState(cur) ? cur.depth : 1;
+
+    if (nextIdx > prevIdx) {
+      window.history.pushState(
+        createHistoryState(curDepth + 1, 'hplc_station', {
+          station:
+            target === 'balance'
+              ? 'weighing'
+              : target === 'prep'
+                ? 'prep'
+                : 'hplc',
+        }),
+        ''
+      );
+    }
+    setActiveScene(target);
+  }, []);
+
+  const unlockedNotes = useMemo(() => getUnlockedTheoryNotes(bench), [bench]);
+  const hasUnreadLabPadNote = unlockedNotes.length > seenNotesCount;
+
+  const openLabPad = (tab?: HplcLabPadTab) => {
+    if (tab) setLabPadTab(tab);
+    setSeenNotesCount(unlockedNotes.length);
+    if (!labPadOpen) {
+      pushOverlayHistory('labpad');
+      setLabPadOpen(true);
+    }
+  };
+
+  // ================= PHYSICAL SIMULATION HANDLERS =================
+  const handleTare = useCallback(() => {
+    if (benchRef.current.foilTransferredToFlask) return;
+    setBench((prev) => ({ ...prev, balanceTared: true }));
+  }, []);
+
+  const handleOpenCap = useCallback(() => {
+    setBench((prev) => ({ ...prev, bottleCapOpen: true }));
+  }, []);
+
+  const handleScoopPowder = useCallback(() => {
+    setBench((prev) => scoopPowderWithSpatula(prev));
+  }, []);
+
+  const handlePourGrain = useCallback((amountMg: number) => {
+    setBench((prev) => pourPowderGrainOntoFoil(prev, amountMg));
+  }, []);
+
+  const handleClearFoil = useCallback(() => {
+    setBench((prev) => ({ ...prev, foilPowderMg: 0 }));
+  }, []);
+
+  const handleTransferFoilToFlask = useCallback(() => {
+    setBench((prev) => transferFoilToFlask(prev));
+    setPrepSubStage('dilution');
+    goToScene('prep');
+  }, [goToScene]);
+
+  const handlePourSolvent = useCallback((amountMl: number) => {
+    setBench((prev) => {
+      if (prev.flaskSolventMl >= 100) return prev;
+      const next = pourSolventIntoFlask(prev, amountMl);
+      if (next.flaskSolventMl >= 100 && !prev.solventEduShown) {
+        return { ...next, solventEduShown: true };
+      }
+      return next;
+    });
+  }, []);
+
+  const handlePlaceFlaskInBath = useCallback(() => {
+    setBench((prev) => ({ ...prev, flaskInBath: true }));
+  }, []);
+
+  const handleFlipBathSwitch = useCallback(() => {
+    const cur = benchRef.current;
+    if (!cur.flaskInBath || cur.bathSwitchOn || cur.sonicated) return;
+    if (bathRafRef.current !== null) {
+      cancelAnimationFrame(bathRafRef.current);
+      bathRafRef.current = null;
+    }
+    setBench((prev) => ({ ...prev, bathSwitchOn: true, sonicateProgress: 0 }));
+    labAudio.playUltrasonicHum(2.4);
+
+    const startedAt = performance.now();
+    const durationMs = 2300;
+    let lastEmit = 0;
+
+    const tick = (now: number) => {
+      if (!isMountedRef.current) return;
+      const pct = Math.min(
+        100,
+        Math.round(((now - startedAt) / durationMs) * 100)
+      );
+      if (now - lastEmit >= 45 || pct >= 100) {
+        lastEmit = now;
+        setBench((prev) => ({ ...prev, sonicateProgress: pct }));
+      }
+      if (pct < 100) {
+        bathRafRef.current = requestAnimationFrame(tick);
+      } else {
+        bathRafRef.current = null;
+        setBench((prev) => ({
+          ...prev,
+          flaskInBath: false,
+          bathSwitchOn: false,
+          sonicateProgress: 100,
+          sonicated: true,
+        }));
+        labAudio.playQuizChime(true);
+      }
+    };
+    bathRafRef.current = requestAnimationFrame(tick);
+  }, []);
+
+  const handleAdvanceFilterFold = useCallback(() => {
+    setBench((prev) => advanceFilterPaperFold(prev));
+  }, []);
+
+  const handlePlaceConeInFunnel = useCallback(() => {
+    setBench((prev) => placeConeInFunnel(prev));
+  }, []);
+
+  const handlePourFlaskIntoFunnel = useCallback((amountPct: number) => {
+    setBench((prev) => pourFlaskIntoFunnel(prev, amountPct));
+  }, []);
+
+  const handleDrawSyringe = useCallback((pct: number) => {
+    setBench((prev) => drawFiltrateIntoSyringe(prev, pct));
+  }, []);
+
+  const handleAttachFilter045 = useCallback(() => {
+    setBench((prev) => ({ ...prev, syringeFilterAttached: true }));
+  }, []);
+
+  const handleDispenseToVial = useCallback((pct: number) => {
+    setBench((prev) => {
+      const next = dispenseSyringeIntoVial(prev, pct);
+      if (next.vialFilteredWith045 && !prev.filterEduShown) {
+        return { ...next, filterEduShown: true };
+      }
+      return next;
+    });
+  }, []);
+
+  const handleLoadVial = useCallback(() => {
+    setBench((prev) => ({ ...prev, vialLoadedInHplc: true }));
+  }, []);
+
+  const handlePressRun = useCallback(() => {
+    if (!benchRef.current.vialLoadedInHplc || runStatus === 'running') return;
+    if (runRafRef.current !== null) {
+      cancelAnimationFrame(runRafRef.current);
+      runRafRef.current = null;
+    }
+    if (reportTimeoutRef.current !== null) {
+      window.clearTimeout(reportTimeoutRef.current);
+      reportTimeoutRef.current = null;
+    }
+
+    const result = evaluateFirstPersonHplc(benchRef.current);
+    setEvaluation(result);
+    setRunStatus('running');
+    setChromProgress(0);
+    setShowReportSheet(false);
+
+    const startedAt = performance.now();
+    const totalDurationMs = result.overpressureTriggered ? 1300 : 2400;
+    let lastPulse = 0;
+    let lastEmit = 0;
+
+    const step = (now: number) => {
+      if (!isMountedRef.current) return;
+      const elapsed = Math.max(0, now - startedAt);
+      const pct = Math.min(1, elapsed / totalDurationMs);
+
+      if (now - lastEmit >= 40 || pct >= 1) {
+        lastEmit = now;
+        setChromProgress(pct);
+        if (result.overpressureTriggered) {
+          setLivePressureBar(
+            Math.round(
+              HPLC_NORMAL_PRESSURE_BAR +
+                pct * (HPLC_CLOGGED_PRESSURE_BAR - HPLC_NORMAL_PRESSURE_BAR)
+            )
+          );
+        } else {
+          setLivePressureBar(
+            Math.round(
+              HPLC_NORMAL_PRESSURE_BAR + Math.sin(pct * Math.PI * 3) * 3
+            )
+          );
+        }
+      }
+
+      if (now - lastPulse > 420 && pct < 0.94) {
+        lastPulse = now;
+        labAudio.playHplcPumpPulse();
+      }
+
+      if (pct < 1) {
+        runRafRef.current = requestAnimationFrame(step);
+      } else if (result.overpressureTriggered) {
+        runRafRef.current = null;
+        setRunStatus('alarm_overpressure');
+        setLivePressureBar(result.peakPressureBar);
+        labAudio.playOverpressureAlarm();
+        reportTimeoutRef.current = window.setTimeout(() => {
+          reportTimeoutRef.current = null;
+          if (!isMountedRef.current) return;
+          pushOverlayHistory('report_sheet');
+          setShowReportSheet(true);
+        }, 420);
+      } else {
+        runRafRef.current = null;
+        setRunStatus('complete');
+        setLivePressureBar(result.peakPressureBar);
+        pushOverlayHistory('report_sheet');
+        setShowReportSheet(true);
+        if (result.passed) {
+          labAudio.playSuccessFanfare();
+          void narrateCue('verdict_hplc_pass', lang);
+          try {
+            confetti({
+              particleCount: 75,
+              spread: 64,
+              origin: { y: 0.6 },
+            });
+          } catch {
+            // Non-fatal in headless environments
+          }
+        } else {
+          labAudio.playFailureTone();
+          void narrateCue('verdict_hplc_fail', lang);
+        }
+      }
+    };
+
+    runRafRef.current = requestAnimationFrame(step);
+  }, [lang, runStatus, pushOverlayHistory]);
+
+  const handleReset = useCallback(() => {
+    stopNarration();
+    stopActiveAnimations();
+    setBench(createInitialFirstPersonHplcState());
+    setRunStatus('idle');
+    setChromProgress(0);
+    setLivePressureBar(0);
+    setEvaluation(null);
+    setShowReportSheet(false);
+    setLabPadOpen(false);
+    setSeenNotesCount(1);
+    setPrepSubStage('dilution');
+    setActiveScene('balance');
+    window.history.replaceState(
+      createHistoryState(1, 'hplc_station', { station: 'weighing' }),
+      ''
+    );
+  }, [stopActiveAnimations]);
+
+  const liveSeries = useMemo(() => {
+    if (evaluation) return evaluation.chromatogram;
+    return generateChromatogramSeries(toHplcWorkflowLog(bench), 160);
+  }, [evaluation, bench]);
+
+  // Dynamic single-line objective pill matching the active scene
+  const currentGoalText = useMemo(() => {
+    if (activeScene === 'balance') return t('hplcStudio.goalBalance');
+    if (activeScene === 'prep') {
+      return prepSubStage === 'dilution'
+        ? t('hplcStudio.goalPrepDilute')
+        : t('hplcStudio.goalPrepFilter');
+    }
+    return t('hplcStudio.goalHplc');
+  }, [activeScene, prepSubStage, t]);
+
+  const currentGoalIcon =
+    activeScene === 'balance' ? (
+      <Scale className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+    ) : activeScene === 'prep' ? (
+      <FlaskConical
+        className="w-3.5 h-3.5 text-sky-400 shrink-0"
+        aria-hidden="true"
+      />
+    ) : (
+      <Activity
+        className="w-3.5 h-3.5 text-sky-400 shrink-0"
+        aria-hidden="true"
+      />
+    );
+
+  // Unified Target vs. Yours + Accuracy % payload for Scene 4 Result Overlay
+  const studioReport = useMemo(() => {
+    if (!evaluation) return null;
+    const metrics = computeHplcAccuracyScore(bench, evaluation);
+
+    const rows: StudioComparisonRow[] = [
+      {
+        id: 'mass',
+        parameter: t('hplcStudio.rowSampleMass'),
+        target: t('hplcStudio.targetMass'),
+        yours: `${metrics.recordedMassMg.toFixed(1)} mg`,
+        inSpec: metrics.massInSpec,
+      },
+      {
+        id: 'sonication',
+        parameter: t('hplcStudio.rowSonication'),
+        target: t('hplcStudio.targetSonication'),
+        yours: metrics.sonicatedInSpec
+          ? t('hplcStudio.statusSonicated')
+          : t('hplcStudio.statusSkipped'),
+        inSpec: metrics.sonicatedInSpec,
+        monoValues: false,
+      },
+      {
+        id: 'filter045',
+        parameter: t('hplcStudio.rowFilter045'),
+        target: t('hplcStudio.targetFilter'),
+        yours: metrics.filteredInSpec
+          ? t('hplcStudio.statusFiltered')
+          : t('hplcStudio.statusUnfiltered'),
+        inSpec: metrics.filteredInSpec,
+        monoValues: false,
+      },
+      {
+        id: 'potency',
+        parameter: t('hplcStudio.rowPotency'),
+        target: t('hplcStudio.targetPotency'),
+        yours: evaluation.overpressureTriggered
+          ? '438 bar!'
+          : `${evaluation.assayPercent.toFixed(1)}%`,
+        inSpec: metrics.potencyInSpec,
+      },
+    ];
+
+    const faultMap = (code: HplcFaultCode): StudioDiagnosisItem => {
+      switch (code) {
+        case 'overpressure_unfiltered':
+          return {
+            id: code,
+            severity: 'error',
+            title: t('hplc.faultOverpressureTitle'),
+            body: t('hplc.faultOverpressureExplain'),
+          };
+        case 'incomplete_dissolution':
+          return {
+            id: code,
+            severity: 'warning',
+            title: t('hplc.faultSonicateTitle'),
+            body: t('hplc.faultSonicateExplain'),
+          };
+        case 'oos_over_weighed':
+          return {
+            id: code,
+            severity: 'error',
+            title: t('hplc.faultOverWeighTitle'),
+            body: t('hplc.faultOverWeighExplain', {
+              smpMg: metrics.recordedMassMg.toFixed(1),
+            }),
+          };
+        case 'oos_under_weighed':
+        default:
+          return {
+            id: code,
+            severity: 'error',
+            title: t('hplc.faultUnderWeighTitle'),
+            body: t('hplc.faultUnderWeighExplain', {
+              smpMg: metrics.recordedMassMg.toFixed(1),
+            }),
+          };
+      }
+    };
+
+    const diagnoses: StudioDiagnosisItem[] = evaluation.passed
+      ? [
+          {
+            id: 'pass',
+            severity: 'success',
+            body: t('hplc.debriefSuccess'),
+          },
+        ]
+      : evaluation.faults.map(faultMap);
+
+    return { metrics, rows, diagnoses };
+  }, [bench, evaluation, t]);
+
+  return (
+    <div
+      data-testid="hplc-workbench"
+      className="h-dvh w-screen overflow-hidden flex flex-col select-none studio-backdrop text-slate-900"
+    >
+      {/* Unified Single-Hero Studio Top Bar */}
+      <StudioTopBar
+        backLabel={t('mobilePhase.backToLabs')}
+        onBack={triggerUnifiedBack}
+        onReset={handleReset}
+        resetLabel={t('mobilePhase.resetBtn')}
+        goalText={currentGoalText}
+        goalIcon={currentGoalIcon}
+        muted={muted}
+        onToggleMute={onToggleMute}
+        backTestId="hplc-back-btn"
+        resetTestId="hplc-reset-btn"
+        goalTestId="hplc-goal-pill"
+        muteTestId="hplc-mute-btn"
+        langTestId="hplc-lang-toggle"
+      />
+
+      {/* Open Single-Hero Tactile Stage (~90% open viewport) */}
+      <main data-tour="hplc-3d-stage" className="flex-1 min-h-0 relative overflow-hidden">
+        <AnimatePresence mode="wait">
+          {activeScene === 'balance' && (
+            <motion.div
+              key="scene-balance"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.22 }}
+              className="w-full h-full"
+            >
+              <HplcBalanceScene
+                bench={bench}
+                onTare={handleTare}
+                onOpenCap={handleOpenCap}
+                onScoopPowder={handleScoopPowder}
+                onPourGrain={handlePourGrain}
+                onClearFoil={handleClearFoil}
+                onTransferFoilToFlask={handleTransferFoilToFlask}
+              />
+            </motion.div>
+          )}
+
+          {activeScene === 'prep' && (
+            <motion.div
+              key="scene-prep"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.22 }}
+              className="w-full h-full"
+            >
+              <HplcPrepFiltrationScene
+                bench={bench}
+                subStage={prepSubStage}
+                onChangeSubStage={setPrepSubStage}
+                onPourSolvent={handlePourSolvent}
+                onPlaceFlaskInBath={handlePlaceFlaskInBath}
+                onFlipBathSwitch={handleFlipBathSwitch}
+                onAdvanceFilterFold={handleAdvanceFilterFold}
+                onPlaceConeInFunnel={handlePlaceConeInFunnel}
+                onPourFlaskIntoFunnel={handlePourFlaskIntoFunnel}
+                onDrawSyringe={handleDrawSyringe}
+                onAttachFilter045={handleAttachFilter045}
+                onDispenseToVial={handleDispenseToVial}
+                onCompleteToHplc={() => goToScene('hplc')}
+              />
+            </motion.div>
+          )}
+
+          {activeScene === 'hplc' && (
+            <motion.div
+              key="scene-hplc"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12 }}
+              transition={{ duration: 0.22 }}
+              className="w-full h-full"
+            >
+              <HplcInstrumentScene
+                bench={bench}
+                liveSeries={liveSeries}
+                chromProgress={chromProgress}
+                runStatus={runStatus}
+                livePressureBar={livePressureBar}
+                evaluation={evaluation}
+                onLoadVial={handleLoadVial}
+                onPressRun={handlePressRun}
+                onOpenReport={() => {
+                  pushOverlayHistory('report_sheet');
+                  setShowReportSheet(true);
+                }}
+              />
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Compact Bottom Scene Stepper Dock */}
+        <div
+          data-testid="station-camera-dock"
+          data-tour="hplc-station-dock"
+          className="fixed bottom-3 sm:bottom-4 start-3 sm:start-auto sm:left-1/2 sm:-translate-x-1/2 z-30 flex items-center gap-1 px-1.5 py-1 rounded-2xl bg-slate-900/92 border border-slate-700/80 shadow-xl max-w-[calc(100vw-78px)] sm:max-w-none"
+        >
+          {(
+            [
+              {
+                id: 'balance' as const,
+                label: t('hplcStudio.sceneBalance'),
+                unlocked: true,
+              },
+              {
+                id: 'prep' as const,
+                label: t('hplcStudio.scenePrep'),
+                unlocked: bench.foilTransferredToFlask || bench.foilPowderMg > 0,
+              },
+              {
+                id: 'hplc' as const,
+                label: t('hplcStudio.sceneHplc'),
+                unlocked: bench.vialVolumePct >= 100 || bench.flaskSolventMl >= 100,
+              },
+            ]
+          ).map((step) => {
+            const active = activeScene === step.id;
+            return (
+              <button
+                key={step.id}
+                type="button"
+                data-testid={`hplc-step-${step.id}`}
+                onClick={() => {
+                  labAudio.playClick();
+                  goToScene(step.id);
+                }}
+                className={`px-2.5 sm:px-3.5 py-1.5 rounded-xl text-[10px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+                  active
+                    ? 'bg-sky-500 text-white shadow-xs'
+                    : step.unlocked
+                      ? 'text-slate-200 hover:bg-slate-800'
+                      : 'text-slate-400 hover:bg-slate-800/70'
+                }`}
+              >
+                {step.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Corner LabPad Trigger */}
+        <StudioLabPadFab
+          onClick={() => openLabPad()}
+          hasUnread={hasUnreadLabPadNote}
+          label={t('lab3d.labPadTitle')}
+          testId="labpad-open-btn"
+        />
+      </main>
+
+      {/* Glassmorphic LabPad Modal (Mission Checklist / Theory / Data) */}
+      <HplcLabPadModal
+        open={labPadOpen}
+        activeTab={labPadTab}
+        onChangeTab={setLabPadTab}
+        onClose={triggerUnifiedBack}
+        bench={bench}
+        hasRunHplc={evaluation !== null}
+        evaluation={evaluation}
+        liveSeries={liveSeries}
+        chromProgress={chromProgress}
+        overpressureTriggered={runStatus === 'alarm_overpressure'}
+        onSelectStation={(st) => {
+          triggerUnifiedBack();
+          goToScene(
+            st === 'weighing' ? 'balance' : st === 'prep' ? 'prep' : 'hplc'
+          );
+        }}
+      />
+
+      {/* Scene 4: Unified Blurred Result Overlay (Target vs. Yours + Accuracy % + Diagnosis) */}
+      {evaluation && studioReport && (
+        <StudioResultModal
+          open={showReportSheet}
+          testId="hplc-result-modal"
+          passed={evaluation.passed}
+          title={
+            evaluation.passed
+              ? t('hplc.resultPassTitle')
+              : t('hplc.resultFailTitle')
+          }
+          subtitle={`Rt = ${HPLC_TARGET_RT_MIN.toFixed(2)} min · ${evaluation.peakPressureBar} bar · 254 nm`}
+          accuracyScore={studioReport.metrics.accuracyScore}
+          rows={studioReport.rows}
+          diagnoses={studioReport.diagnoses}
+          visualSlot={
+            <div className="h-40 sm:h-44 w-full rounded-2xl overflow-hidden border border-slate-800 bg-slate-950">
+              <ChromatogramCanvas
+                points={evaluation.chromatogram}
+                progress={1}
+                overpressureTriggered={evaluation.overpressureTriggered}
+                stdLabel={t('hplc.legendStd')}
+                smpLabel={t('hplc.legendSmp')}
+              />
+            </div>
+          }
+          onClose={triggerUnifiedBack}
+          onRetry={handleReset}
+          onBack={onExit}
+          retryLabel={t('hplcBench.resetBench')}
+          backLabel={t('hplc.finishBtn')}
+          scoreTestId="hplc-result-score"
+        />
+      )}
+    </div>
+  );
+}

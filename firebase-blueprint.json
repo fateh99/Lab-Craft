@@ -1,0 +1,155 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private LabCraft learner profile and cloud-synced simulation progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the profile owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Learner display name shown in the LabCraft account menu."
+        },
+        "preferredLang": {
+          "type": "string",
+          "enum": ["ar", "en"],
+          "maxLength": 2,
+          "description": "Preferred UI language."
+        },
+        "ppeDone": {
+          "type": "boolean",
+          "description": "Whether the learner has completed the LabCraft PPE safety briefing."
+        },
+        "totalXp": {
+          "type": "number",
+          "description": "Cumulative XP earned across completed LabCraft simulations (0..100000)."
+        },
+        "completedMissionIds": {
+          "type": "array",
+          "description": "Bounded list (max 50) of completed simulation mission IDs."
+        },
+        "bestScores": {
+          "type": "object",
+          "description": "Map of missionId to best score (0..100), bounded to max 50 keys."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was first created (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "preferredLang",
+        "ppeDone",
+        "totalXp",
+        "completedMissionIds",
+        "bestScores",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LabRun": {
+      "title": "LabRun",
+      "description": "Immutable record of a completed LabCraft simulation run.",
+      "type": "object",
+      "properties": {
+        "runId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique identifier for this lab run document."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the learner who completed the run."
+        },
+        "missionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identifier of the LabCraft simulation mission."
+        },
+        "score": {
+          "type": "number",
+          "description": "Overall score percentage (0..100)."
+        },
+        "passed": {
+          "type": "boolean",
+          "description": "Whether the learner met the mission passing threshold."
+        },
+        "xpEarned": {
+          "type": "number",
+          "description": "XP awarded for this run (0..5000)."
+        },
+        "specimenId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Optional specimen or medium identifier used during the run."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the run was recorded (immutable)."
+        }
+      },
+      "required": [
+        "runId",
+        "ownerId",
+        "missionId",
+        "score",
+        "passed",
+        "xpEarned",
+        "createdAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Server-managed allowlist record granting LabCraft admin privileges.",
+      "type": "object",
+      "properties": {
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 16,
+          "description": "Admin role marker."
+        }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private learner profile and synced progress keyed by Firebase Auth UID."
+    },
+    "/users/{userId}/labRuns/{runId}": {
+      "schema": { "$ref": "#/entities/LabRun" },
+      "description": "Immutable history of completed simulation runs owned by the parent user."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Read-only admin role registry managed outside client SDKs."
+    }
+  }
+}

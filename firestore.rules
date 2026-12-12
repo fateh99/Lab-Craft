@@ -1,0 +1,226 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0 / Phase 4: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'fatehmaktabi43@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Pillar 2: Validation Blueprints (synchronized with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidCompletedMissions(listVal) {
+      return listVal is list
+        && listVal.size() <= 50
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() >= 1 && listVal[0].size() <= 80 && listVal[0].matches('^[a-zA-Z0-9_\\-]+$')));
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'displayName',
+          'preferredLang',
+          'ppeDone',
+          'totalXp',
+          'completedMissionIds',
+          'bestScores',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'displayName',
+          'preferredLang',
+          'ppeDone',
+          'totalXp',
+          'completedMissionIds',
+          'bestScores',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == userId
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.preferredLang is string
+        && data.preferredLang.size() == 2
+        && data.preferredLang in ['ar', 'en']
+        && data.ppeDone is bool
+        && data.totalXp is number
+        && data.totalXp >= 0
+        && data.totalXp <= 100000
+        && isValidCompletedMissions(data.completedMissionIds)
+        && data.bestScores is map
+        && data.bestScores.size() <= 50
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLabRun(data, userId, runId) {
+      return data.keys().hasAll([
+          'runId',
+          'ownerId',
+          'missionId',
+          'score',
+          'passed',
+          'xpEarned',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'runId',
+          'ownerId',
+          'missionId',
+          'score',
+          'passed',
+          'xpEarned',
+          'specimenId',
+          'createdAt'
+        ])
+        && data.runId is string
+        && data.runId.size() >= 1
+        && data.runId.size() <= 128
+        && data.runId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.runId == runId
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.ownerId == userId
+        && data.missionId is string
+        && data.missionId.size() >= 1
+        && data.missionId.size() <= 80
+        && data.missionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.score is number
+        && data.score >= 0
+        && data.score <= 100
+        && data.passed is bool
+        && data.xpEarned is number
+        && data.xpEarned >= 0
+        && data.xpEarned <= 5000
+        && (!('specimenId' in data) || (data.specimenId is string && data.specimenId.size() <= 80))
+        && data.createdAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /admins/{userId} (System-only allowlist)
+    // -------------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{userId} (Private Learner Profile & Synced Progress)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isOwner(userId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId) && (
+              // Action: Sync Progress & Preferences
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayName',
+                'preferredLang',
+                'ppeDone',
+                'totalXp',
+                'completedMissionIds',
+                'bestScores',
+                'updatedAt'
+              ])
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && (isOwner(userId) || isAdmin());
+
+      // -----------------------------------------------------------------------
+      // Subcollection: /users/{userId}/labRuns/{runId} (Immutable Run Audit Log)
+      // -----------------------------------------------------------------------
+      match /labRuns/{runId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(runId)
+          && (isOwner(userId) || isAdmin());
+
+        allow list: if isSignedIn()
+          && resource.data.ownerId == request.auth.uid;
+
+        // Pillar 1 Master Gate + Pillar 10 Cost Guard Order (Auth -> Static -> Relational)
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(runId)
+          && isValidLabRun(incoming(), userId, runId)
+          && incoming().ownerId == request.auth.uid
+          && incoming().createdAt == request.time
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        // Terminal Audit Record: Immutable after creation
+        allow update: if false;
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(runId)
+          && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

@@ -1,0 +1,1646 @@
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  EvaluationResult,
+  MissionCategory,
+  MissionDefinition,
+  MissionMode,
+  PlayerProgress,
+} from './types/lab';
+import { MISSIONS, getMissionById, isInDevelopmentMission } from './data/missions';
+import { I18nProvider, useI18n } from './i18n/I18nContext';
+import { FirebaseProvider, useFirebase } from './firebase/FirebaseContext';
+import { mergePlayerProgress } from './firebase/payloadGuards';
+import { parseInitialUrlParams } from './engine/streakEngine';
+import { labAudio } from './utils/audio';
+import { soundEngine } from './utils/soundEngine';
+import { stopNarration } from './utils/voiceNarrator';
+import { useLabStore } from './store/useLabStore';
+import { useCatalogSmoothScroll } from './hooks/useCatalogSmoothScroll';
+import { useAdminSession } from './hooks/useAdminSession';
+import { TopBar } from './components/TopBar';
+import { MissionDashboard } from './components/MissionDashboard';
+import { InstrumentsCatalogView } from './components/InstrumentsCatalogView';
+import { MediaReferenceModal } from './components/MediaReferenceModal';
+import { FreeformWorkbench } from './components/FreeformWorkbench';
+import { HplcWorkbench } from './components/hplc/HplcWorkbench';
+import { MobilePhaseWorkbench } from './components/mobilePhase/MobilePhaseWorkbench';
+import { MicroscopeWorkbench } from './components/microscope/MicroscopeWorkbench';
+import { PcrGelWorkbench } from './components/pcr/PcrGelWorkbench';
+import { DissolutionWorkbench } from './components/dissolution/DissolutionWorkbench';
+import { TitrationWorkbench } from './components/titration/TitrationWorkbench';
+import { MitosisWorkbench } from './components/mitosis/MitosisWorkbench';
+import { UvVisWorkbench } from './components/uvvis/UvVisWorkbench';
+import { LalEndotoxinWorkbench } from './components/lal/LalEndotoxinWorkbench';
+import { SterilityWorkbench } from './components/sterility/SterilityWorkbench';
+import { WaterFiltrationWorkbench } from './components/waterFiltration/WaterFiltrationWorkbench';
+import { SandwichElisaWorkbench } from './components/elisa/SandwichElisaWorkbench';
+import { RapidBiochemWorkbench } from './components/biochem/RapidBiochemWorkbench';
+import { FoodPlateCountWorkbench } from './components/food/FoodPlateCountWorkbench';
+import { KirbyBauerWorkbench } from './components/kirbyBauer/KirbyBauerWorkbench';
+import { Usp81Workbench } from './components/usp81/Usp81Workbench';
+import { ImvicTsiWorkbench } from './components/imvicTsi/ImvicTsiWorkbench';
+import { ZnWorkbench } from './components/ziehlNeelsen/ZnWorkbench';
+import { GptWorkbench } from './components/gpt/GptWorkbench';
+import { AetWorkbench } from './components/aet/AetWorkbench';
+import { MpnWorkbench } from './components/mpn/MpnWorkbench';
+import { SurfaceHygieneWorkbench } from './components/surfaceHygiene/SurfaceHygieneWorkbench';
+import { SalmonellaWorkbench } from './components/salmonella/SalmonellaWorkbench';
+import { UrineCledWorkbench } from './components/urineCled/UrineCledWorkbench';
+import { MicMicrodilutionWorkbench } from './components/micMicrodilution/MicMicrodilutionWorkbench';
+import { CosmeticsChallengeWorkbench } from './components/cosmeticsChallenge/CosmeticsChallengeWorkbench';
+import { CleanroomEmWorkbench } from './components/cleanroomEm/CleanroomEmWorkbench';
+import { CosmeticsEnumWorkbench } from './components/cosmeticsEnum/CosmeticsEnumWorkbench';
+import { SafetyBriefingModal } from './components/SafetyBriefingModal';
+import { ComingSoonPreviewModal } from './components/ComingSoonPreviewModal';
+import { AdminLoginModal } from './components/AdminLoginModal';
+import { ExitRatingModal } from './components/ExitRatingModal';
+import { SessionEndedScreen } from './components/SessionEndedScreen';
+import {
+  executeMultiLayerExit,
+  type ExitWindowLike,
+} from './engine/exitSessionEngine';
+import { findInstrumentById } from './engine/instrumentsEngine';
+import { PLAYABLE_INSTRUMENT_IDS } from './data/instrumentsCatalog';
+import {
+  createHistoryState,
+  isLabCraftHistoryState,
+} from './engine/navHistoryEngine';
+import {
+  readWelcomeSeen,
+  shouldShowWelcomeSplash,
+  writeWelcomeSeen,
+} from './engine/welcomeSplashState';
+import { WelcomeSplashScreen } from './components/WelcomeSplashScreen';
+import { LabErrorBoundary } from './components/LabErrorBoundary';
+import { TestGuideProvider } from './components/studio/TestGuideContext';
+import { resolveSpotlightTourId } from './data/spotlightTours';
+import {
+  EMPTY_PLAYER_PROGRESS,
+  getSafeLocalStorage,
+  getSafeSessionStorage,
+  safeStorageGet,
+  safeStorageGetJson,
+  safeStorageSet,
+  safeStorageSetJson,
+  sanitizePlayerProgress,
+} from './utils/safeStorage';
+
+const STORAGE_KEY = 'labcraft_progress_v1';
+const PPE_STORAGE_KEY = 'labcraft_ppe_done_v1';
+
+function loadProgress(): PlayerProgress {
+  return safeStorageGetJson(
+    getSafeLocalStorage(),
+    STORAGE_KEY,
+    sanitizePlayerProgress,
+    EMPTY_PLAYER_PROGRESS
+  );
+}
+
+function loadPpeDone(skipPpe: boolean): boolean {
+  if (skipPpe) return true;
+  return safeStorageGet(getSafeLocalStorage(), PPE_STORAGE_KEY) === '1';
+}
+
+function LabCraftShell({
+  initialMission,
+  initialInstrumentId,
+  initialAutostart,
+  initialMode,
+  skipPpe,
+}: {
+  initialMission: MissionDefinition | null;
+  initialInstrumentId: string | null;
+  initialAutostart: boolean;
+  initialMode: MissionMode;
+  skipPpe: boolean;
+}) {
+  const autoLaunchInstrument =
+    initialAutostart &&
+    initialInstrumentId &&
+    (PLAYABLE_INSTRUMENT_IDS as readonly string[]).includes(initialInstrumentId)
+      ? initialInstrumentId
+      : null;
+
+  const muted = useLabStore((s) => s.muted);
+  const setMuted = useLabStore((s) => s.setMuted);
+  const [activeCategory, setActiveCategory] = useState<MissionCategory>(() =>
+    initialInstrumentId ? 'instruments' : 'tests'
+  );
+  const [pendingDeepLinkInstrumentId, setPendingDeepLinkInstrumentId] =
+    useState<string | null>(autoLaunchInstrument ? null : initialInstrumentId);
+  const [mediaGuideOpen, setMediaGuideOpen] = useState(false);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
+  const [exitModalOpen, setExitModalOpen] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState(false);
+  const exitFallbackCancelRef = useRef<(() => void) | null>(null);
+  const [comingSoonMission, setComingSoonMission] =
+    useState<MissionDefinition | null>(null);
+  const admin = useAdminSession();
+
+  const [ppeDone, setPpeDone] = useState<boolean>(() => loadPpeDone(skipPpe));
+  const [safetyModalOpen, setSafetyModalOpen] = useState<boolean>(
+    () => Boolean(initialMission) && !loadPpeDone(skipPpe)
+  );
+  const [pendingMission, setPendingMission] = useState<{
+    mission: MissionDefinition;
+    mode: MissionMode;
+  } | null>(
+    initialMission && !loadPpeDone(skipPpe)
+      ? { mission: initialMission, mode: initialMode }
+      : null
+  );
+
+  const [progress, setProgress] = useState<PlayerProgress>(loadProgress);
+  const [activeMission, setActiveMission] = useState<MissionDefinition | null>(
+    initialMission && loadPpeDone(skipPpe) ? initialMission : null
+  );
+  const [activeInstrumentSimulatorId, setActiveInstrumentSimulatorId] =
+    useState<string | null>(autoLaunchInstrument);
+  const [missionMode, setMissionMode] = useState<MissionMode>(initialMode);
+  const [runKey, setRunKey] = useState(0);
+  const ignoringPopRef = useRef(false);
+  const [welcomeVisible, setWelcomeVisible] = useState<boolean>(() =>
+    shouldShowWelcomeSplash({
+      hasSeenInSession: readWelcomeSeen(getSafeSessionStorage()),
+      autostart: initialAutostart,
+      hasDeepLink: Boolean(initialMission || initialInstrumentId),
+    })
+  );
+
+  // Smooth scrolling via Lenis ONLY on Catalog view when splash is dismissed
+  useCatalogSmoothScroll(
+    !activeMission &&
+      !activeInstrumentSimulatorId &&
+      !welcomeVisible &&
+      !sessionEnded
+  );
+
+  // Clean up any pending exit fallback timer on unmount
+  useEffect(() => {
+    return () => {
+      exitFallbackCancelRef.current?.();
+      exitFallbackCancelRef.current = null;
+    };
+  }, []);
+
+  const handleDismissWelcome = () => {
+    writeWelcomeSeen(getSafeSessionStorage(), true);
+    setWelcomeVisible(false);
+  };
+
+  const handleReplayIntro = () => {
+    writeWelcomeSeen(getSafeSessionStorage(), false);
+    setWelcomeVisible(true);
+  };
+
+  const { lang } = useI18n();
+  const {
+    user: firebaseUser,
+    authReady: firebaseAuthReady,
+    profileLoaded: firebaseProfileLoaded,
+    cloudProfile,
+    syncProfileToCloud,
+    recordLabRun,
+  } = useFirebase();
+  const lastCloudMergedUidRef = useRef<string | null>(null);
+  const lastSyncedSignatureRef = useRef<string>('');
+
+  useEffect(() => {
+    safeStorageSetJson(getSafeLocalStorage(), STORAGE_KEY, progress);
+  }, [progress]);
+
+  // Merge cloud progress into local state once per signed-in user or when cloud updates from another device
+  useEffect(() => {
+    if (!firebaseUser || !cloudProfile) {
+      if (!firebaseUser) {
+        lastCloudMergedUidRef.current = null;
+        lastSyncedSignatureRef.current = '';
+      }
+      return;
+    }
+    const nextPpeDone = cloudProfile.ppeDone || ppeDone;
+    if (cloudProfile.ppeDone && !ppeDone) {
+      setPpeDone(true);
+      safeStorageSet(getSafeLocalStorage(), PPE_STORAGE_KEY, '1');
+    }
+    setProgress((prev) => {
+      const merged = mergePlayerProgress(prev, cloudProfile.progress);
+      if (
+        merged.totalXp === prev.totalXp &&
+        merged.completedMissionIds.length === prev.completedMissionIds.length &&
+        JSON.stringify(merged.bestScores) === JSON.stringify(prev.bestScores)
+      ) {
+        // Skip redundant write-back when local state already matches cloud
+        if (
+          cloudProfile.preferredLang === lang &&
+          cloudProfile.ppeDone === nextPpeDone
+        ) {
+          lastSyncedSignatureRef.current = JSON.stringify({
+            uid: firebaseUser.uid,
+            lang,
+            ppeDone: nextPpeDone,
+            progress: merged,
+          });
+        }
+        return prev;
+      }
+      return merged;
+    });
+    lastCloudMergedUidRef.current = firebaseUser.uid;
+  }, [firebaseUser, cloudProfile, ppeDone, lang]);
+
+  // Push local progress/preferences to Firestore ONLY after initial profile snapshot has loaded
+  useEffect(() => {
+    if (
+      !firebaseAuthReady ||
+      !firebaseUser ||
+      !firebaseUser.emailVerified ||
+      !firebaseProfileLoaded
+    ) {
+      return;
+    }
+    const signature = JSON.stringify({
+      uid: firebaseUser.uid,
+      lang,
+      ppeDone,
+      progress,
+    });
+    if (signature === lastSyncedSignatureRef.current) return;
+    lastSyncedSignatureRef.current = signature;
+    void syncProfileToCloud({
+      progress,
+      ppeDone,
+      preferredLang: lang,
+    });
+  }, [
+    firebaseAuthReady,
+    firebaseUser,
+    firebaseProfileLoaded,
+    lang,
+    ppeDone,
+    progress,
+    syncProfileToCloud,
+  ]);
+
+  // Seed base dashboard history state & root exit-guard entry for mobile Back-gesture
+  useEffect(() => {
+    if (!isLabCraftHistoryState(window.history.state)) {
+      window.history.replaceState(createHistoryState(0, 'dashboard'), '');
+      window.history.pushState(
+        createHistoryState(0, 'dashboard', { overlay: 'exit_guard' }),
+        ''
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    // Dedicated studio workbenches own their own multi-level History API back stack
+    if (
+      activeInstrumentSimulatorId === 'generic_hplc' ||
+      activeInstrumentSimulatorId === 'generic_magnetic_stirrer' ||
+      activeInstrumentSimulatorId === 'generic_biological_microscope' ||
+      activeInstrumentSimulatorId === 'generic_pcr_thermal_cycler' ||
+      activeInstrumentSimulatorId === 'generic_electrophoresis_system' ||
+      activeInstrumentSimulatorId === 'generic_dissolution' ||
+      activeInstrumentSimulatorId === 'generic_uv_vis' ||
+      activeInstrumentSimulatorId === 'generic_digital_burette' ||
+      activeInstrumentSimulatorId === 'generic_photometric_titrator' ||
+      activeMission?.id === 'micro-gram-stain' ||
+      activeMission?.id === 'chem-hplc-paracetamol-assay' ||
+      activeMission?.id === 'pharma-hplc-assay' ||
+      activeMission?.id === 'troubleshoot-hplc-gc' ||
+      activeMission?.id === 'chem-mobile-phase-prep' ||
+      activeMission?.id === 'pcr-gel-electrophoresis' ||
+      activeMission?.id === 'instrument-pcr-cycler' ||
+      activeMission?.id === 'usp-dissolution-paddle' ||
+      activeMission?.id === 'physics-uv-vis-optics' ||
+      activeMission?.id === 'acid-base-titration' ||
+      activeMission?.id === 'bio-mitosis-microscopy' ||
+      activeMission?.id === 'uv-vis-calibration-curve' ||
+      activeMission?.id === 'lal-gel-clot' ||
+      activeMission?.id === 'sterility-membrane-filtration' ||
+      activeMission?.id === 'water-membrane-filtration' ||
+      activeMission?.id === 'sandwich-elisa' ||
+      activeMission?.id === 'rapid-biochem-id' ||
+      activeMission?.id === 'food-plate-count' ||
+      activeMission?.id === 'kirby-bauer-ast' ||
+      activeMission?.id === 'usp81-well-diffusion' ||
+      activeMission?.id === 'imvic-tsi-id' ||
+      activeMission?.id === 'ziehl-neelsen-afb' ||
+      activeMission?.id === 'growth-promotion-test' ||
+      activeMission?.id === 'antimicrobial-effectiveness-test' ||
+      activeMission?.id === 'mpn-coliform-detection' ||
+      activeMission?.id === 'cosmetics-iso11930-challenge' ||
+      activeMission?.id === 'cleanroom-em-usp1116' ||
+      activeMission?.id === 'cosmetics-iso21149-enumeration'
+    ) {
+      return;
+    }
+
+    const handleShellPopState = (event: PopStateEvent) => {
+      if (ignoringPopRef.current) {
+        ignoringPopRef.current = false;
+        return;
+      }
+      if (exitModalOpen) {
+        setExitModalOpen(false);
+        return;
+      }
+      if (comingSoonMission) {
+        setComingSoonMission(null);
+        return;
+      }
+      if (adminModalOpen) {
+        setAdminModalOpen(false);
+        return;
+      }
+      if (mediaGuideOpen) {
+        setMediaGuideOpen(false);
+        return;
+      }
+      if (safetyModalOpen) {
+        setSafetyModalOpen(false);
+        return;
+      }
+      if (activeMission) {
+        labAudio.stopFlameLoop();
+        setActiveMission(null);
+        return;
+      }
+      // Root dashboard back gesture: intercept and show Exit & Rating modal
+      const poppedState = event.state;
+      const hitRootBase =
+        !welcomeVisible &&
+        !sessionEnded &&
+        (!isLabCraftHistoryState(poppedState) ||
+          (poppedState.route === 'dashboard' &&
+            poppedState.depth === 0 &&
+            !poppedState.overlay));
+      if (hitRootBase) {
+        window.history.pushState(
+          createHistoryState(0, 'dashboard', { overlay: 'exit_guard' }),
+          ''
+        );
+        setExitModalOpen(true);
+      }
+    };
+
+    window.addEventListener('popstate', handleShellPopState);
+    return () => window.removeEventListener('popstate', handleShellPopState);
+  }, [
+    activeInstrumentSimulatorId,
+    exitModalOpen,
+    comingSoonMission,
+    adminModalOpen,
+    mediaGuideOpen,
+    safetyModalOpen,
+    activeMission,
+    welcomeVisible,
+    sessionEnded,
+  ]);
+
+  const launchMissionDirectly = (
+    mission: MissionDefinition,
+    mode: MissionMode
+  ) => {
+    if (isInDevelopmentMission(mission.id)) {
+      window.history.pushState(
+        createHistoryState(1, 'dashboard_modal', {
+          overlay: 'coming_soon_preview',
+        }),
+        ''
+      );
+      setComingSoonMission(mission);
+      return;
+    }
+    labAudio.stopFlameLoop();
+    if (
+      !activeMission &&
+      mission.id !== 'micro-gram-stain' &&
+      mission.id !== 'chem-hplc-paracetamol-assay' &&
+      mission.id !== 'pharma-hplc-assay' &&
+      mission.id !== 'troubleshoot-hplc-gc' &&
+      mission.id !== 'chem-mobile-phase-prep' &&
+      mission.id !== 'pcr-gel-electrophoresis' &&
+      mission.id !== 'instrument-pcr-cycler' &&
+      mission.id !== 'usp-dissolution-paddle' &&
+      mission.id !== 'physics-uv-vis-optics' &&
+      mission.id !== 'acid-base-titration' &&
+      mission.id !== 'bio-mitosis-microscopy' &&
+      mission.id !== 'uv-vis-calibration-curve' &&
+      mission.id !== 'lal-gel-clot' &&
+      mission.id !== 'sterility-membrane-filtration' &&
+      mission.id !== 'water-membrane-filtration' &&
+      mission.id !== 'sandwich-elisa' &&
+      mission.id !== 'rapid-biochem-id' &&
+      mission.id !== 'food-plate-count' &&
+      mission.id !== 'kirby-bauer-ast' &&
+      mission.id !== 'usp81-well-diffusion' &&
+      mission.id !== 'imvic-tsi-id' &&
+      mission.id !== 'ziehl-neelsen-afb' &&
+      mission.id !== 'growth-promotion-test' &&
+      mission.id !== 'antimicrobial-effectiveness-test' &&
+      mission.id !== 'mpn-coliform-detection' &&
+      mission.id !== 'surface-hygiene-swabbing' &&
+      mission.id !== 'salmonella-detection' &&
+      mission.id !== 'urine-culture-cled' &&
+      mission.id !== 'mic-broth-microdilution' &&
+      mission.id !== 'cosmetics-iso11930-challenge' &&
+      mission.id !== 'cleanroom-em-usp1116' &&
+      mission.id !== 'cosmetics-iso21149-enumeration'
+    ) {
+      window.history.pushState(createHistoryState(1, 'mission_bench'), '');
+    }
+    setMissionMode(mode);
+    setActiveMission(mission);
+    setRunKey((k) => k + 1);
+  };
+
+  const startMission = (mission: MissionDefinition, mode?: MissionMode) => {
+    if (isInDevelopmentMission(mission.id)) {
+      window.history.pushState(
+        createHistoryState(1, 'dashboard_modal', {
+          overlay: 'coming_soon_preview',
+        }),
+        ''
+      );
+      setComingSoonMission(mission);
+      return;
+    }
+    const resolvedMode: MissionMode = mode ?? mission.mode ?? 'guided';
+    if (!ppeDone) {
+      setPendingMission({ mission, mode: resolvedMode });
+      setSafetyModalOpen(true);
+      return;
+    }
+    launchMissionDirectly(mission, resolvedMode);
+  };
+
+  const handleCompletePpe = () => {
+    setPpeDone(true);
+    setSafetyModalOpen(false);
+    safeStorageSet(getSafeLocalStorage(), PPE_STORAGE_KEY, '1');
+    if (pendingMission) {
+      const target = pendingMission;
+      setPendingMission(null);
+      launchMissionDirectly(target.mission, target.mode);
+    }
+  };
+
+  // Always silence active narration whenever entering, switching, or exiting a workbench
+  useEffect(() => {
+    stopNarration();
+    return () => {
+      stopNarration();
+    };
+  }, [activeMission?.id, activeInstrumentSimulatorId]);
+
+  const handleGoHome = () => {
+    labAudio.stopFlameLoop();
+    stopNarration();
+    const shouldPopHistory =
+      isLabCraftHistoryState(window.history.state) &&
+      window.history.state.depth > 0;
+
+    // Immediately exit simulation state so Back button never hangs in iframes/mobile WebViews
+    setActiveMission(null);
+    setActiveInstrumentSimulatorId(null);
+
+    if (shouldPopHistory) {
+      ignoringPopRef.current = true;
+      window.history.back();
+      window.setTimeout(() => {
+        ignoringPopRef.current = false;
+      }, 250);
+    }
+  };
+
+  const handleToggleMute = () => {
+    const next = !muted;
+    setMuted(next);
+    labAudio.setMuted(next);
+    soundEngine.setMuted(next);
+    if (next) {
+      stopNarration();
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      exitFallbackCancelRef.current?.();
+      exitFallbackCancelRef.current = null;
+    };
+  }, []);
+
+  const handleConfirmExit = () => {
+    labAudio.stopFlameLoop();
+    stopNarration();
+    setExitModalOpen(false);
+    exitFallbackCancelRef.current?.();
+    const handle = executeMultiLayerExit({
+      win: window as unknown as ExitWindowLike,
+      fallbackDelayMs: 150,
+      onFallbackSessionEnded: () => {
+        setSessionEnded(true);
+      },
+    });
+    exitFallbackCancelRef.current = handle.cancelFallback;
+  };
+
+  const handleReenterLabCraft = () => {
+    exitFallbackCancelRef.current?.();
+    exitFallbackCancelRef.current = null;
+    setSessionEnded(false);
+    setExitModalOpen(false);
+  };
+
+  const recordCompletedMission = (
+    missionId: string,
+    score: number,
+    passed: boolean,
+    xpReward: number,
+    specimenId?: string
+  ) => {
+    let awardedXp = 0;
+    setProgress((prev) => {
+      const alreadyDone = prev.completedMissionIds.includes(missionId);
+      const prevBest = prev.bestScores[missionId] ?? 0;
+      awardedXp = passed && !alreadyDone ? xpReward : 0;
+      return {
+        completedMissionIds:
+          passed && !alreadyDone
+            ? [...prev.completedMissionIds, missionId]
+            : prev.completedMissionIds,
+        bestScores: {
+          ...prev.bestScores,
+          [missionId]: Math.max(prevBest, Math.round(score)),
+        },
+        totalXp: prev.totalXp + awardedXp,
+      };
+    });
+    void recordLabRun({
+      missionId,
+      score: Math.round(score),
+      passed,
+      xpEarned: awardedXp,
+      specimenId,
+    });
+  };
+
+  const handleMissionEvaluated = (result: EvaluationResult) => {
+    if (!activeMission) return;
+    let computedXpDelta = 0;
+    setProgress((prev) => {
+      const alreadyDone = prev.completedMissionIds.includes(activeMission.id);
+      const prevBest = prev.bestScores[activeMission.id] ?? 0;
+      const newBest = Math.max(prevBest, result.overallScore);
+
+      computedXpDelta = result.passed
+        ? alreadyDone
+          ? 0
+          : activeMission.xpReward
+        : alreadyDone
+          ? 0
+          : Math.round(result.xpEarned * 0.5);
+
+      return {
+        completedMissionIds:
+          result.passed && !alreadyDone
+            ? [...prev.completedMissionIds, activeMission.id]
+            : prev.completedMissionIds,
+        bestScores: {
+          ...prev.bestScores,
+          [activeMission.id]: newBest,
+        },
+        totalXp: prev.totalXp + computedXpDelta,
+      };
+    });
+    void recordLabRun({
+      missionId: activeMission.id,
+      score: Math.round(result.overallScore),
+      passed: result.passed,
+      xpEarned: computedXpDelta,
+    });
+  };
+
+  const launchableMissions = admin.adminUnlockedView
+    ? MISSIONS.filter((m) => !isInDevelopmentMission(m.id))
+    : MISSIONS.filter(
+        (m) => m.isFree && !m.comingSoonPreview && !isInDevelopmentMission(m.id)
+      );
+  const nextMission = activeMission
+    ? launchableMissions.find((m) => m.order > activeMission.order) ?? null
+    : null;
+
+  const activeGuideId = resolveSpotlightTourId(
+    activeMission && !isInDevelopmentMission(activeMission.id)
+      ? activeMission.id
+      : null,
+    activeInstrumentSimulatorId
+  );
+
+  const renderActiveView = (): ReactNode => {
+  if (sessionEnded) {
+    return (
+      <SessionEndedScreen
+        key="labcraft-session-ended"
+        onReenter={handleReenterLabCraft}
+      />
+    );
+  }
+
+  if (
+    activeInstrumentSimulatorId === 'generic_hplc' ||
+    activeMission?.id === 'chem-hplc-paracetamol-assay' ||
+    activeMission?.id === 'pharma-hplc-assay' ||
+    activeMission?.id === 'troubleshoot-hplc-gc'
+  ) {
+    const launchedFromInstruments =
+      activeInstrumentSimulatorId === 'generic_hplc' ||
+      activeMission?.category === 'instruments';
+    const exitHplc = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+      if (launchedFromInstruments) {
+        setActiveCategory('instruments');
+      }
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey={activeMission?.id ?? 'generic_hplc'}
+        onBack={exitHplc}
+      >
+        <HplcWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitHplc}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (
+    activeInstrumentSimulatorId === 'generic_biological_microscope' ||
+    activeMission?.id === 'micro-gram-stain'
+  ) {
+    const launchedFromInstruments =
+      activeInstrumentSimulatorId === 'generic_biological_microscope';
+    const exitMicroscope = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+      if (launchedFromInstruments) {
+        setActiveCategory('instruments');
+      }
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey={activeMission?.id ?? 'generic_biological_microscope'}
+        onBack={exitMicroscope}
+      >
+        <MicroscopeWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onBack={exitMicroscope}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('micro-gram-stain', score, passed, 360);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (
+    activeInstrumentSimulatorId === 'generic_magnetic_stirrer' ||
+    activeMission?.id === 'chem-mobile-phase-prep'
+  ) {
+    const launchedFromInstruments =
+      activeInstrumentSimulatorId === 'generic_magnetic_stirrer';
+    const exitMobilePhase = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+      if (launchedFromInstruments) {
+        setActiveCategory('instruments');
+      }
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="chem-mobile-phase-prep"
+        onBack={exitMobilePhase}
+      >
+        <MobilePhaseWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitMobilePhase}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('chem-mobile-phase-prep', score, passed, 340);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (
+    activeInstrumentSimulatorId === 'generic_pcr_thermal_cycler' ||
+    activeInstrumentSimulatorId === 'generic_electrophoresis_system' ||
+    activeMission?.id === 'pcr-gel-electrophoresis' ||
+    activeMission?.id === 'instrument-pcr-cycler'
+  ) {
+    const launchedFromInstruments =
+      activeInstrumentSimulatorId === 'generic_pcr_thermal_cycler' ||
+      activeInstrumentSimulatorId === 'generic_electrophoresis_system' ||
+      activeMission?.id === 'instrument-pcr-cycler';
+    const exitPcr = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+      if (launchedFromInstruments) {
+        setActiveCategory('instruments');
+      }
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="pcr-gel-electrophoresis"
+        onBack={exitPcr}
+      >
+        <PcrGelWorkbench
+          muted={muted}
+          launchedFromInstruments={launchedFromInstruments}
+          onToggleMute={handleToggleMute}
+          onExit={exitPcr}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('pcr-gel-electrophoresis', score, passed, 380);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (
+    activeInstrumentSimulatorId === 'generic_uv_vis' ||
+    activeMission?.id === 'uv-vis-calibration-curve' ||
+    activeMission?.id === 'physics-uv-vis-optics'
+  ) {
+    const launchedFromInstruments =
+      activeInstrumentSimulatorId === 'generic_uv_vis' ||
+      activeMission?.id === 'physics-uv-vis-optics';
+    const exitUvVis = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+      if (launchedFromInstruments) {
+        setActiveCategory('instruments');
+      }
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="uv-vis-calibration-curve"
+        onBack={exitUvVis}
+      >
+        <UvVisWorkbench
+          muted={muted}
+          launchedFromInstruments={launchedFromInstruments}
+          onToggleMute={handleToggleMute}
+          onExit={exitUvVis}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('uv-vis-calibration-curve', score, passed, 340);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (
+    activeInstrumentSimulatorId === 'generic_dissolution' ||
+    activeMission?.id === 'usp-dissolution-paddle'
+  ) {
+    const launchedFromInstruments =
+      activeInstrumentSimulatorId === 'generic_dissolution';
+    const exitDissolution = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+      if (launchedFromInstruments) {
+        setActiveCategory('instruments');
+      }
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey={activeInstrumentSimulatorId ?? 'usp-dissolution-mission'}
+        onBack={exitDissolution}
+      >
+        <DissolutionWorkbench
+          key={activeInstrumentSimulatorId ?? 'usp-dissolution-mission'}
+          muted={muted}
+          launchedFromInstruments={launchedFromInstruments}
+          startAtUvVisBench={false}
+          onToggleMute={handleToggleMute}
+          onExit={exitDissolution}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('usp-dissolution-paddle', score, passed, 400);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (
+    activeInstrumentSimulatorId === 'generic_digital_burette' ||
+    activeInstrumentSimulatorId === 'generic_photometric_titrator' ||
+    activeMission?.id === 'acid-base-titration'
+  ) {
+    const launchedFromInstruments =
+      activeInstrumentSimulatorId === 'generic_digital_burette' ||
+      activeInstrumentSimulatorId === 'generic_photometric_titrator';
+    const exitTitration = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+      if (launchedFromInstruments) {
+        setActiveCategory('instruments');
+      }
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="acid-base-titration"
+        onBack={exitTitration}
+      >
+        <TitrationWorkbench
+          muted={muted}
+          launchedFromInstruments={launchedFromInstruments}
+          onToggleMute={handleToggleMute}
+          onExit={exitTitration}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('acid-base-titration', score, passed, 420);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'bio-mitosis-microscopy') {
+    const exitMitosis = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="bio-mitosis-microscopy"
+        onBack={exitMitosis}
+      >
+        <MitosisWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onBack={exitMitosis}
+          onCompleted={(score, passed, specimenId) => {
+            recordCompletedMission(
+              'bio-mitosis-microscopy',
+              score,
+              passed,
+              240,
+              specimenId
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'lal-gel-clot') {
+    const exitLal = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="lal-gel-clot"
+        onBack={exitLal}
+      >
+        <LalEndotoxinWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitLal}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('lal-gel-clot', score, passed, 360);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'sterility-membrane-filtration') {
+    const exitSterility = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="sterility-membrane-filtration"
+        onBack={exitSterility}
+      >
+        <SterilityWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitSterility}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'sterility-membrane-filtration',
+              score,
+              passed,
+              380
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'water-membrane-filtration') {
+    const exitWaterFiltration = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="water-membrane-filtration"
+        onBack={exitWaterFiltration}
+      >
+        <WaterFiltrationWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitWaterFiltration}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'water-membrane-filtration',
+              score,
+              passed,
+              390
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'sandwich-elisa') {
+    const exitElisa = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="sandwich-elisa"
+        onBack={exitElisa}
+      >
+        <SandwichElisaWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitElisa}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('sandwich-elisa', score, passed, 420);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'rapid-biochem-id') {
+    const exitBiochem = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="rapid-biochem-id"
+        onBack={exitBiochem}
+      >
+        <RapidBiochemWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitBiochem}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('rapid-biochem-id', score, passed, 410);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'food-plate-count') {
+    const exitFood = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="food-plate-count"
+        onBack={exitFood}
+      >
+        <FoodPlateCountWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitFood}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('food-plate-count', score, passed, 430);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'kirby-bauer-ast') {
+    const exitKirby = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="kirby-bauer-ast"
+        onBack={exitKirby}
+      >
+        <KirbyBauerWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitKirby}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('kirby-bauer-ast', score, passed, 420);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'usp81-well-diffusion') {
+    const exitUsp81 = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="usp81-well-diffusion"
+        onBack={exitUsp81}
+      >
+        <Usp81Workbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitUsp81}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('usp81-well-diffusion', score, passed, 460);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'imvic-tsi-id') {
+    const exitImvicTsi = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="imvic-tsi-id"
+        onBack={exitImvicTsi}
+      >
+        <ImvicTsiWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitImvicTsi}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('imvic-tsi-id', score, passed, 440);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'ziehl-neelsen-afb') {
+    const exitZn = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="ziehl-neelsen-afb"
+        onBack={exitZn}
+      >
+        <ZnWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitZn}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('ziehl-neelsen-afb', score, passed, 450);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'growth-promotion-test') {
+    const exitGpt = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="growth-promotion-test"
+        onBack={exitGpt}
+      >
+        <GptWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitGpt}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('growth-promotion-test', score, passed, 480);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'antimicrobial-effectiveness-test') {
+    const exitAet = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="antimicrobial-effectiveness-test"
+        onBack={exitAet}
+      >
+        <AetWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitAet}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'antimicrobial-effectiveness-test',
+              score,
+              passed,
+              500
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'mpn-coliform-detection') {
+    const exitMpn = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="mpn-coliform-detection"
+        onBack={exitMpn}
+      >
+        <MpnWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitMpn}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'mpn-coliform-detection',
+              score,
+              passed,
+              520
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'surface-hygiene-swabbing') {
+    const exitSurfaceHygiene = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="surface-hygiene-swabbing"
+        onBack={exitSurfaceHygiene}
+      >
+        <SurfaceHygieneWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitSurfaceHygiene}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'surface-hygiene-swabbing',
+              score,
+              passed,
+              540
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'salmonella-detection') {
+    const exitSalmonella = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="salmonella-detection"
+        onBack={exitSalmonella}
+      >
+        <SalmonellaWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitSalmonella}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'salmonella-detection',
+              score,
+              passed,
+              560
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'urine-culture-cled') {
+    const exitUrineCled = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="urine-culture-cled"
+        onBack={exitUrineCled}
+      >
+        <UrineCledWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitUrineCled}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'urine-culture-cled',
+              score,
+              passed,
+              580
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'mic-broth-microdilution') {
+    const exitMic = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="mic-broth-microdilution"
+        onBack={exitMic}
+      >
+        <MicMicrodilutionWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitMic}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'mic-broth-microdilution',
+              score,
+              passed,
+              600
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'cosmetics-iso11930-challenge') {
+    const exitCosmetics = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="cosmetics-iso11930-challenge"
+        onBack={exitCosmetics}
+      >
+        <CosmeticsChallengeWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitCosmetics}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'cosmetics-iso11930-challenge',
+              score,
+              passed,
+              620
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'cleanroom-em-usp1116') {
+    const exitCleanroom = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="cleanroom-em-usp1116"
+        onBack={exitCleanroom}
+      >
+        <CleanroomEmWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitCleanroom}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'cleanroom-em-usp1116',
+              score,
+              passed,
+              640
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'cosmetics-iso21149-enumeration') {
+    const exitCosmEnum = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="cosmetics-iso21149-enumeration"
+        onBack={exitCosmEnum}
+      >
+        <CosmeticsEnumWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitCosmEnum}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'cosmetics-iso21149-enumeration',
+              score,
+              passed,
+              620
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission && !isInDevelopmentMission(activeMission.id)) {
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey={`${activeMission.id}-${runKey}`}
+        onBack={handleGoHome}
+      >
+        <FreeformWorkbench
+          key={`${activeMission.id}-${runKey}`}
+          mission={activeMission}
+          mode={missionMode}
+          hasNextMission={Boolean(nextMission)}
+          muted={muted}
+          onChangeMode={setMissionMode}
+          onToggleMute={handleToggleMute}
+          onBackToMap={handleGoHome}
+          onRetry={() => launchMissionDirectly(activeMission, missionMode)}
+          onNextMission={() => {
+            if (nextMission) launchMissionDirectly(nextMission, missionMode);
+          }}
+          onMissionEvaluated={handleMissionEvaluated}
+        />
+        <SafetyBriefingModal
+          open={safetyModalOpen}
+          onComplete={handleCompletePpe}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (welcomeVisible) {
+    return (
+      <WelcomeSplashScreen
+        key="labcraft-welcome-splash"
+        onEnter={handleDismissWelcome}
+      />
+    );
+  }
+
+  return (
+    <div className="min-h-screen flex flex-col studio-backdrop text-slate-900">
+      <TopBar
+        muted={muted}
+        activeView="dashboard"
+        activeCategory={activeCategory}
+        progress={progress}
+        isAdmin={admin.isAdmin}
+        adminUsername={admin.adminUsername}
+        simulateNormalUser={admin.simulateNormalUser}
+        onChangeCategory={setActiveCategory}
+        onGoHome={handleGoHome}
+        onOpenMediaGuide={() => {
+          window.history.pushState(
+            createHistoryState(1, 'dashboard_modal', { overlay: 'media_guide' }),
+            ''
+          );
+          setMediaGuideOpen(true);
+        }}
+        onToggleMute={handleToggleMute}
+        onOpenAdminModal={() => {
+          void admin.refreshStatus();
+          window.history.pushState(
+            createHistoryState(1, 'dashboard_modal', { overlay: 'admin_login' }),
+            ''
+          );
+          setAdminModalOpen(true);
+        }}
+        onSetSimulateNormalUser={admin.setSimulateNormalUser}
+        onAdminLogout={() => {
+          void admin.logout();
+        }}
+        onReset={handleReplayIntro}
+        onRequestExit={() => setExitModalOpen(true)}
+      />
+
+      {activeCategory === 'instruments' ? (
+        <InstrumentsCatalogView
+          adminUnlockedView={admin.adminUnlockedView}
+          initialDeepLinkInstrumentId={pendingDeepLinkInstrumentId}
+          onConsumeDeepLink={() => setPendingDeepLinkInstrumentId(null)}
+          onOpenSafetyBriefing={() => setSafetyModalOpen(true)}
+          onReplayIntro={handleReplayIntro}
+          onLaunchLinkedMission={(missionId) => {
+            const matched = getMissionById(missionId);
+            if (matched) startMission(matched, 'guided');
+          }}
+          onLaunchInstrumentSimulator={(instrumentId) => {
+            if (
+              instrumentId === 'generic_hplc' ||
+              instrumentId === 'generic_magnetic_stirrer' ||
+              instrumentId === 'generic_biological_microscope' ||
+              instrumentId === 'generic_pcr_thermal_cycler' ||
+              instrumentId === 'generic_electrophoresis_system' ||
+              instrumentId === 'generic_dissolution' ||
+              instrumentId === 'generic_uv_vis' ||
+              instrumentId === 'generic_digital_burette' ||
+              instrumentId === 'generic_photometric_titrator'
+            ) {
+              labAudio.stopFlameLoop();
+              setActiveInstrumentSimulatorId(instrumentId);
+            }
+          }}
+        />
+      ) : (
+        <MissionDashboard
+          activeCategory={activeCategory}
+          progress={progress}
+          adminUnlockedView={admin.adminUnlockedView}
+          onSelectMission={startMission}
+          onOpenSafetyBriefing={() => setSafetyModalOpen(true)}
+          onReplayIntro={handleReplayIntro}
+        />
+      )}
+
+      <MediaReferenceModal
+        open={mediaGuideOpen}
+        onClose={() => {
+          if (
+            isLabCraftHistoryState(window.history.state) &&
+            window.history.state.overlay === 'media_guide'
+          ) {
+            window.history.back();
+          } else {
+            setMediaGuideOpen(false);
+          }
+        }}
+      />
+
+      <SafetyBriefingModal
+        open={safetyModalOpen}
+        onComplete={handleCompletePpe}
+      />
+
+      <ComingSoonPreviewModal
+        mission={comingSoonMission}
+        onClose={() => {
+          if (
+            isLabCraftHistoryState(window.history.state) &&
+            window.history.state.overlay === 'coming_soon_preview'
+          ) {
+            window.history.back();
+          } else {
+            setComingSoonMission(null);
+          }
+        }}
+      />
+
+      <AdminLoginModal
+        open={adminModalOpen}
+        onClose={() => {
+          if (
+            isLabCraftHistoryState(window.history.state) &&
+            window.history.state.overlay === 'admin_login'
+          ) {
+            window.history.back();
+          } else {
+            setAdminModalOpen(false);
+          }
+        }}
+        onLogin={admin.login}
+      />
+
+      <ExitRatingModal
+        open={exitModalOpen}
+        onClose={() => setExitModalOpen(false)}
+        onConfirmExit={handleConfirmExit}
+      />
+    </div>
+  );
+  };
+
+  return (
+    <TestGuideProvider
+      activeGuideId={activeGuideId}
+      suppressAutoOpen={safetyModalOpen || welcomeVisible || sessionEnded}
+    >
+      {renderActiveView()}
+    </TestGuideProvider>
+  );
+}
+
+export default function App() {
+  const initialUrl = parseInitialUrlParams(
+    typeof window !== 'undefined' ? window.location.search : ''
+  );
+
+  const initialInstrumentId = initialUrl.instrumentId
+    ? findInstrumentById(initialUrl.instrumentId)?.id ?? null
+    : null;
+
+  const initialMission = (() => {
+    if (initialInstrumentId) return null;
+    if (initialUrl.missionId) {
+      const matched = getMissionById(initialUrl.missionId);
+      if (matched && matched.isFree && !matched.comingSoonPreview) return matched;
+    }
+    if (initialUrl.autostart) {
+      return MISSIONS.find((m) => m.isFree && !m.comingSoonPreview) ?? null;
+    }
+    return null;
+  })();
+
+  const initialMode: MissionMode =
+    initialUrl.mode ?? initialMission?.mode ?? 'guided';
+
+  return (
+    <I18nProvider initialLang={initialUrl.lang}>
+      <FirebaseProvider>
+        <LabCraftShell
+          initialMission={initialMission}
+          initialInstrumentId={initialInstrumentId}
+          initialAutostart={initialUrl.autostart}
+          initialMode={initialMode}
+          skipPpe={initialUrl.skipPpe}
+        />
+      </FirebaseProvider>
+    </I18nProvider>
+  );
+}

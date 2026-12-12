@@ -1,0 +1,1744 @@
+import {
+  CultureMediumId,
+  CultureMediumSpec,
+  InoculumSourceId,
+  InoculumSourceSpec,
+  LabTrack,
+  LocalizedText,
+  MissionDefinition,
+} from '../types/lab';
+import {
+  LEGACY_MICRO_MISSION_ALIASES,
+  MICRO_PROTOCOL_PRESETS,
+  UNIFIED_MICRO_MISSION_ID,
+  buildMicroProtocolMission,
+} from './microProtocols';
+
+export const TRACK_LABELS: Record<LabTrack | 'all', LocalizedText> = {
+  all: { ar: 'جميع المسارات', en: 'All Tracks' },
+  microbiology: { ar: 'الأحياء الدقيقة', en: 'Microbiology' },
+  'pharma-qc': { ar: 'ضبط الجودة الدوائية', en: 'Pharma QC' },
+  medical: { ar: 'التحاليل الطبية', en: 'Clinical & Hormonal' },
+  'food-safety': { ar: 'سلامة الغذاء', en: 'Food Safety' },
+};
+
+export const SOURCE_CATALOG: InoculumSourceSpec[] = [
+  {
+    id: 'tsb-broth',
+    code: 'TSB',
+    name: {
+      ar: 'أنبوب مرق الصويا التريبتوني (TSB)',
+      en: 'TSB Liquid Broth Tube',
+    },
+    shortDesc: {
+      ar: 'مزرعة سائلة عالية الكثافة لعزل سلالة بكتيرية نقية.',
+      en: 'Turbid liquid suspension ideal for isolating a pure strain.',
+    },
+    asepticRule: {
+      ar: 'عقّم الإبرة حتى الاحمرار، انتظر لتبرد، افتح الأنبوب، مرّر الفوهة على اللهب، اغمس الإبرة، مرّر الفوهة ثانيةً ثم أغلق الأنبوب.',
+      en: 'Flame loop until red-hot, let it cool, uncap tube, flame neck, dip loop, flame neck again, then recap.',
+    },
+  },
+  {
+    id: 'slant-agar',
+    code: 'SLANT',
+    name: {
+      ar: 'أنبوب آجار مائل (Slant Tube)',
+      en: 'Slant Agar Tube',
+    },
+    shortDesc: {
+      ar: 'مزرعة نقية محفوظة على سطح آجار مائل تتطلب تعقيم فوهة الأنبوب قبل وبعد الالتقاط.',
+      en: 'Pure stock culture on slanted agar requiring tube neck flaming before and after pickup.',
+    },
+    asepticRule: {
+      ar: 'افتح الغطاء، مرّر فوهة الأنبوب على اللهب، التقط جزءاً صغيراً بإبرة مبرّدة دون خدش الآجار، مرّر الفوهة ثانيةً ثم أغلق الأنبوب.',
+      en: 'Uncap tube, flame neck, gently touch cooled loop to surface growth, flame neck again, then recap.',
+    },
+  },
+  {
+    id: 'master-plate',
+    code: 'PLATE',
+    name: {
+      ar: 'طبق بتري رئيسي (مزرعة مختلطة)',
+      en: 'Master Agar Plate (Mixed Culture)',
+    },
+    shortDesc: {
+      ar: 'طبق آجار يحتوي على مستعمرات مختلطة تتطلب انتقاء مستعمرة مفردة.',
+      en: 'Pre-grown agar plate with mixed colonies requiring single-colony pickup.',
+    },
+    asepticRule: {
+      ar: 'عقّم الإبرة، برّدها بلمس حافة فارغة من الآجار قبل لمس مستعمرة واحدة، وإلا ستحترق البكتيريا.',
+      en: 'Flame loop, touch a blank agar edge to cool it, then pick one isolated colony to avoid incineration.',
+    },
+  },
+  {
+    id: 'clinical-swab',
+    code: 'SWAB',
+    name: {
+      ar: 'مسحة قطنية سريرية معقمة',
+      en: 'Sterile Clinical Cotton Swab',
+    },
+    shortDesc: {
+      ar: 'عينة سريرية تحتوي على بكتيريا معوية سالبة لصبغة غرام.',
+      en: 'Clinical specimen containing enteric Gram-negative flora.',
+    },
+    asepticRule: {
+      ar: 'مرّر المسحة مباشرة على الربع الأول، تخلّص منها في حاوية النفايات الحيوية، ثم استخدم الإبرة المعقمة للأرباع 2–4.',
+      en: 'Roll swab directly onto Quadrant 1, discard in Biohazard bin, then switch to the sterile loop for Q2–Q4.',
+    },
+  },
+];
+
+export const MEDIA_CATALOG: CultureMediumSpec[] = [
+  {
+    id: 'tsa',
+    code: 'TSA',
+    name: {
+      ar: 'وسط تريبتيك سوي آجار (TSA)',
+      en: 'Tryptic Soy Agar (TSA)',
+    },
+    category: {
+      ar: 'وسط عام غير انتقائي',
+      en: 'General-Purpose Non-Selective',
+    },
+    agarColor: '#F3E3B4',
+    agarRimColor: '#DEC98B',
+    agarHighlight: '#FBF3D9',
+    description: {
+      ar: 'وسط غني بالمغذيات يدعم نمو معظم البكتيريا غير الصعبة لدراسة شكل المستعمرات النقية.',
+      en: 'Nutrient-rich general medium supporting wide bacterial growth for single-colony morphology.',
+    },
+    selectiveAgent: {
+      ar: 'لا يوجد (يدعم نمو البكتيريا الموجبة والسالبة لغرام)',
+      en: 'None (supports both Gram-positive and Gram-negative bacteria)',
+    },
+    differentialIndicator: {
+      ar: 'شكل وحجم ولون المستعمرة الطبيعي',
+      en: 'Native colony morphology, elevation, and pigmentation',
+    },
+  },
+  {
+    id: 'msa',
+    code: 'MSA',
+    name: {
+      ar: 'وسط مانيتول سولت آجار (MSA)',
+      en: 'Mannitol Salt Agar (MSA)',
+    },
+    category: {
+      ar: 'وسط انتقائي وتفريقي',
+      en: 'Selective & Differential',
+    },
+    agarColor: '#E87373',
+    agarRimColor: '#CC5454',
+    agarHighlight: '#F59E9E',
+    description: {
+      ar: 'يحتوي على 7.5% ملح NaCl لتثبيط معظم البكتيريا عدا المكورات العنقودية، والمانيتول للتفريق اللوني.',
+      en: 'High 7.5% NaCl selects for halotolerant Staphylococci; mannitol + phenol red differentiates S. aureus.',
+    },
+    selectiveAgent: {
+      ar: 'كلوريد الصوديوم 7.5% NaCl (يثبط معظم سالبة غرام)',
+      en: '7.5% NaCl (inhibits most non-halotolerant & Gram-negative bacteria)',
+    },
+    differentialIndicator: {
+      ar: 'أحمر الفينول يتحول للأصفر عند تخمير المانيتول (S. aureus)',
+      en: 'Phenol red turns bright yellow on mannitol fermentation (S. aureus)',
+    },
+  },
+  {
+    id: 'macconkey',
+    code: 'MAC',
+    name: {
+      ar: 'وسط ماكونكي آجار (MacConkey)',
+      en: 'MacConkey Agar',
+    },
+    category: {
+      ar: 'وسط انتقائي وتفريقي لسالبة غرام',
+      en: 'Gram-Negative Selective & Differential',
+    },
+    agarColor: '#D67F9E',
+    agarRimColor: '#B85D7E',
+    agarHighlight: '#EBAEC3',
+    description: {
+      ar: 'يثبط البكتيريا الموجبة لصبغة غرام ويفرّق بين المخمّرة للاكتوز (وردي) وغير المخمّرة (شفاف).',
+      en: 'Inhibits Gram-positive bacteria and distinguishes lactose fermenters (pink) from non-fermenters (colorless).',
+    },
+    selectiveAgent: {
+      ar: 'أملاح الصفراء والبنفسج البلوري (تثبط موجبة غرام)',
+      en: 'Bile salts & crystal violet (inhibit Gram-positive organisms)',
+    },
+    differentialIndicator: {
+      ar: 'أحمر متعادل + لاكتوز: E. coli وردية فاقعة، Salmonella عديمة اللون',
+      en: 'Neutral red + lactose: E. coli forms vibrant pink colonies; Salmonella remains colorless',
+    },
+  },
+  {
+    id: 'xld',
+    code: 'XLD',
+    name: {
+      ar: 'وسط زايلوز لايسين ديوكسي كولات (XLD)',
+      en: 'Xylose Lysine Deoxycholate Agar (XLD)',
+    },
+    category: {
+      ar: 'وسط انتقائي وتفريقي للسالمونيلا',
+      en: 'Salmonella Selective & Differential',
+    },
+    agarColor: '#DC5A5A',
+    agarRimColor: '#B83B3B',
+    agarHighlight: '#ED7E7E',
+    description: {
+      ar: 'وسط انتقائي وتفريقي وفق USP <62> و ISO 6579 يكشف Salmonella (حمراء بمركز H₂S أسود) ويميّزها عن E. coli الصفراء.',
+      en: 'USP <62> / ISO 6579 selective agar yielding red black-centered (H₂S+) Salmonella vs. yellow lactose/xylose-fermenting E. coli.',
+    },
+    selectiveAgent: {
+      ar: 'ديوكسي كولات الصوديوم (يثبّط البكتيريا الموجبة لصبغة غرام)',
+      en: 'Sodium deoxycholate (inhibits Gram-positive bacteria)',
+    },
+    differentialIndicator: {
+      ar: 'أحمر الفينول + ثيوكبريتات/حديد: Salmonella حمراء بمركز أسود (FeS)، E. coli صفراء',
+      en: 'Phenol red + thiosulfate/ferric citrate: red black-centered Salmonella (FeS), yellow E. coli',
+    },
+  },
+  {
+    id: 'cetrimide',
+    code: 'CET',
+    name: {
+      ar: 'وسط سيتريميد آجار (Cetrimide Agar)',
+      en: 'Cetrimide Agar',
+    },
+    category: {
+      ar: 'وسط انتقائي للزائفة الزنجارية',
+      en: 'P. aeruginosa Selective & Pigment Medium',
+    },
+    agarColor: '#D9E7C1',
+    agarRimColor: '#B4CA94',
+    agarHighlight: '#EEF5DF',
+    description: {
+      ar: 'وسط انتقائي وفق USP <62> و ISO 16266 يثبّط الفلورا المنافسة ويحفّز إنتاج صبغة البيوسيانين الزرقاء المخضرّة لـ P. aeruginosa.',
+      en: 'USP <62> / ISO 16266 selective medium inhibiting competing flora while enhancing blue-green pyocyanin pigment in P. aeruginosa.',
+    },
+    selectiveAgent: {
+      ar: 'سيتريميد 0.03% (مركب أمونيوم رباعي يثبّط معظم البكتيريا غير الزائفة)',
+      en: '0.03% Cetrimide (quaternary ammonium detergent inhibiting non-Pseudomonas flora)',
+    },
+    differentialIndicator: {
+      ar: 'أملاح MgCl₂ و K₂SO₄ تحفّز صبغة البيوسيانين الزرقاء المخضرّة والتألق الفلوري',
+      en: 'MgCl₂ & K₂SO₄ stimulate blue-green pyocyanin pigment & yellow-green UV fluorescence',
+    },
+  },
+  {
+    id: 'sda',
+    code: 'SDA',
+    name: {
+      ar: 'وسط سابورود ديكستروز آجار (SDA)',
+      en: 'Sabouraud Dextrose Agar (SDA)',
+    },
+    category: {
+      ar: 'وسط عزل الخمائر والفطريات',
+      en: 'Fungal & Yeast Isolation Medium',
+    },
+    agarColor: '#F6E7C1',
+    agarRimColor: '#DEC88E',
+    agarHighlight: '#FDF6E2',
+    description: {
+      ar: 'وسط حمضي (pH 5.6) غني بالديكستروز يدعم نمو الخمائر والفطريات ويثبّط معظم البكتيريا.',
+      en: 'Acidic (pH 5.6) high-dextrose medium favoring yeasts and fungi while suppressing most bacteria.',
+    },
+    selectiveAgent: {
+      ar: 'درجة حموضة منخفضة pH 5.6 مع ديكستروز 4% (تحد من نمو أغلب البكتيريا)',
+      en: 'Acidic pH 5.6 with 4% dextrose (suppresses most competing bacteria)',
+    },
+    differentialIndicator: {
+      ar: 'مستعمرات خمائرية كريمية أو فطرية وبرية على حرارة 20–25°C',
+      en: 'Creamy yeast or fuzzy mycelial fungal colonies at 20–25°C',
+    },
+  },
+];
+
+export const MISSIONS: MissionDefinition[] = [
+  {
+    id: UNIFIED_MICRO_MISSION_ID,
+    category: 'tests',
+    track: 'microbiology',
+    discipline: 'microbiology',
+    subCategories: ['microbiology'],
+    level: 'university',
+    thumbnailKey: 'micro-streak',
+    techniques: [
+      { ar: 'TSA · SDA · MSA · MacConkey · XLD · Cetrimide', en: '6 Compendial Media (General & Differential)' },
+      { ar: 'التخطيط الرباعي والصبغ اليدوي', en: '4-Quadrant Streaking & Staining' },
+      { ar: 'المجهر الضوئي 3D', en: '3D Optical Microscopy' },
+    ],
+    order: 1,
+    title: {
+      ar: 'العزل الميكروبي والتشخيص التفريقي',
+      en: 'Microbial Isolation & Differential Identification',
+    },
+    subtitle: {
+      ar: 'الزرع والتخطيط على الأوساط العامة والتفريقية (TSA, MSA, MacConkey, XLD, SDA)، الصبغ اليدوي، والفحص بالمجهر الضوئي 3D',
+      en: 'Streaking on general & differential media (TSA, MSA, MacConkey, XLD, SDA), hands-on staining, and 3D optical microscopy',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 380,
+    estimatedMinutes: 6,
+    storyCase: MICRO_PROTOCOL_PRESETS.tsa.storyCase,
+    scientificBrief: {
+      ar: 'مختبر أحياء دقيقة متكامل يجمع العزل العام (TSA, SDA) والتشخيص التفريقي والانتقائي (MSA, MacConkey, XLD, Cetrimide) وفق USP <61>/<62> و EP 2.6.12/13 و ISO: اختر الكائن والوسط الغذائي، نفّذ التخطيط الرباعي بالعروة وموقد بنزن، حضّن الطبق، ثم انتقل لصبغة غرام أو LPCB والفحص بالمجهر الضوئي 3D.',
+      en: 'Unified compendial microbiology lab combining General Isolation (TSA, SDA) and Selective/Differential Identification (MSA, MacConkey, XLD, Cetrimide) per USP <61>/<62>, EP 2.6.12/13 & ISO: select organism & medium, perform 4-quadrant loop streaking with Bunsen sterilization, incubate, then proceed to hands-on Gram/LPCB staining and 3D optical microscopy.',
+    },
+    source: MICRO_PROTOCOL_PRESETS.tsa.defaultSource,
+    expectedSource: MICRO_PROTOCOL_PRESETS.tsa.defaultSource,
+    expectedMedium: 'tsa',
+    organism: MICRO_PROTOCOL_PRESETS.tsa.organism,
+    organismType: 'bacteria',
+    incubation: MICRO_PROTOCOL_PRESETS.tsa.incubation,
+    mode: 'guided',
+    passScore: 70,
+    optimalTempC: MICRO_PROTOCOL_PRESETS.tsa.incubation.tempC,
+    optimalHours: MICRO_PROTOCOL_PRESETS.tsa.incubation.hours,
+    learningObjectives: MICRO_PROTOCOL_PRESETS.tsa.learningObjectives,
+    quizQuestions: MICRO_PROTOCOL_PRESETS.tsa.quizQuestions,
+    subculturingGuide: MICRO_PROTOCOL_PRESETS.tsa.subculturingGuide,
+  },
+  {
+    id: 'micro-gram-stain',
+    category: 'tests',
+    track: 'microbiology',
+    discipline: 'microbiology',
+    subCategories: ['basic-microscopy', 'microbiology'],
+    level: 'beginner',
+    thumbnailKey: 'bio-physics',
+    techniques: [
+      { ar: 'صبغة غرام و LPCB اليدوية', en: 'Hands-On Gram & LPCB Staining' },
+      { ar: 'المجهر الضوئي 3D (4×–100×)', en: '3D Optical Microscope (4×–100×)' },
+      { ar: 'العدسة الزيتية والتبئير الدقيق', en: 'Oil Immersion & Fine Focus' },
+    ],
+    order: 2,
+    title: {
+      ar: 'صبغة غرام والمجهر الضوئي ثلاثي الأبعاد',
+      en: 'Gram Staining & 3D Optical Microscopy',
+    },
+    subtitle: {
+      ar: 'تثبيت الشريحة بالحرارة، التلوين التفريقي اليدوي، وضبط المكثف والعدسات 4× حتى 100× الزيتية',
+      en: 'Heat-fixation, manual Gram/LPCB differential staining, and 3D brightfield focusing up to 100× oil',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 360,
+    estimatedMinutes: 6,
+    storyCase: {
+      ar: 'بعد عزل مستعمرة نقية، يطلب مخبر الأحياء الدقيقة تنفيذ صبغة غرام يدوياً وفحص الشكل الخلوي والتجمع تحت المجهر الضوئي ثلاثي الأبعاد بالعدسة الزيتية 100×.',
+      en: 'Following pure colony isolation, perform hands-on Gram or LPCB staining and inspect cellular morphology under the 3D compound optical microscope up to 100× oil immersion.',
+    },
+    scientificBrief: {
+      ar: 'جهّز الشريحة وثبّتها باللهب، أضف بنفسج الكريستال واليود والغسل بالكحول 95% والصفراء (السفرانين) بالتوقيت الدقيق، ثم ضع الشريحة على مسرح المجهر الضوئي 3D واضبط الإضاءة والمكثف والعدسات الشيئية حتى 100× مع زيت الغمر.',
+      en: 'Prepare and heat-fix the smear, apply Crystal Violet, Gram Iodine, 95% Ethanol decolorizer, and Safranin with precise timing, then mount the slide on the 3D optical microscope stage and focus through 4×, 10×, 40×, and 100× oil immersion.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تنفيذ خطوات صبغة غرام بالتسلسل الصحيح وتجنب الإفراط في إزالة اللون بالكحول',
+        en: 'Execute Gram staining in exact sequence while avoiding ethanol over-decolorization',
+      },
+      {
+        ar: 'ضبط الإضاءة والمكثف ومقابض التبئير الخشن والدقيق دون كسر الشريحة',
+        en: 'Calibrate illumination, condenser aperture, and coarse/fine focus safely',
+      },
+      {
+        ar: 'تطبيق زيت الغمر على العدسة 100× وتمييز البكتيريا الموجبة والسالبة لغرام والفطريات',
+        en: 'Apply immersion oil at 100× and distinguish Gram-positive, Gram-negative, and fungal cells',
+      },
+    ],
+  },
+  {
+    id: 'chem-hplc-paracetamol-assay',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['analytical-chemistry', 'pharma-qc'],
+    level: 'university',
+    thumbnailKey: 'analytical-hplc',
+    techniques: [
+      { ar: 'الوزن التحليلي الدقيق', en: 'Analytical Weighing' },
+      { ar: 'الترشيح 0.45 µm وتحضير الفيال', en: '0.45 µm Filtration & Vial Prep' },
+      { ar: 'كروماتوغرافيا HPLC ومنحنى USP', en: 'HPLC Assay & USP Suitability' },
+    ],
+    order: 3,
+    title: {
+      ar: 'فحص HPLC الكمي للباراسيتامول',
+      en: 'Quantitative HPLC Assay (Paracetamol)',
+    },
+    subtitle: {
+      ar: 'وزن المسحوق على الميزان الحساس، الإذابة والترشيح، والحقن في جهاز HPLC لتحليل القمة وزمن الاحتجاز',
+      en: 'Precision analytical weighing, volumetric dissolution, 0.45 µm filtration, and live HPLC peak integration',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 420,
+    estimatedMinutes: 7,
+    storyCase: {
+      ar: 'يطلب قسم ضبط الجودة الدوائية إجراء فحص كمي (Assay) لمضغوطات الباراسيتامول بتقنية HPLC بدءاً من الوزن التحليلي والترشيح حتى الحقن وقراءة الكروماتوغرام وفق USP.',
+      en: 'Pharmaceutical QC requires a quantitative HPLC potency assay of Paracetamol from precision weighing and 0.45 µm filtration through automated injection and USP chromatogram evaluation.',
+    },
+    scientificBrief: {
+      ar: 'صفّر الميزان التحليلي وزن 50.0 mg من مسحوق الباراسيتامول بدقة، أذب العينة ورشّحها عبر ورقة الترشيح المطوية لتجنب ارتفاع ضغط العمود، املأ فيال الحقن وشغّل الفصل الكروماتوغرافي لتحليل زمن الاحتجاز ومساحة القمة.',
+      en: 'Tare the analytical balance and weigh 50.0 mg of Paracetamol powder, dissolve and filter through folded filter paper to prevent column overpressure, fill the HPLC vial, and run the separation to validate retention time and peak area.',
+    },
+    learningObjectives: [
+      {
+        ar: 'استخدام الميزان التحليلي وتصفير ورقة الوزن لوزن 50.0 mg بدقة عالية',
+        en: 'Tare weighing foil and weigh 50.0 mg accurately on an analytical balance',
+      },
+      {
+        ar: 'تطبيق الترشيح المخبري قبل الحقن لحماية عمود C18 من الانسداد وارتفاع الضغط',
+        en: 'Filter sample extracts prior to injection to protect the C18 column from overpressure',
+      },
+      {
+        ar: 'تفسير زمن الاحتجاز (RT) ومساحة القمة ومعايير ملاءمة النظام USP',
+        en: 'Interpret retention time (RT), peak area, and USP System Suitability criteria',
+      },
+    ],
+  },
+  {
+    id: 'chem-mobile-phase-prep',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['analytical-chemistry', 'pharma-qc'],
+    level: 'university',
+    thumbnailKey: 'mobile-phase',
+    techniques: [
+      { ar: 'الطور المتحرك HPLC', en: 'HPLC Mobile Phase' },
+      { ar: 'التحريك المغناطيسي', en: 'Magnetic Stirring' },
+      { ar: 'معايرة pH 6.8', en: 'pH 6.8 Buffer Tuning' },
+    ],
+    order: 4,
+    title: {
+      ar: 'تحضير الطور المتحرك والمحلول المنظم',
+      en: 'Mobile Phase & Buffer Preparation',
+    },
+    subtitle: {
+      ar: '60 mL ميثانول + 40 mL ماء فائق النقاء + محلول منظم عند pH 6.8 ± 0.1',
+      en: '60 mL Methanol + 40 mL Ultrapure Water + Buffer to pH 6.8 ± 0.1',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 340,
+    estimatedMinutes: 4,
+    storyCase: {
+      ar: 'قبل تشغيل معايرة HPLC الدوائية، يحتاج المختبر تحضير 100 mL من الطور المتحرك بدقة حجمية ومزج متجانس بدون فقاعات هواء وضبط pH على 6.8 ± 0.1.',
+      en: 'Before running pharmaceutical HPLC assays, prepare 100 mL of mobile phase with exact volumetric dosing, bubble-free magnetic homogenization, and pH 6.8 ± 0.1 tuning.',
+    },
+    scientificBrief: {
+      ar: 'اسكب 60 mL ميثانول و40 mL ماء فائق النقاء عبر فوهات الضغط المستمر، أسقط قطعة التحريك المغناطيسية PTFE داخل الكأس، أدر قرص سرعة المحرك المغناطيسي لمزج المحلول دون تجاوز 1000 RPM، ثم اغمس قطب الـ pH الرقمي واضبط المحلول المنظم حتى pH 6.8 ± 0.1.',
+      en: 'Dispense 60 mL Methanol and 40 mL Ultrapure Water using hold-to-pour nozzles, drop the PTFE magnetic stir bar into the borosilicate beaker, dial the magnetic stirrer RPM smoothly without exceeding 1000 RPM, and dip the digital pH electrode while fine-tuning buffer to pH 6.8 ± 0.1.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تحضير 100 mL طور متحرك بنسبة 60:40 ميثانول إلى ماء فائق النقاء بدقة',
+        en: 'Accurately dispense a 60:40 Methanol-to-Ultrapure Water mobile phase (100 mL)',
+      },
+      {
+        ar: 'استخدام قطعة التحريك المغناطيسية وضبط RPM للمزج المتجانس دون إحداث فقاعات هواء (>1000 RPM)',
+        en: 'Blend homogeneously with a PTFE magnetic stir bar while avoiding >1000 RPM cavitation bubbles',
+      },
+      {
+        ar: 'قياس pH بالقطب الرقمي بعد المزج وضبطه بدقة ضمن النطاق 6.8 ± 0.1',
+        en: 'Measure post-mixing pH with a digital electrode and buffer accurately to pH 6.8 ± 0.1',
+      },
+    ],
+  },
+  {
+    id: 'pcr-gel-electrophoresis',
+    category: 'tests',
+    track: 'medical',
+    discipline: 'biochemistry',
+    subCategories: ['molecular-biology', 'biochem-immunology'],
+    level: 'university',
+    thumbnailKey: 'pcr-gel',
+    techniques: [
+      { ar: 'الماصة الدقيقة وتبديل الرؤوس', en: 'Micropipetting & Tip Hygiene' },
+      { ar: 'التدوير الحراري PCR (30 دورة)', en: '30-Cycle Thermal Cycling' },
+      { ar: 'الترحيل الكهربائي والتصوير بالـ UV', en: 'Agarose Gel & UV Imaging' },
+    ],
+    order: 5,
+    title: {
+      ar: 'تفاعل PCR والترحيل الكهربائي للـ DNA',
+      en: 'PCR Amplification & Gel Electrophoresis',
+    },
+    subtitle: {
+      ar: 'تحضير الخليط على الثلج، برمجة 95/58/72 °C، والترحيل نحو القطب الأحمر (+) بجهد 100V',
+      en: 'Ice-Cold Reaction Prep, 95/58/72 °C Thermal Cycling & 100V Run-to-Red UV Gel Analysis',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 380,
+    estimatedMinutes: 6,
+    storyCase: {
+      ar: 'مختبر التشخيص الجيني يحتاج تأكيد وجود مقطع جيني مستهدف بطول 500 bp في عينة مريض، مع التحقق من نظافة الشاهد السالب (Negative Control) وتجنب التلوث المتبادل.',
+      en: 'The molecular diagnostics lab must confirm a 500 bp target gene amplicon in a clinical DNA sample while maintaining a spotless Negative Control with zero cross-contamination.',
+    },
+    scientificBrief: {
+      ar: 'حضّر أنبوبي Sample DNA وNegative Control على الثلج باستخدام الماصة الدقيقة (10 µL) مع تبديل الرؤوس المعقمة، ثم برمج جهاز التدوير الحراري (95 / 58 / 72 °C) لـ 30 دورة، ورحّل النواتج على هلام الأغاروز بجهد 100V مع ربط الأقطاب بقاعدة «الهجرة نحو الأحمر (+)» وافحص الحزم تحت الأشعة فوق البنفسجية UV.',
+      en: 'Prepare Sample DNA and Negative Control micro-tubes on ice with a 10 µL micropipette and sterile tip changes, program the 96-well thermal cycler (95 / 58 / 72 °C) for 30 cycles, load the agarose gel wells, wire the electrodes following the "Run to Red" rule at 100V, and inspect fluorescent bands on the UV transilluminator.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تطبيق تقنية الماصة الدقيقة وتفريغ الرؤوس المعقمة لمنع التلوث المتبادل للشاهد السالب',
+        en: 'Practice aseptic micropipetting and tip ejection to prevent Negative Control false positives',
+      },
+      {
+        ar: 'برمجة مراحل المسخ (95°C) والارتباط الحرج (58°C) والاستطالة (72°C) وفهم أثر الانحراف الحراري',
+        en: 'Program Denaturation (95°C), critical Annealing (58°C), and Extension (72°C) stages and diagnose thermal errors',
+      },
+      {
+        ar: 'تحميل آبار الهلام وربط الأقطاب (أسود عند الآبار، أحمر بالأسفل) وتفسير حزم 500 bp تحت الـ UV',
+        en: 'Load agarose wells, wire cathode/anode polarity correctly, and interpret 500 bp UV fluorescence bands',
+      },
+    ],
+  },
+  {
+    id: 'usp-dissolution-paddle',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['analytical-chemistry', 'pharma-qc'],
+    level: 'university',
+    thumbnailKey: 'usp-dissolution',
+    techniques: [
+      { ar: 'السلة (App. 1) والمجداف (App. 2)', en: 'Basket (App. 1) & Paddle (App. 2)' },
+      { ar: 'نزع الغازات و37.0 °C', en: 'Deaeration & 37.0 °C Bath' },
+      { ar: 'توجيه UV-Vis مقابل HPLC', en: 'UV-Vis vs. HPLC Quantification' },
+    ],
+    order: 6,
+    title: {
+      ar: 'فحص الانحلال الدوائي — السلة والمجداف (USP <711>) والتحليل الكمي',
+      en: 'USP <711> Dissolution (Basket & Paddle) & Analytical Routing',
+    },
+    subtitle: {
+      ar: 'اختيار Apparatus 1/2 لمضغوطة أو كبسولة (مادة واحدة أو مادتين) مع القياس العملي عبر UV-Vis أو HPLC',
+      en: 'Apparatus 1 Basket vs. Apparatus 2 Paddle for Single/Multi-API Formulations with UV-Vis & HPLC Assay',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 400,
+    estimatedMinutes: 7,
+    storyCase: {
+      ar: 'يطلب قسم ضبط الجودة الفيزيائي والغالينوسي تنفيذ فحص الانحلال USP <711> باختيار الجهاز المناسب (السلة للكبسولات الطافية أو المجداف للمضغوطات)، ثم توجيه العينة المرشحة للمطياف UV-Vis أو للفصل بالـ HPLC حسب عدد المواد الفعالة.',
+      en: 'Physical & Galenic QC requires executing USP <711> dissolution with the right apparatus (Basket for capsules, Paddle for tablets) and routing the filtered aliquot to UV-Vis or HPLC based on single vs. multi-API composition.',
+    },
+    scientificBrief: {
+      ar: 'حدّد الجهاز والشكل الصيدلاني وعدد المواد الفعالة، حضّر 900 mL وسط فوسفات منزوع الغازات عند 37.0 °C، شغّل الانحلال واسحب عينة 10 mL، ثم قرّر الجهاز التحليلي الصحيح (UV-Vis للمادة الواحدة أو HPLC لتجنب تداخل أطياف المادتين) لتقييم منحنى USP <711>.',
+      en: 'Configure Apparatus 1 (Basket) or 2 (Paddle) and Single vs. Multi-API formulation, prepare 900 mL degassed pH 5.8 media at 37.0 °C, run dissolution and pull a 10 mL aliquot, then route to hands-on UV-Vis cuvette assay or dual-peak HPLC separation.',
+    },
+    learningObjectives: [
+      {
+        ar: 'التمييز العملي بين جهاز السلة (Apparatus 1 · 100 RPM للكبسولات) وجهاز المجداف (Apparatus 2 · 50 RPM للمضغوطات)',
+        en: 'Select USP Apparatus 1 (Basket, 100 RPM for capsules) vs. Apparatus 2 (Paddle, 50 RPM for tablets)',
+      },
+      {
+        ar: 'توجيه عينة الانحلال تحليلياً: UV-Vis (قانون بير-لامبرت) للمادة الواحدة مقابل HPLC لمنع تداخل الأطياف في المركبات المتعددة',
+        en: 'Route dissolution aliquots scientifically: UV-Vis (Beer-Lambert) for Single API vs. HPLC for Multi-API separation',
+      },
+      {
+        ar: 'تطبيق نظافة كيوفيت الكوارتز وتصفير الشاهد في UV-Vis أو فصل القمتين في HPLC وتقييم معيار USP <711> (Q = 80%)',
+        en: 'Execute quartz cuvette wiping/zeroing in UV-Vis or dual-peak HPLC assay against USP <711> (Q = 80%)',
+      },
+    ],
+  },
+  {
+    id: 'acid-base-titration',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['titration', 'analytical-chemistry'],
+    level: 'beginner',
+    thumbnailKey: 'acid-base-titration',
+    techniques: [
+      { ar: 'السحاحة وقراءة الهلال (0.05 mL)', en: 'Burette & Meniscus (0.05 mL)' },
+      { ar: 'ثلاثة كواشف لونية دقيقة', en: '3 Compendial pH Indicators' },
+      { ar: 'معادلة C₁V₁ = C₂V₂ ومنحنى pH', en: 'C₁V₁ = C₂V₂ & Live pH Curve' },
+    ],
+    order: 7,
+    title: {
+      ar: 'المعايرة الحجمية — حمضية وقاعدية',
+      en: 'Acid-Base Volumetric Titration',
+    },
+    subtitle: {
+      ar: 'معايرة حمض بأساس وأساس بحمض عبر سحاحة 50 mL مع الفينول فتالئين وأزرق البروموثيمول والميثيل البرتقالي',
+      en: 'Dual-Direction HCl ↔ NaOH Titration with Phenolphthalein, Bromothymol Blue & Methyl Orange',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 420,
+    estimatedMinutes: 5,
+    storyCase: {
+      ar: 'يطلب مخبر التحليل الكيميائي تحديد التركيز المولاري المجهول لمحلول حمض HCl أو قاعدة NaOH (25.0 mL) بدقة عبر المعايرة الحجمية بالسحاحة الزجاجية وقراءة سطح الهلال.',
+      en: 'Analytical Chemistry QC requires determining the unknown molarity of a 25.0 mL HCl or NaOH analyte solution using a 50 mL glass burette, meniscus reading, and colorimetric endpoint detection.',
+    },
+    scientificBrief: {
+      ar: 'اختر اتجاه المعايرة (حمض بأساس أو أساس بحمض)، أضف 2–3 قطرات من الكاشف اللوني المناسب (الفينول فتالئين أو أزرق البروموثيمول أو الميثيل البرتقالي)، تحكم بصنبور السحاحة بالتدفق السريع والتنقيط البطيء والقطرة المفردة (0.05 mL)، حرّك الدورق المخروطي فوق البلاطة البيضاء لرصد دوامة اللون، وسجّل نقطة التكافؤ لحساب التركيز المجهول.',
+      en: 'Choose titration direction (Acid-in-Flask or Base-in-Flask), add 2–3 drops of Phenolphthalein, Bromothymol Blue, or Methyl Orange, control the glass burette stopcock (Fast Stream, Slow Drip, Single Drop +0.05 mL), swirl the Erlenmeyer flask over the white porcelain tile to blend localized plumes, and record the endpoint to compute C_unknown.',
+    },
+    learningObjectives: [
+      {
+        ar: 'اختيار الكاشف اللوني وإضافة 2–3 قطرات ومراقبة دوامات اللون الموضعية قرب التكافؤ',
+        en: 'Add 2–3 drops of a compendial indicator and read lingering color swirls near equivalence',
+      },
+      {
+        ar: 'إتقان التحكم بصنبور السحاحة وقراءة أسفل سطح الهلال عبر عدسة التكبير بدقة 0.05 mL',
+        en: 'Master burette stopcock flow control and eye-level concave meniscus reading to 0.05 mL',
+      },
+      {
+        ar: 'حساب التركيز المجهول (C₁V₁ = C₂V₂) وتحليل منحنى المعايرة pH مقابل الحجم',
+        en: 'Compute unknown molarity (C₁V₁ = C₂V₂) and interpret the live pH titration curve',
+      },
+    ],
+  },
+  {
+    id: 'pharma-hplc-assay',
+    category: 'instruments',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['pharma-qc', 'analytical-chemistry'],
+    level: 'professional',
+    thumbnailKey: 'analytical-hplc',
+    techniques: [
+      { ar: 'كروماتوغرافيا HPLC', en: 'HPLC Assay' },
+      { ar: 'الطور المتحرك', en: 'Mobile Phase' },
+      { ar: 'ملاءمة النظام USP', en: 'USP Suitability' },
+    ],
+    order: 10,
+    title: {
+      ar: 'تشغيل جهاز HPLC ومعايرة الطور المتحرك',
+      en: 'HPLC Operation & Mobile Phase Assay',
+    },
+    subtitle: {
+      ar: 'تحضير الطور المتحرك وضبط زمن الاحتجاز وتحليل القمم الكروماتوغرافية',
+      en: 'Mobile Phase Degassing, Retention Time & Chromatogram Peak Integration',
+    },
+    difficulty: 'advanced',
+    isFree: false,
+    xpReward: 450,
+    estimatedMinutes: 8,
+    scientificBrief: {
+      ar: 'قم بتحضير الطور المتحرك لقياس تركيز الباراسيتامول، واضبط معدل التدفق وضغط العمود، وحلّل ملاءمة النظام (System Suitability).',
+      en: 'Configure mobile phase ratios for Paracetamol potency assay, stabilize column pressure, and validate USP System Suitability metrics.',
+    },
+    learningObjectives: [
+      { ar: 'ضبط نسبة المذيب العضوي ومعدل التدفق في جهاز HPLC', en: 'Configure organic mobile-phase ratios and flow rate' },
+      { ar: 'حساب زمن الاحتجاز ومساحة القمة للباراسيتامول', en: 'Measure retention time and peak area for potency assay' },
+      { ar: 'التحقق من معايير USP مثل %RSD وعامل التذييل', en: 'Validate USP System Suitability (%RSD and tailing factor)' },
+    ],
+    proPreviewHighlights: [
+      {
+        ar: 'منحنى كروماتوغرافي حي يتأثر بنسبة المذيب العضوي ودرجة حرارة العمود ومعدل التدفق',
+        en: 'Live chromatogram responding to organic solvent ratio, column temperature, and flow rate',
+      },
+      {
+        ar: 'حساب تلقائي لـ %RSD و Tailing Factor و Theoretical Plates وفق دستور الأدوية USP',
+        en: 'Automated USP System Suitability checks (%RSD, tailing factor, theoretical plates)',
+      },
+    ],
+  },
+  {
+    id: 'sandwich-elisa',
+    category: 'tests',
+    track: 'medical',
+    discipline: 'industrial',
+    secondaryDisciplines: ['biochemistry'],
+    subCategories: ['immunology-biochem', 'biochem-immunology', 'clinical-medical'],
+    level: 'university',
+    thumbnailKey: 'sandwich-elisa',
+    techniques: [
+      { ar: 'الإليزا الشطيري (HRP + TMB)', en: 'Sandwich ELISA (HRP + TMB)' },
+      { ar: 'غسيل 3× و H₂SO₄', en: '3× Wash & H₂SO₄ Stop' },
+      { ar: 'قارئ 450 nm و Cut-Off', en: '450 nm Reader & Cut-Off' },
+    ],
+    order: 8,
+    title: {
+      ar: 'اختبار الإليزا — المقايسة المناعية المرتبطة بالإنزيم (Sandwich ELISA)',
+      en: 'Sandwich ELISA Assay (Enzyme-Linked Immunosorbent Assay)',
+    },
+    subtitle: {
+      ar: 'السحب بأطراف معقّمة، إنزيم HRP، الغسيل 3×، تفاعل TMB (أزرق ← أصفر بـ H₂SO₄)، وقراءة OD 450 nm مقابل العتبة',
+      en: 'Fresh-tip pipetting, HRP conjugate, 3× plate washing, TMB/H₂SO₄ (Blue → Yellow) colorimetry & 450 nm OD Cut-Off verdict',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 420,
+    estimatedMinutes: 7,
+    storyCase: {
+      ar: 'يطلب المختبر الطبي والسريري فحص عينة مريض مجهولة عبر مقايسة الإليزا الشطيرية (Sandwich ELISA) وفق USP <1103> و ISO 15189 / CLSI EP12 للتحقق من وجود المستضد المستهدف بدقة عالية.',
+      en: 'Clinical & Biopharma QC requires assaying a patient specimen via Sandwich ELISA per USP <1103> and ISO 15189 / CLSI EP12 to verify target antigen presence at 450 nm.',
+    },
+    scientificBrief: {
+      ar: 'وزّع 100 µL من الشاهد السالب (NC) والموجب (PC) وعينة المريض (S) مع تبديل طرف الماصة المعقّم بعد كل كاشف، أضف إنزيم HRP واحضن عند 37 °C، اغسل الشريط 3 دورات كاملة، أضف ركيزة TMB (حضن مظلم ← أزرق) ثم محلول الإيقاف 1M H₂SO₄ (تحوّل فوري ← أصفر)، واقرأ الامتصاصية عند 450 nm لمقارنتها بعتبة Cut-Off = NC + 0.15.',
+      en: 'Dispense 100 µL of NC, PC, and Patient Sample (S) using fresh sterile tips, add HRP-conjugate and incubate at 37 °C, execute 3 full wash cycles, develop TMB substrate in the dark (clear → deep blue), stop with 1M H₂SO₄ (instant blue → bright yellow), and read OD 450 nm against Cut-Off = NC + 0.15.',
+    },
+    learningObjectives: [
+      { ar: 'إتقان تبديل أطراف الماصة المعقّمة وتنفيذ 3 دورات غسيل لمنع التلوث المتبادل والإيجابية الكاذبة', en: 'Master fresh sterile tip hygiene and 3× plate washing to prevent cross-contamination and false-positive background' },
+      { ar: 'رصد التفاعل الإنزيمي اللوني TMB (شفاف ← أزرق في الظلام) والتحوّل الفوري بـ 1M H₂SO₄ (أزرق ← أصفر ساطع)', en: 'Observe TMB dark colorimetry (clear → deep blue) and instant 1M H₂SO₄ stop shift (blue → bright yellow)' },
+      { ar: 'قراءة OD 450 nm، التحقق من صلاحية NC (< 0.15) و PC (≥ 0.80)، وتطبيق معادلة العتبة (Cut-Off = NC + 0.15)', en: 'Read 450 nm OD, verify NC (< 0.15) and PC (≥ 0.80) validity, and apply Cut-Off = NC + 0.15 for the clinical verdict' },
+    ],
+  },
+  {
+    id: 'bio-mitosis-microscopy',
+    category: 'tests',
+    track: 'medical',
+    discipline: 'biology',
+    subCategories: ['basic-microscopy', 'microbiology'],
+    level: 'beginner',
+    thumbnailKey: 'bio-physics',
+    techniques: [
+      { ar: 'تحضير شريحة السحق (Squash)', en: 'Root Tip Squash Prep' },
+      { ar: 'المجهر الضوئي 3D', en: '3D Optical Microscopy' },
+      { ar: 'حساب المؤشر الانقسامي MI', en: 'Mitotic Index (MI)' },
+    ],
+    order: 9,
+    title: {
+      ar: 'رصد مراحل الانقسام المتساوي بالمجهر الضوئي',
+      en: 'Observing Mitosis Phases Under the Optical Microscope',
+    },
+    subtitle: {
+      ar: 'قمة جذر البصل، أريمة سمك الوايت فيش، وقمة جذر الفول — تحضير يدوي، مجهر 3D، ووسم الأطوار الخمسة',
+      en: 'Onion Root Tip, Whitefish Blastula & Broad Bean — hands-on slide prep, 3D microscopy & 5-phase tagging',
+    },
+    difficulty: 'beginner',
+    isFree: true,
+    xpReward: 240,
+    estimatedMinutes: 6,
+    scientificBrief: {
+      ar: 'اختر بين 3 عينات بيولوجية (نباتية وحيوانية)، حضّر الشريحة يدوياً بالقطع والصبغ والسحق، اضبط المجهر الضوئي 3D، ووسّم الخلايا لحساب المؤشر الانقسامي ومقارنتها بصور مجهرية حقيقية.',
+      en: 'Choose from 3 plant and animal specimens, prepare slides hands-on via excision, staining, and monolayer squash, focus the 3D optical microscope, tag all 5 phases to compute the Mitotic Index, and compare with real optical micrographs.',
+    },
+    learningObjectives: [
+      { ar: 'تنفيذ تحضير شريحة القمة النامية (1–2 مم، HCl، صبغ، وسحق أحادي الطبقة) أو مقطع الأريمة الحيوانية', en: 'Execute apical meristem squash prep (1–2 mm cut, HCl, stain, monolayer squash) or animal H&E blastula mount' },
+      { ar: 'تمييز أطوار الانقسام الخمسة والفارق بين الصفيحة الخلوية النباتية وأخدود الانقسام الحيواني', en: 'Distinguish all 5 cell cycle phases plus plant Cell Plate vs. animal Centrioles & Cleavage Furrow' },
+      { ar: 'حساب المؤشر الانقسامي MI = (P+M+A+T)/Total × 100% من الحقل المجهري', en: 'Compute the Mitotic Index MI = (P+M+A+T)/Total × 100% directly from tagged ocular fields' },
+    ],
+  },
+  {
+    id: 'uv-vis-calibration-curve',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['analytical-chemistry', 'pharma-qc'],
+    level: 'university',
+    thumbnailKey: 'bio-physics',
+    techniques: [
+      { ar: 'قانون بير-لامبرت A = εbc', en: 'Beer-Lambert Law A = εbc' },
+      { ar: 'المطيافية الضوئية UV-Vis', en: 'UV-Vis Spectrophotometry' },
+      { ar: 'منحنى المعايرة (R² ≥ 0.995)', en: 'Calibration Curve (R² ≥ 0.995)' },
+    ],
+    order: 15,
+    title: {
+      ar: 'التحليل الطيفي بالـ UV-Vis ومنحنى المعايرة',
+      en: 'UV-Vis Spectrophotometry & Calibration Curve',
+    },
+    subtitle: {
+      ar: 'ضبط λmax (243 nm)، مسح الكيوفيت، التصفير (Blank)، وبناء منحنى معايرة الباراسيتامول لتقدير عينة مجهولة',
+      en: 'Set λmax (243 nm), wipe quartz cuvettes, zero Blank, and build a Paracetamol calibration curve to quantify an unknown',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 340,
+    estimatedMinutes: 7,
+    scientificBrief: {
+      ar: 'اضبط الطول الموجي على 243 nm، امسح الأوجه الشفافة لكيوفيت الكوارتز، صفّر المرجع (Blank)، وقس 4 محاليل قياسية (5–20 µg/mL) لبناء منحنى معايرة خطي وحساب تركيز عينة الباراسيتامول المجهولة.',
+      en: 'Tune to λmax = 243 nm, wipe clear quartz cuvette faces with lens tissue, zero the Blank, measure 4 Paracetamol standards (5–20 µg/mL), and quantify a randomized unknown sample from your Beer-Lambert curve.',
+    },
+    learningObjectives: [
+      { ar: 'ضبط الطول الموجي الأعظم λmax = 243 nm وتجنب أخطاء البصمات والضوء الشارد المحيطي', en: 'Calibrate λmax = 243 nm and avoid fingerprint scattering and ambient stray light errors' },
+      { ar: 'إجراء التصفير المرجعي (ZERO / BLANK = 0.000 Abs) وبناء منحنى معايرة خطي (R² ≥ 0.995)', en: 'Zero the baseline (0.000 Abs) and construct a linear calibration curve (R² ≥ 0.995)' },
+      { ar: 'تقدير تركيز العينة المجهولة بدقة عبر C = (A − b) / m ضمن خطأ ≤ 5%', en: 'Quantify the randomized unknown concentration via C = (A − b) / m within ≤ 5% error' },
+    ],
+  },
+  {
+    id: 'lal-gel-clot',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'microbiology',
+    subCategories: ['pharma-qc', 'microbiology'],
+    level: 'professional',
+    thumbnailKey: 'micro-streak',
+    techniques: [
+      { ar: 'السموم الداخلية USP <85>', en: 'USP <85> Endotoxins' },
+      { ar: 'حضن 37 °C بلا اهتزاز', en: 'Vibration-Free 37 °C' },
+      { ar: 'اختبار القلب 180°', en: '180° Gel-Clot Inversion' },
+    ],
+    order: 16,
+    title: {
+      ar: 'اختبار السموم الداخلية البكتيرية — طريقة الجلطة الهلامية (LAL Gel-Clot)',
+      en: 'Bacterial Endotoxins Test — LAL Gel-Clot Method (USP <85>)',
+    },
+    subtitle: {
+      ar: 'تحضير NC وPC وعينة حقنية بأطراف خالية من البيروجينات، الحضن 60 دقيقة عند 37 °C، واختبار القلب 180°',
+      en: 'Depyrogenated NC/PC/Sample prep, undisturbed 60 min incubation at 37 °C & tactile 180° gel-clot inversion',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 360,
+    estimatedMinutes: 6,
+    storyCase: {
+      ar: 'قبل الإفراج عن دفعة دوائية حقنية، يطلب مختبر الميكروبيولوجيا الدوائية التحقق من خلوها من السموم الداخلية البكتيرية (Endotoxins) وفق دستور الأدوية USP <85> و EP 2.6.14.',
+      en: 'Prior to parenteral batch release, Pharmaceutical Microbiology QC must verify that an injectable drug lot is free of heat-stable Gram-negative endotoxins per USP <85> and EP 2.6.14.',
+    },
+    scientificBrief: {
+      ar: 'ركّب أطرافاً معقّمة خالية من البيروجينات وتجنّب إعادة استخدامها لمنع التلوث المتبادل، انقل 100 µL من ماء LRW وCSE (2λ) والعينة الحقنية مع 100 µL من كاشف LAL إلى الأنابيب الثلاثة، احضن الحامل 60 دقيقة عند 37 °C دون أي اهتزاز، ثم اقلب كل أنبوب 180° لإصدار قرار مراقبة الجودة.',
+      en: 'Mount fresh pyrogen-free tips without cross-contaminating controls, dispense 100 µL of LRW (NC), CSE 2λ (PC), Injectable Sample (S), and 100 µL LAL Reagent into each depyrogenated tube, incubate undisturbed for 60 min at 37 °C, and invert each tube 180° to issue the QC release verdict.',
+    },
+    learningObjectives: [
+      { ar: 'تطبيق تقنية السحب الخالي من البيروجينات وتبديل الأطراف لمنع تلوث الشاهد السالب (NC)', en: 'Practice pyrogen-free micropipetting and tip changes to prevent Negative Control cross-contamination' },
+      { ar: 'تنفيذ الحضن الدستوري عند 37.0 °C ± 1.0 °C لمدة 60 دقيقة دون اهتزاز يحطم شبكة الكواغولين', en: 'Execute undisturbed 37.0 °C ± 1.0 °C incubation for 60 min to protect fragile coagulin gel formation' },
+      { ar: 'قراءة اختبار القلب 180° وتطبيق معايير صلاحية USP <85> (NC سالب و PC موجب) لإصدار القرار النهائي', en: 'Read 180° tube inversions and apply USP <85> control validity (NC −, PC +) for final QC release' },
+    ],
+  },
+  {
+    id: 'sterility-membrane-filtration',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'industrial',
+    subCategories: ['pharma-qc', 'microbiology'],
+    level: 'professional',
+    thumbnailKey: 'sterility-filtration',
+    techniques: [
+      { ar: 'ترشيح غشائي 0.45 µm', en: '0.45 µm Filtration' },
+      { ar: 'شطف معادل Fluid A', en: 'Fluid A Rinse' },
+      { ar: 'حضن FTM/TSB لـ 14 يوماً', en: '14-Day FTM/TSB' },
+    ],
+    order: 17,
+    title: {
+      ar: 'اختبار العقامة الدوائي — الترشيح الغشائي (USP <71> / EP 2.6.1)',
+      en: 'Sterility Testing — Membrane Filtration Method (USP <71>)',
+    },
+    subtitle: {
+      ar: 'تعقيم 70% IPA، الترشيح الفراغي عبر 0.45 µm وشطف Fluid A، شطر الغشاء لوسطي FTM وTSB، وقراءة العكارة بعد 14 يوماً',
+      en: '70% IPA disinfection, 0.45 µm vacuum filtration & Fluid A rinse, aseptic membrane bisection into FTM/TSB & 14-day turbidity inspection',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 380,
+    estimatedMinutes: 7,
+    storyCase: {
+      ar: 'قبل الإفراج عن دفعة قوارير حقنية معقّمة، يتعيّن على مختبر مراقبة الجودة الميكروبيولوجية الدوائية إجراء اختبار العقامة بالترشيح الغشائي وفق دستور الأدوية USP <71> و EP 2.6.1 للتأكد من خلو المنتج من الجراثيم الهوائية واللاهوائية والفطريات.',
+      en: 'Before releasing a sterile parenteral vial batch, Pharmaceutical Microbiology QC must perform Membrane Filtration Sterility Testing per USP <71> and EP 2.6.1 to verify absence of aerobic, anaerobic, and fungal contaminants.',
+    },
+    scientificBrief: {
+      ar: 'عقّم سدادة القارورة بمسحة 70% IPA، رشّح العينة عبر غشاء 0.45 µm بمضخة التفريغ، ثم اشطف الغشاء بمحلول Fluid A لإزالة بقايا المواد المثبّطة. ارفع الغشاء بملقط معقّم واشطره بمقص معقّم إلى نصفين لتلقيح وسط FTM (30–35 °C) ووسط TSB (20–25 °C) لمدة 14 يوماً مع الفحص البصري للعكارة أمام لوحة التباين السوداء/البيضاء.',
+      en: 'Swab the vial septum with 70% IPA, vacuum-filter the injectable sample through a 0.45 µm membrane, and neutralize antimicrobial residues with a Fluid A rinse. Aseptically transfer and bisect the membrane with sterile forceps and scissors into FTM (30–35 °C) and TSB (20–25 °C), incubate 14 days, and inspect turbidity against a black/white contrast card.',
+    },
+    learningObjectives: [
+      { ar: 'تنفيذ التحضير المعقّم بـ 70% IPA وشطف Fluid A لمنع النتائج الإيجابية والسلبية الكاذبة', en: 'Execute 70% IPA septum disinfection and Fluid A rinsing to prevent false-positive and false-negative errors' },
+      { ar: 'شطر غشاء 0.45 µm وتلقيح وسطي FTM (30–35 °C) وTSB (20–25 °C) بحرارة حضن دستورية دقيقة', en: 'Bisect the 0.45 µm membrane into FTM (30–35 °C) and TSB (20–25 °C) at exact compendial temperatures' },
+      { ar: 'تقييم صفاء أو عكارة الأوساط على مدار 14 يوماً مقابل الشاهد السالب وإصدار قرار مطابقة الدفعة وفق USP <71>', en: 'Evaluate 14-day broth clarity and turbidity against the negative control to issue a USP <71> PASS/FAIL verdict' },
+    ],
+  },
+  {
+    id: 'water-membrane-filtration',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'industrial',
+    subCategories: ['water-environment', 'water-food', 'pharma-qc'],
+    level: 'professional',
+    thumbnailKey: 'water-membrane-filtration',
+    techniques: [
+      { ar: 'ترشيح 100 mL عبر 0.45 µm', en: '100 mL / 0.45 µm Filter' },
+      { ar: 'وسط R2A (5 أيام)', en: '5-Day R2A Agar' },
+      { ar: 'عدّ الشبكة USP <1231>', en: 'USP <1231> Grid Count' },
+    ],
+    order: 18,
+    title: {
+      ar: 'الترشيح الغشائي للمياه الدوائية المنقاة ومياه الحقن (PW/WFI — USP <1231>)',
+      en: 'Pharmaceutical Water Membrane Filtration (PW/WFI — USP <1231>)',
+    },
+    subtitle: {
+      ar: 'ترشيح 100 mL مياه حقن عبر غشاء 0.45 µm شبكي، نقل بلا فقاعات على R2A، حضن 5 أيام، وعدّ المستعمرات (WFI ≤ 10 CFU/100 mL)',
+      en: '100 mL WFI vacuum filtration via 0.45 µm gridded filter, bubble-free R2A rolling, 5-day incubation & USP <1231> colony counting',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 390,
+    estimatedMinutes: 6,
+    storyCase: {
+      ar: 'يطلب قسم مراقبة الجودة الميكروبيولوجية فحص عينة 100 mL من شبكة مياه الحقن (WFI) بالترشيح الغشائي عبر 0.45 µm ووسط R2A وفق USP <1231> و ISO 9308-1 قبل استخدام المياه في التصنيع العقيم.',
+      en: 'Pharmaceutical Water QC must test a 100 mL Water for Injection (WFI) loop sample via 0.45 µm membrane filtration and R2A agar per USP <1231> and ISO 9308-1 prior to sterile manufacturing.',
+    },
+    scientificBrief: {
+      ar: 'عقّم حافة القمع الزجاجي، اسكب 100 mL من عينة WFI وشغّل مضخة التفريغ، ثم أطفئ المضخة قبل فتح المشبك. التقط غشاء 0.45 µm الشبكي بملقط مسطّح ودحرجه بنعومة دون فقاعات على وسط R2A، احضنه 5 أيام عند 30–35 °C، وعدّ المستعمرات مقارنة بحد WFI (≤ 10 CFU/100 mL).',
+      en: 'Sanitize the funnel rim, pour 100 mL WFI sample and run vacuum filtration, switch the pump OFF before releasing the clamp, roll the 0.45 µm gridded membrane bubble-free onto R2A agar using flat-tip forceps, incubate 5 days at 30–35 °C, and enumerate colonies against the WFI limit (≤ 10 CFU/100 mL).',
+    },
+    learningObjectives: [
+      { ar: 'تنفيذ الترشيح بالتفريغ لحجم 100 mL وإطفاء مضخة التفريغ قبل فتح مشبك القمع لحماية الغشاء', en: 'Execute 100 mL vacuum filtration and switch vacuum OFF prior to releasing the clamp to protect the filter' },
+      { ar: 'نقل غشاء 0.45 µm بملقط مسطّح معقّم ودحرجته بدون فقاعات على وسط R2A منخفض المغذيات', en: 'Transfer the 0.45 µm gridded filter with flat-tip forceps using a bubble-free roll onto low-nutrient R2A agar' },
+      { ar: 'عدّ المستعمرات على الشبكة بعد حضن 5 أيام عند 30–35 °C وتطبيق حد USP <1231> (WFI ≤ 10 CFU/100 mL)', en: 'Count colonies directly on the gridded membrane after 5-day 30–35 °C incubation and apply USP <1231> WFI limits' },
+    ],
+  },
+  {
+    id: 'physics-uv-vis-optics',
+    category: 'instruments',
+    track: 'pharma-qc',
+    discipline: 'physics',
+    subCategories: ['analytical-chemistry'],
+    level: 'university',
+    thumbnailKey: 'bio-physics',
+    techniques: [
+      { ar: 'قانون بير-لامبرت', en: 'Beer-Lambert Law' },
+      { ar: 'المطيافية UV-Vis', en: 'UV-Vis Spectrophotometry' },
+      { ar: 'تصفير العينة المرجعية', en: 'Blank Calibration' },
+    ],
+    order: 11,
+    title: {
+      ar: 'مطياف الأشعة فوق البنفسجية UV-Vis',
+      en: 'UV-Vis Spectrophotometer',
+    },
+    subtitle: {
+      ar: 'مسح الطول الموجي λmax وتصفير الكيوفيت ورسم الخط الخطي للامتصاصية',
+      en: 'λmax Wavelength Scan, Cuvette Blanking & Linear Absorbance',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    comingSoonPreview: true,
+    xpReward: 310,
+    estimatedMinutes: 6,
+    scientificBrief: {
+      ar: 'اضبط المطياف الضوئي باستخدام الكيوفيت المرجعي، وحدد الطول الموجي الأعظم للامتصاص، واستنتج التركيز عبر العلاقة الخطية.',
+      en: 'Zero the spectrophotometer with a blank cuvette, identify λmax, and verify Beer-Lambert linearity across serial dilutions.',
+    },
+    learningObjectives: [
+      { ar: 'إجراء التصفير المرجعي (Blanking) وتوجيه الكيوفيت الصحيح', en: 'Perform blank calibration with proper cuvette orientation' },
+      { ar: 'تحديد الطول الموجي الأعظم λmax للطيف', en: 'Identify peak absorbance wavelength λmax from spectrum' },
+      { ar: 'تطبيق قانون A = εlc لحساب التركيز المجهول', en: 'Apply A = εlc to determine unknown molar concentration' },
+    ],
+  },
+  {
+    id: 'anatomy-cardiac-ecg',
+    category: 'instruments',
+    track: 'medical',
+    discipline: 'anatomy-physiology',
+    subCategories: ['immunology-biochem', 'biochem-immunology', 'clinical-medical'],
+    level: 'university',
+    thumbnailKey: 'biochem-elisa',
+    techniques: [
+      { ar: 'تخطيط القلب ECG', en: '12-Lead ECG' },
+      { ar: 'الدورة القلبية', en: 'Cardiac Cycle' },
+      { ar: 'تفسير موجات P-QRS-T', en: 'P-QRS-T Analysis' },
+    ],
+    order: 12,
+    title: {
+      ar: 'فسيولوجيا القلب وتفسير تخطيط ECG',
+      en: 'Cardiovascular Physiology & ECG Tracing',
+    },
+    subtitle: {
+      ar: 'توصيل الأقطاب وقياس فترة PR ومعدل النبض واستجابة الجهد',
+      en: 'Electrode Placement, PR Interval & Exercise Heart-Rate Response',
+    },
+    difficulty: 'intermediate',
+    isFree: false,
+    xpReward: 340,
+    estimatedMinutes: 6,
+    scientificBrief: {
+      ar: 'ضع أقطاب التخطيط الكهربائي في مواضعها التشريحية الدقيقة وحلّل موجات P و QRS و T أثناء الراحة والجهد.',
+      en: 'Place surface electrodes anatomically and analyze P-QRS-T intervals at rest and under sympathetic workload.',
+    },
+    learningObjectives: [
+      { ar: 'تحديد مواضع أقطاب تخطيط القلب القياسية', en: 'Position standard ECG limb electrodes accurately' },
+      { ar: 'ربط موجات P و QRS و T بالانقباض الأذيني والبطيني', en: 'Map P, QRS, and T waves to atrial/ventricular events' },
+      { ar: 'رصد تغير معدل النبض وحجم الضربة أثناء الجهد', en: 'Compare heart rate and cardiac output under exertion' },
+    ],
+  },
+  {
+    id: 'troubleshoot-hplc-gc',
+    category: 'instruments',
+    track: 'pharma-qc',
+    discipline: 'instrument-troubleshooting',
+    subCategories: ['pharma-qc', 'analytical-chemistry'],
+    level: 'professional',
+    thumbnailKey: 'analytical-hplc',
+    techniques: [
+      { ar: 'تشخيص أعطال HPLC', en: 'HPLC Diagnostics' },
+      { ar: 'ارتفاع الضغط', en: 'Backpressure Spikes' },
+      { ar: 'إزالة فقاعات الهواء', en: 'Pump Purging' },
+    ],
+    order: 13,
+    title: {
+      ar: 'تشخيص أعطال جهاز HPLC',
+      en: 'HPLC Troubleshooting',
+    },
+    subtitle: {
+      ar: 'عزل انسداد العمود وفقاعات المضخة واستعادة توازن خط الأساس',
+      en: 'Isolating Column Clogs, Pump Air Bubbles & Baseline Drift',
+    },
+    difficulty: 'advanced',
+    isFree: false,
+    xpReward: 460,
+    estimatedMinutes: 7,
+    scientificBrief: {
+      ar: 'توقف خط تحليل دوائي بسبب تذبذب الضغط وتشوّه القمم؛ افحص المسار الهيدروليكي وأصلح العطل دون إتلاف العمود.',
+      en: 'A QC release run halted due to pressure oscillation and peak splitting; isolate the hydraulic fault and restore baseline stability.',
+    },
+    learningObjectives: [
+      { ar: 'تمييز فقاعات المضخة عن انسداد الفلتر أو العمود', en: 'Differentiate pump air bubbles from frit or column clogs' },
+      { ar: 'تنفيذ تفريغ صمام التنفيس (Purge Valve) بأمان', en: 'Execute pump purge procedures without column shock' },
+      { ar: 'استعادة تناسق القمم وتقليل Tailing Factor', en: 'Restore peak symmetry and reduce tailing factor' },
+    ],
+  },
+  {
+    id: 'instrument-pcr-cycler',
+    category: 'instruments',
+    track: 'medical',
+    discipline: 'biochemistry',
+    subCategories: ['molecular-biology', 'biochem-immunology'],
+    level: 'university',
+    thumbnailKey: 'biochem-elisa',
+    techniques: [
+      { ar: 'التدوير الحراري PCR', en: 'Thermal Cycling' },
+      { ar: 'ضبط درجة الالتحام Tm', en: 'Primer Annealing (Tm)' },
+      { ar: 'تضخيم الحمض النووي', en: 'DNA Amplification' },
+    ],
+    order: 14,
+    title: {
+      ar: 'جهاز تفاعل البوليميراز المتسلسل PCR',
+      en: 'Thermal Cycler (PCR)',
+    },
+    subtitle: {
+      ar: 'برمجة دورات المسخ والالتحام والاستطالة وتجنّب التلوث المتبادل',
+      en: 'Denaturation, Primer Annealing & Extension Cycle Programming',
+    },
+    difficulty: 'intermediate',
+    isFree: false,
+    xpReward: 380,
+    estimatedMinutes: 7,
+    scientificBrief: {
+      ar: 'برمج جهاز التدوير الحراري لمضاعفة مقطع جيني مستهدف عبر 35 دورة دقيقة مع ضبط حرارة التحام البادئات (Annealing Tm).',
+      en: 'Program a 35-cycle thermal protocol for target gene amplification, calibrating primer annealing temperatures and extension timing.',
+    },
+    learningObjectives: [
+      { ar: 'ضبط درجات حرارة المسخ (95°C) والالتحام والاستطالة (72°C)', en: 'Configure denaturation (95°C), annealing, and extension (72°C) stages' },
+      { ar: 'تحضير خليط Master Mix وتفادي فقاعات أنابيب PCR الدقيقة', en: 'Prepare Master Mix reactions cleanly without micro-tube air bubbles' },
+      { ar: 'تفسير أثر خطأ درجة الالتحام على نوعية الناتج الجيني', en: 'Diagnose nonspecific bands caused by incorrect annealing temperature' },
+    ],
+  },
+  {
+    id: 'rapid-biochem-id',
+    category: 'tests',
+    track: 'microbiology',
+    discipline: 'microbiology',
+    secondaryDisciplines: ['industrial'],
+    subCategories: [
+      'microbiology',
+      'clinical-medical',
+      'pharma-qc',
+      'food-dairy',
+      'water-food',
+    ],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'rapid-biochem-bench',
+    techniques: [
+      { ar: 'الكاتالاز (3% H₂O₂)', en: 'Catalase (3% H₂O₂)' },
+      { ar: 'الأوكسيداز (شريط TMPD)', en: 'Oxidase (TMPD Strip)' },
+      { ar: 'الكوأغيولاز (بلازما الأرانب)', en: 'Slide Coagulase (Plasma)' },
+    ],
+    order: 19,
+    title: {
+      ar: 'منضدة الاختبارات الكيميائية الحيوية السريعة — الكاتالاز والأوكسيداز والكوأغيولاز',
+      en: 'Rapid Biochemical Identification Bench — Catalase, Oxidase & Coagulase',
+    },
+    subtitle: {
+      ar: 'فحص عزلة بكتيرية مجهولة خلال دقائق بـ 3% H₂O₂ وشريط TMPD وبلازما الأرانب وفق CLSI M35-A2 و USP <1113>',
+      en: 'Identify a randomized unknown bacterial isolate in minutes with 3% H₂O₂, TMPD strip & Rabbit Plasma per CLSI M35-A2 / USP <1113>',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 410,
+    estimatedMinutes: 6,
+    storyCase: {
+      ar: 'وصلت عزلة بكتيرية مجهولة من المختبر السريري وضبط الجودة الميكروبيولوجي؛ نفّذ اختبارات الكاتالاز والأوكسيداز والكوأغيولاز السريعة وفق CLSI M35-A2 و USP <1113> للتفريق بين المكورات العنقودية والعقديات والزوائف.',
+      en: 'An unknown bacterial isolate arrived from clinical and QC microbiology; execute rapid Catalase, Oxidase, and Slide Coagulase tests per CLSI M35-A2 and USP <1113> to identify the organism.',
+    },
+    scientificBrief: {
+      ar: 'انقل مستعمرة مجهولة بعود خشبي معقّم وأضف 3% H₂O₂ لرصد فوران الأوكسجين (الكاتالاز)، امسح مستعمرة جديدة بعروة بلاستيكية غير معدنية على شريط TMPD مع مؤقّت 10 ثوانٍ (الأوكسيداز)، ثم استحلِب مستعمرة في قطرة بلازما الأرانب وهزّ الشريحة 10 ثوانٍ لرصد التكتّل الحبيبي (الكوأغيولاز) وإصدار التشخيص النهائي.',
+      en: 'Transfer an unknown colony with a sterile wooden stick and add 3% H₂O₂ for O₂ effervescence (Catalase), smear a fresh colony with a non-metal plastic loop onto a TMPD strip with a 10 s timer (Oxidase), emulsify a colony in Rabbit Plasma and rock for 10 s to detect clumping (Coagulase), and submit your final organism ID.',
+    },
+    learningObjectives: [
+      { ar: 'تنفيذ اختبار الكاتالاز بـ 3% H₂O₂ وتمييز فوران فقاعات O₂ الفوري عن التفاعل السلبي الصافي', en: 'Perform the 3% H₂O₂ Catalase test and distinguish immediate O₂ effervescence from a clear negative drop' },
+      { ar: 'تطبيق اختبار الأوكسيداز بعروة بلاستيكية معقّمة وتجنّب العروة المعدنية المسببة للإيجابية الكاذبة خلال 10 ثوانٍ', en: 'Perform the TMPD Oxidase strip test using a non-metal loop to avoid iron-catalyzed false positives within 10 seconds' },
+      { ar: 'إجراء اختبار الكوأغيولاز ببلازما الأرانب وهزّ الشريحة لرصد التكتّل الحبيبي وتطبيق مصفوفة التشخيص السريع', en: 'Execute Slide Coagulase with Rabbit Plasma rocking to detect agglutination and identify S. aureus, S. pyogenes, or P. aeruginosa' },
+    ],
+  },
+  {
+    id: 'food-plate-count',
+    category: 'tests',
+    track: 'food-safety',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: [
+      'food-dairy',
+      'water-food',
+      'microbiology',
+      'pharma-qc',
+    ],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'food-plate-count',
+    techniques: [
+      { ar: 'التجانس المجدافي 1:10 (ISO 6887)', en: '1:10 Paddle Homogenization' },
+      { ar: 'التخفيفات العشرية 10⁻¹→10⁻⁴', en: '10-Fold Serial Dilutions' },
+      { ar: 'الصب على PCA وعدّ 30–300 CFU', en: 'PCA Pour-Plate & 30–300 CFU' },
+    ],
+    order: 20,
+    title: {
+      ar: 'التجانس والتخفيفات العشرية والتعداد الميكروبي للأغذية (ISO 6887 / ISO 4833-1)',
+      en: 'Food Homogenization, Serial Dilution & Plate Count (ISO 6887 / ISO 4833-1)',
+    },
+    subtitle: {
+      ar: 'توزين 25 g ومجانستها في 225 mL BPW ثم تخفيفات عشرية وصب PCA وحساب CFU/g وفق ISO 4833-1 و USP <61>',
+      en: 'Aseptic 25 g weighing in 225 mL BPW, 10⁻¹→10⁻⁴ serial dilutions, 45 °C PCA pour-plate & 30–300 CFU/g verdict per ISO 4833-1 / USP <61>',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 430,
+    estimatedMinutes: 7,
+    storyCase: {
+      ar: 'وصلت عينة غذائية من خط الإنتاج إلى مختبر ضبط الجودة؛ حضّر المعلّق الابتدائي 10⁻¹ بالمجانس المجدافي، نفّذ التخفيفات العشرية وصب وسط PCA، ثم احسب CFU/g وأصدر قرار المطابقة مقابل حد 1.0 × 10⁵ CFU/g.',
+      en: 'A production food lot arrived at QC microbiology; prepare the 1:10 primary homogenate, run 10-fold serial dilutions with PCA pour-plates, and calculate CFU/g against the ≤ 1.0 × 10⁵ CFU/g limit.',
+    },
+    scientificBrief: {
+      ar: 'صفّر الميزان التحليلي، وزّن 25.0 g من العينة وأضف 225 mL BPW ثم جانِسها 60 ثانية في المجانس المجدافي. أنجز التخفيفات العشرية 10⁻² حتى 10⁻⁴ بأطراف عقيمة جديدة مع الـ Vortex، صبّ آغار PCA (45 °C) ودوّره بشكل 8 واحضنه 72 ساعة عند 30 °C، ثم اختر الطبق الصالح (30–300 CFU) واحسب CFU/g.',
+      en: 'Tare the analytical balance, weigh 25.0 g into 225 mL BPW, and blend for 60 s in the paddle homogenizer. Perform 10⁻² to 10⁻⁴ serial dilutions with fresh tips and vortexing, pour 45 °C PCA with figure-8 swirling, incubate 72 h at 30 °C, select the 30–300 CFU plate, and compute CFU/g.',
+    },
+    learningObjectives: [
+      { ar: 'تطبيق تصفير الميزان ونسبة التخفيف الابتدائي 1:10 (25.0 g + 225 mL BPW) وفق ISO 6887-1', en: 'Apply balance taring and exact 1:10 primary homogenization (25.0 g + 225 mL BPW) per ISO 6887-1' },
+      { ar: 'تنفيذ التخفيفات العشرية 10⁻¹ إلى 10⁻⁴ بتبديل الأطراف العقيمة لمنع التلوث المرحّل وصب وسط PCA', en: 'Execute 10⁻¹ to 10⁻⁴ serial dilutions with fresh sterile tips to prevent carryover and pour-plate in 45 °C PCA' },
+      { ar: 'تمييز الطبق الصالح إحصائياً (30–300 CFU) عن TNTC و TFTC وحساب CFU/g بدقة وفق ISO 4833-1 و USP <61>', en: 'Distinguish valid 30–300 CFU plates from TNTC/TFTC and calculate CFU/g per ISO 4833-1 and USP <61>' },
+    ],
+  },
+  {
+    id: 'kirby-bauer-ast',
+    category: 'tests',
+    track: 'microbiology',
+    discipline: 'microbiology',
+    secondaryDisciplines: ['industrial'],
+    subCategories: ['microbiology', 'clinical-medical', 'pharma-qc'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'kirby-bauer-ast',
+    techniques: [
+      { ar: 'معيار 0.5 McFarland و MHA', en: '0.5 McFarland & MHA' },
+      { ar: 'أقراص ≥ 24 مم (CLSI M02)', en: '≥ 24 mm Disc Spacing' },
+      { ar: 'مسطرة مم و S/I/R (CLSI M100)', en: 'Zone Ruler & S/I/R' },
+    ],
+    order: 21,
+    title: {
+      ar: 'اختبار حساسية المضادات الحيوية — طريقة انتشار الأقراص (كيربي-باور CLSI M02 / M100)',
+      en: 'Antibiotic Susceptibility Testing — Kirby-Bauer Disk Diffusion (CLSI M02 / M100)',
+    },
+    subtitle: {
+      ar: 'تخطيط طبقة بكتيرية بـ 0.5 McFarland عبر 3 تمريرات 60°، توزيع الأقراص بتباعد ≥ 24 مم، حضن 35 °C، وقياس هالات التثبيط لتصنيف S / I / R',
+      en: '0.5 McFarland 3-pass 60° lawn streaking on MHA, sterile forceps disc placement (≥ 24 mm), 35 °C incubation & millimeter ruler S / I / R classification',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 420,
+    estimatedMinutes: 7,
+    storyCase: {
+      ar: 'عُزلت سلالة سريرية من بكتيريا E. coli من مريض مصاب بعدوى بكتيرية حادة؛ يطلب المختبر الميكروبيولوجي إجراء اختبار كيربي-باور لانتشار الأقراص وفق معايير CLSI M02 و M100 لاختيار المضاد الحيوي الأنسب للعلاج.',
+      en: 'A clinical E. coli isolate was recovered from a patient with an acute bacterial infection; run Kirby-Bauer Disk Diffusion AST per CLSI M02 / M100 to identify the optimal targeted antibiotic therapy.',
+    },
+    scientificBrief: {
+      ar: 'اغمس المسحة العقيمة في معلّق 0.5 McFarland واعصرها على جدار الأنبوب الداخلي، خطّط طبق مولر-هنتون (MHA) عبر 3 تمريرات مع تدوير الطبق 60° في كل مرة، ضع الأقراص الأربعة (AMP 10، CIP 5، GEN 10، CRO 30) بالملقط بتباعد ≥ 24 مم و ≥ 15 مم عن الحافة وثبّتها بلطف، احضن الطبق 18 ساعة عند 35 °C، ثم قِس كل هالة تثبيط بالمسطرة المليمترية وصنّفها (S / I / R).',
+      en: 'Dip the sterile swab in 0.5 McFarland suspension and express excess broth on the inner tube wall, streak a confluent lawn on Mueller-Hinton Agar (MHA) in 3 passes rotating 60° each pass, place AMP 10, CIP 5, GEN 10, and CRO 30 with sterile forceps (≥ 24 mm spacing, ≥ 15 mm rim) and press flat, incubate 18 h at 35 °C, then measure zones with the millimeter ruler and classify S / I / R.',
+    },
+    learningObjectives: [
+      { ar: 'تطبيق معيار العكارة 0.5 McFarland وعصر المسحة وتخطيط الطبقة البكتيرية عبر 3 زوايا 60° على وسط MHA', en: 'Apply the 0.5 McFarland standard, tube-wall swab squeezing, and 3-pass 60° lawn streaking on 4 mm MHA' },
+      { ar: 'احترام مسافات توزيع أقراص المضادات الحيوية (≥ 24 مم بين المراكز و ≥ 15 مم عن الحافة) وتثبيتها بلطف قبل حضن 35 °C', en: 'Enforce CLSI M02 disc spacing (≥ 24 mm center-to-center, ≥ 15 mm from rim) and flat agar seating before 35 °C incubation' },
+      { ar: 'قياس أقطار هالات التثبيط بدقة ±1 مم باستخدام المسطرة المليمترية وتفسير النتائج (S / I / R) وفق CLSI M100', en: 'Measure inhibition zone diameters within ±1 mm using a millimeter ruler and classify S / I / R per CLSI M100 breakpoints' },
+    ],
+  },
+  {
+    id: 'usp81-well-diffusion',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: ['pharma-qc', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'usp81-well-diffusion',
+    techniques: [
+      { ar: 'حفر آبار Ø 8 مم (ثاقب فلين)', en: 'Ø 8 mm Cork Borer Wells' },
+      { ar: 'ماصة 100 µL ومنع التلوث', en: '100 µL Aseptic Dosing' },
+      { ar: 'منحنى log₁₀(C) و % الفعالية', en: 'Semi-Log Curve & % Potency' },
+    ],
+    order: 22,
+    title: {
+      ar: 'المعايرة الميكروبيولوجية للمضادات الحيوية والفطرية — انتشار آبار الآغار (USP <81>)',
+      en: 'Microbiological Assay of Antibiotics & Antifungals — Agar Well Diffusion (USP <81>)',
+    },
+    subtitle: {
+      ar: 'حفر آبار Ø 8 مم بثاقب الفلين، تعبئة المعايير والعينة بـ 100 µL، الحضن (35 °C / 30 °C)، المنحنى نصف اللوغاريتمي، وحساب % الفعالية (90%–115%)',
+      en: 'Ø 8 mm cork-borer well punching, 100 µL aseptic micropipetting, antibacterial/antifungal incubation, semi-log standard curve & USP <81> % potency verdict',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 460,
+    estimatedMinutes: 8,
+    storyCase: {
+      ar: 'وصلت دُفعة إنتاج دوائي جديدة إلى مختبر ضبط الجودة الميكروبيولوجي؛ اختر مسار المعايرة (جنتاميسين جرثومي أو نيستاتين فطري) ونفّذ اختبار انتشار آبار الآغار وفق USP <81> للتحقق من وقوع الفعالية ضمن 90%–115%.',
+      en: 'A freshly manufactured pharmaceutical batch arrived at the QC microbiology lab; select the Antibacterial (Gentamicin) or Antifungal (Nystatin) track and execute USP <81> Agar Well Diffusion to verify 90%–115% potency.',
+    },
+    scientificBrief: {
+      ar: 'احفر 4 آبار متناظرة (Ø 8 مم) بثاقب الفلين المعقم وتخلّص من سدادات الآغار في طبق النفايات، ثم املأ كل بئر بـ 100 µL من المعايير القياسية (S1: 10، S2: 20، S3: 40 µg/mL) والعينة المجهولة (U: مصرح 20 µg/mL) مع تبديل الطرف العقيم بين كل قارورة، احضن الطبق، قِس أقطار الهالات بالمسطرة المليمترية، وارسم المنحنى نصف اللوغاريتمي D = m·log₁₀(C) + b لحساب % الفعالية وإصدار حكم PASS أو OOS FAIL.',
+      en: 'Punch 4 symmetric Ø 8 mm wells with the sterile cork borer and discard each agar plug, pipette 100 µL of standards (S1: 10, S2: 20, S3: 40 µg/mL) and Sample U (labeled 20 µg/mL) swapping sterile tips between vials, incubate at 35 °C or 30 °C, measure zone diameters with the millimeter ruler, plot D = m·log₁₀(C) + b, and issue the USP <81> PASS or OOS FAIL verdict.',
+    },
+    learningObjectives: [
+      { ar: 'حفر آبار متناظرة Ø 8 مم بثاقب الفلين المعقم والتخلص الآمن من سدادات الآغار مع احترام التباعد الدستوري', en: 'Punch symmetric Ø 8 mm agar wells with a sterile cork borer and safely discard agar plugs while honoring plate spacing' },
+      { ar: 'تطبيق تقنية الماصة الدقيقة 100 µL مع تبديل الأطراف المعقمة بين التراكيز لمنع التلوث المتقاطع وتنفيذ الحضن الملائم (35 °C / 30 °C)', en: 'Execute aseptic 100 µL micropipetting with fresh sterile tips per vial and run organism-specific incubation (35 °C / 30 °C)' },
+      { ar: 'بناء المنحنى القياسي نصف اللوغاريتمي D = m·log₁₀(C) + b وحساب الفعالية (%) وإصدار قرار USP <81> ضمن 90%–115%', en: 'Construct the semi-log regression curve D = m·log₁₀(C) + b, compute % Potency, and issue a USP <81> 90%–115% QC decision' },
+    ],
+  },
+  {
+    id: 'imvic-tsi-id',
+    category: 'tests',
+    track: 'microbiology',
+    discipline: 'microbiology',
+    secondaryDisciplines: ['industrial'],
+    subCategories: ['microbiology', 'pharma-qc', 'food-dairy', 'clinical-medical'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'imvic-tsi-id',
+    techniques: [
+      { ar: 'التعقيم باللهب ووخز TSI', en: 'Flame Loop & TSI Stab-Streak' },
+      { ar: "كواشف Kovac's و MR و Barritt's", en: "Kovac's, MR & Barritt's A/B" },
+      { ar: 'سلسلة IMViC + TSI (USP <62>)', en: 'IMViC + TSI ID (USP <62>)' },
+    ],
+    order: 23,
+    title: {
+      ar: 'التعريف الكيميائي الحيوي للأمعائيات — سلسلة IMViC ووسط TSI ثلاثي السكر (USP <62> / ISO 21528)',
+      en: 'Enterobacteriaceae Biochemical Identification — IMViC Series & TSI Agar (USP <62> / ISO 21528)',
+    },
+    subtitle: {
+      ar: 'تلقيح 5 أنابيب بالتعقيم الحراري ووخز ومسح TSI، تقطير كواشف Kovac’s و MR و Barritt’s A→B مع تهوية VP، وتشخيص E. coli أو Salmonella أو E. aerogenes',
+      en: 'Aseptic 5-tube inoculation & TSI stab-and-streak, Kovac’s / MR / Barritt’s A→B reagent dosing with VP aeration, and E. coli / Salmonella / E. aerogenes ID',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 440,
+    estimatedMinutes: 8,
+    storyCase: {
+      ar: 'عُزلت عصيّات سالبة لغرام مجهولة من فحص ضبط الجودة الميكروبيولوجي؛ نفّذ سلسلة IMViC ووسط TSI ثلاثي السكر وفق USP <62> و ISO 21528 و FDA BAM للتفريق الدقيق بين E. coli و Salmonella enterica و Enterobacter aerogenes.',
+      en: 'An unknown Gram-negative enteric rod was isolated during QC screening; run the IMViC battery and Triple Sugar Iron (TSI) agar per USP <62>, ISO 21528, and FDA BAM to distinguish E. coli, Salmonella enterica, and Enterobacter aerogenes.',
+    },
+    scientificBrief: {
+      ar: 'أشعل موقد بنزن وعقّم العروة والإبرة باللهب ثم برّدهما هوائياً، لقّح أنابيب المرق (Tryptone و MR و VP) بالعروة، وامسح سطح Simmons Citrate بالإبرة دون وخز القعر، واغرز قعر TSI وامسح سطحه المائل، ثم احضن الحامل عند 35–37 °C. أضف كواشف Kovac’s و Methyl Red و Barritt’s A ثم B مع رجّ VP للتهوية، وافحص كل أنبوب بالتكبير لتحديد العزلة المجهولة.',
+      en: 'Ignite the Bunsen burner, flame and air-cool the loop and needle, inoculate Tryptone, MR, and VP broths with the loop, fishtail-streak Simmons Citrate slant only, stab-and-streak TSI agar, and incubate at 35–37 °C. Dispense Kovac’s, Methyl Red, and Barritt’s A strictly before B with physical VP shaking, then inspect every tube magnified to record IMViC + TSI and identify the isolate.',
+    },
+    learningObjectives: [
+      { ar: 'تطبيق تقنية التعقيم باللهب والتبريد الهوائي، وتمييز مسحة Citrate الهوائية عن وخز ومسح وسط TSI المزدوج', en: 'Master flame sterilization, air cooling, aerobic Citrate slant streaking, and deep TSI butt stab plus fishtail slant streaking' },
+      { ar: 'تنفيذ إضافة كواشف Kovac’s و Methyl Red و Barritt’s A قبل B بالترتيب الصارم مع تهوية أنبوب VP بالرجّ الفيزيائي', en: 'Execute Kovac’s, Methyl Red, and strict Barritt’s A-before-B dosing followed by physical VP tube aeration shaking' },
+      { ar: 'قراءة إشارات IMViC وتفاعلات TSI (A/A، K/A، K/K، الغاز، وراسب FeS الأسود) لتشخيص العزلة المجهولة وفق USP <62> و ISO 21528', en: 'Interpret IMViC signs and TSI reactions (A/A, K/A, K/K, Gas, black FeS) to identify Enterobacteriaceae per USP <62> / ISO 21528' },
+    ],
+  },
+  {
+    id: 'ziehl-neelsen-afb',
+    category: 'tests',
+    track: 'microbiology',
+    discipline: 'microbiology',
+    secondaryDisciplines: ['industrial'],
+    subCategories: ['microbiology', 'clinical-medical', 'pharma-qc'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'ziehl-neelsen-afb',
+    techniques: [
+      { ar: 'التثبيت باللهب والتسخين اللطيف', en: 'Flame Fix & Hot Steaming' },
+      { ar: 'كاربول فوكسين وحمض–كحول 3%', en: 'Carbol Fuchsin & 3% Acid-Alcohol' },
+      { ar: 'مجهر زيتي 100× وتصنيف WHO', en: '100× Oil Microscopy & WHO Grade' },
+    ],
+    order: 24,
+    title: {
+      ar: 'صبغة تسيل–نيلسن للعصيات المقاومة للحمض — Ziehl-Neelsen AFB (WHO / CLSI M48)',
+      en: 'Ziehl-Neelsen Acid-Fast Staining — AFB Microscopy (WHO / CLSI M48)',
+    },
+    subtitle: {
+      ar: 'فرد مسحة البلغم وتثبيتها باللهب، التلوين الساخن بكاربول فوكسين (60–70°م دون غليان)، إزالة اللون بحمض–كحول 3%، التلوين المضاد، والفحص بالعدسة الزيتية 100× وتصنيف WHO',
+      en: 'Sputum smear & 3-pass flame fixation, gentle hot Carbol Fuchsin steaming (60–70 °C), 3% Acid-Alcohol decolorization, Methylene Blue counterstain, and 100× oil WHO grading',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 450,
+    estimatedMinutes: 8,
+    storyCase: {
+      ar: 'وصلت عينة بلغم سريرية إلى مختبر الأحياء الدقيقة التشخيصي للاشتباه بالسل الرئوي؛ نفّذ بروتوكول صبغة تسيل–نيلسن الساخنة وفق WHO و CLSI M48 وحدّد وجود العصيات المقاومة للحمض ودرجة الكثافة بدقة.',
+      en: 'A clinical sputum specimen arrived at the diagnostic microbiology lab for suspected pulmonary tuberculosis; execute the hot Ziehl-Neelsen protocol per WHO / CLSI M48 to detect Acid-Fast Bacilli and assign the exact WHO smear grade.',
+    },
+    scientificBrief: {
+      ar: 'التقط الجزء القيحي بالحلقة العقيمة وافرده بمسحة بيضاوية (2 × 1 سم)، ثبّت الشريحة بـ 3 تمريرات فوق اللهب دون احتراق، اغمرها بصبغة كاربول فوكسين 1% ومرّر اللهب اليدوي بلطف أسفلها للتبخير عند 60–70°م دون غليان، أزِل اللون بـ 3% حمض–كحول (15–30 ث) ولوّن بأزرق الميثيلين، ثم افحص بالعدسة الزيتية 100× وسجّل تصنيف WHO / IUATLD.',
+      en: 'Spread a 2 × 1 cm oval sputum smear with a sterile loop, heat-fix with 3 smooth flame passes, flood with 1% Carbol Fuchsin and sweep the handheld flame underneath for gentle steaming (60–70 °C without boiling), decolorize with 3% Acid-Alcohol (15–30 s), counterstain with 0.3% Methylene Blue, and inspect under 100× oil immersion to issue the WHO / IUATLD smear grade.',
+    },
+    learningObjectives: [
+      { ar: 'تحضير مسحة بلغم متجانسة وتثبيتها حرارياً بـ 3 تمريرات سلسة عبر اللهب دون إحراق الخلايا', en: 'Prepare an even 2 × 1 cm oval sputum smear and heat-fix with 3 smooth flame passes without scorching' },
+      { ar: 'إتقان التسخين اللطيف لصبغة كاربول فوكسين (60–70°م) لتليين أحماض الميكوليك دون غليان، وإزالة اللون بدقة في نافذة 15–30 ثانية', en: 'Master gentle hot Carbol Fuchsin steaming (60–70 °C) to penetrate mycolic acids without boiling, plus timed 15–30 s 3% Acid-Alcohol decolorization' },
+      { ar: 'استخدام زيت الغمر والضابط الدقيق عند 100× لتمييز العصيات القرمزية المسبحية عن الخلفية الزرقاء وإصدار درجة WHO / IUATLD الصحيحة', en: 'Operate 100× oil-immersion focusing and field scanning to identify beaded magenta AFB against blue flora and grade accurately per WHO / IUATLD' },
+    ],
+  },
+  {
+    id: 'growth-promotion-test',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: ['pharma-qc', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'growth-promotion-test',
+    techniques: [
+      { ar: 'تلقيح ≤ 100 CFU ونشر بناشر L', en: '≤ 100 CFU Inoculation & L-Spreader' },
+      { ar: 'عدّاد كيبيك المكبّر والشاهد السالب', en: 'Quebec Counter & Neg Control' },
+      { ar: 'نسبة الاسترداد (50%–200%) وقرار الدفعة', en: '50%–200% Recovery & QC Release' },
+    ],
+    order: 25,
+    title: {
+      ar: 'اختبار إنماء الأوساط الغذائية — Growth Promotion Test (GPT · USP <61> / ISO 11133)',
+      en: 'Growth Promotion Test of Culture Media — GPT (USP <61> / USP <71> / ISO 11133)',
+    },
+    subtitle: {
+      ar: 'تأهيل دفعات أوساط TSA و SDA الجديدة بلقاح معياري (≤ 100 CFU / 0.1 mL) من سلالات ATCC المرجعية، النشر بالناشر المعقّم، العدّ على عدّاد كيبيك، والتحقق من استرداد 50%–200% وعقامة الشاهد السالب',
+      en: 'Qualify new TSA & SDA media lots with ≤ 100 CFU / 0.1 mL ATCC challenge strains, sterile L-spreader distribution, Quebec colony counting, 50%–200% recovery math, and 0 CFU negative control verification',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 480,
+    estimatedMinutes: 8,
+    storyCase: {
+      ar: 'وصلت دفعة جديدة من أوساط TSA أو SDA إلى مختبر مراقبة الجودة الدوائية قبل استخدامها في فحوصات USP <61> و USP <71>؛ نفّذ اختبار إنماء الأوساط (GPT) وقارنها بالدفعة المرجعية المعتمدة والشاهد السالب لاتخاذ قرار الإفراج أو الرفض.',
+      en: 'A freshly autoclaved TSA or SDA media batch arrived at Pharmaceutical QC prior to USP <61> / <71> testing; run the Growth Promotion Test against an approved reference lot and negative control to release or reject the batch.',
+    },
+    scientificBrief: {
+      ar: 'اختر مسار TSA (S. aureus ATCC 6538 عند 30–35°م) أو SDA (C. albicans ATCC 10231 عند 20–25°م)، لقّح الدفعة الجديدة والمرجعية بـ 0.1 mL (≤ 100 CFU) بأقماع معقّمة منفصلة دون لمس الشاهد السالب، انشر اللقاح بناشر L معقّم واحضن الأطباق الثلاثة، ثم عدّ المستعمرات على عدّاد كيبيك واحسب نسبة الاسترداد للتحقق من مجال 50%–200% وعقامة الشاهد السالب (0 CFU).',
+      en: 'Select TSA (S. aureus ATCC 6538 at 30–35 °C) or SDA (C. albicans ATCC 10231 at 20–25 °C), pipette 0.1 mL (≤ 100 CFU) onto Test and Control plates with fresh sterile tips while keeping Negative Control uninoculated, spread with sterile L-spreaders, incubate all 3 plates, tally on the Quebec Colony Counter, and verify 50%–200% recovery plus 0 CFU sterility to issue the QC verdict.',
+    },
+    learningObjectives: [
+      { ar: 'تنفيذ تقنية التلقيح الدقيق بحجم 0.1 mL (≤ 100 CFU) وتبديل الأقماع والنشر الدائري المتجانس بناشر L مع حماية الشاهد السالب', en: 'Perform aseptic 0.1 mL (≤ 100 CFU) pipetting with fresh tip discipline, uniform circular L-spreading, and strict protection of the uninoculated Negative Control' },
+      { ar: 'استخدام عدّاد كيبيك المكبّر بالحقل المظلم لعدّ مستعمرات الدفعة الجديدة والمرجعية وفحص الشاهد السالب بصرياً', en: 'Operate the dark-field Quebec Colony Counter to tally Test and Control batches and visually verify Negative Control sterility' },
+      { ar: 'تطبيق معادلة نسبة الاسترداد الرسمية USP <61> (50%–200%) وإصدار قرار الإفراج (PASS) أو الرفض (FAIL) عند انخفاض الاسترداد أو التلوث', en: 'Apply the official USP <61> / ISO 11133 % Recovery formula (50%–200%) and decide Batch Release (PASS) vs Rejection (FAIL) when recovery fails or contamination appears' },
+    ],
+  },
+  {
+    id: 'antimicrobial-effectiveness-test',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: ['pharma-qc', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'antimicrobial-effectiveness-test',
+    techniques: [
+      { ar: 'تلقيح تحدٍّ ≤ 1% (10⁵–10⁶ CFU/mL)', en: '≤ 1% Challenge Inoculum (10⁵–10⁶)' },
+      { ar: 'معادلة المادة الحافظة بمرق D/E Broth', en: 'D/E Broth Neutralization (28d)' },
+      { ar: 'منحنى الاختزال اللوغاريتمي USP <51>', en: 'Log₁₀ Reduction & USP <51> Verdict' },
+    ],
+    order: 26,
+    title: {
+      ar: 'اختبار فعالية المواد الحافظة الدوائية — Antimicrobial Effectiveness Testing (AET · USP <51>)',
+      en: 'Antimicrobial Effectiveness Testing — Preservative Efficacy (AET · USP <51>)',
+    },
+    subtitle: {
+      ar: 'اختبار تحدٍّ لـ 28 يوماً على القطرات العينية (الفئة 1) والشراب الفموي (الفئة 3) بـ 5 سلالات ATCC، معادلة المادة الحافظة في مرق D/E Broth قبل الزرع، وحساب الاختزال اللوغاريتمي (Log₁₀ Reduction)',
+      en: '28-day USP <51> challenge test for Category 1 Ophthalmic Drops & Category 3 Oral Syrups across 5 ATCC strains, mandatory D/E Broth preservative neutralization, and Log₁₀ Reduction evaluation',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 500,
+    estimatedMinutes: 9,
+    storyCase: {
+      ar: 'قبل اعتماد تركيبة قطرة عينية متعددة الجرعات أو شراب فموي دوائي، يتعيّن على مختبر مراقبة الجودة الدوائية إثبات كفاءة النظام الحافظ على مدار 28 يوماً وفق دستور الأدوية USP <51> ضد السلالات الخمس المرجعية.',
+      en: 'Before releasing a multi-dose ophthalmic drop or oral syrup formulation, Pharmaceutical QC must prove its preservative system maintains antimicrobial efficacy over 28 days per USP <51> against the 5 compendial ATCC strains.',
+    },
+    scientificBrief: {
+      ar: 'اختر فئة المستحضر (الفئة 1: قطرة عينية أو الفئة 3: شراب فموي)، لقّح عبوتي المنتج (20 mL) بحجم 0.1 mL (≤ 1%) من سلالتي P. aeruginosa ATCC 9027 و C. albicans ATCC 10231 بأقماع منفصلة ثم رجّ العبوتين للمجانسة. على مدار 28 يوماً (الأيام 0 و7 و14 و28 عند 20–25°م)، اسحب 1.0 mL وعادِل المادة الحافظة في مرق D/E Broth بالتحريك الدائري قبل الزرع على أطباق TSA/SDA، ثم حلّل منحنى البقاء واحسب الاختزال اللوغاريتمي لإصدار قرار USP <51>.',
+      en: 'Choose Category 1 (Ophthalmic Drops) or Category 3 (Oral Syrup), challenge two 20 mL product bottles with 0.1 mL (≤ 1% inoculum volume) of P. aeruginosa ATCC 9027 and C. albicans ATCC 10231 using fresh tips, and shake to homogenize. Across Days 0, 7, 14, and 28 at 20–25 °C, transfer 1.0 mL into D/E Neutralizing Broth and swirl before plating onto TSA/SDA agar, then evaluate Log₁₀ reduction and No Increase (NI) rules to issue the USP <51> verdict.',
+    },
+    learningObjectives: [
+      { ar: 'تطبيق قاعدة حجم اللقاح الدستورية (≤ 1% من حجم المنتج) للوصول إلى تركيز تحدٍّ 10⁵–10⁶ CFU/mL دون تخفيف المادة الحافظة', en: 'Apply the USP <51> ≤ 1% inoculum volume limit to achieve 10⁵–10⁶ CFU/mL challenge without diluting the preservative' },
+      { ar: 'تنفيذ معادلة المادة الحافظة في مرق D/E Neutralizing Broth قبل الزرع على الآغار لمنع النتائج السلبية الكاذبة الناتجة عن ترحيل المادة الحافظة', en: 'Execute mandatory D/E Neutralizing Broth transfer and swirling prior to agar plating to prevent preservative carryover false-negatives' },
+      { ar: 'تحليل منحنيات البقاء على مدار 28 يوماً وحساب الاختزال اللوغاريتمي Log₁₀(N₀) − Log₁₀(Nₜ) وتطبيق شرط عدم الزيادة (NI ≤ +0.5 log₁₀) وفق USP <51>', en: 'Analyze 28-day survival curves, calculate Log₁₀(N₀) − Log₁₀(Nₜ) reduction, and apply Category 1/3 NI (≤ +0.5 log₁₀) acceptance criteria' },
+    ],
+  },
+  {
+    id: 'mpn-coliform-detection',
+    category: 'tests',
+    track: 'food-safety',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: ['food-dairy', 'water-food', 'water-environment', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'mpn-coliform-detection',
+    techniques: [
+      { ar: 'تخفيف 3×3 و LST (2× / 1×)', en: '3×3 Serial Dilution & LST' },
+      { ar: 'فحص غاز درهام ≥ 10%', en: 'Durham Tube Gas ≥ 10%' },
+      { ar: 'تأكيد BGLB 2% وجدول MPN', en: 'BGLB 2% & MPN Index' },
+    ],
+    order: 27,
+    title: {
+      ar: 'كشف القولونيات بطريقة العدد الأكثر احتمالاً — تخفيف 3×3 وأنابيب درهام (MPN · ISO 4831 / APHA 9221)',
+      en: 'Most Probable Number (MPN) Coliform Detection — 3×3 Serial Dilution & Durham Tubes (ISO 4831 / APHA 9221)',
+    },
+    subtitle: {
+      ar: 'تخفيف 3×3 لمياه الشرب (APHA 9221) والحليب المبستر (ISO 4831 / FDA BAM)، طرد فقاعة درهام المسبقة، التأكيد المعقّم باللهب في مرق BGLB 2%، وحساب دليل MPN مع فاصل الثقة 95%',
+      en: '3×3 serial dilution for Potable Water (APHA 9221) & Pasteurized Milk (ISO 4831 / FDA BAM), pre-existing Durham bubble expulsion, flame-sterilized BGLB 2% confirmation & official 3-tube MPN table lookup',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 520,
+    estimatedMinutes: 9,
+    storyCase: {
+      ar: 'وردت عينة مياه شرب أو حليب مبستر إلى مختبر مراقبة جودة المياه والأغذية؛ نفّذ اختبار العدد الأكثر احتمالاً (MPN 3×3) في مرق LST مع أنابيب درهام ثم أكّد الأنابيب الموجبة في BGLB 2% لاستبعاد الغاز الكاذب وإصدار قرار المطابقة.',
+      en: 'A potable water or pasteurized dairy sample arrived at Food & Water QC; run the 3×3 MPN assay in LST broth with inverted Durham tubes, confirm gas-positive tubes in selective BGLB 2% to eliminate Gram-positive false positives, and issue a compliance verdict.',
+    },
+    scientificBrief: {
+      ar: 'اختر مسار العينة (مياه الشرب APHA 9221 أو الحليب المبستر ISO 4831)، اطرد الفقاعة المسبقة من أنبوب درهام قبل التلقيح، لقّح 3 مجموعات تخفيف × 3 مكررات بأقماع معقّمة منفصلة مع الالتزام بوسط 2× LST لعينة 10 mL، ثم احضن عند 35°م. افحص كل أنبوب بعدسة التكبير، عقّم العروة بلهب بنزن وانقل الأنابيب الموجبة للغاز إلى مرق BGLB 2% الأخضر، ثم استخرج الرمز الثلاثي وقيمة MPN وفاصل الثقة 95% لإصدار قرار PASS أو FAIL.',
+      en: 'Select Potable Water (APHA 9221) or Pasteurized Milk (ISO 4831 / FDA BAM), expel the pre-existing Durham tube air bubble, inoculate 3 dilution sets × 3 replicates with fresh tips honoring the 2× LST double-strength rule for 10 mL water, and incubate at 35 °C. Inspect Durham gas (≥ 10%) under the tiltable lens, flame-sterilize the loop to transfer Presumptive+ tubes into emerald BGLB 2%, then read the confirmed 3-digit code against the official FDA BAM / APHA table to issue PASS or FAIL.',
+    },
+    learningObjectives: [
+      { ar: 'تطبيق قاعدة طرد فقاعات الهواء المسبقة من أنابيب درهام المقلوبة واستخدام مرق 2× LST لحجم 10 mL ماء لمنع التخفيف المفرط للوسط', en: 'Enforce pre-inoculation Durham air-bubble expulsion and 2× Double-Strength LST broth for 10 mL potable water aliquots' },
+      { ar: 'التمييز البصري بين العكارة وحدها وبين العكارة المصحوبة بغاز ≥ 10% داخل أنبوب درهام، وإجراء النقل المعقّم باللهب إلى مرق BGLB 2%', en: 'Differentiate turbidity-only negatives from ≥ 10% trapped Durham gas positives and perform flame-sterilized BGLB 2% confirmation' },
+      { ar: 'استخراج الرمز الثلاثي المؤكَّد بعد تثبيط النتائج الكاذبة في BGLB 2% وحساب دليل MPN وفاصل الثقة 95% وفق ISO 4831 و APHA 9221', en: 'Derive the confirmed 3-digit BGLB code after excluding false-positive Gram-positive gas producers and determine the MPN Index & 95% CI' },
+    ],
+  },
+  {
+    id: 'surface-hygiene-swabbing',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: ['pharma-qc', 'food-dairy', 'water-food', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'surface-hygiene-swabbing',
+    techniques: [
+      { ar: 'إطار 10×10 سم ومسح ثلاثي الاتجاهات', en: '10×10 cm Frame & 3-Pass Swab' },
+      { ar: 'صمام ATP وجهاز Luminometer (RLU)', en: 'ATP Snap-Valve & Luminometer' },
+      { ar: 'مرق تعادل D/E وحساب CFU/100 cm²', en: 'D/E Neutralizer & CFU/100 cm²' },
+    ],
+    order: 28,
+    title: {
+      ar: 'مسح نظافة أسطح خطوط الإنتاج — التوهّج الحيوي ATP والزرع السطحي (ISO 18593)',
+      en: 'Production Line Surface Hygiene Swabbing — ISO 18593 & ATP Bioluminescence',
+    },
+    subtitle: {
+      ar: 'تحديد مساحة 10×10 سم على أسطح الفولاذ 316L/304، المسح المتقاطع ثلاثي الاتجاهات، التحقق الفوري بجهاز ATP (15 ثانية / RLU) أو الزرع بمرق التعادل D/E وحساب CFU/100 cm² وقرار CAPA',
+      en: '10×10 cm template placement on 316L/304 stainless steel, 3-pass ISO 18593 cross-hatch swabbing, instant 15 s ATP Luminometer (RLU) or D/E neutralized culture (CFU/100 cm²), and line-release CAPA',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 540,
+    estimatedMinutes: 9,
+    storyCase: {
+      ar: 'انتهت دورة التنظيف والتعقيم (CIP) على خط إنتاج دوائي (فولاذ 316L) أو خط ألبان وأغذية (فولاذ 304)؛ تحقّق ميدانياً من نظافة السطح باستخدام إطار 10×10 سم واختر بين قياس ATP الفوري أو الزرع الكمي ISO 18593 لإصدار قرار الإفراج عن الخط أو إيقافه.',
+      en: 'A CIP cleaning cycle just finished on a Pharmaceutical GMP (316L) or Food/Dairy HACCP (304) production line; verify surface hygiene using a 10×10 cm template and either Instant ATP Bioluminescence or ISO 18593 Culture before clearing the line for startup.',
+    },
+    scientificBrief: {
+      ar: 'اختر القطاع (دوائي GMP أو أغذية HACCP) وطريقة التحقق (ATP أو ISO 18593). ثبّت إطار 10×10 سم (100 cm²) وامسح بثلاثة مسارات متقاطعة (أفقي ← عمودي ← قطري) بزاوية 30°. في مسار ATP اكسر صمام Luciferin–Luciferase واعصره ورجّه 5 ثوانٍ ثم قِس RLU خلال 15 ثانية؛ وفي مسار الزرع فرّغ المسحة في 10 mL مرق تعادل D/E لإبطال المطهرات، ازرع 1.0 mL بالناشر المعقّم، عدّ المستعمرات بالحقل المظلم، واحسب CFU/100 cm² لإصدار قرار CAPA.',
+      en: 'Select Industry (Pharma GMP 316L or Food HACCP 304) and Method (Instant ATP or ISO 18593 Culture). Seat the 10×10 cm (100 cm²) template and scrub in 3 directional passes (Horizontal → Vertical → Diagonal) at 30°. For ATP, snap the Luciferin–Luciferase valve, squeeze, shake 5 s, and read RLU in 15 s; for Culture, elute into 10 mL D/E/Letheen neutralizer, spread 1.0 mL on TSA/PCA, tally on the Dark-Field Counter, and compute CFU/100 cm² for your CAPA decision.',
+    },
+    learningObjectives: [
+      { ar: 'إتقان تثبيت إطار 10×10 سم (100 cm²) والمسح الثلاثي المتقاطع بزاوية 30° وفق ISO 18593 مع منع تجاوز الحدود', en: 'Master sterile 10×10 cm (100 cm²) template seating and 3-pass cross-hatch swabbing at 30° per ISO 18593 without straying outside bounds' },
+      { ar: 'تشغيل مسحة صمام الكسر (Snap-Valve) وجهاز ATP Luminometer لقراءة RLU خلال 15 ثانية، ومقارنتها بالزرع الميكروبي في مرق التعادل D/E / Letheen', en: 'Operate an ATP Snap-Valve swab and Handheld Luminometer for 15 s RLU readouts, and contrast with D/E / Letheen neutralized culture plating' },
+      { ar: 'تطبيق معادلة ISO 18593 (CFU/100 cm² و CFU/cm²) وتقييم حدود Pharma GMP و Food HACCP لإصدار قرار الإفراج أو التحذير أو إيقاف الخط (CAPA)', en: 'Apply ISO 18593 CFU/100 cm² & CFU/cm² formulas and evaluate Pharma GMP vs Food HACCP limits to issue Release, Caution, or Hold & Re-Clean (CAPA)' },
+    ],
+  },
+  {
+    id: 'salmonella-detection',
+    category: 'tests',
+    track: 'food-safety',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: ['food-dairy', 'water-food', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'salmonella-detection',
+    techniques: [
+      { ar: 'إثراء أولي BPW (25 g + 225 mL)', en: 'BPW 1:10 Pre-Enrichment' },
+      { ar: 'إثراء انتقائي RVS 41.5°C و MKTTn 37°C', en: 'Dual RVS 41.5°C & MKTTn 37°C' },
+      { ar: 'آغار XLD وتأكيد TSI / Urea / LDC', en: 'XLD Agar & TSI / Urea / LDC' },
+    ],
+    order: 29,
+    title: {
+      ar: 'كشف بكتيريا السالمونيلا — البروتوكول القياسي (ISO 6579-1 / USP <62>)',
+      en: 'Detection of Salmonella spp. — Horizontal Method (ISO 6579-1 / USP <62>)',
+    },
+    subtitle: {
+      ar: 'توزين 25 g في 225 mL BPW، الإثراء الانتقائي المزدوج في RVS (0.1 mL @ 41.5 °C) و MKTTn (1.0 mL @ 37 °C)، التخطيط على XLD، شريط TSI / Urea / LDC، وقرار الصفر تسامح (Absent / 25 g)',
+      en: '25 g + 225 mL BPW pre-enrichment, dual selective enrichment in RVS (0.1 mL @ 41.5 °C) & MKTTn (1.0 mL @ 37 °C), XLD streaking, TSI / Urea / LDC confirmation & Absent / 25 g verdict',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 560,
+    estimatedMinutes: 10,
+    storyCase: {
+      ar: 'وصلت دُفعة غذائية عالية الخطورة (دواجن نيئة، حليب مجفف، أو منتج بيض) إلى مختبر سلامة الأغذية؛ طبّق البروتوكول الأفقي ISO 6579-1 و USP <62> للكشف النوعي عن السالمونيلا وفق سياسة الصفر تسامح (غياب في 25 غرام) وتمييزها عن المشابه الإيجابي الكاذب Proteus mirabilis.',
+      en: 'A high-risk food lot (raw poultry, milk powder, or egg product) arrived at the Food Safety QC laboratory; execute the horizontal ISO 6579-1 / USP <62> protocol under strict zero-tolerance (Absent / 25 g) and rule out H₂S-positive Proteus mirabilis mimics.',
+    },
+    scientificBrief: {
+      ar: 'صفّر الميزان التحليلي، وزّن 25.0 g من العينة في 225 mL BPW (نسبة 1:10) وجانِسها واحضنها 18 ساعة عند 37 °C. انقل 0.1 mL بدقة إلى وسط RVS الأزرق (41.5 °C) و 1.0 mL إلى وسط MKTTn مع تعليق راسب CaCO₃ (37 °C). لهّب العروة وخطّط وسط XLD الأحمر المرجاني، افحص المستعمرات بالعدسة المكبّرة (1× / 2×) وشغّل شريط التأكيد (TSI + Urea + LDC) لإصدار قرار الغياب أو السحب (FAIL / RECALL).',
+      en: 'Tare the balance, weigh 25.0 g into 225 mL BPW (1:10), homogenize, and incubate 18 h at 37 °C. Transfer strictly 0.1 mL into cobalt-blue RVS (41.5 °C) and 1.0 mL into MKTTn after suspending CaCO₃ sediment (37 °C). Flame-sterilize the loop, streak coral-red XLD Agar, inspect under the 1×/2× Magnified Colony Lens, run TSI + Urea + LDC confirmation, and issue your zero-tolerance Absent / 25 g verdict.',
+    },
+    learningObjectives: [
+      { ar: 'تنفيذ الإثراء الأولي غير الانتقائي بنسبة 1:10 (25.0 g + 225 mL BPW @ 37 °C) لإنعاش خلايا السالمونيلا المجهدة', en: 'Execute non-selective 1:10 BPW pre-enrichment (25.0 g + 225 mL @ 37 °C) to resuscitate sub-lethally injured Salmonella cells' },
+      { ar: 'تطبيق الإثراء الانتقائي المزدوج بدقة: 0.1 mL في RVS عند 41.5 °C و 1.0 mL في MKTTn عند 37 °C مع تعليق CaCO₃ ومنع أخطاء الحجم والحرارة', en: 'Execute dual selective enrichment strictly: 0.1 mL in RVS at 41.5 °C and 1.0 mL in MKTTn at 37 °C with CaCO₃ suspension, preventing volume/temperature deviations' },
+      { ar: 'تمييز المستعمرات الحمراء ذات المركز الأسود H₂S على XLD وإجراء التأكيد الكيميائي الحيوي (TSI K/A H₂S+, Urea −, LDC +) لاستبعاد Proteus وإصدار قرار ISO 6579-1', en: 'Identify red colonies with black H₂S centers on XLD and run TSI / Urea / LDC confirmation to rule out Urease-positive Proteus before issuing the ISO 6579-1 verdict' },
+    ],
+  },
+  {
+    id: 'urine-culture-cled',
+    category: 'tests',
+    track: 'medical',
+    discipline: 'microbiology',
+    secondaryDisciplines: ['industrial'],
+    subCategories: ['clinical-medical', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'urine-culture-cled',
+    techniques: [
+      { ar: 'لوب معايَر 1 µL و 10 µL', en: 'Calibrated Loop (1 µL / 10 µL)' },
+      { ar: 'التخطيط الكمي على CLED Agar', en: 'CLED Quantitative Streaking' },
+      { ar: 'حساب CFU/mL ومعايير Kass', en: 'CFU/mL Math & Kass Criteria' },
+    ],
+    order: 30,
+    title: {
+      ar: 'زرع البول الكمي باللوب المعايَر على وسط CLED Agar (ASM / UK SMI B 41)',
+      en: 'Quantitative Urine Culture — Calibrated Loop on CLED Agar (ASM / UK SMI B 41)',
+    },
+    subtitle: {
+      ar: 'مزج العينة والغمس العمودي 90° باللوب المعايَر (1 µL ×1,000 أو 10 µL ×100)، التخطيط الكمي (خط مركزي ← تعامد كثيف ← تدوير 90°)، عدّ المستعمرات على CLED المضاد للزحف، وحساب CFU/mL والتقرير السريري',
+      en: 'Specimen homogenization, vertical 90° calibrated-loop dip (1 µL ×1,000 or 10 µL ×100), quantitative CLED cross-streaking with 90° rotation, non-swarming colony counting, CFU/mL math & clinical report',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 580,
+    estimatedMinutes: 9,
+    storyCase: {
+      ar: 'وصلت عينة بول سريرية (بول منتصف التبول للبالغين أو عينة قثطرة/أطفال) إلى مختبر الأحياء الدقيقة السريرية؛ نفّذ الزرع الكمي باللوب المعايَر على وسط CLED Agar للتمييز الحاسم بين الإنتان البولي الحقيقي (E. coli أو Proteus mirabilis دون زحف) وبين التلوث المختلط أو النمو غير المهم.',
+      en: 'A clinical urine specimen (clean-catch midstream or catheterized/pediatric) arrived at the Clinical Microbiology laboratory; execute quantitative calibrated-loop culture on CLED Agar to distinguish true UTI (E. coli or non-swarming Proteus mirabilis) from mixed contamination or insignificant growth.',
+    },
+    scientificBrief: {
+      ar: 'اختر طلب العينة السريري (1 µL ×1,000 لمنتصف التبول أو 10 µL ×100 للقثطرة والأطفال). حرّك الكوب المغلق لإعادة تعليق الجراثيم ثم افتح الغطاء واغمس اللوب عمودياً بزاوية 90° تحت السطح مباشرةً دون إغراق الساق. ارسم خطاً عمودياً مركزياً على CLED، خطّط عرضياً بكثافة، أدِر الطبق 90° بيدك ثم مرّر تمريرة نهائية واحضنه 18–24 ساعة عند 35–37 °C. افتح عدّاد المستعمرات المكبّر واحسب CFU/mL وأصدِر التقرير السريري.',
+      en: 'Select the clinical urine order (1 µL ×1,000 midstream or 10 µL ×100 catheter/pediatric). Homogenize the closed cup, uncap, and dip the calibrated loop vertically (90°) just beneath the meniscus without plunging the shank. Streak a vertical center line on CLED Agar, cross-streak densely, physically rotate the plate 90°, make a final spread pass, incubate 18–24 h at 35–37 °C, count under the magnified grid, calculate CFU/mL, and issue the clinical report.',
+    },
+    learningObjectives: [
+      { ar: 'إتقان مزج البول غير المثفّل وتقنية الغمس العمودي (90°) تحت السطح مباشرةً باللوب المعايَر 1 µL أو 10 µL لمنع تضخيم الحجم', en: 'Master uncentrifuged urine homogenization and vertical 90° shallow meniscus dipping with 1 µL or 10 µL calibrated loops to prevent volume overestimation' },
+      { ar: 'تنفيذ التخطيط الكمي السريري الأصيل على CLED Agar (خط مركزي ← تعامد كثيف ← تدوير 90° ← تمريرة نهائية) بدلاً من التخطيط الرباعي', en: 'Execute authentic quantitative urine streaking on CLED Agar (center diameter line → dense cross-streak → 90° plate rotation → final spread pass)' },
+      { ar: 'حساب CFU/mL بدقة (N×1,000 أو N×100)، وفهم منع زحف Proteus على CLED، وإصدار التقرير السريري وفق معايير ASM CMPH و UK SMI B 41', en: 'Calculate CFU/mL accurately (N×1,000 or N×100), recognize CLED anti-swarming of Proteus mirabilis, and issue clinical reports per ASM CMPH & UK SMI B 41' },
+    ],
+  },
+  {
+    id: 'mic-broth-microdilution',
+    category: 'tests',
+    track: 'medical',
+    discipline: 'microbiology',
+    secondaryDisciplines: ['industrial'],
+    subCategories: ['clinical-medical', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'mic-broth-microdilution',
+    techniques: [
+      { ar: 'تخفيف متسلسل 1:2 في صفيحة 96 بئراً', en: '96-Well 1:2 Serial Dilution' },
+      { ar: 'لقاح معايَر 5×10⁵ CFU/mL في CAMHB', en: '5×10⁵ CFU/mL CAMHB Inoculum' },
+      { ar: 'مرآة القراءة السفلية ونقاط قطع CLSI M100', en: 'Dark-Field Mirror & CLSI M100' },
+    ],
+    order: 31,
+    title: {
+      ar: 'التركيز المثبّط الأصغري MIC — التخفيف الميكروي في صفيحة 96 بئراً (CLSI M07 / M100)',
+      en: 'Minimum Inhibitory Concentration (MIC) — 96-Well Broth Microdilution (CLSI M07 / M100)',
+    },
+    subtitle: {
+      ar: 'تحضير وسط CAMHB والتخفيف المتسلسل 1:2 (32 ← 0.06 µg/mL) مع مزج 3 مرات والتخلص من آخر 50 µL، التلقيح بـ 5×10⁵ CFU/mL والختم والحضن عند 35 °C، وقراءة الأزرار الجرثومية بمرآة القراءة السفلية',
+      en: 'CAMHB setup, 1:2 serial dilution (32 → 0.06 µg/mL) with 3× mixing & final 50 µL waste discard, 5×10⁵ CFU/mL inoculation, sealing, 35 °C incubation & dark-field mirror CLSI M100 interpretation',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 600,
+    estimatedMinutes: 11,
+    storyCase: {
+      ar: 'استقبل مختبر الأحياء الدقيقة السريرية عزلة حرجة تتطلب تحديداً كمياً دقيقاً للتركيز المثبّط الأصغري MIC وفق CLSI M07 و CLSI M100 — إما S. aureus مع Vancomycin لكشف VISA/VRSA أو E. coli مع Meropenem لكشف CRE؛ نفّذ التخفيف المتسلسل وضبط الشواهد (GC و SC) وأصدر التقرير المعتمد.',
+      en: 'The Clinical Microbiology laboratory received a critical isolate requiring exact quantitative MIC determination per CLSI M07 & M100 — either S. aureus vs. Vancomycin (VISA/VRSA screening) or E. coli vs. Meropenem (CRE screening); execute serial microdilution, verify GC/SC controls, and issue the clinical verdict.',
+    },
+    scientificBrief: {
+      ar: 'اختر المسار السريري (S. aureus / Vancomycin أو E. coli / Meropenem). عبّئ CAMHB (50 µL في A2–A11 و 100 µL في A12 SC)، بدّل الطرف وأضف 100 µL من المضاد 2× (64 µg/mL) إلى A1، ثم أجرِ التخفيف 1:2 (A1 ← A10) مع 3 ضخّات مزج وتخلّص من آخر 50 µL من A10 في النفايات دون المساس بـ A11 GC. أضف 50 µL لقاح معايَر إلى A11 و A10 ← A1 (تجنّب A12 SC)، اختم الصفيحة واحضنها عند 35 °C، ثم افحص قاع الآبار بمرآة القراءة السفلية وحدّد بئر MIC وتصنيف S / I / R أو Invalid QC.',
+      en: 'Choose the clinical pairing (S. aureus / Vancomycin or E. coli / Meropenem). Dispense CAMHB (50 µL into A2–A11, 100 µL into A12 SC), change tips and load 100 µL of 2× antibiotic stock (64 µg/mL) into A1, perform 1:2 serial dilution (A1 → A10) with 3 vertical mixing pumps, and discard the final 50 µL from A10 to biohazard waste (never into A11 GC). Inoculate A11 & A10 → A1 with 50 µL standardized suspension (keep A12 SC sterile), seal and incubate at 35 °C, inspect bottoms with the angled dark-field mirror, and report the exact MIC well & CLSI M100 verdict.',
+    },
+    learningObjectives: [
+      { ar: 'تنفيذ التخفيف المتسلسل الثنائي 1:2 بدقة في صفيحة 96 بئراً مع 3 ضخّات مزج والتخلص الإلزامي من آخر 50 µL من A10 في النفايات لحماية بئر الشاهد الإيجابي A11 GC', en: 'Execute precise 1:2 serial broth microdilution in a 96-well plate with 3 vertical mixing pumps and mandatory discard of the final 50 µL from A10 to biohazard waste' },
+      { ar: 'توحيد اللقاح إلى 5×10⁵ CFU/mL (بإضافة 50 µL من 1×10⁶ CFU/mL إلى 50 µL مضاد 2× لتخفيض التركيز إلى النصف) وختم الصفيحة ضد التبخّر قبل الحضن الهوائي عند 35 °C', en: 'Standardize final inoculum to 5×10⁵ CFU/mL (adding 50 µL of 1×10⁶ CFU/mL to 50 µL 2× drug, halving drug concentration) and seal the plate before 35 °C ambient-air incubation' },
+      { ar: 'التحقق من شواهد الجودة (A11 GC + و A12 SC −)، تحديد أقل بئر رائق (MIC) عبر مرآة القراءة السفلية، وتطبيق نقاط قطع CLSI M100 والتمييز بين MIC و MBC', en: 'Validate Growth (A11 GC +) and Sterility (A12 SC −) controls, locate the lowest crystal-clear MIC well under the dark-field mirror, apply CLSI M100 breakpoints, and distinguish MIC from MBC' },
+    ],
+  },
+  {
+    id: 'cosmetics-iso11930-challenge',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: ['pharma-qc', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'cosmetics-iso11930-challenge',
+    techniques: [
+      { ar: 'ISO 11930:2019', en: 'ISO 11930:2019' },
+      { ar: 'Eugon LT 100', en: 'Eugon LT 100' },
+      { ar: 'المعيار A و B', en: 'Criterion A vs. B' },
+      { ar: 'تحدّي 28 يوماً', en: '28-Day Challenge' },
+    ],
+    order: 32,
+    title: {
+      ar: 'اختبار فعالية الحفظ لمستحضرات التجميل — اختبار التحدّي (ISO 11930:2019)',
+      en: 'Cosmetics Preservative Efficacy / Challenge Test (ISO 11930:2019)',
+    },
+    subtitle: {
+      ar: 'تلقيح مستحضرات التجميل (≤ 1%) بـ P. aeruginosa و C. albicans و A. brasiliensis، التجانس بالملوق أو الإمالة، التحييد الإلزامي في Eugon LT 100 مع الخرز الزجاجي عبر T0–T28، وتقييم المعيار A مقابل المعيار B وعبوات Airless',
+      en: 'Inoculate cosmetics (≤ 1%) with P. aeruginosa, C. albicans & A. brasiliensis, homogenize cream/shampoo, neutralize in Eugon LT 100 with glass beads across T0–T28, and evaluate Criterion A vs. Criterion B Airless packaging',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 620,
+    estimatedMinutes: 12,
+    storyCase: {
+      ar: 'تستعد شركة مستحضرات تجميل لإطلاق كريم وجه مرطّب وشامبو نباتي خالٍ من الكبريتات. بصفتك أخصائي ضبط جودة ميكروبيولوجية، نفّذ اختبار التحدّي القياسي وفق ISO 11930:2019 لمدة 28 يوماً لتحديد ما إذا كانت التركيبة تستوفي المعيار A أم تتطلب تغليفاً واقياً خالياً من الهواء (المعيار B) أم إعادة صياغة.',
+      en: 'A cosmetics manufacturer is releasing a new O/W moisturizing face cream and a sulfate-free botanical shampoo. As QC Microbiologist, execute the 28-day ISO 11930:2019 Challenge Test hands-on to decide whether the formula passes Criterion A, requires protective Airless Pump packaging (Criterion B), or fails and must be reformulated.',
+    },
+    scientificBrief: {
+      ar: 'اختر المستحضر التجميلي (كريم مرطّب 20 g أو شامبو نباتي 20 mL). افتح أغطية العبوات وأضف 200 µL (≤ 1%) من سلالات التحدّي الثلاث (مع تبديل الأطراف المعقّمة)، ثم جانس الكريم بملوق معقّم بحركة رقم 8 أو أمل قارورة الشامبو بلطف دون إرغاء مفرط. عند T0 و T7 و T14 و T28 انقل 1 g إلى 9 mL Eugon LT 100 ورجّه بالخرز الزجاجي لتحييد المواد الحافظة قبل الزرع على TSA/SDA، أدر قرص حاضنة 22.5 °C، ثم احسب التخفيض اللوغاريتمي وأصدر قرار المعيار A أو B أو إعادة الصياغة.',
+      en: 'Select a cosmetic matrix (20 g O/W Face Cream or 20 mL Botanical Shampoo). Twist open lids, inoculate ≤ 1% (200 µL) of each representative strain with sterile tip swaps, and homogenize (sterile spatula figure-8 for cream; gentle controlled tilt for shampoo without foaming). Across T0, T7, T14 & T28, neutralize 1 g in 9 mL Eugon LT 100 with glass-bead shaking before spread-plating onto TSA/SDA, rotate the 22.5 °C 28-day incubator dial, calculate Log Reduction, and issue the ISO 11930 Criterion A / Criterion B / Fail verdict.',
+    },
+    learningObjectives: [
+      { ar: 'تنفيذ التلقيح المعقّم للمستحضرات التجميلية بنسبة ≤ 1% مع التفريق بين مستويات لقاح البكتيريا (10⁵–10⁶ CFU/g) والفطريات (10⁴–10⁵ CFU/g) ومنع التلوث المتبادل والإرغاء المفرط', en: 'Execute aseptic cosmetic inoculation at ≤ 1% w/w distinguishing bacterial (10⁵–10⁶ CFU/g) vs. fungal (10⁴–10⁵ CFU/g) inocula while preventing cross-contamination and surfactant foaming' },
+      { ar: 'تطبيق التحييد الإلزامي للمواد الحافظة في وسط Eugon LT 100 (Polysorbate 80 + Lecithin + خرز زجاجي) قبل الزرع على TSA/SDA لتجنب النتائج السلبية الكاذبة', en: 'Perform mandatory preservative neutralization in Eugon LT 100 (Polysorbate 80, Lecithin & glass beads) prior to TSA/SDA spread plating to prevent false-negative bacteriostasis' },
+      { ar: 'حساب التخفيض اللوغاريتمي Rx = log10(N0) − log10(Nx) وتطبيق جدول ISO 11930:2019 للتمييز بين المعيار A والمعيار B (تحليل المخاطر وعبوات Airless Pump) ومقارنته بمعيار USP <51>', en: 'Calculate Log Reduction Rx = log10(N0) − log10(Nx) and apply ISO 11930:2019 Table 1 to distinguish Criterion A, Criterion B (Risk Analysis & Airless Pump packaging), and USP <51>' },
+    ],
+  },
+  {
+    id: 'cleanroom-em-usp1116',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: ['pharma-qc', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'cleanroom-em-usp1116',
+    techniques: [
+      { ar: 'USP <1116>', en: 'USP <1116>' },
+      { ar: 'EU GMP Annex 1', en: 'EU GMP Annex 1' },
+      { ar: 'RODAC + 70% IPA', en: 'RODAC + 70% IPA' },
+      { ar: 'First Air & CRR%', en: 'First Air & CRR%' },
+    ],
+    order: 33,
+    title: {
+      ar: 'المراقبة البيئية للغرف النظيفة العقيمة (USP <1116> / EU GMP Annex 1)',
+      en: 'Cleanroom Environmental Monitoring (USP <1116> / EU GMP Annex 1 / ISO 14644-1)',
+    },
+    subtitle: {
+      ar: 'سحب الهواء النشط (1000 L / 1 m³)، الأطباق الترسيبية (4 ساعات) وحماية الهواء الأولي First Air، أطباق RODAC المحدّبة ومسح 70% IPA، بصمة القفازات (5 أصابع)، الحضن ثنائي الحرارة، وعدّ المستعمرات وقرار CRR% و CAPA',
+      en: 'Impaction Active Air Sampling (1000 L / 1 m³), 4 h Settle Plates respecting First Air, Convex RODAC with mandatory 70% IPA wipe, 5-Finger Glove Print, Dual-Temp Incubation, Dark-Field Counting, USP <1116> CRR% & CAPA Verdict',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 640,
+    estimatedMinutes: 13,
+    storyCase: {
+      ar: 'تستعد وحدة تعبئة الحقن العقيمة لإجراء جولة المراقبة البيئية الروتينية داخل منطقة التدفق الصفحي ISO 5 / Grade A والغرفة الخلفية ISO 7 / Grade B. بصفتك أخصائي ضبط جودة عقيم، نفّذ طرق المراقبة الأربع باللمس المباشر وأصدر قرار CAPA المعتمد.',
+      en: 'A sterile injectable fill-finish suite is conducting routine viable Environmental Monitoring across ISO 5 / EU GMP Grade A LAF and ISO 7 / Grade B background rooms. As Aseptic QC Microbiologist, execute all four hands-on sampling methods and issue the official CAPA verdict.',
+    },
+    scientificBrief: {
+      ar: 'اختر تصنيف الغرفة النظيفة (ISO 5 / Grade A أو ISO 7 / Grade B). افتح الرأس المثقّب (300 ثقب) لساحبة الهواء النشط وركّب طبق TSA لسحب 1000 L، وضع الطبق الترسيبي بجوار القوارير المفتوحة دون قطع الهواء الأولي First Air. بعدها اضغط طبق RODAC المحدّب عمودياً بثبات دون تحريكه جانبياً ثم امسح بقايا الآغار فوراً بـ 70% IPA، ونفّذ بصمة الأصابع الخمسة قبل المعقّم، ثم احضن الأطباق الأربعة على مرحلتين وافحصها بالعدّاد المظلم لحساب CRR% وإصدار قرار CAPA.',
+      en: 'Select ISO 5 / Grade A or ISO 7 / Grade B. Open the 300-hole perforated air sampler head, seat a 90 mm TSA plate to draw 1000 L (1 m³), and expose a 4 h Settle Plate beside open sterile vials without interrupting First Air. Press a convex 55 mm RODAC contact plate straight down steadily (no smearing), immediately scrub residual agar with sterile 70% IPA, complete a 5-finger glove print before sanitizing, incubate sequentially (30–35 °C → 20–25 °C), inspect under the dark-field counter, evaluate USP <1116> CRR% & Annex 1 limits, and issue your CAPA decision.',
+    },
+    learningObjectives: [
+      { ar: 'تنفيذ مراقبة الهواء النشط (1000 L) والأطباق الترسيبية (4 h) مع احترام قاعدة الهواء الأولي (First Air) وفرق الضغط الموجب (+15 Pa)', en: 'Execute Active Air (1000 L) and passive Settle Plate (4 h) monitoring while protecting unidirectional First Air and +15 Pa pressure cascades' },
+      { ar: 'تطبيق ضغط طبق التلامس المحدّب RODAC عمودياً دون تشويه الآغار متبوعاً بمسح 70% IPA الإلزامي وتنفيذ بصمة القفازات ذات الأصابع الخمسة قبل المعقّم', en: 'Perform steady vertical convex RODAC surface pressing without smearing, mandatory post-RODAC 70% IPA wiping, and 5-finger glove printing prior to hand sanitization' },
+      { ar: 'تحليل نتائج الأطباق الأربعة وحساب معدل الاسترداد USP <1116> CRR% ومقارنته بحدود EU GMP Annex 1 للتمييز بين الفلورا الجلدية والأبواغ وإصدار قرار CAPA الصحيح', en: 'Evaluate incubated plates, calculate USP <1116> CRR% vs. EU GMP Annex 1 limits, differentiate human skin flora from sporeformers, and issue the correct CAPA verdict' },
+    ],
+  },
+  {
+    id: 'cosmetics-iso21149-enumeration',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: ['pharma-qc', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'cosmetics-iso21149-enumeration',
+    techniques: [
+      { ar: 'ISO 21149 (TAMC)', en: 'ISO 21149 (TAMC)' },
+      { ar: 'ISO 16212 (TYMC)', en: 'ISO 16212 (TYMC)' },
+      { ar: 'ISO 17516 Limits', en: 'ISO 17516 Limits' },
+      { ar: '45 °C Pour-Plate', en: '45 °C Pour-Plate' },
+    ],
+    order: 34,
+    title: {
+      ar: 'العدّ الميكروبي لمستحضرات التجميل — الجراثيم الهوائية (ISO 21149) والخمائر والأعفان (ISO 16212) وحدود ISO 17516',
+      en: 'Cosmetics Microbial Enumeration — Aerobic Bacteria (ISO 21149) & Yeast/Mold (ISO 16212) with ISO 17516 Limits',
+    },
+    subtitle: {
+      ar: 'تحييد المواد الحافظة بمرق Eugon LT 100 والكريات الزجاجية، الصب المصهور عند 45 °C بوسط TSA + Neutralizers و SDA + Chloramphenicol، التدوير برقم 8 (∞)، الحضن المزدوج (32.5 °C / 25 °C)، وعدّ المستعمرات وقرار الإفراج للفئتين 1 و 2',
+      en: 'Eugon LT 100 + glass-bead preservative neutralization, 45 °C tempered Pour-Plate on TSA + Neutralizers & SDA + Chloramphenicol, gentle figure-8 swirling, dual incubation (32.5 °C / 25 °C), dark-field colony counting & ISO 17516 Category 1/2 release decision',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 620,
+    estimatedMinutes: 12,
+    storyCase: {
+      ar: 'يستعد مختبر ضبط الجودة الميكروبيولوجي في مصنع مستحضرات التجميل لفحص دفعة جديدة من كريم محيط العين (الفئة 1) أو لوشن البشرة العام (الفئة 2) قبل الإفراج التجاري. نفّذ الفحص الكمي المزدوج يدوياً وفق ISO 21149 و ISO 16212 وأصدر قرار المطابقة لـ ISO 17516.',
+      en: 'A cosmetics GMP QC microbiology laboratory must release or reject a new batch of Eye Area Contour Cream (Category 1) or General Body Lotion (Category 2). Execute the complete hands-on ISO 21149 & ISO 16212 pour-plate enumeration and issue the official ISO 17516 release verdict.',
+    },
+    scientificBrief: {
+      ar: 'اختر فئة المستحضر التجميلي (الفئة 1 ≤ 10² CFU/g أو الفئة 2 ≤ 10³ CFU/g). زن 1.0 g بدقة في 9 mL مرق Eugon LT 100 المزوّد بالكريات الزجاجية ورجّه لتشتيت الكريم وتحييد المواد الحافظة، ثم حضّر التخفيف العشري 10⁻². انقل 1.0 mL إلى الأطباق الأربعة الفارغة، خفّض حرارة الحمام المائي من 58 °C إلى 45 °C (منعاً للصدمة الحرارية)، صبّ آغار TSA و SDA + Chloramphenicol، حرّك برفق بحركة رقم 8 (∞)، واحضن عند 32.5 °C و 25 °C ثم احسب TAMC و TYMC وأصدر قرار ISO 17516.',
+      en: 'Select ISO 17516 Category 1 (≤ 10² CFU/g) or Category 2 (≤ 10³ CFU/g). Weigh 1.0 g into 9 mL Eugon LT 100 with sterile glass beads, vortex to disperse the emulsion and neutralize preservatives, and prepare the 10⁻² dilution. Pipette 1.0 mL aliquots into 4 empty Petri dishes, cool the water bath from 58 °C to 44–46 °C to prevent thermal shock, pour molten TSA + Neutralizers & SDA + Chloramphenicol, swirl gently in figure-8s, dual-incubate at 32.5 °C / 25 °C, count dark-field colonies, and issue the ISO 17516 verdict.',
+    },
+    learningObjectives: [
+      { ar: 'تحضير التخفيف الأولي 1:10 وتحييد المواد الحافظة بمرق Eugon LT 100 والكريات الزجاجية (Polysorbate 80 + Lecithin) متبوعاً بالتخفيف العشري 10⁻² دون تلوث متبادل', en: 'Prepare a 1:10 homogenized emulsion in Eugon LT 100 (Polysorbate 80 + Lecithin + glass beads) to neutralize preservatives, followed by aseptic 10⁻² serial dilution' },
+      { ar: 'تطبيق تقنية الصب المصهور (Pour-Plate) بعد ضبط حرارة الآغار عند 44–46 °C، والتمييز بين وسط TSA (32.5 °C / 72 h) ووسط SDA + Chloramphenicol (25 °C / 3–5 d) مع التدوير اللطيف برقم 8', en: 'Execute 44–46 °C tempered Pour-Plate technique distinguishing TSA + Neutralizers (32.5 °C / 72 h) from SDA + Chloramphenicol (25 °C / 3–5 d) with gentle figure-8 mixing' },
+      { ar: 'حساب N = C / (V × d) لـ TAMC و TYMC وتطبيق قاعدة < 10 CFU/g وجمع المجموع لمقارنته بحدود ISO 17516 (الفئة 1 ≤ 10² مقابل الفئة 2 ≤ 10³) مع استيعاب الممرضات الأربع الممنوعة', en: 'Calculate N = C / (V × d) for TAMC and TYMC, apply the < 10 CFU/g detection limit, compare TAMC + TYMC against ISO 17516 Category 1 vs. Category 2 limits, and recall the 4 specified pathogens' },
+    ],
+  },
+];
+
+/**
+ * Placeholder PRO / upcoming simulations that do not yet have a dedicated
+ * interactive bench. Opening them (including in Admin Mode) displays the
+ * Coming Soon — In Development preview modal instead of falling back to the
+ * microbiology Petri dish bench.
+ */
+export const IN_DEVELOPMENT_MISSION_IDS: ReadonlySet<string> = new Set([
+  'anatomy-cardiac-ecg',
+]);
+
+export function isInDevelopmentMission(missionId: string): boolean {
+  return IN_DEVELOPMENT_MISSION_IDS.has(missionId);
+}
+
+export function getMissionById(id: string): MissionDefinition | undefined {
+  const normalizedId = id === 'medical-elisa-hormone' ? 'sandwich-elisa' : id;
+  const direct = MISSIONS.find((m) => m.id === normalizedId);
+  if (direct) return direct;
+
+  const legacyMedium = LEGACY_MICRO_MISSION_ALIASES[id];
+  if (legacyMedium) {
+    const unified = MISSIONS.find((m) => m.id === UNIFIED_MICRO_MISSION_ID);
+    if (unified) {
+      return buildMicroProtocolMission(unified, legacyMedium);
+    }
+  }
+  return undefined;
+}
+
+export function getMediumSpec(id: CultureMediumId): CultureMediumSpec {
+  return MEDIA_CATALOG.find((m) => m.id === id) ?? MEDIA_CATALOG[0];
+}
+
+export function getSourceSpec(id: InoculumSourceId): InoculumSourceSpec {
+  return SOURCE_CATALOG.find((s) => s.id === id) ?? SOURCE_CATALOG[0];
+}
