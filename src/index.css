@@ -745,20 +745,27 @@
   color: #0F172A;
 }
 
-/* Container-query guaranteed 1:1 square fit (never overflows flex-1 height or width) */
+/* Guaranteed 1:1 square Petri dish stage (avoids container-type: size 0px collapse in flex layouts) */
 .studio-square-fit {
-  container-type: size;
+  min-height: 260px;
 }
 
 .studio-square-fit-inner {
-  width: min(100cqw, 100cqh, 356px);
-  height: min(100cqw, 100cqh, 356px);
+  width: min(340px, 82vw, 48dvh);
+  height: min(340px, 82vw, 48dvh);
+  min-width: 260px;
+  min-height: 260px;
+  flex-shrink: 0;
+  backface-visibility: visible;
+  -webkit-backface-visibility: visible;
 }
 
 @media (min-width: 1024px) {
   .studio-square-fit-inner {
-    width: min(100cqw, 100cqh, 430px);
-    height: min(100cqw, 100cqh, 430px);
+    width: min(380px, 82vw, 54dvh);
+    height: min(380px, 82vw, 54dvh);
+    min-width: 280px;
+    min-height: 280px;
   }
 }
 

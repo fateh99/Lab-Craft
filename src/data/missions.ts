@@ -1704,6 +1704,58 @@ export const MISSIONS: MissionDefinition[] = [
       { ar: 'حساب N = C / (V × d) لـ TAMC و TYMC وتطبيق قاعدة < 10 CFU/g وجمع المجموع لمقارنته بحدود ISO 17516 (الفئة 1 ≤ 10² مقابل الفئة 2 ≤ 10³) مع استيعاب الممرضات الأربع الممنوعة', en: 'Calculate N = C / (V × d) for TAMC and TYMC, apply the < 10 CFU/g detection limit, compare TAMC + TYMC against ISO 17516 Category 1 vs. Category 2 limits, and recall the 4 specified pathogens' },
     ],
   },
+  {
+    id: 'bod5-water-demand',
+    category: 'tests',
+    track: 'food-safety',
+    discipline: 'industrial',
+    secondaryDisciplines: ['analytical-chemistry'],
+    subCategories: ['water-environment', 'water-food', 'analytical-chemistry'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'bod5-water-demand',
+    techniques: [
+      { ar: 'APHA 5210B', en: 'APHA 5210B' },
+      { ar: 'ISO 5815-1', en: 'ISO 5815-1' },
+      { ar: 'DO₁ & DO₅ Probe', en: 'DO₁ & DO₅ Probe' },
+      { ar: '20 °C Dark 5-Day', en: '20 °C Dark 5-Day' },
+    ],
+    order: 35,
+    title: {
+      ar: 'الطلب البيوكيميائي للأكسجين لمدة 5 أيام (BOD₅) — APHA 5210B / ISO 5815-1',
+      en: '5-Day Biochemical Oxygen Demand (BOD₅) — APHA 5210B / ISO 5815-1',
+    },
+    subtitle: {
+      ar: 'معادلة pH إلى 7.0 ± 0.3، ملء قوارير 300 mL بماء تخفيف مُهوّى دون فقاعات، قياس DO₁، الختم المائي في الطوق المتسع، الحضن المظلم 5 أيام عند 20 °C، وقياس DO₅ وتدقيق شروط الصلاحية الثلاثة',
+      en: 'pH adjustment to 7.0 ± 0.3, bubble-free 300 mL aerated dilution filling, initial DO₁ reading, flared-collar water seal, 5-day dark 20 °C incubation, final DO₅, and 3-gate APHA 5210B validity auditing',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 640,
+    estimatedMinutes: 12,
+    storyCase: {
+      ar: 'أرسلت محطة معالجة المياه ومنشأة صناعية عينات مياه إلى مختبر ضبط جودة البيئة والمياه للتحقق من مطابقتها لمعيار التصريف البيئي (BOD₅ ≤ 30 mg/L). نفّذ الفحص الكمي يدوياً وفق APHA 5210B وأصدر قرارك البيئي.',
+      en: 'An environmental water quality laboratory received treated effluent and raw industrial wastewater samples to audit compliance against the BOD₅ ≤ 30 mg/L discharge limit. Execute the complete tactile APHA 5210B protocol and issue your official QC verdict.',
+    },
+    scientificBrief: {
+      ar: 'اختر مصفوفة المياه (مياه معالَجة/نهرية بمعامل تخفيف P = 0.20 أو صرف صناعي بمعامل P = 0.02). افحص وعادِل pH العينة إلى 7.0 ± 0.3، وزّع حجم العينة Vₛ داخل قارورة Sample فقط، واملأ قارورتي العينة والشاهد بماء التخفيف المُهوّى دون أي فقاعة هواء. قِس DO₁ بمجس الأكسجين المذاب، املأ الختم المائي حول السدادة وضع أغطية التبخر، احضن في الظلام التام (0 lux) عند 20 °C لمدة 5 أيام، ثم قِس DO₅ ودقّق الشروط الثلاثة واحسب BOD₅ = (DO₁ − DO₅) / P.',
+      en: 'Select a water matrix (treated effluent at P = 0.20 or industrial wastewater at P = 0.02). Measure and neutralize sample pH to 7.0 ± 0.3, dispense Vₛ into the Sample bottle only, and fill both 300 mL BOD bottles bubble-free with aerated dilution water. Lock initial DO₁, fill the flared-collar water seal with evaporation caps, incubate 5 days in total darkness (0 lux) at 20 °C, measure DO₅, audit all 3 validity gates, and calculate BOD₅ = (DO₁ − DO₅) / P.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تنفيذ تحضير عينات BOD₅ وفق APHA 5210B: معادلة pH إلى 7.0 ± 0.3 وتجنب فقاعات الهواء المحصورة أسفل السدادة الزجاجية',
+        en: 'Execute APHA 5210B sample preparation: pH neutralization to 7.0 ± 0.3 and bubble-free aerated dilution filling',
+      },
+      {
+        ar: 'تطبيق الختم المائي في الطوق الزجاجي المتسع وأغطية منع التبخر والحضن المظلم (0 lux) عند 20 °C لمدة 5 أيام لمنع تسرب O₂ والبناء الضوئي',
+        en: 'Apply the flared-collar water seal, evaporation over-caps, and light-tight 20 °C 5-day dark incubation to prevent atmospheric O₂ ingress and algal photosynthesis',
+      },
+      {
+        ar: 'تدقيق بوابات الصلاحية الثلاثة (ΔBlank ≤ 0.20، نقص العينة ≥ 2.0، المتبقي DO₅ ≥ 1.0 mg/L) وحساب BOD₅ = (DO₁ − DO₅) / P وإصدار قرار المطابقة البيئية',
+        en: 'Audit all 3 APHA 5210B validity gates (blank ≤ 0.20, sample depletion ≥ 2.0, residual DO₅ ≥ 1.0 mg/L), calculate BOD₅ = (DO₁ − DO₅) / P, and issue the environmental compliance verdict',
+      },
+    ],
+  },
 ];
 
 /**

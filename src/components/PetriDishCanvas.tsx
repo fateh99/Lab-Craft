@@ -482,6 +482,8 @@ export function PetriDishCanvas({
     activeQuadrantHint,
   ]);
 
+  const activePointerIdRef = useRef<number | null>(null);
+
   const toNormalizedPoint = (
     clientX: number,
     clientY: number
@@ -489,6 +491,7 @@ export function PetriDishCanvas({
     const canvas = canvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
     const scaleX = 460 / rect.width;
     const scaleY = 460 / rect.height;
     const xPx = (clientX - rect.left) * scaleX;
@@ -506,12 +509,16 @@ export function PetriDishCanvas({
 
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (mode !== 'streak') return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+
     if (interactiveDisabled) {
       onBlockedTouchAttempt?.();
       return;
     }
 
     if (loopIsTooHot && activeTool === 'loop') {
+      e.preventDefault();
+      e.stopPropagation();
       onHotTouchAttempt?.(e.clientX, e.clientY);
       return;
     }
@@ -519,14 +526,29 @@ export function PetriDishCanvas({
     const pt = toNormalizedPoint(e.clientX, e.clientY);
     if (!pt) return;
 
-    e.currentTarget.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic pointer events in tests may not support capture
+    }
+    activePointerIdRef.current = e.pointerId;
     isDrawingRef.current = true;
     currentPointsRef.current = [pt];
     setLivePoints([pt]);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current || mode !== 'streak' || interactiveDisabled) return;
+    if (
+      !isDrawingRef.current ||
+      mode !== 'streak' ||
+      interactiveDisabled ||
+      (activePointerIdRef.current !== null &&
+        e.pointerId !== activePointerIdRef.current)
+    ) {
+      return;
+    }
     const pt = toNormalizedPoint(e.clientX, e.clientY);
     if (!pt) return;
 
@@ -538,7 +560,22 @@ export function PetriDishCanvas({
     setLivePoints([...currentPointsRef.current]);
   };
 
-  const finishStroke = () => {
+  const finishStroke = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (
+      activePointerIdRef.current !== null &&
+      e.pointerId !== activePointerIdRef.current
+    ) {
+      return;
+    }
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore if pointer already released
+    }
+    activePointerIdRef.current = null;
+
     if (!isDrawingRef.current) return;
     isDrawingRef.current = false;
     const pts = currentPointsRef.current;
@@ -564,7 +601,16 @@ export function PetriDishCanvas({
   };
 
   return (
-    <div className={`relative w-full aspect-square select-none ${className}`}>
+    <div
+      className={`relative shrink-0 w-full h-full aspect-square select-none touch-none ${className}`}
+      style={{
+        width: '100%',
+        height: '100%',
+        touchAction: 'none',
+        backfaceVisibility: 'visible',
+        WebkitBackfaceVisibility: 'visible',
+      }}
+    >
       <canvas
         ref={canvasRef}
         data-testid={mode === 'streak' ? 'petri-streak-canvas' : 'petri-inspect-canvas'}
@@ -577,7 +623,15 @@ export function PetriDishCanvas({
         onPointerMove={handlePointerMove}
         onPointerUp={finishStroke}
         onPointerCancel={finishStroke}
-        className={`w-full h-full touch-none rounded-full ${
+        style={{
+          width: '100%',
+          height: '100%',
+          display: 'block',
+          touchAction: 'none',
+          backfaceVisibility: 'visible',
+          WebkitBackfaceVisibility: 'visible',
+        }}
+        className={`block w-full h-full touch-none select-none rounded-full ${
           mode === 'streak' && !interactiveDisabled
             ? 'cursor-crosshair'
             : 'cursor-default'

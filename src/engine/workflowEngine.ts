@@ -16,14 +16,14 @@ export interface SimpleRect {
 
 export const AMBIENT_TEMP_C = 26;
 export const SAFE_COOL_TEMP_C = 85;
-export const HAZARD_TEMP_C = 130;
+export const HAZARD_TEMP_C = 81;
 export const RED_HOT_TEMP_C = 500;
 export const MAX_FLAME_TEMP_C = 850;
 
 /** Heating rate in °C per second while held inside the blue Bunsen cone */
 const HEAT_RATE_C_PER_SEC = 1050;
-/** Natural air cooling rate in °C per second (~2.8s from 850°C to 85°C) */
-const COOL_RATE_C_PER_SEC = 275;
+/** Natural air cooling rate in °C per second (~2.55s from 850°C to 85°C, <45°C in ~2.7s) */
+const COOL_RATE_C_PER_SEC = 300;
 
 /**
  * Classifies inoculating loop temperature (°C) into Cold, Cooling/Warm, or Red-Hot Sterile.

@@ -255,12 +255,16 @@ export function FreeformWorkbench({
 
   // DOM zone refs
   const workingZoneRef = useRef<HTMLDivElement | null>(null);
+  const dishDropZoneRef = useRef<HTMLDivElement | null>(null);
   const dishFocusWrapperRef = useRef<HTMLDivElement | null>(null);
   const dishCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const flameZoneRef = useRef<HTMLDivElement | null>(null);
+  const mobileFlameRef = useRef<HTMLButtonElement | null>(null);
   const loopHolderRef = useRef<HTMLDivElement | null>(null);
   const biohazardRef = useRef<HTMLDivElement | null>(null);
   const incubatorRef = useRef<HTMLButtonElement | null>(null);
+  const mobileIncubatorRef = useRef<HTMLButtonElement | null>(null);
+  const mobileSourceRef = useRef<HTMLButtonElement | null>(null);
   const tsbZoneRef = useRef<HTMLDivElement | null>(null);
   const slantZoneRef = useRef<HTMLDivElement | null>(null);
   const masterEdgeRef = useRef<HTMLDivElement | null>(null);
@@ -268,6 +272,7 @@ export function FreeformWorkbench({
 
   // Mutable physics refs so 40ms tick & window pointer listeners stay fresh
   const dragRef = useRef<DragPayload | null>(null);
+  const activeDragPointerIdRef = useRef<number | null>(null);
   const dragOriginRef = useRef<{ x: number; y: number } | null>(null);
   const dragMovedRef = useRef(false);
   const dragPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -782,16 +787,70 @@ export function FreeformWorkbench({
     }
   }, [appendWorkflowEvent, showFloatingAlert, t]);
 
-  // Continuous 40ms thermal physics loop (press-and-hold flame OR dragged loop in flame + natural cooling)
+  const getActiveFlameRect = (): DOMRect | undefined => {
+    const desktopRect = flameZoneRef.current?.getBoundingClientRect();
+    if (desktopRect && desktopRect.width > 0 && desktopRect.height > 0) {
+      return desktopRect;
+    }
+    const mobileRect = mobileFlameRef.current?.getBoundingClientRect();
+    if (mobileRect && mobileRect.width > 0 && mobileRect.height > 0) {
+      return mobileRect;
+    }
+    return desktopRect ?? mobileRect;
+  };
+
+  const getActiveMobileSourceRect = (): DOMRect | undefined => {
+    const mobileRect = mobileSourceRef.current?.getBoundingClientRect();
+    if (mobileRect && mobileRect.width > 0 && mobileRect.height > 0) {
+      return mobileRect;
+    }
+    return undefined;
+  };
+
+  const getActiveIncubatorRect = (): DOMRect | undefined => {
+    const desktopRect = incubatorRef.current?.getBoundingClientRect();
+    if (desktopRect && desktopRect.width > 0 && desktopRect.height > 0) {
+      return desktopRect;
+    }
+    const mobileRect = mobileIncubatorRef.current?.getBoundingClientRect();
+    if (mobileRect && mobileRect.width > 0 && mobileRect.height > 0) {
+      return mobileRect;
+    }
+    return desktopRect ?? mobileRect;
+  };
+
+  // Hit-test both the visual lifted tool tip (y - 28) and the raw pointer (y) with +18px mobile padding
+  const isLiftedTipInRect = (
+    x: number,
+    y: number,
+    rect: DOMRect | null | undefined,
+    padding = 18
+  ): boolean => {
+    if (!rect || rect.width <= 0 || rect.height <= 0) return false;
+    return (
+      isPointInRect(x, y - 28, rect, padding) ||
+      isPointInRect(x, y, rect, padding)
+    );
+  };
+
+  // Continuous 40ms thermal physics loop (press-and-hold flame OR dragged loop over desktop/mobile burner + natural cooling)
   useEffect(() => {
     const timer = window.setInterval(() => {
       const drag = dragRef.current;
       const pos = dragPosRef.current;
-      const flameRect = flameZoneRef.current?.getBoundingClientRect();
+      const flameRect = getActiveFlameRect();
 
       const isDraggingLoopInFlame =
-        drag?.kind === 'loop' &&
-        isPointInRect(pos.x, pos.y, flameRect, 18);
+        drag?.kind === 'loop' && isLiftedTipInRect(pos.x, pos.y, flameRect, 18);
+
+      // Auto-ignite Bunsen burner when the dragged loop enters the burner zone
+      if (isDraggingLoopInFlame && !burnerLitRef.current) {
+        burnerLitRef.current = true;
+        setBurnerLit(true);
+        labAudio.playIgnition();
+        labAudio.startFlameLoop();
+        appendWorkflowEvent('ignitedBurner');
+      }
 
       const isLoopInFlame = shouldHeatLoopInFlame({
         isHoldingFlame: isHoldingFlameRef.current,
@@ -824,8 +883,8 @@ export function FreeformWorkbench({
           labAudio.playSterileChime();
           const sparkPt = isHoldingFlameRef.current
             ? holdFlameAnchorRef.current
-            : pos;
-          spawnParticles(sparkPt.x, sparkPt.y - 12, 'spark', 4);
+            : { x: pos.x, y: pos.y - 28 };
+          spawnParticles(sparkPt.x, sparkPt.y - 8, 'spark', 4);
 
           if (strokesRef.current.length > 0) {
             flamedAfterStreakingRef.current = true;
@@ -854,9 +913,17 @@ export function FreeformWorkbench({
     (e: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag) return;
+      if (
+        activeDragPointerIdRef.current !== null &&
+        e.pointerId !== activeDragPointerIdRef.current
+      ) {
+        return;
+      }
 
       const x = e.clientX;
       const y = e.clientY;
+      const tipX = x;
+      const tipY = y - 28;
       dragPosRef.current = { x, y };
       setDragPos({ x, y });
 
@@ -872,10 +939,14 @@ export function FreeformWorkbench({
       }
 
       const workingRect = workingZoneRef.current?.getBoundingClientRect();
-      const flameRect = flameZoneRef.current?.getBoundingClientRect();
+      const dishDropRect =
+        dishDropZoneRef.current?.getBoundingClientRect() ?? workingRect;
+      const dishCanvasRect = dishCanvasRef.current?.getBoundingClientRect();
+      const flameRect = getActiveFlameRect();
+      const mobileSourceRect = getActiveMobileSourceRect();
       const loopHolderRect = loopHolderRef.current?.getBoundingClientRect();
       const bioRect = biohazardRef.current?.getBoundingClientRect();
-      const incRect = incubatorRef.current?.getBoundingClientRect();
+      const incRect = getActiveIncubatorRect();
       const tsbRect = tsbZoneRef.current?.getBoundingClientRect();
       const slantRect = slantZoneRef.current?.getBoundingClientRect();
       const masterEdgeRect = masterEdgeRef.current?.getBoundingClientRect();
@@ -884,15 +955,15 @@ export function FreeformWorkbench({
 
       if (drag.kind === 'dish') {
         setHoverZone(
-          isPointInRect(x, y, workingRect, 8) ? 'working-zone' : null
+          isLiftedTipInRect(x, y, dishDropRect, 18) ? 'working-zone' : null
         );
         return;
       }
 
       if (drag.kind === 'active-plate') {
-        if (isPointInRect(x, y, incRect, 10)) {
+        if (isLiftedTipInRect(x, y, incRect, 18)) {
           setHoverZone('incubator');
-        } else if (isPointInRect(x, y, bioRect, 10)) {
+        } else if (isLiftedTipInRect(x, y, bioRect, 18)) {
           setHoverZone('biohazard');
         } else {
           setHoverZone(null);
@@ -902,19 +973,26 @@ export function FreeformWorkbench({
 
       if (drag.kind === 'master-lid') {
         setHoverZone(
-          isPointInRect(x, y, workingRect, 8) ? 'working-zone' : null
+          isLiftedTipInRect(x, y, workingRect, 18) ? 'working-zone' : null
         );
         return;
       }
 
       // Dragging uncapped TSB or Slant tube through Bunsen flame to sterilize neck
       if (drag.kind === 'tube') {
-        if (burnerLitRef.current && isPointInRect(x, y, flameRect, 18)) {
+        if (isLiftedTipInRect(x, y, flameRect, 18)) {
+          if (!burnerLitRef.current) {
+            burnerLitRef.current = true;
+            setBurnerLit(true);
+            labAudio.playIgnition();
+            labAudio.startFlameLoop();
+            appendWorkflowEvent('ignitedBurner');
+          }
           setHoverZone('bunsen-flame');
           if (now - lastTubeFlameTimeRef.current > 850) {
             lastTubeFlameTimeRef.current = now;
             labAudio.playSterileChime();
-            spawnParticles(x, y - 10, 'spark', 4);
+            spawnParticles(tipX, tipY - 8, 'spark', 4);
 
             const sampledAlready =
               drag.sourceId === 'tsb-broth'
@@ -940,7 +1018,7 @@ export function FreeformWorkbench({
       }
 
       if (drag.kind === 'swab') {
-        if (isPointInRect(x, y, bioRect, 10)) {
+        if (isLiftedTipInRect(x, y, bioRect, 18)) {
           setHoverZone('biohazard');
         } else {
           setHoverZone(null);
@@ -949,17 +1027,45 @@ export function FreeformWorkbench({
       }
 
       if (drag.kind === 'loop') {
-        if (burnerLitRef.current && isPointInRect(x, y, flameRect, 18)) {
+        const overFlame = isLiftedTipInRect(x, y, flameRect, 18);
+        const overMobileSource = isLiftedTipInRect(x, y, mobileSourceRect, 18);
+        const overTsb = isLiftedTipInRect(x, y, tsbRect, 18);
+        const overSlant = isLiftedTipInRect(x, y, slantRect, 18);
+        const overMasterColony = isLiftedTipInRect(x, y, masterColonyRect, 18);
+        const overMasterEdge = isLiftedTipInRect(x, y, masterEdgeRect, 18);
+        const dishPt = placedMediumRef.current
+          ? viewportToDishPoint(tipX, tipY, dishCanvasRect)
+          : null;
+
+        if (overFlame) {
+          if (!burnerLitRef.current) {
+            burnerLitRef.current = true;
+            setBurnerLit(true);
+            labAudio.playIgnition();
+            labAudio.startFlameLoop();
+            appendWorkflowEvent('ignitedBurner');
+          }
           setHoverZone('bunsen-flame');
-        } else if (isPointInRect(x, y, tsbRect, 6)) {
+        } else if (overMobileSource) {
+          const activeSrc = selectedSourceRef.current;
+          setHoverZone(
+            activeSrc === 'slant-agar'
+              ? 'slant'
+              : activeSrc === 'master-plate'
+                ? 'master-colony'
+                : 'tsb'
+          );
+        } else if (overTsb) {
           setHoverZone('tsb');
-        } else if (isPointInRect(x, y, slantRect, 6)) {
+        } else if (overSlant) {
           setHoverZone('slant');
-        } else if (isPointInRect(x, y, masterColonyRect, 6)) {
+        } else if (overMasterColony) {
           setHoverZone('master-colony');
-        } else if (isPointInRect(x, y, masterEdgeRect, 6)) {
+        } else if (overMasterEdge) {
           setHoverZone('master-edge');
-        } else if (isPointInRect(x, y, loopHolderRect, 10)) {
+        } else if (dishPt) {
+          setHoverZone('working-zone');
+        } else if (isLiftedTipInRect(x, y, loopHolderRect, 18)) {
           setHoverZone('loop-holder');
         } else {
           setHoverZone(null);
@@ -968,122 +1074,209 @@ export function FreeformWorkbench({
         const temp = loopTempRef.current;
         const isTooHot = isLoopHazardousTemp(temp);
 
-        // 1. TSB Broth Tube interaction
-        if (isPointInRect(x, y, tsbRect, 6)) {
-          if (!tsbUncappedRef.current) {
-            if (now - lastSourceTouchTimeRef.current > 850) {
-              lastSourceTouchTimeRef.current = now;
-              labAudio.playClick();
-              showFloatingAlert('warning', t('freeform.tubeCappedHint'));
+        // Helper for Sampling Collision (TSB / Slant / Master Plate)
+        const handleSourceDipCollision = (
+          src: 'tsb-broth' | 'slant-agar' | 'master-plate',
+          autoOpenOnMobile: boolean
+        ) => {
+          if (src === 'tsb-broth') {
+            if (!tsbUncappedRef.current) {
+              if (autoOpenOnMobile) {
+                tsbUncappedRef.current = true;
+                setTsbUncapped(true);
+                appendWorkflowEvent('uncappedTube', 'tsb-broth');
+              } else {
+                if (now - lastSourceTouchTimeRef.current > 850) {
+                  lastSourceTouchTimeRef.current = now;
+                  labAudio.playClick();
+                  showFloatingAlert('warning', t('freeform.tubeCappedHint'), true);
+                }
+                return;
+              }
             }
-          } else if (isTooHot && now - lastHazardTimeRef.current > 750) {
-            lastHazardTimeRef.current = now;
-            labAudio.playSizzle();
-            spawnParticles(x, y - 10, 'steam', 6);
-            appendWorkflowEvent('sizzleTSB');
-            showFloatingAlert('danger', t('freeform.sizzleBacteriaKilled'));
-          } else if (!isTooHot && now - lastSourceTouchTimeRef.current > 650) {
+          } else if (src === 'slant-agar') {
+            if (!slantUncappedRef.current) {
+              if (autoOpenOnMobile) {
+                slantUncappedRef.current = true;
+                setSlantUncapped(true);
+                appendWorkflowEvent('uncappedTube', 'slant-agar');
+              } else {
+                if (now - lastSourceTouchTimeRef.current > 850) {
+                  lastSourceTouchTimeRef.current = now;
+                  labAudio.playClick();
+                  showFloatingAlert('warning', t('freeform.tubeCappedHint'), true);
+                }
+                return;
+              }
+            }
+          } else if (src === 'master-plate') {
+            if (!masterLidOpenRef.current) {
+              if (autoOpenOnMobile) {
+                masterLidOpenRef.current = true;
+                setMasterLidOpen(true);
+                appendWorkflowEvent('openedMasterLid');
+              } else {
+                if (now - lastSourceTouchTimeRef.current > 850) {
+                  lastSourceTouchTimeRef.current = now;
+                  labAudio.playClick();
+                  showFloatingAlert('warning', t('freeform.masterLidClosedHint'), true);
+                }
+                return;
+              }
+            }
+          }
+
+          if (isTooHot) {
+            if (now - lastHazardTimeRef.current > 750) {
+              lastHazardTimeRef.current = now;
+              labAudio.playSizzle();
+              spawnParticles(tipX, tipY - 8, 'steam', 6);
+              appendWorkflowEvent(
+                src === 'tsb-broth'
+                  ? 'sizzleTSB'
+                  : src === 'slant-agar'
+                    ? 'sizzleSlant'
+                    : 'sizzleMasterPlate'
+              );
+              showFloatingAlert('danger', t('freeform.sizzleBacteriaKilled'), true);
+            }
+            return;
+          }
+
+          if (now - lastSourceTouchTimeRef.current > 650) {
             lastSourceTouchTimeRef.current = now;
-            if (!loopSterileRef.current) {
-              appendWorkflowEvent('unsterileDip', 'tsb');
+            const wasSterile = loopSterileRef.current;
+            if (!wasSterile) {
+              appendWorkflowEvent('unsterileDip', src);
             }
             loopHasInoculumRef.current = true;
             loopSterileRef.current = false;
-            tsbSampledRef.current = true;
+            if (src === 'tsb-broth') tsbSampledRef.current = true;
+            if (src === 'slant-agar') slantSampledRef.current = true;
             setLoopHasInoculum(true);
             setLoopSterile(false);
-            setInferredSource('tsb-broth');
-            labAudio.playLiquidDrop();
-            appendWorkflowEvent('dippedTSB');
-            showFloatingAlert('success', t('freeform.loopLoaded'));
-          }
-        }
+            setInferredSource(src);
+            if (src === 'tsb-broth') {
+              labAudio.playLiquidDrop();
+              appendWorkflowEvent('dippedTSB');
+            } else if (src === 'slant-agar') {
+              labAudio.playSoftPop();
+              appendWorkflowEvent('pickedSlantGrowth');
+            } else {
+              labAudio.playSoftPop();
+              appendWorkflowEvent('pickedColony');
+            }
 
-        // 2. Slant Agar Tube interaction
-        if (isPointInRect(x, y, slantRect, 6)) {
-          if (!slantUncappedRef.current) {
-            if (now - lastSourceTouchTimeRef.current > 850) {
-              lastSourceTouchTimeRef.current = now;
+            if (!wasSterile) {
               labAudio.playClick();
-              showFloatingAlert('warning', t('freeform.tubeCappedHint'));
+              showFloatingAlert('warning', t('freeform.unsterileDipWarning'), true);
+            } else {
+              showFloatingAlert('success', t('freeform.loopLoaded'));
             }
-          } else if (isTooHot && now - lastHazardTimeRef.current > 750) {
-            lastHazardTimeRef.current = now;
-            labAudio.playSizzle();
-            spawnParticles(x, y - 10, 'steam', 6);
-            appendWorkflowEvent('sizzleSlant');
-            showFloatingAlert('danger', t('freeform.sizzleBacteriaKilled'));
-          } else if (!isTooHot && now - lastSourceTouchTimeRef.current > 650) {
-            lastSourceTouchTimeRef.current = now;
-            if (!loopSterileRef.current) {
-              appendWorkflowEvent('unsterileDip', 'slant-agar');
-            }
-            loopHasInoculumRef.current = true;
-            loopSterileRef.current = false;
-            slantSampledRef.current = true;
-            setLoopHasInoculum(true);
-            setLoopSterile(false);
-            setInferredSource('slant-agar');
-            labAudio.playSoftPop();
-            appendWorkflowEvent('pickedSlantGrowth');
-            showFloatingAlert('success', t('freeform.loopLoaded'));
           }
+        };
+
+        // 0. Mobile Dock Source Tile Collision (auto-uncaps if needed for smooth 1-drag mobile flow)
+        if (overMobileSource) {
+          const activeSrc = selectedSourceRef.current;
+          const dipTarget: 'tsb-broth' | 'slant-agar' | 'master-plate' =
+            activeSrc === 'slant-agar'
+              ? 'slant-agar'
+              : activeSrc === 'master-plate'
+                ? 'master-plate'
+                : 'tsb-broth';
+          handleSourceDipCollision(dipTarget, true);
         }
 
-        // 3. Master Plate Blank Edge instant cooling & Colony picking
-        if (isPointInRect(x, y, masterEdgeRect, 6)) {
+        // 1. Desktop TSB Broth Tube interaction
+        if (overTsb) {
+          handleSourceDipCollision('tsb-broth', false);
+        }
+
+        // 2. Desktop Slant Agar Tube interaction
+        if (overSlant) {
+          handleSourceDipCollision('slant-agar', false);
+        }
+
+        // 3. Desktop Master Plate Blank Edge instant cooling & Colony picking
+        if (overMasterEdge) {
           if (!masterLidOpenRef.current) {
             if (now - lastSourceTouchTimeRef.current > 850) {
               lastSourceTouchTimeRef.current = now;
               labAudio.playClick();
-              showFloatingAlert('warning', t('freeform.masterLidClosedHint'));
+              showFloatingAlert('warning', t('freeform.masterLidClosedHint'), true);
             }
           } else {
             if (
-              !isPointInRect(x, y, masterColonyRect, 2) &&
+              !overMasterColony &&
               temp > 50 &&
               now - lastEdgeCoolTimeRef.current > 450
             ) {
               lastEdgeCoolTimeRef.current = now;
               loopTempRef.current = AMBIENT_TEMP_C;
               setLoopTempC(AMBIENT_TEMP_C);
-              spawnParticles(x, y - 8, 'steam', 3);
+              spawnParticles(tipX, tipY - 8, 'steam', 3);
               labAudio.playSoftPop();
               appendWorkflowEvent('cooledOnEdge');
               showFloatingAlert('success', t('freeform.loopCoolReady'));
             }
 
-            if (isPointInRect(x, y, masterColonyRect, 6)) {
-              const currentTemp = loopTempRef.current;
-              const stillHot = isLoopHazardousTemp(currentTemp);
-              if (stillHot && now - lastHazardTimeRef.current > 750) {
-                lastHazardTimeRef.current = now;
-                labAudio.playSizzle();
-                spawnParticles(x, y - 10, 'steam', 6);
-                appendWorkflowEvent('sizzleMasterPlate');
-                showFloatingAlert('danger', t('freeform.sizzleBacteriaKilled'));
-              } else if (
-                !stillHot &&
-                now - lastSourceTouchTimeRef.current > 650
-              ) {
-                lastSourceTouchTimeRef.current = now;
-                if (!loopSterileRef.current) {
-                  appendWorkflowEvent('unsterileDip', 'master-plate');
-                }
-                loopHasInoculumRef.current = true;
-                loopSterileRef.current = false;
-                setLoopHasInoculum(true);
-                setLoopSterile(false);
-                setInferredSource('master-plate');
-                labAudio.playSoftPop();
-                appendWorkflowEvent('pickedColony');
-                showFloatingAlert('success', t('freeform.loopLoaded'));
-              }
+            if (overMasterColony) {
+              handleSourceDipCollision('master-plate', false);
             }
           }
         }
 
-        // Lift-to-Stop guarantee: dragging the loop tool outside the dish NEVER draws accidental streaks!
+        // 4. Collision 3 — Direct Continuous Streaking Over Center Agar Plate while dragging loop!
+        if (dishPt && placedMediumRef.current) {
+          if (!targetLidOpenRef.current) {
+            if (now - lastSourceTouchTimeRef.current > 850) {
+              lastSourceTouchTimeRef.current = now;
+              labAudio.playClick();
+              showFloatingAlert('warning', t('freeform.targetLidClosedAlert'), true);
+            }
+          } else if (isTooHot) {
+            if (now - lastHazardTimeRef.current > 700) {
+              lastHazardTimeRef.current = now;
+              setScorchMarks((prev) => [
+                ...prev.slice(-16),
+                {
+                  id: `scorch-${now}`,
+                  x: dishPt.x,
+                  y: dishPt.y,
+                  radius: 0.085,
+                },
+              ]);
+              labAudio.playSizzle();
+              spawnParticles(tipX, tipY - 8, 'steam', 6);
+              appendWorkflowEvent('scorchedAgar');
+              showFloatingAlert('danger', t('freeform.sizzleAgarMelted'), true);
+            }
+          } else {
+            const pt: StrokePoint = {
+              x: dishPt.x,
+              y: dishPt.y,
+              t: performance.now(),
+            };
+            const prevPt =
+              liveStrokePointsRef.current[liveStrokePointsRef.current.length - 1];
+            if (!prevPt || Math.hypot(pt.x - prevPt.x, pt.y - prevPt.y) >= 0.014) {
+              liveStrokePointsRef.current.push(pt);
+              setLiveDraggedPoints([...liveStrokePointsRef.current]);
+            }
+            setIsStreakingDish(true);
+          }
+        } else if (liveStrokePointsRef.current.length >= 2) {
+          // Loop moved off agar surface (e.g. back to Bunsen burner) — commit finished quadrant stroke cleanly
+          commitStroke(liveStrokePointsRef.current, 'loop');
+          liveStrokePointsRef.current = [];
+          setLiveDraggedPoints([]);
+          setIsStreakingDish(false);
+        } else if (liveStrokePointsRef.current.length > 0) {
+          liveStrokePointsRef.current = [];
+          setLiveDraggedPoints([]);
+          setIsStreakingDish(false);
+        }
       }
     },
     [appendWorkflowEvent, commitStroke, showFloatingAlert, spawnParticles, t]
@@ -1118,15 +1311,23 @@ export function FreeformWorkbench({
     (e: PointerEvent) => {
       const drag = dragRef.current;
       if (!drag) return;
+      if (
+        activeDragPointerIdRef.current !== null &&
+        e.pointerId !== activeDragPointerIdRef.current
+      ) {
+        return;
+      }
 
       const x = e.clientX;
       const y = e.clientY;
       const moved = dragMovedRef.current;
 
       const workingRect = workingZoneRef.current?.getBoundingClientRect();
+      const dishDropRect =
+        dishDropZoneRef.current?.getBoundingClientRect() ?? workingRect;
       const loopHolderRect = loopHolderRef.current?.getBoundingClientRect();
       const bioRect = biohazardRef.current?.getBoundingClientRect();
-      const incRect = incubatorRef.current?.getBoundingClientRect();
+      const incRect = getActiveIncubatorRect();
       const masterRect = masterEdgeRef.current?.getBoundingClientRect();
 
       if (liveStrokePointsRef.current.length >= 2) {
@@ -1144,7 +1345,8 @@ export function FreeformWorkbench({
           setInspectedItem((cur) =>
             cur === drag.mediumId ? null : drag.mediumId
           );
-        } else if (isPointInRect(x, y, workingRect, 14)) {
+          showFloatingAlert('info', t('freeform.dropDishHere'));
+        } else if (isLiftedTipInRect(x, y, dishDropRect, 18)) {
           const spec = getMediumSpec(drag.mediumId);
           setPlacedMedium(drag.mediumId);
           setStrokes([]);
@@ -1172,7 +1374,7 @@ export function FreeformWorkbench({
             cur === 'clinical-swab' ? null : 'clinical-swab'
           );
         } else if (
-          isPointInRect(x, y, bioRect, 14) &&
+          isLiftedTipInRect(x, y, bioRect, 18) &&
           !swabDisposedRef.current
         ) {
           setSwabDisposed(true);
@@ -1183,7 +1385,7 @@ export function FreeformWorkbench({
       } else if (drag.kind === 'master-lid') {
         if (!moved) {
           handleToggleMasterLid();
-        } else if (!isPointInRect(x, y, masterRect, 20)) {
+        } else if (!isLiftedTipInRect(x, y, masterRect, 20)) {
           // Dropped master plate lid onto bench table face-down!
           setMasterLidOpen(true);
           setMasterLidContaminated(true);
@@ -1196,15 +1398,17 @@ export function FreeformWorkbench({
         // Parking freshly flame-sterilized loop back in its holder after streaking
         if (
           flamedAfterStreakingRef.current &&
-          (isPointInRect(x, y, loopHolderRect, 28) || !moved)
+          (isLiftedTipInRect(x, y, loopHolderRect, 28) || !moved)
         ) {
           setLoopParkedSterile(true);
           appendWorkflowEvent('loopParkedSterile');
           labAudio.playSoftPop();
           showFloatingAlert('success', t('freeform.loopParkedSterile'));
+        } else if (!moved) {
+          labAudio.playClick();
         }
       } else if (drag.kind === 'active-plate') {
-        if (moved && isPointInRect(x, y, bioRect, 14)) {
+        if (moved && isLiftedTipInRect(x, y, bioRect, 18)) {
           setPlacedMedium(null);
           setStrokes([]);
           setScorchMarks([]);
@@ -1220,12 +1424,13 @@ export function FreeformWorkbench({
           labAudio.playSoftPop();
           appendWorkflowEvent('discardedPlate');
           showFloatingAlert('info', t('freeform.plateDiscarded'));
-        } else if (!moved || isPointInRect(x, y, incRect, 16)) {
+        } else if (!moved || isLiftedTipInRect(x, y, incRect, 18)) {
           handleOpenIncubator();
         }
       }
 
       dragRef.current = null;
+      activeDragPointerIdRef.current = null;
       dragOriginRef.current = null;
       dragMovedRef.current = false;
       setActiveDrag(null);
@@ -1246,7 +1451,14 @@ export function FreeformWorkbench({
   }, [handlePointerMoveGlobal, handlePointerUpGlobal]);
 
   const startDrag = (payload: DragPayload, e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic pointer events or unmounted targets may not support capture
+    }
+    activeDragPointerIdRef.current = e.pointerId;
     dragRef.current = payload;
     dragOriginRef.current = { x: e.clientX, y: e.clientY };
     dragMovedRef.current = false;
@@ -1431,10 +1643,28 @@ export function FreeformWorkbench({
   const [selectedSource, setSelectedSource] = useState<InoculumSourceId>(
     mission.expectedSource ?? 'tsb-broth'
   );
+  const selectedSourceRef = useRef<InoculumSourceId>(selectedSource);
+  useEffect(() => {
+    selectedSourceRef.current = selectedSource;
+  }, [selectedSource]);
 
   useEffect(() => {
     setSelectedSource(mission.expectedSource ?? 'tsb-broth');
   }, [mission.id, mission.expectedSource]);
+
+  // Next logical drop-target visual cue along the tactile workflow
+  const nextTargetCue: 'burner' | 'source' | 'plate' | 'incubator' | null =
+    !placedMedium
+      ? null
+      : completedQuads.size >= 4
+        ? 'incubator'
+        : loopHasInoculum
+          ? 'plate'
+          : loopSterile
+            ? 'source'
+            : strokes.length === 0
+              ? 'burner'
+              : null;
 
   const shelfHoverZone: ShelfHoverZone =
     hoverZone === 'tsb' ||
@@ -1489,7 +1719,8 @@ export function FreeformWorkbench({
   return (
     <div
       data-testid="micro-studio-workbench"
-      className="h-[100dvh] w-full overflow-hidden flex flex-col studio-backdrop text-slate-900 select-none"
+      style={{ touchAction: 'none' }}
+      className="h-[100dvh] w-full overflow-hidden flex flex-col studio-backdrop text-slate-900 select-none touch-none"
       onPointerDown={() => {
         if (inspectedItem) setInspectedItem(null);
       }}
@@ -1555,8 +1786,8 @@ export function FreeformWorkbench({
       />
 
       {/* SINGLE-HERO OPEN STUDIO STAGE (Strict vertical flex column: Header -> Flex-1 Dish -> Status Pill -> Bottom Dock) */}
-      <main className="flex-1 min-h-0 overflow-hidden relative flex flex-col px-2 sm:px-5 pt-1.5 sm:pt-2 pb-0 lg:pb-18">
-        {/* COMPACT UNIFIED WORKFLOW & MEDIA SWITCHER (General Isolation: TSA/SDA ↔ Differential ID: MSA/MAC/XLD/CET) */}
+      <main className="flex-1 min-h-0 overflow-hidden touch-none select-none relative flex flex-col px-2 sm:px-5 pt-1.5 sm:pt-2 pb-0 lg:pb-18">
+        {/* COMPACT UNIFIED WORKFLOW SWITCHER (General Isolation ↔ Differential ID; media dishes appear in one clean bench row below) */}
         <div
           data-testid="micro-workflow-switcher"
           data-tour="micro-workflow-bar"
@@ -1584,40 +1815,6 @@ export function FreeformWorkbench({
                   }`}
                 >
                   {loc(grp.label)}
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Media Presets for Active Workflow */}
-          <div
-            data-testid="micro-protocol-media-pills"
-            className="inline-flex items-center gap-1 p-0.5 rounded-xl bg-white/90 backdrop-blur-md border border-slate-200 shadow-xs"
-          >
-            {(
-              MICRO_WORKFLOW_GROUPS.find((g) => g.id === activeWorkflowGroup)
-                ?.media ?? ['tsa', 'sda']
-            ).map((mediumId) => {
-              const spec = getMediumSpec(mediumId);
-              const active = activeProtocolMedium === mediumId;
-              return (
-                <button
-                  key={mediumId}
-                  type="button"
-                  data-testid={`protocol-medium-${mediumId}`}
-                  aria-pressed={active}
-                  onClick={() => handleSwitchProtocolMedium(mediumId)}
-                  className={`px-2 py-1 rounded-lg font-lab-mono text-[10.5px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap cursor-pointer ${
-                    active
-                      ? 'bg-sky-500 text-white shadow-xs'
-                      : 'text-slate-700 hover:bg-slate-100'
-                  }`}
-                >
-                  <span
-                    className="w-2.5 h-2.5 rounded-full border border-slate-900/20 shrink-0"
-                    style={{ backgroundColor: spec.agarColor }}
-                  />
-                  <span>{spec.code}</span>
                 </button>
               );
             })}
@@ -1656,9 +1853,9 @@ export function FreeformWorkbench({
         )}
 
         {/* MAIN STUDIO COMPOSITION: Desktop 3-Column Flanks (lg+) / Mobile Unobstructed Full-Hero Petri Dish (<lg) */}
-        <div className="flex-1 min-h-0 w-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-center lg:justify-between gap-2 sm:gap-5">
+        <div className="flex-1 min-h-0 w-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center lg:items-stretch justify-center lg:justify-between gap-2 sm:gap-5">
           {/* START FLANK (Desktop lg+ only — mobile uses compact MobileMicroDock) */}
-          <div className="hidden lg:block w-auto shrink-0 order-1">
+          <div className="hidden lg:block lg:self-center w-auto shrink-0 order-1">
             <StudioSpecimenCard
               selectedSource={selectedSource}
               onSelectSource={setSelectedSource}
@@ -1711,10 +1908,20 @@ export function FreeformWorkbench({
             }`}
           >
             {!placedMedium || !placedSpec ? (
-              <div className="flex flex-col items-center justify-center text-center gap-3.5 px-3">
-                {/* Clean Studio Dish Silhouette */}
+              <div className="flex flex-col items-center justify-center text-center gap-3.5 px-3 touch-none select-none">
+                {/* Clean Studio Dish Drop Circle */}
                 <div className="relative flex flex-col items-center">
-                  <div className="w-36 h-36 sm:w-52 sm:h-52 rounded-full border-2 border-dashed border-slate-300 bg-white/80 shadow-inner flex flex-col items-center justify-center p-4">
+                  <div
+                    ref={dishDropZoneRef}
+                    data-testid="dish-drop-zone"
+                    className={`w-36 h-36 sm:w-52 sm:h-52 rounded-full border-2 border-dashed shadow-inner flex flex-col items-center justify-center p-4 transition-all ${
+                      activeDrag?.kind === 'dish'
+                        ? hoverZone === 'working-zone'
+                          ? 'border-emerald-500 bg-emerald-50/90 ring-4 ring-emerald-300/75 scale-105'
+                          : 'border-sky-500 bg-sky-50/85 ring-4 ring-sky-300/60 animate-pulse'
+                        : 'border-slate-300 bg-white/80'
+                    }`}
+                  >
                     <span className="font-lab-mono text-[11px] sm:text-xs font-extrabold text-sky-600">
                       {MICRO_PROTOCOL_PRESETS[activeProtocolMedium].compendialBadge}
                     </span>
@@ -1728,40 +1935,40 @@ export function FreeformWorkbench({
                   <div className="w-36 sm:w-52 h-3.5 rounded-full studio-contact-shadow mt-1.5" />
                 </div>
 
-                {/* Compact 6-Agar Studio Picker Tray (Tap OR Drag to place directly!) */}
+                {/* Single Clean 6-Agar Draggable Picker Row (Unified Pointer Events) */}
                 <div
                   data-testid="studio-agar-picker"
-                  className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap max-w-md"
+                  className="flex items-center justify-center gap-1.5 sm:gap-2 flex-wrap max-w-2xl touch-none select-none"
                 >
                   {MEDIA_CATALOG.map((media) => {
                     const isRecommended =
                       !isExam && media.id === activeProtocolMedium;
+                    const isDraggingThis =
+                      activeDrag?.kind === 'dish' &&
+                      activeDrag.mediumId === media.id;
                     return (
                       <button
                         key={media.id}
                         type="button"
                         data-testid={`dish-${media.id}`}
-                        onPointerDown={(e) =>
-                          startDrag({ kind: 'dish', mediumId: media.id }, e)
-                        }
-                        onClick={() => {
-                          labAudio.playGlassClink();
-                          setPlacedMedium(media.id);
-                          setTargetLidOpen(true);
-                          setPlateInverted(false);
-                          appendWorkflowEvent('placedPlate', media.id);
+                        onPointerDown={(e) => {
+                          e.stopPropagation();
+                          startDrag({ kind: 'dish', mediumId: media.id }, e);
                         }}
-                        className={`tactile-btn px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 sm:gap-2 shadow-xs cursor-pointer touch-none transition-all ${
-                          isRecommended
-                            ? 'bg-sky-50 border-sky-400 ring-2 ring-sky-200'
-                            : 'bg-white hover:bg-sky-50 border-slate-200 hover:border-sky-400'
+                        style={{ touchAction: 'none' }}
+                        className={`tactile-btn px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-2xl flex items-center gap-1.5 sm:gap-2 shadow-xs cursor-grab active:cursor-grabbing touch-none select-none transition-all ${
+                          isDraggingThis
+                            ? 'opacity-40 scale-95 border-sky-500 bg-sky-50'
+                            : isRecommended
+                              ? 'bg-sky-50 border-sky-400 ring-2 ring-sky-200'
+                              : 'bg-white hover:bg-sky-50 border-slate-200 hover:border-sky-400'
                         }`}
                       >
                         <span
-                          className="w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 border-slate-300 shadow-inner shrink-0"
+                          className="w-4 h-4 sm:w-5 sm:h-5 rounded-full border-2 border-slate-300 shadow-inner shrink-0 pointer-events-none"
                           style={{ backgroundColor: media.agarColor }}
                         />
-                        <span className="font-lab-mono text-[11px] sm:text-xs font-extrabold text-slate-800">
+                        <span className="font-lab-mono text-[11px] sm:text-xs font-extrabold text-slate-800 pointer-events-none">
                           {media.code}
                         </span>
                       </button>
@@ -1907,106 +2114,148 @@ export function FreeformWorkbench({
                       e.stopPropagation();
                       startDrag({ kind: 'active-plate' }, e);
                     }}
-                    className="hidden lg:inline-flex px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] sm:text-[11px] font-extrabold items-center gap-1 cursor-grab active:cursor-grabbing touch-none"
+                    style={{ touchAction: 'none' }}
+                    className="inline-flex px-2 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-[10px] sm:text-[11px] font-extrabold items-center gap-1 cursor-grab active:cursor-grabbing touch-none select-none"
                   >
                     <GripHorizontal className="w-3 h-3" aria-hidden="true" />
                     <span>{t('freeform.dragPlateToIncubate')}</span>
                   </button>
                 </div>
 
-                {/* Center Petri Dish Stage — Responsive Square-Fit inside flex-1 min-h-0 (zero vertical/horizontal clipping) */}
+                {/* Center Petri Dish Stage — Explicit non-collapsing square dimensions + inline pixel fallbacks */}
                 <div
                   ref={dishFocusWrapperRef}
                   {...dishGesture.bind()}
                   onDoubleClick={dishGesture.resetTransform}
-                  className={`relative flex-1 min-h-0 w-full flex flex-col items-center justify-center gap-1 px-3 overflow-hidden touch-none transition-transform duration-300 ${
+                  className={`relative flex-1 min-h-[268px] w-full flex flex-col items-center justify-center gap-1 px-3 overflow-visible touch-none select-none transition-transform duration-300 ${
                     isStreakingDish ? 'scale-[1.02]' : 'scale-100'
                   }`}
                 >
-                  <div className="flex-1 min-h-0 w-full studio-square-fit flex items-center justify-center">
+                  <div className="flex-1 min-h-[260px] w-full studio-square-fit flex items-center justify-center">
                     <motion.div
-                      style={{ scale: dishGesture.style.scale }}
-                      className={`studio-square-fit-inner relative flex items-center justify-center transition-transform duration-300 ${
-                        plateInverted ? 'rotate-180' : 'rotate-0'
+                      data-testid="petri-dish-stage"
+                      onPointerDown={(e) => {
+                        // Allow grabbing the dish directly by its outer polystyrene rim (or once all 4 quadrants are streaked and clicked outside inner agar)
+                        const rect = dishCanvasRef.current?.getBoundingClientRect();
+                        const pt = viewportToDishPoint(e.clientX, e.clientY, rect);
+                        if (!pt && targetLidOpen && strokes.length > 0) {
+                          e.stopPropagation();
+                          startDrag({ kind: 'active-plate' }, e);
+                        }
+                      }}
+                      style={{
+                        scale: dishGesture.style.scale,
+                        width: 'min(360px, 82vw, 50dvh)',
+                        height: 'min(360px, 82vw, 50dvh)',
+                        minWidth: '260px',
+                        minHeight: '260px',
+                        touchAction: 'none',
+                        backfaceVisibility: 'visible',
+                        WebkitBackfaceVisibility: 'visible',
+                      }}
+                      className={`studio-square-fit-inner shrink-0 aspect-square relative flex items-center justify-center select-none touch-none rounded-full transition-shadow ${
+                        activeDrag?.kind === 'active-plate'
+                          ? 'opacity-45'
+                          : nextTargetCue === 'plate'
+                            ? 'ring-4 ring-sky-300/60'
+                            : ''
                       }`}
                     >
-                      <PetriDishCanvas
-                        mode="streak"
-                        mediumId={placedMedium}
-                        strokes={strokes}
-                        scorchMarks={scorchMarks}
-                        liveExternalPoints={liveDraggedPoints}
-                        showGuides={!isExam && showGuides}
-                        activeTool={equippedTool === 'swab' ? 'swab' : 'loop'}
-                        activeQuadrantHint={activeQuadrantHint}
-                        interactiveDisabled={
-                          !drawPermission.allowed &&
-                          drawPermission.reason !== 'loop_too_hot'
-                        }
-                        loopIsTooHot={isLoopHazardousTemp(loopTempC)}
-                        externalCanvasRef={dishCanvasRef}
-                        onCompleteStroke={(pts) =>
-                          commitStroke(
-                            pts,
-                            equippedTool === 'swab' ? 'swab' : 'loop'
-                          )
-                        }
-                        onBlockedTouchAttempt={() => {
-                          labAudio.playClick();
-                          if (drawPermission.reason === 'lid_closed') {
-                            showFloatingAlert(
-                              'warning',
-                              t('freeform.targetLidClosedAlert')
-                            );
-                          } else if (drawPermission.reason === 'swab_disposed') {
-                            showFloatingAlert(
-                              'warning',
-                              t('workbench.swabDisposed')
-                            );
-                          }
+                      <div
+                        data-testid="petri-flip-frame"
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          transform: plateInverted ? 'rotate(180deg)' : 'rotate(0deg)',
+                          transition: 'transform 300ms cubic-bezier(0.22, 1, 0.36, 1)',
+                          backfaceVisibility: 'visible',
+                          WebkitBackfaceVisibility: 'visible',
                         }}
-                        onHotTouchAttempt={(cx, cy) => {
-                          const rect = dishCanvasRef.current?.getBoundingClientRect();
-                          const pt = viewportToDishPoint(cx, cy, rect);
-                          if (pt) {
-                            setScorchMarks((prev) => [
-                              ...prev.slice(-16),
-                              {
-                                id: `scorch-${Date.now()}`,
-                                x: pt.x,
-                                y: pt.y,
-                                radius: 0.085,
-                              },
-                            ]);
+                        className="relative w-full h-full flex items-center justify-center"
+                      >
+                        <PetriDishCanvas
+                          mode="streak"
+                          mediumId={placedMedium}
+                          strokes={strokes}
+                          scorchMarks={scorchMarks}
+                          liveExternalPoints={liveDraggedPoints}
+                          showGuides={!isExam && showGuides}
+                          activeTool={equippedTool === 'swab' ? 'swab' : 'loop'}
+                          activeQuadrantHint={activeQuadrantHint}
+                          interactiveDisabled={
+                            !drawPermission.allowed &&
+                            drawPermission.reason !== 'loop_too_hot'
                           }
-                          labAudio.playSizzle();
-                          spawnParticles(cx, cy - 10, 'steam', 6);
-                          appendWorkflowEvent('scorchedAgar');
-                          showFloatingAlert(
-                            'danger',
-                            t('freeform.sizzleAgarMelted')
-                          );
-                        }}
-                        className="w-full h-full drop-shadow-xl"
-                      />
+                          loopIsTooHot={isLoopHazardousTemp(loopTempC)}
+                          externalCanvasRef={dishCanvasRef}
+                          onCompleteStroke={(pts) =>
+                            commitStroke(
+                              pts,
+                              equippedTool === 'swab' ? 'swab' : 'loop'
+                            )
+                          }
+                          onBlockedTouchAttempt={() => {
+                            labAudio.playClick();
+                            if (drawPermission.reason === 'lid_closed') {
+                              showFloatingAlert(
+                                'warning',
+                                t('freeform.targetLidClosedAlert')
+                              );
+                            } else if (drawPermission.reason === 'swab_disposed') {
+                              showFloatingAlert(
+                                'warning',
+                                t('workbench.swabDisposed')
+                              );
+                            }
+                          }}
+                          onHotTouchAttempt={(cx, cy) => {
+                            const rect = dishCanvasRef.current?.getBoundingClientRect();
+                            const pt = viewportToDishPoint(cx, cy, rect);
+                            if (pt) {
+                              setScorchMarks((prev) => [
+                                ...prev.slice(-16),
+                                {
+                                  id: `scorch-${Date.now()}`,
+                                  x: pt.x,
+                                  y: pt.y,
+                                  radius: 0.085,
+                                },
+                              ]);
+                            }
+                            labAudio.playSizzle();
+                            spawnParticles(cx, cy - 10, 'steam', 6);
+                            appendWorkflowEvent('scorchedAgar');
+                            showFloatingAlert(
+                              'danger',
+                              t('freeform.sizzleAgarMelted')
+                            );
+                          }}
+                          className="w-full h-full drop-shadow-xl"
+                        />
 
-                      {/* Glossy Polystyrene Lid Overlay when closed */}
-                      {!targetLidOpen && (
-                        <div
-                          data-testid="target-lid-overlay"
-                          className="pointer-events-none absolute inset-[4%] rounded-full border-4 border-sky-200/80 bg-gradient-to-tr from-white/35 via-sky-50/20 to-white/55 shadow-inner flex items-center justify-center"
-                        >
-                          <span
-                            className={`px-2.5 py-1 rounded-lg bg-slate-900/75 text-white text-[11px] font-extrabold shadow-sm ${
-                              plateInverted ? 'rotate-180' : ''
-                            }`}
+                        {/* Glossy Polystyrene Lid Overlay when closed — directly draggable to Incubator via Mouse or Touch */}
+                        {!targetLidOpen && (
+                          <div
+                            data-testid="target-lid-overlay"
+                            onPointerDown={(e) => {
+                              e.stopPropagation();
+                              startDrag({ kind: 'active-plate' }, e);
+                            }}
+                            style={{ touchAction: 'none' }}
+                            className="pointer-events-auto cursor-grab active:cursor-grabbing touch-none select-none absolute inset-[4%] rounded-full border-4 border-sky-200/80 bg-gradient-to-tr from-white/35 via-sky-50/20 to-white/55 shadow-inner flex items-center justify-center"
                           >
-                            {plateInverted
-                              ? t('freeform.plateInvertedBadge')
-                              : t('freeform.targetLidClosed')}
-                          </span>
-                        </div>
-                      )}
+                            <span
+                              className={`pointer-events-none px-2.5 py-1 rounded-lg bg-slate-900/75 text-white text-[11px] font-extrabold shadow-sm ${
+                                plateInverted ? 'rotate-180' : ''
+                              }`}
+                            >
+                              {plateInverted
+                                ? t('freeform.plateInvertedBadge')
+                                : t('freeform.targetLidClosed')}
+                            </span>
+                          </div>
+                        )}
+                      </div>
                     </motion.div>
                   </div>
                   <div className="w-44 sm:w-64 h-2.5 sm:h-3 rounded-full studio-contact-shadow shrink-0" />
@@ -2047,7 +2296,7 @@ export function FreeformWorkbench({
           <section
             aria-label={t('workbench.bunsenTitle')}
             data-tour="micro-bunsen-loop"
-            className="hidden lg:flex w-[204px] shrink-0 order-3 flex-col gap-3"
+            className="hidden lg:flex lg:self-center w-[204px] shrink-0 order-3 flex-col gap-3"
           >
             {/* 1. Sleek Bunsen Burner */}
             <div
@@ -2074,18 +2323,26 @@ export function FreeformWorkbench({
                 ref={flameZoneRef}
                 data-testid="bunsen-flame-zone"
                 onPointerDown={(e) => {
+                  if (e.pointerType === 'mouse' && e.button !== 0) return;
                   e.preventDefault();
+                  try {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                  } catch {
+                    // Ignore synthetic events
+                  }
                   handleStartHoldFlame(e.clientX, e.clientY);
                 }}
                 onPointerUp={handleEndHoldFlame}
                 onPointerLeave={handleEndHoldFlame}
                 onPointerCancel={handleEndHoldFlame}
-                className={`relative w-full h-30 flex flex-col items-center justify-end pb-1.5 rounded-xl border transition-colors cursor-pointer touch-none ${
+                className={`relative w-full h-30 flex flex-col items-center justify-end pb-1.5 rounded-xl border transition-colors cursor-pointer touch-none select-none ${
                   isHoldingFlame || hoverZone === 'bunsen-flame'
                     ? 'bg-amber-50/90 border-amber-400 ring-2 ring-amber-300'
-                    : burnerLit
-                      ? 'bg-gradient-to-b from-sky-50/60 to-slate-50 border-sky-200/70'
-                      : 'bg-slate-50/80 border-slate-100'
+                    : nextTargetCue === 'burner'
+                      ? 'bg-amber-50/50 border-amber-300 ring-2 ring-amber-300/80 animate-pulse'
+                      : burnerLit
+                        ? 'bg-gradient-to-b from-sky-50/60 to-slate-50 border-sky-200/70'
+                        : 'bg-slate-50/80 border-slate-100'
                 }`}
               >
                 <span className="absolute top-1.5 inset-x-1 text-center text-[9px] font-extrabold text-sky-700/80 pointer-events-none">
@@ -2252,9 +2509,11 @@ export function FreeformWorkbench({
             className={`tactile-btn h-9 px-4 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
               hoverZone === 'incubator'
                 ? 'bg-emerald-500 border-emerald-600 text-white scale-105'
-                : placedMedium && strokes.length > 0
-                  ? 'bg-sky-500 hover:bg-sky-600 border-sky-600 text-white'
-                  : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700'
+                : nextTargetCue === 'incubator'
+                  ? 'bg-emerald-500 hover:bg-emerald-600 border-emerald-600 text-white ring-2 ring-emerald-300/80 animate-pulse'
+                  : placedMedium && strokes.length > 0
+                    ? 'bg-sky-500 hover:bg-sky-600 border-sky-600 text-white'
+                    : 'bg-slate-100 hover:bg-slate-200 border-slate-300 text-slate-700'
             }`}
           >
             <Thermometer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -2301,10 +2560,27 @@ export function FreeformWorkbench({
         onTapCoolOnEdge={handleTapCoolOnEdge}
         onOpenIncubator={handleOpenIncubator}
         onToggleLabPad={toggleLabPad}
+        onStartDragLoop={(e) => startDrag({ kind: 'loop' }, e)}
+        isDraggingLoop={activeDrag?.kind === 'loop'}
+        sourceButtonRef={mobileSourceRef}
+        flameButtonRef={mobileFlameRef}
+        incubatorButtonRef={mobileIncubatorRef}
+        sourceDropHover={
+          hoverZone === 'tsb' ||
+          hoverZone === 'slant' ||
+          hoverZone === 'master-colony' ||
+          hoverZone === 'master-edge'
+        }
+        flameDropHover={hoverZone === 'bunsen-flame'}
+        incubatorDropHover={hoverZone === 'incubator'}
+        nextTargetCue={nextTargetCue}
       />
 
-      {/* FIXED POINTER-EVENTS-NONE OVERLAY: DRAGGED TOOLS + STEAM/SPARKS */}
-      <div className="fixed inset-0 pointer-events-none z-40 overflow-hidden">
+      {/* FIXED POINTER-EVENTS-NONE OVERLAY (z-50): REALISTIC FLOATING DRAGGED SVGs (-28px Y-offset) + STEAM/SPARKS */}
+      <div
+        data-testid="floating-drag-overlay"
+        className="fixed inset-0 pointer-events-none z-50 overflow-hidden"
+      >
         {particles.map((p) => (
           <div
             key={p.id}
@@ -2326,67 +2602,42 @@ export function FreeformWorkbench({
           />
         ))}
 
-        {/* Dragged Inoculating Loop + Live Cooling Countdown Tag */}
+        {/* Dragged Full-Length SVG Inoculating Loop (-28px Y-offset so thumb never hides wire ring) */}
         {activeDrag?.kind === 'loop' && (
           <div
+            data-testid="floating-drag-loop"
             style={{
-              transform: `translate3d(${dragPos.x}px, ${dragPos.y}px, 0)`,
+              transform: `translate3d(${dragPos.x}px, ${dragPos.y - 28}px, 0)`,
             }}
             className="absolute top-0 left-0 will-change-transform"
           >
-            <svg
-              viewBox="0 0 130 40"
-              className="w-36 h-11 -translate-x-[10px] -translate-y-[20px] -rotate-25 origin-[10px_20px] drop-shadow-md"
-              aria-hidden="true"
-            >
-              {thermalState === 'red-hot' && (
-                <circle
-                  cx="10"
-                  cy="20"
-                  r="11"
-                  fill="rgba(244, 63, 94, 0.35)"
-                />
-              )}
-              <circle
-                cx="10"
-                cy="20"
-                r="6.5"
-                fill={loopHasInoculum ? 'rgba(16,185,129,0.4)' : 'none'}
-                stroke={loopTipColor}
-                strokeWidth="3"
+            {/* Wire ring tip (cx=104, cy=18 inside viewBox 120x36) anchored cleanly at (0,0) = (dragPos.x, dragPos.y - 28) */}
+            <div className="relative -translate-x-[126px] -translate-y-[21px] rotate-[24deg] origin-[126px_21px] drop-shadow-lg">
+              <InoculatingLoopGraphic
+                tempC={loopTempC}
+                thermalState={thermalState}
+                hasInoculum={loopHasInoculum}
+                className="w-[144px] h-[42px]"
               />
-              <line
-                x1="17"
-                y1="20"
-                x2="66"
-                y2="20"
-                stroke="#475569"
-                strokeWidth="2.5"
-              />
-              <rect
-                x="66"
-                y="14"
-                width="58"
-                height="12"
-                rx="6"
-                fill="#0EA5E9"
-                stroke="#0369A1"
-                strokeWidth="2"
-              />
-            </svg>
+            </div>
             <div
               dir="ltr"
-              className={`-translate-y-7 translate-x-6 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-lab-mono text-[11px] font-extrabold shadow-md ${
+              className={`-translate-y-14 -translate-x-1/2 whitespace-nowrap inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg font-lab-mono text-[11px] font-extrabold shadow-lg border border-white/40 ${
                 thermalState === 'red-hot'
                   ? 'bg-rose-600 text-white'
                   : thermalState === 'cooling'
                     ? 'bg-amber-400 text-slate-950'
                     : loopHasInoculum
                       ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-900 text-white'
+                      : loopSterile
+                        ? 'bg-sky-600 text-white'
+                        : 'bg-slate-900 text-white'
               }`}
             >
               <span>{loopTempC}°C</span>
+              {thermalState === 'red-hot' && (
+                <span>· {t('freeform.sterileBadgeShort')}</span>
+              )}
               {coolingStatus.isCooling && (
                 <span className="opacity-90">
                   · {coolingStatus.secondsRemaining.toFixed(1)}s
@@ -2480,50 +2731,125 @@ export function FreeformWorkbench({
           </div>
         )}
 
-        {/* Dragged Shelf Dish */}
-        {activeDrag?.kind === 'dish' && (
-          <div
-            style={{
-              transform: `translate3d(${dragPos.x - 40}px, ${dragPos.y - 40}px, 0)`,
-            }}
-            className="absolute top-0 left-0 w-20 h-20 rounded-full border-4 border-sky-400 shadow-2xl flex items-center justify-center opacity-90"
-          >
+        {/* Dragged Shelf Media Petri Dish SVG (-28px Y-offset under finger) */}
+        {activeDrag?.kind === 'dish' && (() => {
+          const spec = getMediumSpec(activeDrag.mediumId);
+          return (
             <div
-              className="w-full h-full rounded-full flex items-center justify-center"
+              data-testid="floating-drag-dish"
               style={{
-                backgroundColor: getMediumSpec(activeDrag.mediumId).agarColor,
+                transform: `translate3d(${dragPos.x}px, ${dragPos.y - 28}px, 0)`,
               }}
+              className="absolute top-0 left-0 will-change-transform"
             >
-              <span className="font-lab-mono text-xs font-extrabold text-slate-900">
-                {getMediumSpec(activeDrag.mediumId).code}
-              </span>
+              <svg
+                viewBox="0 0 100 100"
+                className="w-24 h-24 -translate-x-1/2 -translate-y-1/2 drop-shadow-2xl"
+                aria-hidden="true"
+              >
+                <defs>
+                  <radialGradient id="drag-dish-agar" cx="38%" cy="35%" r="65%">
+                    <stop offset="0%" stopColor={spec.agarHighlight} />
+                    <stop offset="68%" stopColor={spec.agarColor} />
+                    <stop offset="100%" stopColor={spec.agarRimColor} />
+                  </radialGradient>
+                </defs>
+                <circle cx="50" cy="54" r="44" fill="rgba(15, 23, 42, 0.18)" />
+                <circle
+                  cx="50"
+                  cy="50"
+                  r="44"
+                  fill="#F8FAFC"
+                  stroke={hoverZone === 'working-zone' ? '#10B981' : '#38BDF8'}
+                  strokeWidth="3.5"
+                />
+                <circle cx="50" cy="50" r="38.5" fill="url(#drag-dish-agar)" stroke="#94A3B8" strokeWidth="1.2" />
+                <path
+                  d="M 24 34 A 30 30 0 0 1 48 18"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.65)"
+                  strokeWidth="3.5"
+                  strokeLinecap="round"
+                />
+                <text
+                  x="50"
+                  y="54"
+                  textAnchor="middle"
+                  fontSize="13"
+                  fontWeight="900"
+                  fill="#0F172A"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {spec.code}
+                </text>
+              </svg>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
-        {/* Dragged Active Plate */}
+        {/* Dragged Streaked Active Petri Dish SVG -> Incubator (-28px Y-offset) */}
         {activeDrag?.kind === 'active-plate' && placedSpec && (
           <div
+            data-testid="floating-drag-active-plate"
             style={{
-              transform: `translate3d(${dragPos.x - 42}px, ${dragPos.y - 42}px, 0)`,
+              transform: `translate3d(${dragPos.x}px, ${dragPos.y - 28}px, 0)`,
             }}
-            className={`absolute top-0 left-0 w-21 h-21 rounded-full border-4 shadow-2xl flex items-center justify-center opacity-95 ${
-              plateInverted ? 'border-amber-500' : 'border-emerald-500'
-            }`}
+            className="absolute top-0 left-0 will-change-transform"
           >
-            <div
-              className="w-full h-full rounded-full flex flex-col items-center justify-center"
-              style={{ backgroundColor: placedSpec.agarColor }}
+            <svg
+              viewBox="0 0 100 100"
+              className="w-24 h-24 -translate-x-1/2 -translate-y-1/2 drop-shadow-2xl"
+              aria-hidden="true"
             >
-              <span className="font-lab-mono text-xs font-extrabold text-slate-900">
+              <defs>
+                <radialGradient id="drag-active-agar" cx="38%" cy="35%" r="65%">
+                  <stop offset="0%" stopColor={placedSpec.agarHighlight} />
+                  <stop offset="68%" stopColor={placedSpec.agarColor} />
+                  <stop offset="100%" stopColor={placedSpec.agarRimColor} />
+                </radialGradient>
+              </defs>
+              <circle cx="50" cy="54" r="44" fill="rgba(15, 23, 42, 0.22)" />
+              <circle
+                cx="50"
+                cy="50"
+                r="44"
+                fill="#F8FAFC"
+                stroke={plateInverted ? '#F59E0B' : '#10B981'}
+                strokeWidth="4"
+              />
+              <circle cx="50" cy="50" r="38.5" fill="url(#drag-active-agar)" stroke="#94A3B8" strokeWidth="1.2" />
+              {/* Miniature streak tracks preview */}
+              <path
+                d="M28 36 Q38 28 46 34 T44 46 M54 30 Q68 34 70 46"
+                fill="none"
+                stroke="rgba(255,255,255,0.6)"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+              />
+              <text
+                x="50"
+                y="50"
+                textAnchor="middle"
+                fontSize="12"
+                fontWeight="900"
+                fill="#0F172A"
+                fontFamily="JetBrains Mono, monospace"
+              >
                 {placedSpec.code}
-              </span>
-              <span className="text-[9px] font-bold text-slate-800">
+              </text>
+              <text
+                x="50"
+                y="65"
+                textAnchor="middle"
+                fontSize="7.5"
+                fontWeight="800"
+                fill="#334155"
+              >
                 {plateInverted
                   ? t('incubator.plateInvertedBadge')
                   : t('incubator.plateUprightBadge')}
-              </span>
-            </div>
+              </text>
+            </svg>
           </div>
         )}
       </div>

@@ -34,7 +34,8 @@ export type SpotlightTourId =
   | 'mic-broth-microdilution'
   | 'cosmetics-iso11930-challenge'
   | 'cleanroom-em-usp1116'
-  | 'cosmetics-iso21149-enumeration';
+  | 'cosmetics-iso21149-enumeration'
+  | 'bod5-water-demand';
 
 export interface SpotlightStep {
   id: string;
@@ -1580,6 +1581,60 @@ export const SPOTLIGHT_TOURS: Readonly<
       },
     ],
   },
+
+  'bod5-water-demand': {
+    id: 'bod5-water-demand',
+    steps: [
+      {
+        id: 'bod5-prep-bench',
+        target: 'bod5-scene1-bench',
+        title: {
+          ar: '1. معادلة pH والملء بماء التخفيف المُهوّى دون فقاعات',
+          en: '1. pH Neutralization & Bubble-Free Dilution Filling',
+        },
+        instruction: {
+          ar: 'افحص pH العينة وعادله إلى 7.0 ± 0.3، وزّع حجم العينة Vₛ في قارورة Sample فقط، ثم املأ القارورتين بسيفون ماء التخفيف حتى 100% دون أي فقاعة هواء.',
+          en: 'Check and neutralize sample pH to 7.0 ± 0.3, dispense Vₛ into the Sample bottle only, and press-hold the aerated siphon to fill both bottles 100% bubble-free.',
+        },
+      },
+      {
+        id: 'bod5-incubate-bench',
+        target: 'bod5-scene2-incubate',
+        title: {
+          ar: '2. قياس DO₁، الختم المائي في الطوق المتسع، والحضن المظلم 20 °C',
+          en: '2. Initial DO₁, Flared-Collar Water Seal & Dark 20 °C Incubation',
+        },
+        instruction: {
+          ar: 'ارفع السدادة الزجاجية واغمر مجس DO لتثبيت DO₁، أعد السدادة واملأ الختم المائي بـ dH₂O وضع غطاء التبخر، ثم أدخل القارورتين وأغلق باب 0 lux وأدر قرص 5 أيام.',
+          en: 'Lift each stopper to lock DO₁ with the DO probe, re-seat, fill the flared-collar water seal with dH₂O, cap, load into the dark incubator, shut the 0 lux door, and rotate the 5-day dial.',
+        },
+      },
+      {
+        id: 'bod5-verdict-panel',
+        target: 'bod5-scene3-verdict',
+        title: {
+          ar: '3. قياس DO₅، تدقيق شروط APHA 5210B، وقرار المطابقة',
+          en: '3. Final DO₅ Reading, APHA 5210B Audit & Compliance Verdict',
+        },
+        instruction: {
+          ar: 'قِس DO₅ للشاهد والعينة، تحقق من بوابات الصلاحية الثلاثة، احسب BOD₅ = (DO₁ − DO₅) / P، وأصدر القرار البيئي النهائي.',
+          en: 'Measure final DO₅ in Blank and Sample bottles, verify all 3 validity gates, calculate BOD₅ = (DO₁ − DO₅) / P, and issue your final environmental verdict.',
+        },
+      },
+      {
+        id: 'bod5-labpad',
+        target: 'bod5-labpad-trigger',
+        title: {
+          ar: '4. دليل LabPad لـ APHA 5210B / ISO 5815-1',
+          en: '4. LabPad APHA 5210B / ISO 5815-1 Reference',
+        },
+        instruction: {
+          ar: 'افتح LabPad لمراجعة معادلات Unseeded و Seeded BOD₅، مثبط النترتة ATU، فحص GGA، والقيم المرجعية البيئية.',
+          en: 'Open LabPad to review Unseeded vs Seeded BOD₅ formulas, ATU nitrification inhibition, GGA QC standards, and environmental ranges.',
+        },
+      },
+    ],
+  },
 };
 
 export const ALL_SPOTLIGHT_TOUR_IDS: readonly SpotlightTourId[] = Object.keys(
@@ -1622,6 +1677,7 @@ const SPOTLIGHT_ALIAS_MAP: Readonly<Record<string, SpotlightTourId>> = {
   'cosmetics-iso11930-challenge': 'cosmetics-iso11930-challenge',
   'cleanroom-em-usp1116': 'cleanroom-em-usp1116',
   'cosmetics-iso21149-enumeration': 'cosmetics-iso21149-enumeration',
+  'bod5-water-demand': 'bod5-water-demand',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',

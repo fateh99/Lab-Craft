@@ -65,6 +65,15 @@ interface MobileMicroDockProps {
   onTapCoolOnEdge: () => void;
   onOpenIncubator: () => void;
   onToggleLabPad: () => void;
+  onStartDragLoop: (e: React.PointerEvent) => void;
+  isDraggingLoop?: boolean;
+  sourceButtonRef?: React.RefObject<HTMLButtonElement | null>;
+  flameButtonRef?: React.RefObject<HTMLButtonElement | null>;
+  incubatorButtonRef?: React.RefObject<HTMLButtonElement | null>;
+  sourceDropHover?: boolean;
+  flameDropHover?: boolean;
+  incubatorDropHover?: boolean;
+  nextTargetCue?: 'burner' | 'source' | 'plate' | 'incubator' | null;
 }
 
 const SOURCE_TABS: Array<{ id: InoculumSourceId; short: string }> = [
@@ -117,6 +126,15 @@ export function MobileMicroDock({
   onTapCoolOnEdge,
   onOpenIncubator,
   onToggleLabPad,
+  onStartDragLoop,
+  isDraggingLoop = false,
+  sourceButtonRef,
+  flameButtonRef,
+  incubatorButtonRef,
+  sourceDropHover = false,
+  flameDropHover = false,
+  incubatorDropHover = false,
+  nextTargetCue = null,
 }: MobileMicroDockProps) {
   const { t, loc } = useI18n();
   const [sourceOpen, setSourceOpen] = useState(false);
@@ -155,7 +173,7 @@ export function MobileMicroDock({
     <div
       data-testid="mobile-micro-dock"
       data-tour="micro-bunsen-loop"
-      className="lg:hidden shrink-0 w-full relative z-30"
+      className="lg:hidden shrink-0 w-full relative z-30 touch-none select-none"
     >
       {/* Lightweight Floating Glass Source Popover (Opens above dock when tapping Source tile) */}
       <AnimatePresence>
@@ -419,10 +437,11 @@ export function MobileMicroDock({
       </AnimatePresence>
 
       {/* SINGLE-ROW COMPACT STUDIO TOOL DOCK (Visual SVG Lab Instruments — keeps Petri dish ~65%+ of mobile viewport!) */}
-      <div className="w-full px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-6px_24px_rgba(15,23,42,0.06)]">
-        <div className="grid grid-cols-5 gap-1.5 max-w-md mx-auto">
-          {/* TILE 1: Source Selector / Dip Popover with Mini Lab Vessel SVG */}
+      <div className="w-full px-2 pt-1.5 pb-[max(0.45rem,env(safe-area-inset-bottom))] bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-[0_-6px_24px_rgba(15,23,42,0.06)] touch-none select-none">
+        <div className="grid grid-cols-5 gap-1.5 max-w-md mx-auto touch-none select-none">
+          {/* TILE 1: Source Selector / Dip Popover & Drag-to-Sample Target */}
           <button
+            ref={sourceButtonRef}
             type="button"
             data-testid="mobile-dock-source"
             onClick={() => {
@@ -430,12 +449,16 @@ export function MobileMicroDock({
               setSourceOpen((v) => !v);
             }}
             aria-expanded={sourceOpen}
-            className={`relative h-[68px] rounded-2xl border-2 px-1 flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer ${
-              sourceOpen
-                ? 'bg-sky-50 border-sky-500 text-sky-900 shadow-sm'
-                : isSwabEquipped
-                  ? 'bg-amber-50 border-amber-400 text-amber-900'
-                  : 'bg-white border-slate-200 text-slate-700 hover:border-sky-300'
+            className={`relative h-[68px] rounded-2xl border-2 px-1 flex flex-col items-center justify-center gap-0.5 transition-all cursor-pointer touch-none select-none ${
+              sourceDropHover
+                ? 'bg-emerald-50 border-emerald-500 text-emerald-950 scale-105 ring-4 ring-emerald-300/75 shadow-md'
+                : sourceOpen
+                  ? 'bg-sky-50 border-sky-500 text-sky-900 shadow-sm'
+                  : nextTargetCue === 'source'
+                    ? 'bg-emerald-50/70 border-emerald-400 text-emerald-950 ring-2 ring-emerald-300/80 animate-pulse'
+                    : isSwabEquipped
+                      ? 'bg-amber-50 border-amber-400 text-amber-900'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-sky-300'
             }`}
           >
             {sourceReadyDot && (
@@ -454,31 +477,34 @@ export function MobileMicroDock({
             </span>
           </button>
 
-          {/* TILE 2: Inoculating Loop (Visual Metal Loop SVG with Red-Hot Thermal Glow + Loaded Colony Droplet!) */}
+          {/* TILE 2: Inoculating Loop — Drag directly across bench OR tap to equip */}
           <button
             type="button"
             data-testid="mobile-dock-loop"
-            onClick={() => {
+            onPointerDown={(e) => {
               setSourceOpen(false);
-              onEquipLoop();
+              onStartDragLoop(e);
             }}
-            className={`relative h-[68px] rounded-2xl border-2 px-1 flex flex-col items-center justify-center gap-0.5 overflow-hidden transition-all cursor-pointer ${
-              thermalState === 'red-hot'
-                ? 'bg-rose-50 border-rose-500 text-rose-800 ring-2 ring-rose-300/60'
-                : thermalState === 'cooling'
-                  ? 'bg-amber-50 border-amber-400 text-amber-900'
-                  : isLoopEquipped
-                    ? loopHasInoculum
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-900 ring-2 ring-emerald-200/70'
-                      : 'bg-sky-50 border-sky-500 text-sky-900 ring-2 ring-sky-200/70'
-                    : 'bg-white border-slate-200 text-slate-700'
+            style={{ touchAction: 'none' }}
+            className={`relative h-[68px] rounded-2xl border-2 px-1 flex flex-col items-center justify-center gap-0.5 overflow-hidden transition-all cursor-grab active:cursor-grabbing touch-none select-none ${
+              isDraggingLoop
+                ? 'opacity-45 bg-sky-50 border-sky-500 ring-2 ring-sky-300'
+                : thermalState === 'red-hot'
+                  ? 'bg-rose-50 border-rose-500 text-rose-800 ring-2 ring-rose-300/60'
+                  : thermalState === 'cooling'
+                    ? 'bg-amber-50 border-amber-400 text-amber-900'
+                    : isLoopEquipped
+                      ? loopHasInoculum
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-900 ring-2 ring-emerald-200/70'
+                        : 'bg-sky-50 border-sky-500 text-sky-900 ring-2 ring-sky-200/70'
+                      : 'bg-white border-slate-200 text-slate-700'
             }`}
           >
             {/* Compact Corner Live Thermal °C Readout */}
             <span
               dir="ltr"
               data-testid="mobile-loop-temp"
-              className={`font-lab-mono text-[9px] font-extrabold leading-none tabular-nums ${
+              className={`font-lab-mono text-[9px] font-extrabold leading-none tabular-nums pointer-events-none ${
                 thermalState === 'red-hot'
                   ? 'text-rose-600'
                   : thermalState === 'cooling'
@@ -496,15 +522,15 @@ export function MobileMicroDock({
               tempC={loopTempC}
               thermalState={thermalState}
               hasInoculum={loopHasInoculum}
-              className="w-[56px] h-[22px]"
+              className="w-[56px] h-[22px] pointer-events-none"
             />
 
-            <span className="text-[9.5px] font-extrabold leading-none truncate max-w-full">
+            <span className="text-[9.5px] font-extrabold leading-none truncate max-w-full pointer-events-none">
               {t('studio.dockLoopShort')}
             </span>
 
             {isCooling && (
-              <div className="absolute inset-x-1.5 bottom-0.5 h-1 bg-slate-200 rounded-full overflow-hidden">
+              <div className="absolute inset-x-1.5 bottom-0.5 h-1 bg-slate-200 rounded-full overflow-hidden pointer-events-none">
                 <div
                   className={`h-full rounded-full ${
                     thermalState === 'red-hot' ? 'bg-rose-500' : 'bg-amber-500'
@@ -515,9 +541,10 @@ export function MobileMicroDock({
             )}
           </button>
 
-          {/* TILE 3: Bunsen Burner (Visual Burner SVG with Animated Flickering Blue/Orange Flame — Tap to Ignite, Hold to Sterilize!) */}
-          <div className="relative h-[68px] overflow-hidden rounded-2xl">
+          {/* TILE 3: Bunsen Burner (Auto-ignites when loop dragged over OR press-and-hold) */}
+          <div className="relative h-[68px] overflow-hidden rounded-2xl touch-none">
             <button
+              ref={flameButtonRef}
               type="button"
               data-testid="mobile-dock-flame"
               onPointerDown={(e) => {
@@ -535,22 +562,25 @@ export function MobileMicroDock({
               onPointerCancel={() => {
                 onEndHoldFlame();
               }}
-              className={`w-full h-full rounded-2xl border-2 px-1 flex flex-col items-center justify-end pb-1 gap-0.5 touch-none transition-all cursor-pointer overflow-hidden ${
-                isHoldingFlame
-                  ? 'bg-gradient-to-b from-sky-100 to-blue-100 border-blue-600 text-blue-950 scale-95 shadow-inner'
-                  : burnerLit
-                    ? 'bg-sky-50/90 border-sky-400 text-sky-950 shadow-xs'
-                    : 'bg-white border-slate-200 text-slate-700 hover:border-sky-300'
+              style={{ touchAction: 'none' }}
+              className={`w-full h-full rounded-2xl border-2 px-1 flex flex-col items-center justify-end pb-1 gap-0.5 touch-none select-none transition-all cursor-pointer overflow-hidden ${
+                flameDropHover || isHoldingFlame
+                  ? 'bg-gradient-to-b from-amber-100 to-sky-100 border-amber-500 text-blue-950 scale-105 ring-4 ring-amber-300/75 shadow-inner'
+                  : nextTargetCue === 'burner'
+                    ? 'bg-sky-50 border-sky-400 text-sky-950 ring-2 ring-sky-300/80 animate-pulse'
+                    : burnerLit
+                      ? 'bg-sky-50/90 border-sky-400 text-sky-950 shadow-xs'
+                      : 'bg-white border-slate-200 text-slate-700 hover:border-sky-300'
               }`}
             >
               <BunsenBurnerGraphic
-                lit={burnerLit}
-                isHoldingFlame={isHoldingFlame}
-                className="w-9 h-10"
+                lit={burnerLit || flameDropHover}
+                isHoldingFlame={isHoldingFlame || flameDropHover}
+                className="w-9 h-10 pointer-events-none"
               />
-              <span className="text-[9px] font-extrabold leading-none truncate max-w-full">
-                {isHoldingFlame
-                  ? '900°C'
+              <span className="text-[9px] font-extrabold leading-none truncate max-w-full pointer-events-none">
+                {isHoldingFlame || flameDropHover
+                  ? '850°C'
                   : t('studio.dockFlameShort')}
               </span>
             </button>
@@ -575,16 +605,21 @@ export function MobileMicroDock({
 
           {/* TILE 4: Incubate Plate */}
           <button
+            ref={incubatorButtonRef}
             type="button"
             data-testid="mobile-dock-incubate"
             onClick={() => {
               setSourceOpen(false);
               onOpenIncubator();
             }}
-            className={`h-[68px] rounded-2xl border-2 px-1 flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
-              canIncubate
-                ? 'bg-emerald-500 border-emerald-600 text-white shadow-sm'
-                : 'bg-slate-50 border-slate-200 text-slate-500'
+            className={`h-[68px] rounded-2xl border-2 px-1 flex flex-col items-center justify-center gap-1 transition-all cursor-pointer touch-none select-none ${
+              incubatorDropHover
+                ? 'bg-emerald-500 border-emerald-600 text-white scale-105 ring-4 ring-emerald-300 shadow-md'
+                : nextTargetCue === 'incubator'
+                  ? 'bg-emerald-500 border-emerald-600 text-white ring-2 ring-emerald-300 animate-pulse shadow-sm'
+                  : canIncubate
+                    ? 'bg-emerald-500 border-emerald-600 text-white shadow-sm'
+                    : 'bg-slate-50 border-slate-200 text-slate-500'
             }`}
           >
             <Thermometer className="w-5 h-5 shrink-0" aria-hidden="true" />

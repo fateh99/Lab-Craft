@@ -156,6 +156,22 @@ async function createServer() {
       res.setHeader('X-Frame-Options', 'DENY');
     }
     res.setHeader('Content-Security-Policy', buildContentSecurityPolicy(req));
+
+    // Mirror Vercel cache-busting policy for shell, service worker, manifest, and hashed Vite assets
+    if (
+      req.path === '/' ||
+      req.path === '/index.html' ||
+      req.path === '/sw.js' ||
+      req.path === '/manifest.json'
+    ) {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      if (req.path === '/sw.js') {
+        res.setHeader('Service-Worker-Allowed', '/');
+      }
+    } else if (req.path.startsWith('/assets/')) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    }
+
     next();
   });
 
@@ -189,7 +205,7 @@ async function createServer() {
     next();
   });
 
-  // GET /api/admin/status — verifies HttpOnly session cookie without leaking config flags
+  // GET /api/admin/status — verifies HttpOnly session cookie (needsBootstrap is strictly false in production)
   app.get('/api/admin/status', (req: Request, res: Response) => {
     const cookies = parseCookieHeader(req.headers.cookie);
     const session = adminAuth.verifySessionToken(cookies[SESSION_COOKIE_NAME]);
@@ -197,6 +213,7 @@ async function createServer() {
     res.json({
       authenticated: session.valid,
       username: session.valid ? session.username : null,
+      needsBootstrap: !isProductionEnvironment() && adminAuth.needsBootstrap(),
     });
   });
 

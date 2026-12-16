@@ -2073,6 +2073,111 @@ export const VOICE_SCRIPTS = {
       en: 'Review the dilution factor math, combined bacterial and fungal total, and Category 1 versus Category 2 ISO 17516 thresholds in the debrief, then retry the batch evaluation.',
     },
   },
+  // ==================== 5-DAY BIOCHEMICAL OXYGEN DEMAND (BOD5 — APHA 5210B / ISO 5815-1) ====================
+  'bod5-prep-bench': {
+    id: 'bod5-prep-bench',
+    category: 'spotlight',
+    text: {
+      ar: 'افْحَصْ أُسَّ العَيِّنَةِ الهِيدْرُوجِينِيَّ وَعَادِلْهُ إِلَى سَبْعَةٍ تَقْرِيبًا، ثُمَّ وَزِّعْ حَجْمَ العَيِّنَةِ فِي قَارُورَةِ العَيِّنَةِ فَقَطْ، وَامْلَأِ القَارُورَتَيْنِ بِمَاءِ التَّخْفِيفِ المُهَوَّى دُونَ أَيِّ فُقَاعَةِ هَوَاءٍ.',
+      en: 'Check and neutralize sample pH to 7.0, dispense the sample volume into the Sample bottle only, and fill both 300 milliliter bottles bubble-free with aerated dilution water.',
+    },
+  },
+  'bod5-incubate-bench': {
+    id: 'bod5-incubate-bench',
+    category: 'spotlight',
+    text: {
+      ar: 'قِسِ الأُكْسُجِينَ المُذَابَ الأَوَّلِيَّ بِمِجَسِّ الأُكْسُجِينِ، وَامْلَأِ الخَتْمَ المَائِيَّ فِي الطَّوْقِ الزُّجَاجِيِّ المُتَّسِعِ، وَضَعْ غِطَاءَ مَنْعِ التَّبَخُّرِ، ثُمَّ أَغْلِقِ الحَاضِنَةَ المُظْلِمَةَ عِنْدَ عِشْرِينَ دَرَجَةً وَأَدِرِ القُرْصَ خَمْسَةَ أَيَّامٍ.',
+      en: 'Lock initial dissolved oxygen with the stirring probe, fill the flared-collar water seal, seat the evaporation caps, shut the light-tight dark 20 degrees Celsius incubator door, and rotate the 5-day dial.',
+    },
+  },
+  'bod5-verdict-panel': {
+    id: 'bod5-verdict-panel',
+    category: 'spotlight',
+    text: {
+      ar: 'قِسِ الأُكْسُجِينَ المُذَابَ النِّهَائِيَّ بَعْدَ خَمْسَةِ أَيَّامٍ فِي الشَّاهِدِ وَالعَيِّنَةِ، وَدَقِّقْ شُرُوطَ الصَّلَاحِيَةِ الثَّلَاثَةَ، وَاحْسِبْ قِيمَةَ الأُكْسُجِينِ الحَيَوِيِّ المُسْتَهْلَكِ بِالقِسْمَةِ عَلَى مُعَامِلِ التَّخْفِيفِ.',
+      en: 'Measure final day-five dissolved oxygen in both Blank and Sample bottles, audit all three APHA 5210B validity gates, divide oxygen depletion by dilution fraction P, and issue your environmental compliance verdict.',
+    },
+  },
+  'bod5-labpad': {
+    id: 'bod5-labpad',
+    category: 'spotlight',
+    text: {
+      ar: 'افْتَحْ دَلِيلَ المِفْكِرَةِ المَخْبَرِيَّةِ فِي أَيِّ وَقْتٍ لِمُرَاجَعَةِ شُرُوطِ صَلَاحِيَةِ المِعْيَارِ وَدَوْرِ الخَتْمِ المَائِيِّ وَالحَضْنِ المُظْلِمِ وَالقِيَمِ المَرْجِعِيَّةِ لِلْمِيَاهِ.',
+      en: 'Open LabPad anytime to review APHA 5210B validity gates, flared-collar water sealing, dark incubation rationale, and environmental BOD5 reference tables.',
+    },
+  },
+  bod5_intro: {
+    id: 'bod5_intro',
+    category: 'welcome',
+    text: {
+      ar: 'أَهْلًا بِكَ فِي مُخْتَبَرِ قِيَاسِ الطَّلَبِ البِيُوكِيمْيَائِيِّ لِلأُكْسُجِينِ لِمُدَّةِ خَمْسَةِ أَيَّامٍ. اخْتَرْ مَصْفُوفَةَ عَيِّنَةِ المِيَاهِ لِتَبْدَأَ التَّحْلِيلَ اليَدَوِيَّ وَفْقَ المَعَايِيرِ الدَّوْلِيَّةِ.',
+      en: 'Welcome to the 5-day Biochemical Oxygen Demand environmental quality control lab. Select a water sample matrix to begin your hands-on APHA 5210B and ISO 5815-1 analysis.',
+    },
+  },
+  bod5_scene1_prep: {
+    id: 'bod5_scene1_prep',
+    category: 'step-complete',
+    text: {
+      ar: 'اسْحَبْ مِجَسَّ الأُسِّ الهِيدْرُوجِينِيِّ إِلَى كَأْسِ العَيِّنَةِ وَعَادِلْهَا إِلَى سَبْعَةٍ، ثُمَّ وَزِّعِ العَيِّنَةَ فِي قَارُورَةِ العَيِّنَةِ وَامْلَأِ القَارُورَتَيْنِ بِمَاءِ التَّخْفِيفِ المُهَوَّى دُونَ فُقَاعَاتٍ.',
+      en: 'Drag the pH probe into the sample beaker and neutralize to pH 7.0, dispense the aliquot into the Sample bottle, and fill both 300 milliliter bottles bubble-free using the aerated siphon.',
+    },
+  },
+  bod5_scene2_incubate: {
+    id: 'bod5_scene2_incubate',
+    category: 'step-complete',
+    text: {
+      ar: 'افْتَحِ السَّدَادَةَ الزُّجَاجِيَّةَ وَقِسِ الأُكْسُجِينَ المُذَابَ الأَوَّلِيَّ، ثُمَّ أَعِدْهَا وَامْلَأِ الخَتْمَ المَائِيَّ فِي الطَّوْقِ المُتَّسِعِ وَضَعْ غِطَاءَ التَّبَخُّرِ، وَأَدْخِلِ القَارُورَتَيْنِ إِلَى الحَاضِنَةِ المُظْلِمَةِ.',
+      en: 'Remove each glass stopper to lock initial dissolved oxygen, re-seat bubble-free, fill the flared-collar water seal, place the evaporation caps, and load both bottles into the dark 20 degrees Celsius incubator.',
+    },
+  },
+  bod5_scene3_verdict: {
+    id: 'bod5_scene3_verdict',
+    category: 'step-complete',
+    text: {
+      ar: 'انْزَعِ الغِطَاءَ وَالسَّدَادَةَ عَنْ كُلِّ قَارُورَةٍ وَاغْمُرْ مِجَسَّ الأُكْسُجِينِ لِتَسْجِيلِ قِرَاءَةِ اليَوْمِ الخَامِسِ، ثُمَّ دَقِّقْ شُرُوطَ الصَّلَاحِيَةِ الثَّلَاثَةَ وَأَصْدِرْ قَرَارَكَ البِيئِيَّ.',
+      en: 'Uncap both day-five bottles and dip the dissolved oxygen probe to lock final DO5 readings, then audit the three validity gates and issue your final environmental QC verdict.',
+    },
+  },
+  bod5_err_ph: {
+    id: 'bod5_err_ph',
+    category: 'step-complete',
+    text: {
+      ar: 'تَنْبِيهٌ مَخْبَرِيٌّ مُهِمٌّ. يَجِبُ فَحْصُ الأُسِّ الهِيدْرُوجِينِيِّ وَمُعَادَلَتُهُ إِلَى سَبْعَةٍ قَبْلَ التَّوْزِيعِ لِحِمَايَةِ البَكْتِيرْيَا الهَوَائِيَّةِ.',
+      en: 'Important SOP alert. Sample pH must be checked and neutralized to 7.0 before dispensing so extreme acidity or alkalinity does not inhibit aerobic bacteria.',
+    },
+  },
+  bod5_err_bubble: {
+    id: 'bod5_err_bubble',
+    category: 'step-complete',
+    text: {
+      ar: 'خَطَأٌ مَخْبَرِيٌّ. وُجُودُ فُقَاعَةِ هَوَاءٍ دَاخِلَ القَارُورَةِ يُمِدُّ العَيِّنَةَ بِأُكْسُجِينٍ إِضَافِيٍّ وَيُفْسِدُ القِيَاسَ. أَكْمِلِ المَلْءَ حَتَّى الحَافَّةِ دُونَ فُقَاعَاتٍ.',
+      en: 'Laboratory error. A trapped air bubble supplies extra atmospheric oxygen and invalidates the test. Hold the siphon until the bottle fills completely bubble-free.',
+    },
+  },
+  bod5_err_water_seal: {
+    id: 'bod5_err_water_seal',
+    category: 'step-complete',
+    text: {
+      ar: 'تَحْذِيرٌ هَامٌّ. غِيَابُ الخَتْمِ المَائِيِّ حَوْلَ السَّدَادَةِ يَسْمَحُ بِتَسَرُّبِ الأُكْسُجِينِ الجَوِّيِّ خِلَالَ خَمْسَةِ أَيَّامٍ. امْلَأِ الطَّوْقَ الزُّجَاجِيَّ بِالمَاءِ المُقَطَّرِ أَوَّلًا.',
+      en: 'Critical warning. Without the flared-collar water seal, atmospheric oxygen leaks into the bottle during the 5-day incubation. Fill the collar with distilled water first.',
+    },
+  },
+  bod5_complete_pass: {
+    id: 'bod5_complete_pass',
+    category: 'verdict',
+    text: {
+      ar: 'أَحْسَنْتَ. أَتْقَنْتَ تَحْلِيلَ الأُكْسُجِينِ الحَيَوِيِّ المُسْتَهْلَكِ وَتَدْقِيقَ شُرُوطِ الصَّلَاحِيَةِ الثَّلَاثَةِ وَحِسَابَ مُعَامِلِ التَّخْفِيفِ بِدِقَّةٍ مِهَنِيَّةٍ رَائِعَةٍ.',
+      en: 'Well done. You executed the 5-day BOD protocol, three-gate validity audit, dilution fraction calculation, and environmental compliance verdict with complete precision.',
+    },
+  },
+  bod5_complete_fail: {
+    id: 'bod5_complete_fail',
+    category: 'verdict',
+    text: {
+      ar: 'رَاجِعْ شُرُوطَ الصَّلَاحِيَةِ الثَّلَاثَةَ وَالقِسْمَةَ عَلَى مُعَامِلِ التَّخْفِيفِ فِي التَّقْرِيرِ العِلْمِيِّ، ثُمَّ أَعِدِ المُحَاوَلَةَ لِإِتْقَانِ البُرُوتُوكُولِ الكَامِلِ.',
+      en: 'Review the three APHA 5210B validity gates and the dilution fraction calculation in the scientific debrief, then retry to master the full protocol.',
+    },
+  },
 } as const satisfies Record<string, VoiceScriptEntry>;
 
 export type VoiceCueId = keyof typeof VOICE_SCRIPTS;

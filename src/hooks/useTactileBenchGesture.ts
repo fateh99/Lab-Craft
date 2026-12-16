@@ -37,35 +37,35 @@ export function useTactileBenchGesture({
     setZoomScale(1);
   }, [rawScale, rawX, rawY]);
 
-  const bind = useGesture(
-    {
-      onPinch: ({ offset: [s] }) => {
-        if (!enablePinch) return;
-        const clamped = Math.max(minScale, Math.min(maxScale, s));
-        rawScale.set(clamped);
-        setZoomScale(Number(clamped.toFixed(2)));
-      },
-      onDrag: ({ active, movement: [mx, my] }) => {
-        if (!enableDragSpring) return;
-        if (active) {
-          rawX.set(mx);
-          rawY.set(my);
-        } else {
-          rawX.set(0);
-          rawY.set(0);
-        }
-      },
+  const handlers: Parameters<typeof useGesture>[0] = {};
+  if (enablePinch) {
+    handlers.onPinch = ({ offset: [s] }) => {
+      const clamped = Math.max(minScale, Math.min(maxScale, s));
+      rawScale.set(clamped);
+      setZoomScale(Number(clamped.toFixed(2)));
+    };
+  }
+  if (enableDragSpring) {
+    handlers.onDrag = ({ active, movement: [mx, my] }) => {
+      if (active) {
+        rawX.set(mx);
+        rawY.set(my);
+      } else {
+        rawX.set(0);
+        rawY.set(0);
+      }
+    };
+  }
+
+  const bind = useGesture(handlers, {
+    pinch: {
+      scaleBounds: { min: minScale, max: maxScale },
+      rubberband: true,
     },
-    {
-      pinch: {
-        scaleBounds: { min: minScale, max: maxScale },
-        rubberband: true,
-      },
-      drag: {
-        filterTaps: true,
-      },
-    }
-  );
+    drag: {
+      filterTaps: true,
+    },
+  });
 
   return {
     bind,

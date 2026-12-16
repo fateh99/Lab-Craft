@@ -478,6 +478,8 @@ export const translations = {
       finalLoopSterilized: 'تعقيم نهائي ممتاز! أعد العروة إلى حاملها',
       loopParkedSterile: 'تم وضع العروة المعقمة في حاملها بأمان',
       dragLidToBenchHint: 'غطاء',
+      unsterileDipWarning: 'تحذير SOP: العروة غير معقّمة! عقّمها باللهب أولاً قبل غمسها في العينة.',
+      sterileBadgeShort: 'معقّمة',
     },
     disciplines: {
       all: 'الكل',
@@ -2129,6 +2131,8 @@ export const translations = {
       finalLoopSterilized: 'Final sterilization done! Set loop back in holder',
       loopParkedSterile: 'Sterilized loop safely parked in holder',
       dragLidToBenchHint: 'Lid',
+      unsterileDipWarning: 'SOP Warning: Loop not flame-sterilized first! Pass through Bunsen flame before sampling.',
+      sterileBadgeShort: 'Sterile',
     },
     disciplines: {
       all: 'All',

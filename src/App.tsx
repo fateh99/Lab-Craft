@@ -17,7 +17,9 @@ import { stopNarration } from './utils/voiceNarrator';
 import { useLabStore } from './store/useLabStore';
 import { useCatalogSmoothScroll } from './hooks/useCatalogSmoothScroll';
 import { useAdminSession } from './hooks/useAdminSession';
+import { usePwaUpdater } from './hooks/usePwaUpdater';
 import { TopBar } from './components/TopBar';
+import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { MissionDashboard } from './components/MissionDashboard';
 import { InstrumentsCatalogView } from './components/InstrumentsCatalogView';
 import { MediaReferenceModal } from './components/MediaReferenceModal';
@@ -50,6 +52,7 @@ import { MicMicrodilutionWorkbench } from './components/micMicrodilution/MicMicr
 import { CosmeticsChallengeWorkbench } from './components/cosmeticsChallenge/CosmeticsChallengeWorkbench';
 import { CleanroomEmWorkbench } from './components/cleanroomEm/CleanroomEmWorkbench';
 import { CosmeticsEnumWorkbench } from './components/cosmeticsEnum/CosmeticsEnumWorkbench';
+import { Bod5Workbench } from './components/bod5/Bod5Workbench';
 import { SafetyBriefingModal } from './components/SafetyBriefingModal';
 import { ComingSoonPreviewModal } from './components/ComingSoonPreviewModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
@@ -167,6 +170,11 @@ function LabCraftShell({
       hasDeepLink: Boolean(initialMission || initialInstrumentId),
     })
   );
+
+  // Automatic PWA/APK service worker registration, visibility update check, and safe refresh/banner
+  const pwaUpdate = usePwaUpdater({
+    isMidExperiment: Boolean(activeMission || activeInstrumentSimulatorId),
+  });
 
   // Smooth scrolling via Lenis ONLY on Catalog view when splash is dismissed
   useCatalogSmoothScroll(
@@ -333,7 +341,8 @@ function LabCraftShell({
       activeMission?.id === 'mpn-coliform-detection' ||
       activeMission?.id === 'cosmetics-iso11930-challenge' ||
       activeMission?.id === 'cleanroom-em-usp1116' ||
-      activeMission?.id === 'cosmetics-iso21149-enumeration'
+      activeMission?.id === 'cosmetics-iso21149-enumeration' ||
+      activeMission?.id === 'bod5-water-demand'
     ) {
       return;
     }
@@ -448,7 +457,8 @@ function LabCraftShell({
       mission.id !== 'mic-broth-microdilution' &&
       mission.id !== 'cosmetics-iso11930-challenge' &&
       mission.id !== 'cleanroom-em-usp1116' &&
-      mission.id !== 'cosmetics-iso21149-enumeration'
+      mission.id !== 'cosmetics-iso21149-enumeration' &&
+      mission.id !== 'bod5-water-demand'
     ) {
       window.history.pushState(createHistoryState(1, 'mission_bench'), '');
     }
@@ -1425,6 +1435,29 @@ function LabCraftShell({
     );
   }
 
+  if (activeMission?.id === 'bod5-water-demand') {
+    const exitBod5 = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="bod5-water-demand"
+        onBack={exitBod5}
+      >
+        <Bod5Workbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitBod5}
+          onCompleted={(score, passed) => {
+            recordCompletedMission('bod5-water-demand', score, passed, 640);
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
   if (activeMission && !isInDevelopmentMission(activeMission.id)) {
     return (
       <LabErrorBoundary
@@ -1574,6 +1607,7 @@ function LabCraftShell({
 
       <AdminLoginModal
         open={adminModalOpen}
+        needsBootstrap={admin.needsBootstrap}
         onClose={() => {
           if (
             isLabCraftHistoryState(window.history.state) &&
@@ -1585,6 +1619,7 @@ function LabCraftShell({
           }
         }}
         onLogin={admin.login}
+        onBootstrap={admin.claimAdmin}
       />
 
       <ExitRatingModal
@@ -1602,6 +1637,11 @@ function LabCraftShell({
       suppressAutoOpen={safetyModalOpen || welcomeVisible || sessionEnded}
     >
       {renderActiveView()}
+      <PwaUpdateBanner
+        open={pwaUpdate.updateAvailable}
+        onRefresh={pwaUpdate.refreshNow}
+        onDismiss={pwaUpdate.dismissBanner}
+      />
     </TestGuideProvider>
   );
 }

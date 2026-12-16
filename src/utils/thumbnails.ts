@@ -26,6 +26,7 @@ import simMicMicrodilution from '../assets/images/sim_mic_microdilution_17969360
 import simCosmeticsIso11930 from '../assets/images/sim_cosmetics_iso11930_1796986078209.jpg';
 import simCleanroomEm from '../assets/images/sim_cleanroom_em_usp1116_1796989612022.jpg';
 import simCosmeticsIso21149 from '../assets/images/sim_cosmetics_iso21149_enumeration_1796996015250.jpg';
+import simBod5WaterDemand from '../assets/images/sim_bod5_water_demand_1797352288544.jpg';
 import { ThumbnailKey } from '../types/lab';
 
 export const SIMULATION_THUMBNAILS: Record<
@@ -143,5 +144,9 @@ export const SIMULATION_THUMBNAILS: Record<
   'cosmetics-iso21149-enumeration': {
     src: simCosmeticsIso21149,
     fallbackGradient: 'from-amber-100 via-sky-50 to-teal-50',
+  },
+  'bod5-water-demand': {
+    src: simBod5WaterDemand,
+    fallbackGradient: 'from-sky-100 via-cyan-50 to-emerald-50',
   },
 };

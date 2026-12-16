@@ -381,7 +381,13 @@ export function IncubatorOverlayModal({
                 setMacroOpen(true);
               }}
               aria-label={t('macroInspect.tapDishCue')}
-              className="group relative rounded-full cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 transition-transform hover:scale-[1.02]"
+              style={{
+                width: 'min(280px, 76vw)',
+                height: 'min(280px, 76vw)',
+                minWidth: '240px',
+                minHeight: '240px',
+              }}
+              className="group relative shrink-0 aspect-square rounded-full cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-sky-400 transition-transform hover:scale-[1.02]"
             >
               <PetriDishCanvas
                 mode="inspect"
@@ -391,7 +397,7 @@ export function IncubatorOverlayModal({
                 colonies={evaluation.colonies}
                 zoomed={zoomed}
                 showSpeciesCallouts={showCallouts}
-                className="max-w-[260px] sm:max-w-[290px]"
+                className="w-full h-full"
               />
               <span className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-slate-900/88 border border-sky-400/60 text-white text-[10px] font-extrabold inline-flex items-center gap-1 shadow-lg whitespace-nowrap">
                 <ZoomIn className="w-3 h-3 text-sky-300 shrink-0" />

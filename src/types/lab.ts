@@ -68,7 +68,8 @@ export type ThumbnailKey =
   | 'mic-broth-microdilution'
   | 'cosmetics-iso11930-challenge'
   | 'cleanroom-em-usp1116'
-  | 'cosmetics-iso21149-enumeration';
+  | 'cosmetics-iso21149-enumeration'
+  | 'bod5-water-demand';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 

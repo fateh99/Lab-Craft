@@ -15,16 +15,24 @@ import { AdminActionResult, AdminAuthErrorCode } from '../hooks/useAdminSession'
 
 interface AdminLoginModalProps {
   open: boolean;
+  needsBootstrap?: boolean;
   onClose: () => void;
   onLogin: (username: string, password: string) => Promise<AdminActionResult>;
+  onBootstrap?: (
+    username: string,
+    password: string
+  ) => Promise<AdminActionResult>;
 }
 
 export function AdminLoginModal({
   open,
+  needsBootstrap = false,
   onClose,
   onLogin,
+  onBootstrap,
 }: AdminLoginModalProps) {
   const { t } = useI18n();
+  const isSetupMode = Boolean(needsBootstrap && onBootstrap);
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -74,7 +82,9 @@ export function AdminLoginModal({
     setErrorCode(null);
     setSubmitting(true);
 
-    const result = await onLogin(username, password);
+    const result = isSetupMode
+      ? await onBootstrap!(username, password)
+      : await onLogin(username, password);
 
     setSubmitting(false);
 
@@ -125,10 +135,14 @@ export function AdminLoginModal({
                     id="admin-login-title"
                     className="text-base sm:text-lg font-extrabold text-slate-900 leading-tight"
                   >
-                    {t('admin.modalTitleLogin')}
+                    {isSetupMode
+                      ? t('admin.modalTitleSetup')
+                      : t('admin.modalTitleLogin')}
                   </h2>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                    {t('admin.modalSubtitleLogin')}
+                    {isSetupMode
+                      ? t('admin.modalSubtitleSetup')
+                      : t('admin.modalSubtitleLogin')}
                   </p>
                 </div>
               </div>
@@ -212,7 +226,9 @@ export function AdminLoginModal({
                     id="admin-password-input"
                     data-testid="admin-password-input"
                     type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
+                    autoComplete={
+                      isSetupMode ? 'new-password' : 'current-password'
+                    }
                     required
                     maxLength={128}
                     value={password}
@@ -252,7 +268,11 @@ export function AdminLoginModal({
               >
                 <ShieldCheck className="w-4 h-4" aria-hidden="true" />
                 <span>
-                  {submitting ? t('admin.submittingBtn') : t('admin.loginBtn')}
+                  {submitting
+                    ? t('admin.submittingBtn')
+                    : isSetupMode
+                      ? t('admin.setupBtn')
+                      : t('admin.loginBtn')}
                 </span>
               </button>
             </form>
