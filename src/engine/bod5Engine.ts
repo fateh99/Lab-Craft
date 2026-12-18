@@ -518,6 +518,48 @@ export function buildBod5Scenario(
   };
 }
 
+export function rebuildBod5ScenarioWithReadings(
+  base: Bod5Scenario,
+  readings: {
+    blankDo1: number;
+    blankDo5: number;
+    sampleDo1: number;
+    sampleDo5: number;
+  }
+): Bod5Scenario {
+  const audit = auditBod5Validity(readings);
+  const calculatedBod5MgL = calculateBod5MgL(
+    readings.sampleDo1,
+    readings.sampleDo5,
+    base.dilutionFraction
+  );
+  const expectedVerdict: Bod5VerdictId = !audit.isValid
+    ? 'invalid'
+    : calculatedBod5MgL <= base.dischargeLimitMgL
+      ? 'pass'
+      : 'fail';
+  const summary = buildScenarioSummary(
+    expectedVerdict,
+    audit,
+    calculatedBod5MgL,
+    base.dischargeLimitMgL
+  );
+  return {
+    ...base,
+    ...readings,
+    audit,
+    calculatedBod5MgL,
+    expectedVerdict,
+    calcOptions: buildCalcOptions(
+      readings.sampleDo1,
+      readings.sampleDo5,
+      base.dilutionFraction,
+      audit
+    ),
+    summary,
+  };
+}
+
 function buildScenarioSummary(
   verdict: Bod5VerdictId,
   audit: Bod5ValidityAudit,
@@ -680,7 +722,8 @@ export function advanceBottleSiphonFill(
  */
 export function releaseBottleSiphon(
   state: Bod5Scene1State,
-  targetBottle: 'sample' | 'blank'
+  targetBottle: 'sample' | 'blank',
+  realisticMode = false
 ): { nextState: Bod5Scene1State; airBubbleAlert: boolean } {
   const fill = targetBottle === 'sample' ? state.sampleFillPct : state.blankFillPct;
   if (fill >= 55 && fill < 98) {
@@ -688,8 +731,18 @@ export function releaseBottleSiphon(
     return {
       nextState:
         targetBottle === 'sample'
-          ? { ...state, sampleHasAirBubble: true, mistakes }
-          : { ...state, blankHasAirBubble: true, mistakes },
+          ? {
+              ...state,
+              sampleHasAirBubble: true,
+              sampleStoppered: realisticMode ? true : state.sampleStoppered,
+              mistakes,
+            }
+          : {
+              ...state,
+              blankHasAirBubble: true,
+              blankStoppered: realisticMode ? true : state.blankStoppered,
+              mistakes,
+            },
       airBubbleAlert: true,
     };
   }
@@ -705,7 +758,19 @@ export function releaseBottleSiphon(
   return { nextState: state, airBubbleAlert: false };
 }
 
-export function isScene1Complete(state: Bod5Scene1State): boolean {
+export function isScene1Complete(
+  state: Bod5Scene1State,
+  realisticMode = false
+): boolean {
+  if (realisticMode) {
+    return (
+      state.sampleDispensed &&
+      state.sampleFillPct >= 55 &&
+      state.blankFillPct >= 55 &&
+      state.sampleStoppered &&
+      state.blankStoppered
+    );
+  }
   return (
     state.sampleDispensed &&
     state.sampleFillPct >= 99 &&
@@ -801,19 +866,25 @@ export function advanceWaterSeal(
 
 export function placeEvaporationCap(
   state: Bod5Scene2State,
-  bottle: 'blank' | 'sample'
+  bottle: 'blank' | 'sample',
+  realisticMode = false
 ): { nextState: Bod5Scene2State; alert: Bod5MistakeCode | null } {
   const sealPct = bottle === 'blank' ? state.blankWaterSealPct : state.sampleWaterSealPct;
   const reseated = bottle === 'blank' ? state.blankStopperReseated : state.sampleStopperReseated;
-  if (!reseated) {
+  if (!reseated && !realisticMode) {
     return { nextState: state, alert: 'incubated-without-do1' };
   }
   if (sealPct < 95) {
+    const mistakes = appendUniqueMistake(state.mistakes, 'incubated-without-water-seal');
     return {
-      nextState: {
-        ...state,
-        mistakes: appendUniqueMistake(state.mistakes, 'incubated-without-water-seal'),
-      },
+      nextState: realisticMode
+        ? bottle === 'blank'
+          ? { ...state, blankCapOn: true, mistakes }
+          : { ...state, sampleCapOn: true, mistakes }
+        : {
+            ...state,
+            mistakes,
+          },
       alert: 'incubated-without-water-seal',
     };
   }
@@ -828,46 +899,42 @@ export function placeEvaporationCap(
 
 export function loadBottleIntoIncubator(
   state: Bod5Scene2State,
-  bottle: 'blank' | 'sample'
+  bottle: 'blank' | 'sample',
+  realisticMode = false
 ): { nextState: Bod5Scene2State; alert: Bod5MistakeCode | null } {
   const do1Ok = bottle === 'blank' ? state.blankDo1Measured : state.sampleDo1Measured;
   const sealPct = bottle === 'blank' ? state.blankWaterSealPct : state.sampleWaterSealPct;
   const capOn = bottle === 'blank' ? state.blankCapOn : state.sampleCapOn;
 
+  let mistakes = state.mistakes;
+  let alert: Bod5MistakeCode | null = null;
+
   if (!do1Ok) {
-    return {
-      nextState: {
-        ...state,
-        mistakes: appendUniqueMistake(state.mistakes, 'incubated-without-do1'),
-      },
-      alert: 'incubated-without-do1',
-    };
+    mistakes = appendUniqueMistake(mistakes, 'incubated-without-do1');
+    alert = 'incubated-without-do1';
   }
   if (sealPct < 95) {
-    return {
-      nextState: {
-        ...state,
-        mistakes: appendUniqueMistake(state.mistakes, 'incubated-without-water-seal'),
-      },
-      alert: 'incubated-without-water-seal',
-    };
+    mistakes = appendUniqueMistake(mistakes, 'incubated-without-water-seal');
+    if (!alert) alert = 'incubated-without-water-seal';
   }
   if (!capOn) {
+    mistakes = appendUniqueMistake(mistakes, 'incubated-without-cap');
+    if (!alert) alert = 'incubated-without-cap';
+  }
+
+  if (alert && !realisticMode) {
     return {
-      nextState: {
-        ...state,
-        mistakes: appendUniqueMistake(state.mistakes, 'incubated-without-cap'),
-      },
-      alert: 'incubated-without-cap',
+      nextState: { ...state, mistakes },
+      alert,
     };
   }
 
   return {
     nextState:
       bottle === 'blank'
-        ? { ...state, blankInIncubator: true }
-        : { ...state, sampleInIncubator: true },
-    alert: null,
+        ? { ...state, blankInIncubator: true, mistakes }
+        : { ...state, sampleInIncubator: true, mistakes },
+    alert,
   };
 }
 
@@ -878,13 +945,19 @@ export function closeIncubatorDoor(state: Bod5Scene2State): Bod5Scene2State {
 
 export function setIncubationDayDial(
   state: Bod5Scene2State,
-  day: number
+  day: number,
+  realisticMode = false
 ): { nextState: Bod5Scene2State; alert: Bod5MistakeCode | null } {
   if (!state.incubatorDoorClosed) {
+    const mistakes = appendUniqueMistake(state.mistakes, 'dial-without-dark-door');
+    const clamped = realisticMode
+      ? Math.max(state.incubationDay, Math.min(5, round2(day)))
+      : state.incubationDay;
     return {
       nextState: {
         ...state,
-        mistakes: appendUniqueMistake(state.mistakes, 'dial-without-dark-door'),
+        incubationDay: clamped,
+        mistakes,
       },
       alert: 'dial-without-dark-door',
     };
@@ -896,7 +969,17 @@ export function setIncubationDayDial(
   };
 }
 
-export function isScene2Complete(state: Bod5Scene2State): boolean {
+export function isScene2Complete(
+  state: Bod5Scene2State,
+  realisticMode = false
+): boolean {
+  if (realisticMode) {
+    return (
+      state.blankInIncubator &&
+      state.sampleInIncubator &&
+      state.incubationDay >= 4.95
+    );
+  }
   return (
     state.blankDo1Measured &&
     state.sampleDo1Measured &&

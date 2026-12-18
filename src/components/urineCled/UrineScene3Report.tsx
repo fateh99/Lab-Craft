@@ -399,9 +399,14 @@ export function UrineScene3Report({
                   fontSize={isMobile ? 18 : 22}
                   fontWeight="900"
                   fontFamily="monospace"
-                  direction="ltr"
+                  direction={state.plateInspected && isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
                 >
-                  {state.plateInspected ? `N = ${actualCountN} colonies` : 'N = ?'}
+                  {state.plateInspected
+                    ? isAr
+                      ? `N = ${actualCountN} مستعمرة`
+                      : `N = ${actualCountN} colonies`
+                    : 'N = ?'}
                 </text>
 
                 {!isMobile && (
@@ -763,13 +768,15 @@ export function UrineScene3Report({
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold cursor-pointer"
                 >
                   {zoom2x ? <ZoomOut className="w-3.5 h-3.5" /> : <ZoomIn className="w-3.5 h-3.5" />}
-                  <span dir="ltr">{zoom2x ? '2× Zoom' : '1× View'}</span>
+                  <span dir={isAr ? 'rtl' : 'ltr'}>
+                    {isAr ? (zoom2x ? 'تكبير 2×' : 'عرض 1×') : zoom2x ? '2× Zoom' : '1× View'}
+                  </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setLensOpen(false)}
                   className="p-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 cursor-pointer"
-                  aria-label="Close"
+                  aria-label={isAr ? 'إغلاق' : 'Close'}
                 >
                   <X className="w-4 h-4" />
                 </button>

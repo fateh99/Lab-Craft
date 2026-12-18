@@ -38,6 +38,8 @@ import {
   computeHplcAccuracyScore,
   resolveHplcStudioBackAction,
 } from '../../engine/studioScoring';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { StudioTopBar } from '../studio/StudioTopBar';
 import { StudioLabPadFab } from '../studio/StudioLabPadFab';
 import {
@@ -65,6 +67,9 @@ export function HplcWorkbench({
   onExit,
 }: HplcWorkbenchProps) {
   const { lang, t } = useI18n();
+  const diagnostics = useLabDiagnosticsOptional();
+  const { logMistakeByCode, markStepDone } = useLabToastAndDiagnostics();
+  const resolvedLabId = diagnostics?.labId ?? 'chem-hplc-paracetamol-assay';
 
   // Core HPLC physical simulation state
   const [bench, setBench] = useState<FirstPersonHplcState>(() =>
@@ -382,6 +387,34 @@ export function HplcWorkbench({
 
     const result = evaluateFirstPersonHplc(benchRef.current);
     setEvaluation(result);
+    if (result.overpressureTriggered) {
+      logMistakeByCode?.('unfiltered-hplc-sample');
+    }
+    if (result.faults.includes('incomplete_dissolution')) {
+      logMistakeByCode?.('incomplete-sonication', {
+        severity: 'major',
+        stepNumber: 1,
+        whatWentWrong: {
+          ar: 'تم تحضير العينة دون إتمام الذوبان بالموجات فوق الصوتية (Sonication).',
+          en: 'Sample solution was processed without complete ultrasonic bath dissolution.',
+        },
+        whyThisHappened: {
+          ar: 'عدم استكمال التفكيك فوق الصوتي يترك جزءاً من المادة الفعالة غير ذائب فيخفض نسبة المعايرة (% Assay).',
+          en: 'Incomplete sonication leaves active API undissolved, yielding falsely low peak area and % Assay.',
+        },
+        whatIsCorrect: {
+          ar: 'ضع الدورق الحجمي في حمام الموجات فوق الصوتية وشغّله حتى 100% قبل الترشيح عبر 0.45 µm.',
+          en: 'Place the volumetric flask in the ultrasonic bath and run to 100% prior to 0.45 µm filtration.',
+        },
+      });
+    }
+    if (
+      !benchRef.current.balanceTared ||
+      result.faults.includes('oos_over_weighed') ||
+      result.faults.includes('oos_under_weighed')
+    ) {
+      logMistakeByCode?.('unzeroed-balance-or-wrong-weight');
+    }
     setRunStatus('running');
     setChromProgress(0);
     setShowReportSheet(false);
@@ -464,6 +497,7 @@ export function HplcWorkbench({
   const handleReset = useCallback(() => {
     stopNarration();
     stopActiveAnimations();
+    diagnostics?.resetDiagnostics();
     setBench(createInitialFirstPersonHplcState());
     setRunStatus('idle');
     setChromProgress(0);
@@ -478,7 +512,30 @@ export function HplcWorkbench({
       createHistoryState(1, 'hplc_station', { station: 'weighing' }),
       ''
     );
-  }, [stopActiveAnimations]);
+  }, [stopActiveAnimations, diagnostics]);
+
+  useEffect(() => {
+    if (
+      (bench.flaskPowderMg > 0 || bench.foilTransferredToFlask) &&
+      bench.flaskSolventMl >= 100
+    ) {
+      markStepDone?.('weigh-and-dilute');
+    }
+    if (bench.vialFilteredWith045 && bench.vialVolumePct >= 100) {
+      markStepDone?.('filter-sample-vial');
+    }
+    if (evaluation) {
+      markStepDone?.('inject-and-calculate');
+    }
+  }, [
+    bench.flaskPowderMg,
+    bench.foilTransferredToFlask,
+    bench.flaskSolventMl,
+    bench.vialFilteredWith045,
+    bench.vialVolumePct,
+    evaluation,
+    markStepDone,
+  ]);
 
   const liveSeries = useMemo(() => {
     if (evaluation) return evaluation.chromatogram;
@@ -767,6 +824,7 @@ export function HplcWorkbench({
       {/* Glassmorphic LabPad Modal (Mission Checklist / Theory / Data) */}
       <HplcLabPadModal
         open={labPadOpen}
+        labId={resolvedLabId}
         activeTab={labPadTab}
         onChangeTab={setLabPadTab}
         onClose={triggerUnifiedBack}
@@ -788,6 +846,7 @@ export function HplcWorkbench({
       {evaluation && studioReport && (
         <StudioResultModal
           open={showReportSheet}
+          labId={resolvedLabId}
           testId="hplc-result-modal"
           passed={evaluation.passed}
           title={

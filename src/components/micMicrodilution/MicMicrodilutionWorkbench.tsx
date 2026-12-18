@@ -58,6 +58,10 @@ import { MicLabPadModal } from './MicLabPadModal';
 import { MicScene1SerialDilution } from './MicScene1SerialDilution';
 import { MicScene2Inoculate } from './MicScene2Inoculate';
 import { MicScene3Reading } from './MicScene3Reading';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { LabModeToggle } from '../LabModeToggle';
 
 export interface MicMicrodilutionWorkbenchProps {
   muted: boolean;
@@ -67,11 +71,7 @@ export interface MicMicrodilutionWorkbenchProps {
   onRequestTour?: () => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function parseInitialParams(): {
   trackId: MicTrackId;
@@ -129,9 +129,13 @@ export function MicMicrodilutionWorkbench({
 
   const toastTimerRef = useRef<number | null>(null);
   const overlayPushedRef = useRef(false);
+  const diagnostics = useLabDiagnosticsOptional();
+  const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
+    useLabToastAndDiagnostics();
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+    if ((tone === 'warning' || tone === 'error') && !shouldShowAlert) return;
+    setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
@@ -139,7 +143,7 @@ export function MicMicrodilutionWorkbench({
       setToast(null);
       toastTimerRef.current = null;
     }, 3800);
-  }, []);
+  }, [shouldShowAlert]);
 
   useEffect(() => {
     return () => {
@@ -198,13 +202,38 @@ export function MicMicrodilutionWorkbench({
   // RUN LAUNCH & SCENE 1 HANDLERS
   // ============================================================================
 
+  useEffect(() => {
+    if (state.camhbLoadedAll && state.stockLoadedA1) {
+      markStepDone?.('load-camhb-and-drug');
+    }
+    if (state.serialCursor >= 10 && state.final50DiscardedToWaste) {
+      markStepDone?.('serial-dilute-and-discard');
+    }
+    if (state.plateSealed && state.plateIncubated) {
+      markStepDone?.('inoculate-and-seal');
+    }
+    if (evaluation !== null) {
+      markStepDone?.('mirror-read-mic');
+    }
+  }, [
+    markStepDone,
+    state.camhbLoadedAll,
+    state.stockLoadedA1,
+    state.serialCursor,
+    state.final50DiscardedToWaste,
+    state.plateSealed,
+    state.plateIncubated,
+    evaluation,
+  ]);
+
   const handleStartRun = useCallback(() => {
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     setEvaluation(null);
     setResultModalOpen(false);
     setState(startMicRun(pendingTrack, init.scenario));
     void narrateCue('mic_scene1_dilute', lang);
-  }, [pendingTrack, init.scenario, lang]);
+  }, [diagnostics, pendingTrack, init.scenario, lang]);
 
   const handleAttachTip = useCallback(() => {
     setState((prev) => {
@@ -223,9 +252,7 @@ export function MicMicrodilutionWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'تم التخلص من آخر 50 µL من A10 في سلة النفايات ✓ (جميع الآبار عند 50 µL)'
-              : 'Final 50 µL from A10 discarded to biohazard waste ✓ (equal 50 µL per well)'
+            { ar: 'تم التخلص من آخر 50 µL من A10 في سلة النفايات ✓ (جميع الآبار عند 50 µL)', en: 'Final 50 µL from A10 discarded to biohazard waste ✓ (equal 50 µL per well)' }
           );
           void narrateCue('step_mic_serial_ready', lang);
         }
@@ -241,9 +268,7 @@ export function MicMicrodilutionWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'info',
-          isAr
-            ? 'تم سحب وسط CAMHB — مرّر الماصّة عبر A2–A11 (50 µL) و A12 (100 µL)'
-            : 'CAMHB aspirated — glide smoothly across A2–A11 (50 µL) and A12 SC (100 µL)'
+          { ar: 'تم سحب وسط CAMHB — مرّر الماصّة عبر A2–A11 (50 µL) و A12 (100 µL)', en: 'CAMHB aspirated — glide smoothly across A2–A11 (50 µL) and A12 SC (100 µL)' }
         );
       }
       return res.next;
@@ -260,9 +285,7 @@ export function MicMicrodilutionWorkbench({
             labAudio.playSuccess();
             showToast(
               'success',
-              isAr
-                ? 'تم تحميل CAMHB في A2–A12 ✓ — بدّل الطرف في سلة النفايات قبل سحب المضاد 2×'
-                : 'CAMHB loaded in A2–A12 ✓ — eject tip in waste bin before aspirating 2× antibiotic stock'
+              { ar: 'تم تحميل CAMHB في A2–A12 ✓ — بدّل الطرف في سلة النفايات قبل سحب المضاد 2×', en: 'CAMHB loaded in A2–A12 ✓ — eject tip in waste bin before aspirating 2× antibiotic stock' }
             );
           }
         }
@@ -276,20 +299,33 @@ export function MicMicrodilutionWorkbench({
     setState((prev) => {
       const res = aspirateAntibioticStock(prev);
       if (res.violation) {
-        labAudio.playError();
-        showToast('warning', res.violation.label[lang]);
+        if (!isRealistic) labAudio.playError();
+        logMistake?.({
+          id: `mistake-mic-${res.violation.code}`,
+          code: res.violation.code,
+          severity: 'major',
+          stepNumber: 1,
+          whatWentWrong: res.violation.label,
+          whyThisHappened: {
+            ar: 'استخدام طرف ملوث أو خطوة غير مرتبة يفسد تدرج التراكيز 1:2 في آبار CLSI M07.',
+            en: 'Tip carryover or out-of-order pipetting corrupts the 1:2 antibiotic dilution gradient.',
+          },
+          whatIsCorrect: {
+            ar: 'تخلص من الطرف بعد تحميل CAMHB وركّب طرفاً معقماً جديداً لسحب المضاد 2×.',
+            en: 'Eject the CAMHB tip to biohazard waste and mount a fresh sterile tip for 2× antibiotic stock.',
+          },
+        });
+        showToast('warning', res.violation.label);
       } else if (res.changed) {
         labAudio.playLiquidDrop();
         showToast(
           'info',
-          isAr
-            ? 'تم سحب 100 µL من محلول المضاد الحيوي 2× (64 µg/mL) — فرّغه في A1'
-            : '100 µL of 2× Antibiotic Stock (64 µg/mL) aspirated — dispense into A1'
+          { ar: 'تم سحب 100 µL من محلول المضاد الحيوي 2× (64 µg/mL) — فرّغه في A1', en: '100 µL of 2× Antibiotic Stock (64 µg/mL) aspirated — dispense into A1' }
         );
       }
       return res.next;
     });
-  }, [isAr, lang, showToast]);
+  }, [isRealistic, logMistake, showToast]);
 
   const handleDispenseStockA1 = useCallback(() => {
     setState((prev) => {
@@ -298,14 +334,12 @@ export function MicMicrodilutionWorkbench({
         labAudio.playSuccess();
         showToast(
           'success',
-          isAr
-            ? 'تم وضع 100 µL في A1 (64 µg/mL 2×) — ابدأ التخفيف 1:2 من A1 إلى A10 مع المزج 3 مرات'
-            : '100 µL loaded in A1 (64 µg/mL 2×) — begin 1:2 serial dilution A1 → A10 with 3× mixing'
+          { ar: 'تم وضع 100 µL في A1 (64 µg/mL 2×) — ابدأ التخفيف 1:2 من A1 إلى A10 مع المزج 3 مرات', en: '100 µL loaded in A1 (64 µg/mL 2×) — begin 1:2 serial dilution A1 → A10 with 3× mixing' }
         );
       }
       return res.next;
     });
-  }, [isAr, showToast]);
+  }, [showToast]);
 
   const handleAspirateSerial = useCallback((wellIndex: number) => {
     setState((prev) => {
@@ -320,15 +354,30 @@ export function MicMicrodilutionWorkbench({
       setState((prev) => {
         const res = dispenseSerial50ToWell(prev, wellIndex);
         if (res.violation) {
-          labAudio.playError();
-          showToast('error', res.violation.label[lang]);
+          if (!isRealistic) labAudio.playError();
+          logMistake?.({
+            id: `mistake-mic-${res.violation.code}`,
+            code: res.violation.code,
+            severity: 'major',
+            stepNumber: 2,
+            whatWentWrong: res.violation.label,
+            whyThisHappened: {
+              ar: 'نقل حجم غير ممزوج أو تجاوز A10 يخرّب سلسلة التراكيز النصفية 1:2 (32 → 0.06 µg/mL).',
+              en: 'Transferring unmixed fluid or skipping A10 waste disposal distorts the 1:2 serial dilution series.',
+            },
+            whatIsCorrect: {
+              ar: 'امزج كل بئر 3 مرات قبل سحب 50 µL إلى البئر التالي وتخلّص من آخر 50 µL من A10 في النفايات.',
+              en: 'Mix each well 3× before aspirating 50 µL to the next well and discard final 50 µL from A10.',
+            },
+          });
+          showToast('error', res.violation.label);
         } else if (res.changed) {
           labAudio.playSoftPop();
         }
         return res.next;
       });
     },
-    [lang, showToast]
+    [isRealistic, logMistake, showToast]
   );
 
   const handlePumpMixWell = useCallback((wellIndex: number) => {
@@ -362,9 +411,7 @@ export function MicMicrodilutionWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'info',
-          isAr
-            ? 'تم سحب 50 µL لقاح معايَر — مرّر الماصّة عبر A11 (GC) ثم A10 ← A1 وتجنّب A12 (SC)'
-            : '50 µL inoculum aspirated — dispense into A11 (GC) & A10 → A1 (keep A12 SC sterile!)'
+          { ar: 'تم سحب 50 µL لقاح معايَر — مرّر الماصّة عبر A11 (GC) ثم A10 ← A1 وتجنّب A12 (SC)', en: '50 µL inoculum aspirated — dispense into A11 (GC) & A10 → A1 (keep A12 SC sterile!)' }
         );
       }
       return res.next;
@@ -376,24 +423,37 @@ export function MicMicrodilutionWorkbench({
       setState((prev) => {
         const res = inoculateWell(prev, wellIndex);
         if (res.violation) {
-          labAudio.playError();
-          showToast('error', res.violation.label[lang]);
+          if (!isRealistic) labAudio.playError();
+          logMistake?.({
+            id: `mistake-mic-${res.violation.code}`,
+            code: res.violation.code,
+            severity: 'critical',
+            stepNumber: 3,
+            whatWentWrong: res.violation.label,
+            whyThisHappened: {
+              ar: 'تلقيح بئر شاهد العقامة A12 (SC) أو التلقيح من التركيز الأعلى للأقل ينقل مضاداً أو يلوّث الشاهد.',
+              en: 'Inoculating Sterility Control A12 or inoculating high-to-low carries antibiotic backward or ruins SC.',
+            },
+            whatIsCorrect: {
+              ar: 'ابدأ من A11 (GC) ثم A10 نحو A1 من الأقل تركيزاً للأعلى واترك A12 (SC) خالياً من البكتيريا.',
+              en: 'Inoculate A11 (GC) then A10 → A1 (lowest to highest drug) and leave A12 (SC) strictly sterile.',
+            },
+          });
+          showToast('error', res.violation.label);
         } else if (res.changed) {
           labAudio.playSoftPop();
           if (res.feedbackKey === 'inoculation_all_done') {
             labAudio.playSuccess();
             showToast(
               'success',
-              isAr
-                ? 'تم تلقيح الآبار A1–A11 (100 µL · 5×10⁵ CFU/mL) ✓ — اسحب الغطاء اللاصق للصفيحة'
-                : 'All 11 wells inoculated (100 µL · 5×10⁵ CFU/mL) ✓ — drag adhesive seal onto plate'
+              { ar: 'تم تلقيح الآبار A1–A11 (100 µL · 5×10⁵ CFU/mL) ✓ — اسحب الغطاء اللاصق للصفيحة', en: 'All 11 wells inoculated (100 µL · 5×10⁵ CFU/mL) ✓ — drag adhesive seal onto plate' }
             );
           }
         }
         return res.next;
       });
     },
-    [isAr, lang, showToast]
+    [isRealistic, logMistake, showToast]
   );
 
   const handleSealPlate = useCallback(() => {
@@ -403,9 +463,7 @@ export function MicMicrodilutionWorkbench({
         labAudio.playSuccess();
         showToast(
           'success',
-          isAr
-            ? 'تم ختم الصفيحة لمنع التبخّر ✓ — اسحبها الآن إلى حاضنة 35 °C الهوائية'
-            : 'Microplate sealed against evaporation ✓ — drag sealed plate into 35 °C Incubator'
+          { ar: 'تم ختم الصفيحة لمنع التبخّر ✓ — اسحبها الآن إلى حاضنة 35 °C الهوائية', en: 'Microplate sealed against evaporation ✓ — drag sealed plate into 35 °C Incubator' }
         );
       }
       return res.next;
@@ -419,9 +477,7 @@ export function MicMicrodilutionWorkbench({
         labAudio.playSuccess();
         showToast(
           'success',
-          isAr
-            ? 'اكتمل الحضن الهوائي عند 35 °C ✓ — افتح مرآة القراءة السفلية لتحديد MIC'
-            : '35 °C incubation complete ✓ — advance to Dark-Field Reading Mirror & MIC Verdict'
+          { ar: 'اكتمل الحضن الهوائي عند 35 °C ✓ — افتح مرآة القراءة السفلية لتحديد MIC', en: '35 °C incubation complete ✓ — advance to Dark-Field Reading Mirror & MIC Verdict' }
         );
         void narrateCue('step_mic_incubated', lang);
       }
@@ -441,6 +497,43 @@ export function MicMicrodilutionWorkbench({
 
   const handleSubmitReport = useCallback(() => {
     const res = evaluateMicReport(state);
+    for (const v of res.evaluation.violations) {
+      logMistake?.({
+        id: `mistake-mic-${v.code}`,
+        code: v.code,
+        severity: v.points >= 15 ? 'critical' : 'major',
+        pointsLost: v.points,
+        whatWentWrong: v.label,
+        whyThisHappened: {
+          ar: 'الخطأ في التخفيف المتسلسل 1:2 أو تلقيح الشاهد العقيم A12 أو قراءة MIC يؤثر على اختيار الجرعة العلاجية.',
+          en: 'Serial dilution errors, A12 SC contamination, or misreading MIC alters clinical dose selection.',
+        },
+        whatIsCorrect: {
+          ar: 'نفّذ التخفيف 1:2 بدقة، القّح من A10 نحو A1، واقرأ أول بئر رائق بعد التحقق من A11 GC و A12 SC.',
+          en: 'Perform 1:2 serial dilution, inoculate A10 → A1, and pick the lowest clear well after validating GC & SC.',
+        },
+      });
+    }
+    if (!res.evaluation.micWellCorrect || !res.evaluation.verdictCorrect || !res.evaluation.controlsMarkedCorrect) {
+      logMistake?.({
+        id: 'mistake-mic-verdict',
+        code: 'wrong-submission-verdict',
+        severity: 'critical',
+        stepNumber: 4,
+        whatWentWrong: {
+          ar: 'تحديد بئر MIC أو حالة الشواهد (GC/SC) أو تصنيف CLSI M100 (S/I/R) غير مطابق للصفيحة.',
+          en: 'Selected MIC well, QC control status (GC/SC), or CLSI M100 category (S/I/R) did not match plate growth.',
+        },
+        whyThisHappened: {
+          ar: 'MIC هو أقل تركيز يُظهر صفاءً تاماً؛ اختيار أعلى بئر عكر أو تجاهل عكارة A12 يُصدر تقريراً سريرياً خاطئاً.',
+          en: 'Confusing the highest turbid well with the lowest completely clear well or ignoring invalid QC leads to therapy failure.',
+        },
+        whatIsCorrect: {
+          ar: 'تحقق من A11 (+) و A12 (−) أولاً ثم اختر أول بئر رائق وحدد فئة CLSI M100 وفق جدول نقاط القطع.',
+          en: 'Confirm A11 (+) and A12 (−) first, then pick the lowest clear well and match CLSI M100 breakpoints.',
+        },
+      });
+    }
     setState(res.next);
     setEvaluation(res.evaluation);
     pushOverlayHistory();
@@ -454,13 +547,14 @@ export function MicMicrodilutionWorkbench({
       void narrateCue('verdict_mic_fail', lang);
     }
     onCompleted(res.evaluation.score, res.evaluation.passed);
-  }, [state, pushOverlayHistory, lang, onCompleted]);
+  }, [state, logMistake, pushOverlayHistory, lang, onCompleted]);
 
   const handleRetryNewSample = useCallback(() => {
     closeOverlayCleanly(() => setResultModalOpen(false));
+    diagnostics?.resetDiagnostics();
     setEvaluation(null);
     setState(createInitialMicState(state.trackId, 'setup', null));
-  }, [closeOverlayCleanly, state.trackId]);
+  }, [closeOverlayCleanly, diagnostics, state.trackId]);
 
   const verdictLabel = (v: MicMicrodilutionState['selectedVerdict']) => {
     if (v === 'S') return isAr ? 'حساس — Susceptible (S)' : 'Susceptible (S)';
@@ -620,6 +714,10 @@ export function MicMicrodilutionWorkbench({
 
         {/* Right Controls */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="hidden md:block">
+            <LabModeToggle compact testIdPrefix="mic-header-mode" />
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -651,6 +749,7 @@ export function MicMicrodilutionWorkbench({
             type="button"
             onClick={() => {
               labAudio.playClick();
+              diagnostics?.resetDiagnostics();
               setState(
                 state.scene === 'setup'
                   ? createInitialMicState(pendingTrack, 'setup', null)
@@ -746,7 +845,7 @@ export function MicMicrodilutionWorkbench({
                 : '#115e59',
           }}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -772,6 +871,12 @@ export function MicMicrodilutionWorkbench({
                   ? 'تُخصّص كل جلسة بشكل عشوائي عزلة سريرية حقيقية: حساسة (S)، متوسطة (I)، مقاومة (R)، أو فشل ضبط جودة نادر (SC عكر أو GC رائق) لاختبار يقظتك المخبرية.'
                   : 'Each run randomizes a realistic clinical isolate — Susceptible (S), Intermediate (I), Resistant (R), or an occasional Invalid QC run (turbid SC or failed GC) to train authentic QC vigilance.'}
               </p>
+              <div className="mt-2 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-600">
+                  {isAr ? 'اختر وضع التشغيل:' : 'Select Execution Mode:'}
+                </span>
+                <LabModeToggle testIdPrefix="mic-setup-mode" />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -915,6 +1020,7 @@ export function MicMicrodilutionWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="mic-broth-microdilution"
           passed={evaluation.passed}
           accuracyScore={evaluation.score}
           xpBadge={evaluation.passed ? `+${MIC_XP_REWARD} XP` : undefined}

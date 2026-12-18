@@ -183,8 +183,9 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
                   x={72}
                   y={52}
                   scale={0.86}
+                  lang={lang}
                   readingMgL={lcdReading}
-                  label="DO₅ METER"
+                  label={isAr ? 'مقياس DO₅' : 'DO₅ METER'}
                   locked={lcdLocked}
                 />
 
@@ -193,7 +194,8 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
                   x={blankCoords.x}
                   y={blankCoords.y}
                   scale={0.85}
-                  label="Blank"
+                  lang={lang}
+                  label={isAr ? 'الشاهد' : 'Blank'}
                   subLabel={
                     state.blankDo5Measured
                       ? `DO₅ = ${scenario.blankDo5.toFixed(1)}`
@@ -221,7 +223,8 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
                   x={sampleCoords.x}
                   y={sampleCoords.y}
                   scale={0.85}
-                  label="Sample"
+                  lang={lang}
+                  label={isAr ? 'العينة' : 'Sample'}
                   subLabel={
                     state.sampleDo5Measured
                       ? `DO₅ = ${scenario.sampleDo5.toFixed(1)}`
@@ -336,20 +339,31 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
                 className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-900 text-slate-100 rounded-xl p-3 font-mono text-xs sm:text-sm"
               >
                 <div>
-                  <div className="text-slate-400 text-[11px]">Dilution Fraction (P)</div>
+                  <div dir={isAr ? 'rtl' : 'ltr'} className="text-slate-400 text-[11px] font-sans">
+                    {isAr ? 'كسر التخفيف (P)' : 'Dilution Fraction (P)'}
+                  </div>
                   <div className="font-bold text-sky-300">
                     P = {scenario.sampleVolumeMl} mL / {scenario.bottleVolumeMl} mL = {scenario.dilutionFraction.toFixed(2)}
                   </div>
                 </div>
                 <div>
-                  <div className="text-slate-400 text-[11px]">Unseeded BOD₅</div>
+                  <div dir={isAr ? 'rtl' : 'ltr'} className="text-slate-400 text-[11px] font-sans">
+                    {isAr ? 'حساب BOD₅ غير الملقّح' : 'Unseeded BOD₅'}
+                  </div>
                   <div className="font-bold text-teal-300">BOD₅ (mg/L) = (DO₁ − DO₅) / P</div>
                 </div>
               </div>
               <p className="text-xs text-slate-600 mt-2">
-                {isAr
-                  ? `حد التصريف البيئي المرجعي: BOD₅ ≤ ${scenario.dischargeLimitMgL} mg/L`
-                  : `Environmental discharge limit: BOD₅ ≤ ${scenario.dischargeLimitMgL} mg/L`}
+                {isAr ? (
+                  <>
+                    حد التصريف البيئي المرجعي:{' '}
+                    <span dir="ltr" className="inline-block font-mono font-bold">
+                      BOD₅ ≤ {scenario.dischargeLimitMgL} mg/L
+                    </span>
+                  </>
+                ) : (
+                  `Environmental discharge limit: BOD₅ ≤ ${scenario.dischargeLimitMgL} mg/L`
+                )}
               </p>
             </div>
 
@@ -378,9 +392,17 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
                     }`}
                   >
                     <span className="font-semibold">
-                      {isAr
-                        ? `1. استهلاك الشاهد (ΔBlank ≤ ${BOD5_MAX_BLANK_DEPLETION} mg/L)`
-                        : `1. Dilution Blank Depletion (≤ ${BOD5_MAX_BLANK_DEPLETION} mg/L)`}
+                      {isAr ? (
+                        <>
+                          1. استهلاك الشاهد (
+                          <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                            ΔBlank ≤ {BOD5_MAX_BLANK_DEPLETION} mg/L
+                          </span>
+                          )
+                        </>
+                      ) : (
+                        `1. Dilution Blank Depletion (≤ ${BOD5_MAX_BLANK_DEPLETION} mg/L)`
+                      )}
                     </span>
                     <span dir="ltr" className="inline-flex items-center gap-1.5 font-mono font-bold shrink-0">
                       {audit.blankDepletion.toFixed(2)} mg/L
@@ -396,9 +418,17 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
                     }`}
                   >
                     <span className="font-semibold">
-                      {isAr
-                        ? `2. نقص الأكسجين بالعينة (DO₁ − DO₅ ≥ ${BOD5_MIN_SAMPLE_DEPLETION.toFixed(1)} mg/L)`
-                        : `2. Sample Oxygen Depletion (DO₁ − DO₅ ≥ ${BOD5_MIN_SAMPLE_DEPLETION.toFixed(1)} mg/L)`}
+                      {isAr ? (
+                        <>
+                          2. نقص الأكسجين بالعينة (
+                          <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                            DO₁ − DO₅ ≥ {BOD5_MIN_SAMPLE_DEPLETION.toFixed(1)} mg/L
+                          </span>
+                          )
+                        </>
+                      ) : (
+                        `2. Sample Oxygen Depletion (DO₁ − DO₅ ≥ ${BOD5_MIN_SAMPLE_DEPLETION.toFixed(1)} mg/L)`
+                      )}
                     </span>
                     <span dir="ltr" className="inline-flex items-center gap-1.5 font-mono font-bold shrink-0">
                       {audit.sampleDepletion.toFixed(1)} mg/L
@@ -414,9 +444,17 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
                     }`}
                   >
                     <span className="font-semibold">
-                      {isAr
-                        ? `3. الأكسجين المتبقي (DO₅ ≥ ${BOD5_MIN_RESIDUAL_DO.toFixed(1)} mg/L)`
-                        : `3. Residual Dissolved Oxygen (DO₅ ≥ ${BOD5_MIN_RESIDUAL_DO.toFixed(1)} mg/L)`}
+                      {isAr ? (
+                        <>
+                          3. الأكسجين المتبقي (
+                          <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                            DO₅ ≥ {BOD5_MIN_RESIDUAL_DO.toFixed(1)} mg/L
+                          </span>
+                          )
+                        </>
+                      ) : (
+                        `3. Residual Dissolved Oxygen (DO₅ ≥ ${BOD5_MIN_RESIDUAL_DO.toFixed(1)} mg/L)`
+                      )}
                     </span>
                     <span dir="ltr" className="inline-flex items-center gap-1.5 font-mono font-bold shrink-0">
                       {audit.residualDo5.toFixed(1)} mg/L
@@ -500,19 +538,19 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
                       [
                         {
                           id: 'pass' as Bod5VerdictId,
-                          ar: 'مطابق لمعايير التصريف البيئي / Compliant Discharge (PASS)',
+                          ar: 'مطابق لمعايير التصريف البيئي (PASS)',
                           en: 'Compliant Discharge — Within Limit (PASS)',
                           activeCls: 'bg-emerald-600 text-white border-emerald-600',
                         },
                         {
                           id: 'fail' as Bod5VerdictId,
-                          ar: 'تلوث عضوي مرتفع — غير مطابق للتصريف / High Organic Pollution — Non-Compliant (FAIL)',
+                          ar: 'تلوث عضوي مرتفع — غير مطابق للتصريف (FAIL)',
                           en: 'High Organic Pollution — Non-Compliant Discharge (FAIL)',
                           activeCls: 'bg-amber-600 text-white border-amber-600',
                         },
                         {
                           id: 'invalid' as Bod5VerdictId,
-                          ar: 'اختبار غير صالح — إعادة بتخفيف مناسب أو فحص ماء التخفيف / Invalid Run — Repeat Test',
+                          ar: 'اختبار غير صالح — يُعاد بتخفيف مناسب أو ماء تخفيف جديد',
                           en: 'Invalid Run — Repeat with Adjusted Dilution / Fresh Blank',
                           activeCls: 'bg-rose-600 text-white border-rose-600',
                         },

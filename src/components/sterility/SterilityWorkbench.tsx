@@ -47,6 +47,9 @@ import { SterilityLabPadModal } from './SterilityLabPadModal';
 import { SterilityScene1Filtration } from './SterilityScene1Filtration';
 import { SterilityScene2Inoculation } from './SterilityScene2Inoculation';
 import { SterilityScene3Incubation } from './SterilityScene3Incubation';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 
 export interface SterilityWorkbenchProps {
   muted: boolean;
@@ -55,11 +58,7 @@ export interface SterilityWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 /**
  * Hands-on 3-Scene Pharmaceutical QC Simulation:
@@ -75,6 +74,9 @@ export function SterilityWorkbench({
 }: SterilityWorkbenchProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<SterilityState>(() =>
     createInitialSterilityState()
@@ -90,8 +92,8 @@ export function SterilityWorkbench({
   const ignoringPopRef = useRef(false);
 
   const showToast = useCallback(
-    (tone: ToastState['tone'], text: string) => {
-      setToast({ id: Date.now(), tone, text });
+    (tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
     },
     []
   );
@@ -215,9 +217,7 @@ export function SterilityWorkbench({
     setState((prev) => sanitizeInjectableVial(prev));
     showToast(
       'success',
-      isAr
-        ? 'تم تعقيم سدادة الفايال بمسحة 70% IPA بنسبة 100% ✓'
-        : 'Vial septum 100% sanitized with 70% IPA swab ✓'
+      { ar: 'تم تعقيم سدادة الفايال بمسحة 70% IPA بنسبة 100% ✓', en: 'Vial septum 100% sanitized with 70% IPA swab ✓' }
     );
   }, [state.vialSanitized, isAr, showToast]);
 
@@ -227,22 +227,36 @@ export function SterilityWorkbench({
     setState(res.nextState);
     labAudio.playGlassClink();
     if (res.reason === 'unsterile-vial-risk') {
-      labAudio.playFailureTone();
-      showToast(
-        'warning',
-        isAr
-          ? 'تحذير تعقيم: صببت الفايال قبل تعقيم السدادة بـ 70% IPA — خطر تلوث إيجابي كاذب!'
-          : 'Aseptic Breach: Vial poured before 70% IPA swab — false-positive contamination risk!'
-      );
+      logMistakeByCode?.('sterility-skipped-ipa-swab', {
+        severity: 'critical',
+        stepNumber: 1,
+        whatWentWrong: {
+          ar: 'تم صب العينة الحقنية قبل مسح سدادة الفايال بكحول 70% IPA.',
+          en: 'Injectable vial was poured into the funnel before disinfecting the septum with 70% IPA.',
+        },
+        whyThisHappened: {
+          ar: 'إهمال تعقيم السدادة ينقل ملوثات السطح إلى الغشاء ويُحدث نمواً بكتيرياً إيجابياً كاذباً في FTM/TSB.',
+          en: 'Unwiped septum flora enters the filtration funnel and generates false-positive turbidity in FTM/TSB.',
+        },
+        whatIsCorrect: {
+          ar: 'امسح سدادة الفايال بمسحة 70% IPA بنسبة 100% واتركها تجف قبل الصب في القمع.',
+          en: 'Scrub the vial rubber septum to 100% with the 70% IPA swab prior to pouring.',
+        },
+      });
+      if (shouldShowAlert) {
+        labAudio.playFailureTone();
+        showToast(
+          'warning',
+          { ar: 'تحذير تعقيم: صببت الفايال قبل تعقيم السدادة بـ 70% IPA — خطر تلوث إيجابي كاذب!', en: 'Aseptic Breach: Vial poured before 70% IPA swab — false-positive contamination risk!' }
+        );
+      }
     } else {
       showToast(
         'info',
-        isAr
-          ? 'تم صب العينة الحقنية — شغّل مفتاح التفريغ على الجهاز الآن.'
-          : 'Sample poured — flip the Vacuum Switch on the filtration manifold.'
+        { ar: 'تم صب العينة الحقنية — شغّل مفتاح التفريغ على الجهاز الآن.', en: 'Sample poured — flip the Vacuum Switch on the filtration manifold.' }
       );
     }
-  }, [state, isAr, showToast]);
+  }, [state, showToast, shouldShowAlert, logMistakeByCode]);
 
   const handlePourFluidA = useCallback(() => {
     const res = pourFluidARinse(state);
@@ -251,40 +265,54 @@ export function SterilityWorkbench({
     labAudio.playGlassClink();
     showToast(
       'info',
-      isAr
-        ? 'تم صب محلول Fluid A — شغّل مفتاح التفريغ لمعادلة المواد الحافظة.'
-        : 'Fluid A poured — flip the Vacuum Switch to flush preservatives.'
+      { ar: 'تم صب محلول Fluid A — شغّل مفتاح التفريغ لمعادلة المواد الحافظة.', en: 'Fluid A poured — flip the Vacuum Switch to flush preservatives.' }
     );
-  }, [state, isAr, showToast]);
+  }, [state, showToast]);
 
   const handleTogglePump = useCallback(() => {
     if (!state.vacuumPumpOn && state.funnelFillPct <= 0) {
-      showToast(
-        'warning',
-        isAr
-          ? 'القمع فارغ — اسحب الفايال أو Fluid A لصب السائل أولاً.'
-          : 'Funnel is empty — drag the vial or Fluid A over the funnel to pour first.'
-      );
+      if (shouldShowAlert) {
+        showToast(
+          'warning',
+          { ar: 'القمع فارغ — اسحب الفايال أو Fluid A لصب السائل أولاً.', en: 'Funnel is empty — drag the vial or Fluid A over the funnel to pour first.' }
+        );
+      }
       return;
     }
     labAudio.playClick();
     setState((prev) => toggleVacuumPump(prev));
-  }, [state.vacuumPumpOn, state.funnelFillPct, isAr, showToast]);
+  }, [state.vacuumPumpOn, state.funnelFillPct, showToast, shouldShowAlert]);
 
   const handleAdvanceToScene2 = useCallback(() => {
     const res = advanceToInoculationScene(state);
     if (!res.accepted) return;
     labAudio.playClick();
     if (res.skippedRinseWarning) {
-      showToast(
-        'warning',
-        isAr
-          ? 'تنبيه SOP: تم تخطي غسيل Fluid A — قد تبقى مواد حافظة تسبب سلبية كاذبة!'
-          : 'SOP Caution: Fluid A rinse skipped — residual antimicrobials risk a false-negative!'
-      );
+      logMistakeByCode?.('sterility-skipped-fluid-a-rinse', {
+        severity: 'critical',
+        stepNumber: 1,
+        whatWentWrong: {
+          ar: 'تم الانتقال من الترشيح دون غسل الغشاء بمحلول المعادلة Fluid A.',
+          en: 'Advanced past filtration without rinsing the 0.45 µm membrane with sterile Fluid A.',
+        },
+        whyThisHappened: {
+          ar: 'بقاء المواد الحافظة أو المضادات الميكروبية على الغشاء يثبط نمو الجراثيم الحية ويعطي سلبية كاذبة (False Negative).',
+          en: 'Residual antimicrobial preservatives trapped on the filter inhibit viable microbes during the 14-day incubation, causing a false-negative result.',
+        },
+        whatIsCorrect: {
+          ar: 'اسكب محلول Fluid A ورشّحه عبر الغشاء بعد تصفية العينة الحقنية لمعادلة المواد الحافظة وفق USP <71>.',
+          en: 'Pour and filter sterile Fluid A after sample filtration to neutralize preservatives per USP <71>.',
+        },
+      });
+      if (shouldShowAlert) {
+        showToast(
+          'warning',
+          { ar: 'تنبيه SOP: تم تخطي غسيل Fluid A — قد تبقى مواد حافظة تسبب سلبية كاذبة!', en: 'SOP Caution: Fluid A rinse skipped — residual antimicrobials risk a false-negative!' }
+        );
+      }
     }
     setState(liftMembraneToCuttingPad(res.nextState));
-  }, [state, isAr, showToast]);
+  }, [state, showToast, shouldShowAlert, logMistakeByCode]);
 
   // ==================== SCENE 2 HANDLERS ====================
   const handleAdvanceCut = useCallback(
@@ -295,9 +323,7 @@ export function SterilityWorkbench({
         labAudio.playSuccess();
         showToast(
           'success',
-          isAr
-            ? 'تم قص الغشاء لنصفين (A و B) — استخدم الملقط لنقلهما إلى FTM و TSB.'
-            : 'Membrane cleanly bisected (Half A & Half B) — transfer with Forceps into FTM & TSB.'
+          { ar: 'تم قص الغشاء لنصفين (A و B) — استخدم الملقط لنقلهما إلى FTM و TSB.', en: 'Membrane cleanly bisected (Half A & Half B) — transfer with Forceps into FTM & TSB.' }
         );
       }
     },
@@ -311,13 +337,11 @@ export function SterilityWorkbench({
       setState(next);
       showToast(
         'success',
-        half === 'half-1-ftm'
-          ? isAr
+        { ar: half === 'half-1-ftm'
             ? 'تم غمر النصف A داخل أنبوب FTM (30–35 °C) ✓'
-            : 'Half A transferred into FTM (30–35 °C) ✓'
-          : isAr
-            ? 'تم غمر النصف B داخل أنبوب TSB (20–25 °C) ✓'
-            : 'Half B transferred into TSB (20–25 °C) ✓'
+            : 'تم غمر النصف B داخل أنبوب TSB (20–25 °C) ✓', en: half === 'half-1-ftm'
+            ? 'Half A transferred into FTM (30–35 °C) ✓'
+            : 'Half B transferred into TSB (20–25 °C) ✓' }
       );
     },
     [state, isAr, showToast]
@@ -343,9 +367,7 @@ export function SterilityWorkbench({
           : STERILITY_TSB_TEMP_RANGE;
       showToast(
         'info',
-        isAr
-          ? `تم وضع أنبوب ${tube.toUpperCase()} داخل حاضنة ${chamberLabel}.`
-          : `${tube.toUpperCase()} placed inside ${chamberLabel} incubator.`
+        { ar: `تم وضع أنبوب ${tube.toUpperCase()} داخل حاضنة ${chamberLabel}.`, en: `${tube.toUpperCase()} placed inside ${chamberLabel} incubator.` }
       );
     },
     [state, isAr, showToast]
@@ -361,6 +383,27 @@ export function SterilityWorkbench({
   const handleSubmitVerdict = useCallback(
     (verdict: SterilityVerdictId) => {
       const res = evaluateSterilityRun(state, verdict);
+      if (!res.incubationTempsOk) {
+        logMistakeByCode?.('sterility-swapped-incubator-temps', {
+          severity: 'major',
+          stepNumber: 3,
+          whatWentWrong: {
+            ar: 'تم عكس درجات حرارة الحاضنات بين أنبوبي FTM و TSB.',
+            en: 'Incubator temperatures were swapped between FTM and TSB tubes.',
+          },
+          whyThisHappened: {
+            ar: 'يتطلب FTM حرارة 30–35 °C لنمو البكتيريا اللاهوائية والهوائية، بينما يتطلب TSB حرارة 20–25 °C لنمو الفطريات والخمائر.',
+            en: 'FTM requires 30–35 °C for anaerobic/aerobic bacteria, whereas TSB requires 20–25 °C for fungi and yeasts per USP <71>.',
+          },
+          whatIsCorrect: {
+            ar: 'ضع FTM في حاضنة 30–35 °C و TSB في حاضنة 20–25 °C لمدة 14 يوماً.',
+            en: 'Assign FTM to 30–35 °C and TSB to 20–25 °C for the 14-day incubation.',
+          },
+        });
+      }
+      if (!res.passed) {
+        logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+      }
       setState((prev) => ({ ...prev, submittedVerdict: verdict }));
       setEvaluation(res);
       setResultModalOpen(true);
@@ -374,22 +417,42 @@ export function SterilityWorkbench({
       }
       onCompleted(res.accuracyScore, res.passed);
     },
-    [state, pushOverlayHistory, lang, onCompleted]
+    [state, pushOverlayHistory, lang, onCompleted, logMistakeByCode]
   );
 
   const handleReset = useCallback(() => {
     stopNarration();
     labAudio.stopAllLoops();
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     setState(createInitialSterilityState());
     setEvaluation(null);
     setResultModalOpen(false);
     setToast(null);
-  }, []);
+  }, [diagnostics]);
 
   const observations = useMemo(() => computeTubeObservations(state), [state]);
   const allInspected = areAllSterilityTubesInspected(state);
   const inoculationDone = isInoculationComplete(state);
+
+  useEffect(() => {
+    if (state.sampleFiltered || state.scene !== 'filtration') {
+      markStepDone?.('sanitize-and-filter');
+    }
+    if (inoculationDone || state.scene === 'incubation') {
+      markStepDone?.('rinse-and-fill-media');
+    }
+    if (state.submittedVerdict !== null && evaluation !== null) {
+      markStepDone?.('incubate-14d-inspect');
+    }
+  }, [
+    state.sampleFiltered,
+    state.scene,
+    inoculationDone,
+    state.submittedVerdict,
+    evaluation,
+    markStepDone,
+  ]);
 
   const goalText = useMemo(() => {
     if (state.scene === 'filtration') {
@@ -732,7 +795,7 @@ export function SterilityWorkbench({
                   : 'bg-slate-900 border-slate-700 text-white'
           }`}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -746,7 +809,9 @@ export function SterilityWorkbench({
             onPourFluidA={handlePourFluidA}
             onTogglePump={handleTogglePump}
             onAdvanceToScene2={handleAdvanceToScene2}
-            onWarn={(msg) => showToast('warning', msg)}
+            onWarn={(msg) => {
+              if (shouldShowAlert) showToast('warning', msg);
+            }}
           />
         )}
 
@@ -756,7 +821,9 @@ export function SterilityWorkbench({
             onAdvanceCut={handleAdvanceCut}
             onTransferHalf={handleTransferHalf}
             onProceedToIncubation={handleProceedToIncubation}
-            onWarn={(msg) => showToast('warning', msg)}
+            onWarn={(msg) => {
+              if (shouldShowAlert) showToast('warning', msg);
+            }}
           />
         )}
 
@@ -782,6 +849,7 @@ export function SterilityWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="sterility-membrane-filtration"
           testId="sterility-result-modal"
           passed={evaluation.passed}
           accuracyScore={evaluation.accuracyScore}

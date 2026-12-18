@@ -54,6 +54,10 @@ import { UrineCledLabPadModal } from './UrineCledLabPadModal';
 import { UrineScene1Dip } from './UrineScene1Dip';
 import { UrineScene2CledStreak } from './UrineScene2CledStreak';
 import { UrineScene3Report } from './UrineScene3Report';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { LabModeToggle } from '../LabModeToggle';
 
 export interface UrineCledWorkbenchProps {
   muted: boolean;
@@ -63,11 +67,7 @@ export interface UrineCledWorkbenchProps {
   onRequestTour?: () => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function resolveUrineQueryParams(): {
   scene: UrineSceneId;
@@ -122,13 +122,17 @@ export function UrineCledWorkbench({
 
   const overlayHistoryDepthRef = useRef(0);
   const ignoringPopRef = useRef(false);
+  const diagnostics = useLabDiagnosticsOptional();
+  const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const order = URINE_ORDERS[state.orderId];
   const scenario = URINE_SCENARIOS[state.scenarioId];
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
-  }, []);
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+    if ((tone === 'warning' || tone === 'error') && !shouldShowAlert) return;
+    setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
+  }, [shouldShowAlert]);
 
   useEffect(() => {
     if (!toast) return;
@@ -195,18 +199,29 @@ export function UrineCledWorkbench({
     return () => window.removeEventListener('popstate', onPopState);
   }, [resultModalOpen, labPadOpen, onExit]);
 
+  useEffect(() => {
+    if (state.loopDipped) {
+      markStepDone?.('vertical-loop-dip');
+    }
+    if (state.cledIncubated) {
+      markStepDone?.('center-lawn-streak');
+    }
+    if (evaluation !== null) {
+      markStepDone?.('count-multiply-verdict');
+    }
+  }, [markStepDone, state.loopDipped, state.cledIncubated, evaluation]);
+
   const handleStartOrder = useCallback(() => {
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     const q = resolveUrineQueryParams();
     setState(startUrineCultureRun(pendingOrder, q.scenario));
     showToast(
       'info',
-      isAr
-        ? `بدأت جلسة ${URINE_ORDERS[pendingOrder].shortBadge.ar} — امزج كوب البول المغلق أولاً قبل فتحه`
-        : `Started ${URINE_ORDERS[pendingOrder].shortBadge.en} — swirl the closed urine cup first`
+      { ar: `بدأت جلسة ${URINE_ORDERS[pendingOrder].shortBadge.ar} — امزج كوب البول المغلق أولاً قبل فتحه`, en: `Started ${URINE_ORDERS[pendingOrder].shortBadge.en} — swirl the closed urine cup first` }
     );
     void narrateCue('urine_scene1_mix_dip', lang);
-  }, [pendingOrder, isAr, lang, showToast]);
+  }, [diagnostics, pendingOrder, lang, showToast]);
 
   // ============================================================================
   // SCENE 1 HANDLERS
@@ -220,9 +235,7 @@ export function UrineCledWorkbench({
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'تجانست عينة البول 100% ✓ — اسحب الغطاء للأعلى ثم اغمس اللوب عمودياً بزاوية 90°'
-              : 'Urine homogenized 100% ✓ — swipe cap off and dip calibrated loop vertically at 90°'
+            { ar: 'تجانست عينة البول 100% ✓ — اسحب الغطاء للأعلى ثم اغمس اللوب عمودياً بزاوية 90°', en: 'Urine homogenized 100% ✓ — swipe cap off and dip calibrated loop vertically at 90°' }
           );
         } else if (res.next.mixPct > prev.mixPct) {
           labAudio.playLiquidDrop();
@@ -238,27 +251,43 @@ export function UrineCledWorkbench({
       const res = uncapUrineCup(prev);
       if (res.changed) {
         if (res.unmixedWarning) {
-          labAudio.playFailureTone();
-          void narrateCue('urine_unmixed_warning', lang);
+          if (!isRealistic) {
+            labAudio.playFailureTone();
+            void narrateCue('urine_unmixed_warning', lang);
+          }
+          logMistake?.({
+            id: 'mistake-urine-unmixed-cup',
+            code: 'urine-unmixed-cup',
+            severity: 'major',
+            stepNumber: 1,
+            whatWentWrong: {
+              ar: 'تم فتح كوب البول وأخذ العينة قبل مزج البول جيداً لتوزيع الجراثيم المترسبة.',
+              en: 'Urine cup was uncapped before swirling to resuspend settled bacteria.',
+            },
+            whyThisHappened: {
+              ar: 'الترسّب الطبيعي للبكتيريا في القاع يجعل الطبقة السطحية فقيرة بالخلايا ويعطي عدّاً منخفضاً كاذباً.',
+              en: 'Bacteria settle to the bottom on standing; sampling an unmixed surface underestimates true CFU/mL.',
+            },
+            whatIsCorrect: {
+              ar: 'أدر ومزّج كوب البول المغلق بلطف إلى 100% قبل فتح الغطاء وغمس اللوب المعايَر.',
+              en: 'Swirl the closed urine cup gently to 100% before uncapping and dipping the calibrated loop.',
+            },
+          });
           showToast(
             'warning',
-            isAr
-              ? 'تحذير SOP! فتحت العينة قبل مزجها — الجراثيم المترسبة تسبب نتيجة منخفضة كاذبة!'
-              : 'SOP Warning! Uncapped before mixing — bacterial settling risks false-low CFU/mL!'
+            { ar: 'تحذير SOP! فتحت العينة قبل مزجها — الجراثيم المترسبة تسبب نتيجة منخفضة كاذبة!', en: 'SOP Warning! Uncapped before mixing — bacterial settling risks false-low CFU/mL!' }
           );
         } else {
           labAudio.playSoftPop();
           showToast(
             'info',
-            isAr
-              ? 'فُتح الكوب المعقّم ✓ — أنزل اللوب عمودياً (90°) تحت السطح مباشرةً'
-              : 'Cup uncapped ✓ — lower loop vertically (90°) just beneath the liquid meniscus'
+            { ar: 'فُتح الكوب المعقّم ✓ — أنزل اللوب عمودياً (90°) تحت السطح مباشرةً', en: 'Cup uncapped ✓ — lower loop vertically (90°) just beneath the liquid meniscus' }
           );
         }
       }
       return res.next;
     });
-  }, [isAr, lang, showToast]);
+  }, [isRealistic, lang, logMistake, showToast]);
 
   const handleDipLoop = useCallback(
     (angleDeg: number, depthPct: number) => {
@@ -268,24 +297,40 @@ export function UrineCledWorkbench({
           labAudio.playSuccessFanfare();
           showToast(
             'success',
-            isAr
-              ? `تم التقاط الغشاء المعايَر (${URINE_ORDERS[prev.orderId].loopVolumeUl} µL) بزاوية 90° ✓`
-              : `Captured calibrated ${URINE_ORDERS[prev.orderId].loopVolumeUl} µL film at 90° ✓`
+            { ar: `تم التقاط الغشاء المعايَر (${URINE_ORDERS[prev.orderId].loopVolumeUl} µL) بزاوية 90° ✓`, en: `Captured calibrated ${URINE_ORDERS[prev.orderId].loopVolumeUl} µL film at 90° ✓` }
           );
         } else if (res.reason === 'deep_or_tilted_warning') {
-          labAudio.playFailureTone();
-          void narrateCue('urine_deep_dip_warning', lang);
+          if (!isRealistic) {
+            labAudio.playFailureTone();
+            void narrateCue('urine_deep_dip_warning', lang);
+          }
+          logMistake?.({
+            id: 'mistake-urine-deep-or-tilted-dip',
+            code: 'urine-deep-or-tilted-dip',
+            severity: 'critical',
+            stepNumber: 1,
+            whatWentWrong: {
+              ar: 'تم غمس اللوب المعايَر بزاوية مائلة أو بعمق زائد داخل البول بدل الغمس العمودي 90° عند السطح.',
+              en: 'Calibrated loop was dipped deeply or tilted instead of a vertical 90° meniscus dip.',
+            },
+            whyThisHappened: {
+              ar: 'الغمس المائل أو غمر الساق يرفع الحجم المنقول بأضعاف 1 µL أو 10 µL فيضخّم عدد المستعمرات كاذباً.',
+              en: 'Tilted or deep shaft immersion carries extra fluid above calibrated volume, falsely inflating CFU/mL.',
+            },
+            whatIsCorrect: {
+              ar: 'أمسك اللوب عمودياً (90°) واغمس الحلقة فقط أسفل السطح مباشرة ثم اسحب للأعلى.',
+              en: 'Hold the calibrated loop vertically (90°) and dip just the ring below the meniscus.',
+            },
+          });
           showToast(
             'error',
-            isAr
-              ? 'الغمس العميق أو المائل يحمل كمية زائدة على الساق ويشوّه الحساب الكمي!'
-              : 'Deep shaft plunge or tilted dip carries excess urine and overestimates CFU/mL!'
+            { ar: 'الغمس العميق أو المائل يحمل كمية زائدة على الساق ويشوّه الحساب الكمي!', en: 'Deep shaft plunge or tilted dip carries excess urine and overestimates CFU/mL!' }
           );
         }
         return res.next;
       });
     },
-    [isAr, lang, showToast]
+    [isRealistic, lang, logMistake, showToast]
   );
 
   const handleAdvanceToScene2 = useCallback(() => {
@@ -306,9 +351,7 @@ export function UrineCledWorkbench({
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'اكتمل الخط المركزي العمودي ✓ — خطّط الآن أفقياً ذهاباً وإياباً عبره (65%)'
-              : 'Central vertical line complete ✓ — cross-streak tightly back-and-forth across it (65%)'
+            { ar: 'اكتمل الخط المركزي العمودي ✓ — خطّط الآن أفقياً ذهاباً وإياباً عبره (65%)', en: 'Central vertical line complete ✓ — cross-streak tightly back-and-forth across it (65%)' }
           );
         }
         return res.next;
@@ -325,17 +368,13 @@ export function UrineCledWorkbench({
           labAudio.playBeep(440, 0.08);
           showToast(
             'warning',
-            isAr
-              ? 'ارسم الخط المركزي العمودي من الأعلى للأسفل أولاً قبل التخطيط العرضي!'
-              : 'Draw the central vertical diameter line from top to bottom first!'
+            { ar: 'ارسم الخط المركزي العمودي من الأعلى للأسفل أولاً قبل التخطيط العرضي!', en: 'Draw the central vertical diameter line from top to bottom first!' }
           );
         } else if (res.completedNow) {
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'وصلت للتغطية 65% ✓ — أمسك حافة طبق CLED وأدِره بيدك بزاوية 90°'
-              : 'Cross-streak 65% done ✓ — grab the CLED plate rim and rotate it 90°'
+            { ar: 'وصلت للتغطية 65% ✓ — أمسك حافة طبق CLED وأدِره بيدك بزاوية 90°', en: 'Cross-streak 65% done ✓ — grab the CLED plate rim and rotate it 90°' }
           );
         }
         return res.next;
@@ -352,9 +391,7 @@ export function UrineCledWorkbench({
           labAudio.playPipetteSnap();
           showToast(
             'success',
-            isAr
-              ? 'تم تدوير الطبق 90° ✓ — مرّر الآن تمريرة نهائية خفيفة باللوب (65% → 100%)'
-              : 'Plate rotated 90° ✓ — perform a light final spread pass (65% → 100%)'
+            { ar: 'تم تدوير الطبق 90° ✓ — مرّر الآن تمريرة نهائية خفيفة باللوب (65% → 100%)', en: 'Plate rotated 90° ✓ — perform a light final spread pass (65% → 100%)' }
           );
         }
         return res.next;
@@ -371,17 +408,13 @@ export function UrineCledWorkbench({
           labAudio.playBeep(440, 0.08);
           showToast(
             'warning',
-            isAr
-              ? 'أمسك حافة الطبق وأدِره بزاوية 90° أولاً قبل التمريرة النهائية!'
-              : 'Physically rotate the CLED plate rim 90° before the final pass!'
+            { ar: 'أمسك حافة الطبق وأدِره بزاوية 90° أولاً قبل التمريرة النهائية!', en: 'Physically rotate the CLED plate rim 90° before the final pass!' }
           );
         } else if (res.completedNow) {
           labAudio.playSuccessFanfare();
           showToast(
             'success',
-            isAr
-              ? 'اكتمل التخطيط الكمي 100% ✓ — اسحب طبق CLED إلى حاضنة 35–37 °C'
-              : 'Quantitative spread 100% complete ✓ — drag CLED plate to 35–37 °C Incubator'
+            { ar: 'اكتمل التخطيط الكمي 100% ✓ — اسحب طبق CLED إلى حاضنة 35–37 °C', en: 'Quantitative spread 100% complete ✓ — drag CLED plate to 35–37 °C Incubator' }
           );
         }
         return res.next;
@@ -397,9 +430,7 @@ export function UrineCledWorkbench({
         labAudio.playSuccessFanfare();
         showToast(
           'success',
-          isAr
-            ? 'اكتمل تحضين CLED (18–24 ساعة @ 35–37 °C) ✓ — انتقل للعدّ وحساب CFU/mL'
-            : 'CLED incubated (18–24 h @ 35–37 °C) ✓ — advance to Magnified Counting & CFU/mL'
+          { ar: 'اكتمل تحضين CLED (18–24 ساعة @ 35–37 °C) ✓ — انتقل للعدّ وحساب CFU/mL', en: 'CLED incubated (18–24 h @ 35–37 °C) ✓ — advance to Magnified Counting & CFU/mL' }
         );
       }
       return res.next;
@@ -423,6 +454,43 @@ export function UrineCledWorkbench({
 
   const handleSubmitReport = useCallback(() => {
     const res = evaluateUrineCultureReport(state);
+    for (const v of res.evaluation.violations) {
+      logMistake?.({
+        id: `mistake-urine-${v.code}`,
+        code: v.code,
+        severity: v.points >= 15 ? 'critical' : 'major',
+        pointsLost: v.points,
+        whatWentWrong: v.label,
+        whyThisHappened: {
+          ar: 'انحراف الغمس المعايَر أو إغفال المزج الأولي يغيّر الحجم المنقول على CLED ويشوّه حساب CFU/mL.',
+          en: 'Uncalibrated dipping or skipping urine mixing alters plated inoculum volume and skews CFU/mL.',
+        },
+        whatIsCorrect: {
+          ar: 'امزج البول 100%، اغمس اللوب عمودياً (90°) عند السطح، وطبّق معامل الضرب الصحيح (×1,000 أو ×100).',
+          en: 'Swirl urine 100%, dip loop vertically at 90°, and multiply colony count by the exact loop factor.',
+        },
+      });
+    }
+    if (!res.evaluation.cfuMathCorrect || !res.evaluation.verdictCorrect || !res.evaluation.morphologyCorrect) {
+      logMistake?.({
+        id: 'mistake-urine-verdict',
+        code: 'wrong-submission-verdict',
+        severity: 'critical',
+        stepNumber: 3,
+        whatWentWrong: {
+          ar: 'حساب CFU/mL أو قراءة مورفولوجيا CLED أو القرار السريري لم يطابق المستعمرات ومعامل اللوب.',
+          en: 'Calculated CFU/mL, CLED morphology reading, or clinical verdict did not match colony count and loop factor.',
+        },
+        whyThisHappened: {
+          ar: 'الخلط بين معامل لوب 1 µL (×1,000) ولوب 10 µL (×100) أو تجاهل النمو المختلط (≥ 3 أشكال) يؤدي لعلاج خاطئ.',
+          en: 'Confusing 1 µL (×1,000) vs 10 µL (×100) loop factors or missing mixed contamination triggers misdiagnosis.',
+        },
+        whatIsCorrect: {
+          ar: 'اضرب N × 1,000 (لـ 1 µL) أو N × 100 (لـ 10 µL) وقارن مع عتبة كاس والمورفولوجيا النقية/المختلطة.',
+          en: 'Compute N × 1,000 (1 µL) or N × 100 (10 µL) and evaluate purity vs. mixed contamination.',
+        },
+      });
+    }
     setState(res.next);
     setEvaluation(res.evaluation);
     pushOverlayHistory();
@@ -436,13 +504,14 @@ export function UrineCledWorkbench({
       void narrateCue('verdict_urine_cled_fail', lang);
     }
     onCompleted(res.evaluation.score, res.evaluation.passed);
-  }, [state, pushOverlayHistory, lang, onCompleted]);
+  }, [state, logMistake, pushOverlayHistory, lang, onCompleted]);
 
   const handleRetryNewSample = useCallback(() => {
     closeOverlayCleanly(() => setResultModalOpen(false));
+    diagnostics?.resetDiagnostics();
     setEvaluation(null);
     setState(createInitialUrineCultureState(state.orderId, 'setup', null));
-  }, [closeOverlayCleanly, state.orderId]);
+  }, [closeOverlayCleanly, diagnostics, state.orderId]);
 
   const morphLabel = (m: UrineCultureState['selectedMorphology']) => {
     if (m === 'pure-yellow-lf') return isAr ? 'نقي أصفر مخمّر للاكتوز (LF+)' : 'Pure Yellow LF+';
@@ -585,6 +654,10 @@ export function UrineCledWorkbench({
 
         {/* Right Controls */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="hidden md:block">
+            <LabModeToggle compact testIdPrefix="urine-header-mode" />
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -616,6 +689,7 @@ export function UrineCledWorkbench({
             type="button"
             onClick={() => {
               labAudio.playClick();
+              diagnostics?.resetDiagnostics();
               setState(
                 state.scene === 'setup'
                   ? createInitialUrineCultureState(pendingOrder, 'setup', null)
@@ -711,7 +785,7 @@ export function UrineCledWorkbench({
                 : '#115e59',
           }}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -737,6 +811,12 @@ export function UrineCledWorkbench({
                   ? 'تُخصّص كل جلسة بشكل عشوائي إحدى 4 نتائج سريرية حقيقية على وسط CLED Agar: إنتان بولي نقي بـ E. coli (أصفر LF+)، إنتان بـ Proteus mirabilis (أزرق NLF− دون زحف)، تلوث مختلط (≥ 3 أشكال)، أو نمو شحيح غير مهم.'
                   : 'Each run randomizes among 4 authentic clinical outcomes on CLED Agar: pure E. coli UTI (yellow LF+), pure Proteus mirabilis UTI (blue NLF− with zero swarming), mixed urogenital contamination (≥ 3 morphotypes), or insignificant scant growth.'}
               </p>
+              <div className="mt-3 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-600">
+                  {isAr ? 'اختر وضع التشغيل:' : 'Select Execution Mode:'}
+                </span>
+                <LabModeToggle testIdPrefix="urine-setup-mode" />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -873,6 +953,7 @@ export function UrineCledWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="urine-culture-cled"
           passed={evaluation.passed}
           accuracyScore={evaluation.score}
           xpBadge={evaluation.passed ? `+${URINE_CULTURE_XP_REWARD} XP` : undefined}

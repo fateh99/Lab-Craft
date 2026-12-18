@@ -577,9 +577,10 @@ export function SurfaceHygieneScene2Culture({
                 fill="#0f172a"
                 fontSize="13"
                 fontWeight="800"
-                direction="ltr"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
               >
-                {industry.agarMedium} Agar (1.0 mL)
+                {isAr ? `آغار ${industry.agarMedium} (1.0 mL)` : `${industry.agarMedium} Agar (1.0 mL)`}
               </text>
               <text
                 x="0"
@@ -751,8 +752,8 @@ export function SurfaceHygieneScene2Culture({
             <g transform={`translate(${ejectBinPos.x}, ${ejectBinPos.y})`} data-testid="culture-eject-bin">
               <path d="M -24 -26 L 24 -26 L 19 24 L -19 24 Z" fill="#fee2e2" stroke="#dc2626" strokeWidth="1.6" />
               <rect x="-27" y="-32" width="54" height="8" rx="3" fill="#ef4444" />
-              <text x="0" y="4" textAnchor="middle" fill="#991b1b" fontSize="10" fontWeight="800" direction="ltr">
-                EJECT
+              <text x="0" y="4" textAnchor="middle" fill="#991b1b" fontSize="10" fontWeight="800" direction={isAr ? 'rtl' : 'ltr'}>
+                {isAr ? 'طرد' : 'EJECT'}
               </text>
               <text x="0" y="38" textAnchor="middle" fill="#334155" fontSize="11" fontWeight="700">
                 {isAr ? 'سلة الأقماع' : 'Eject Bin'}
@@ -866,7 +867,7 @@ export function SurfaceHygieneScene2Culture({
                 type="button"
                 onClick={() => setCounterOpen(false)}
                 className="p-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 cursor-pointer"
-                aria-label="Close"
+                aria-label={isAr ? 'إغلاق' : 'Close'}
               >
                 <X className="w-4 h-4" />
               </button>

@@ -1147,9 +1147,9 @@ export const AetScene1Inoculation: React.FC<AetScene1InoculationProps> = ({
               fontSize={11.5}
               fontWeight={900}
               fill="#92400e"
-              direction="ltr"
+              direction={isAr ? 'rtl' : 'ltr'}
             >
-              EJECT
+              {isAr ? 'طرد' : 'EJECT'}
             </text>
             <text
               x={0}

@@ -1,0 +1,118 @@
+import type { LocalizedText } from './lab';
+
+export const ALL_LAB_IDS = [
+  'micro-isolation-identification',
+  'micro-gram-stain',
+  'chem-hplc-paracetamol-assay',
+  'chem-mobile-phase-prep',
+  'pcr-gel-electrophoresis',
+  'usp-dissolution-paddle',
+  'acid-base-titration',
+  'pharma-hplc-assay',
+  'sandwich-elisa',
+  'bio-mitosis-microscopy',
+  'uv-vis-calibration-curve',
+  'lal-gel-clot',
+  'sterility-membrane-filtration',
+  'water-membrane-filtration',
+  'physics-uv-vis-optics',
+  'troubleshoot-hplc-gc',
+  'instrument-pcr-cycler',
+  'rapid-biochem-id',
+  'food-plate-count',
+  'kirby-bauer-ast',
+  'usp81-well-diffusion',
+  'imvic-tsi-id',
+  'ziehl-neelsen-afb',
+  'growth-promotion-test',
+  'antimicrobial-effectiveness-test',
+  'mpn-coliform-detection',
+  'surface-hygiene-swabbing',
+  'salmonella-detection',
+  'urine-culture-cled',
+  'mic-broth-microdilution',
+  'cosmetics-iso11930-challenge',
+  'cleanroom-em-usp1116',
+  'cosmetics-iso21149-enumeration',
+  'bod5-water-demand',
+  'disinfectant-efficacy-en1276',
+  'legionella-iso11731',
+  'standard-solution-dilution',
+  'calorimetry-thermochemistry',
+] as const;
+
+export type LabId = (typeof ALL_LAB_IDS)[number];
+
+export type LabRunMode = 'guided' | 'realistic';
+
+export type LabPadTabId = 'overview' | 'missions' | 'theory';
+
+export interface LabMistakeEntry {
+  id: string;
+  code: string;
+  severity: 'critical' | 'major' | 'minor';
+  stepNumber?: number;
+  pointsLost?: number;
+  /** 1) What Went Wrong (Red block) */
+  whatWentWrong: LocalizedText;
+  /** 2) Why This Happened & Scientific Impact (Amber block) */
+  whyThisHappened: LocalizedText;
+  /** 3) What Is Correct / Standard SOP (Emerald block) */
+  whatIsCorrect: LocalizedText;
+}
+
+export interface LabPadStepItem {
+  id: string;
+  order: number;
+  /** High-level actionable step shown in Guided mode */
+  guidedTitle: LocalizedText;
+  /** Non-spoiler step description shown in Realistic / Exam mode */
+  realisticTitle: LocalizedText;
+  /** Optional concise tip hidden automatically in Realistic mode */
+  guidedHint?: LocalizedText;
+}
+
+export interface LabPadAcceptanceCriterion {
+  parameter: LocalizedText;
+  limit: string;
+  note?: LocalizedText;
+}
+
+export interface LabPadContent {
+  labId: LabId;
+  title: LocalizedText;
+  trackLabel: LocalizedText;
+  standardCode: string;
+  overview: {
+    objective: LocalizedText;
+    importance: LocalizedText;
+    specimenContext: LocalizedText;
+    keyEquipment: LocalizedText[];
+  };
+  missions: LabPadStepItem[];
+  theory: {
+    principle: LocalizedText;
+    mechanism: LocalizedText;
+    equations: Array<{
+      formula: string;
+      description: LocalizedText;
+    }>;
+    acceptanceCriteria: LabPadAcceptanceCriterion[];
+    pitfalls: LocalizedText[];
+  };
+}
+
+export interface AutopsySynthesisRow {
+  id: string;
+  parameter: string;
+  target: string;
+  yours: string;
+  inSpec: boolean;
+}
+
+export interface AutopsySynthesisDiagnosis {
+  id: string;
+  severity: 'success' | 'warning' | 'error';
+  title?: string;
+  body: string;
+}

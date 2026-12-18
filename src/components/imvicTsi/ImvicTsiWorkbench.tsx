@@ -41,6 +41,8 @@ import {
   isLabCraftHistoryState,
 } from '../../engine/navHistoryEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
@@ -53,6 +55,7 @@ import { ImvicTsiLabPadModal } from './ImvicTsiLabPadModal';
 import { ImvicTsiScene1Inoculation } from './ImvicTsiScene1Inoculation';
 import { ImvicTsiScene2Reagents } from './ImvicTsiScene2Reagents';
 import { ImvicTsiScene3Reading } from './ImvicTsiScene3Reading';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 
 export interface ImvicTsiWorkbenchProps {
   muted: boolean;
@@ -61,11 +64,7 @@ export interface ImvicTsiWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function resolveInitialIsolateOverride(): ImvicOrganismId | undefined {
   if (typeof window === 'undefined') return undefined;
@@ -89,6 +88,9 @@ export function ImvicTsiWorkbench({
 }: ImvicTsiWorkbenchProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<ImvicTsiState>(() =>
     createInitialImvicTsiState(resolveInitialIsolateOverride())
@@ -100,11 +102,17 @@ export function ImvicTsiWorkbench({
 
   const overlayHistoryDepthRef = useRef(0);
   const ignoringPopRef = useRef(false);
+  const prevMistakeCountsRef = useRef({
+    aseptic: 0,
+    citrate: 0,
+    order: 0,
+    wrongTube: 0,
+  });
 
   const profile = getImvicOrganismProfile(state.targetOrganism);
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
   }, []);
 
   useEffect(() => {
@@ -189,7 +197,82 @@ export function ImvicTsiWorkbench({
     }
     prevIncubatedRef.current = state.incubationComplete;
     prevReagentsDoneRef.current = reagentsDone;
-  }, [state, lang]);
+
+    if (areAllFiveTubesInoculated(state) || state.scene !== 'inoculation') {
+      markStepDone?.('inoculate-imvic-tsi');
+    }
+    if (reagentsDone || state.scene === 'reading') {
+      markStepDone?.('incubate-add-reagents');
+    }
+    if (state.submitted) {
+      markStepDone?.('interpret-tsi-imvic');
+    }
+
+    const asepticTotal = state.asepticViolations + state.hotKillCount;
+    if (asepticTotal > prevMistakeCountsRef.current.aseptic) {
+      logMistakeByCode?.('unsterile-loop-or-sizzle', { stepNumber: 1 });
+    }
+    if (state.citrateStabMistakes > prevMistakeCountsRef.current.citrate) {
+      logMistakeByCode?.('citrate-stab-mistake', {
+        severity: 'major',
+        stepNumber: 1,
+        whatWentWrong: {
+          ar: 'تم وخز قعر أنبوب سترات سيمونز بدلاً من الاقتصار على مسح السطح المائل.',
+          en: 'Simmons Citrate agar butt was stabbed instead of streaking only the aerobic slant.',
+        },
+        whyThisHappened: {
+          ar: 'استقلاب السترات عملية هوائية تتطلب وجود الأكسجين على السطح المائل فقط.',
+          en: 'Citrate utilization is strictly aerobic; stabbing the anaerobic butt misses surface O₂.',
+        },
+        whatIsCorrect: {
+          ar: 'امسح السطح المائل لسترات سيمونز بحركة متعرجة بالإبرة المعقمة دون وخز القعر.',
+          en: 'Fishtail-streak only the slanted aerobic surface of Simmons Citrate agar.',
+        },
+      });
+    }
+    if (state.reagentOrderViolations > prevMistakeCountsRef.current.order) {
+      logMistakeByCode?.('vp-barritts-order', {
+        severity: 'critical',
+        stepNumber: 2,
+        whatWentWrong: {
+          ar: "تمت إضافة كاشف Barritt's B قبل Barritt's A إلى أنبوب VP.",
+          en: "Barritt's B (40% KOH) was added before Barritt's A (α-naphthol) in the VP tube.",
+        },
+        whyThisHappened: {
+          ar: 'يتطلب اختبار فوغس-بروسكاور تهيئة وسط ألفا-نافثول أولاً قبل القلوية المؤكسِدة لإنتاج اللون الأحمر.',
+          en: "Voges-Proskauer reaction requires α-naphthol (Barritt's A) before KOH oxidation.",
+        },
+        whatIsCorrect: {
+          ar: "أضف 5 قطرات من Barritt's A أولاً ثم Barritt's B ورجّ الأنبوب للتهوية.",
+          en: "Add 5 drops of Barritt's A FIRST, then Barritt's B, and shake gently to aerate.",
+        },
+      });
+    }
+    if (state.wrongTubeViolations > prevMistakeCountsRef.current.wrongTube) {
+      logMistakeByCode?.('wrong-imvic-reagent-tube', {
+        severity: 'major',
+        stepNumber: 2,
+        whatWentWrong: {
+          ar: 'تم تقطير كاشف كيميائي في الأنبوب غير المطابق في سلسلة IMViC.',
+          en: 'An IMViC reagent dropper was dispensed into the wrong biochemical tube.',
+        },
+        whyThisHappened: {
+          ar: "يُضاف كاشف Kovac's لأنبوب التربتون و Methyl Red لأنبوب MR و Barritt's لأنبوب VP حصراً.",
+          en: "Kovac's targets Tryptone, Methyl Red targets MR, and Barritt's A/B target VP specifically.",
+        },
+        whatIsCorrect: {
+          ar: 'طابق اسم القطّارة مع الأنبوب المستهدف في الحامل قبل التقطير.',
+          en: 'Match each reagent dropper strictly to its labeled biochemical tube.',
+        },
+      });
+    }
+    prevMistakeCountsRef.current = {
+      aseptic: asepticTotal,
+      citrate: state.citrateStabMistakes,
+      order: state.reagentOrderViolations,
+      wrongTube: state.wrongTubeViolations,
+    };
+  }, [state, lang, markStepDone, logMistakeByCode]);
 
   // ==================== SCENE 1 HANDLERS ====================
   const handleToggleBurner = useCallback(() => {
@@ -232,13 +315,11 @@ export function ImvicTsiWorkbench({
       if (out.status === 'picked') {
         showToast(
           'success',
-          isAr
-            ? toolId === 'loop'
+          { ar: toolId === 'loop'
               ? 'تم التقاط المستعمرة بالعروة المعقّمة ✓ — لقّح الآن أنابيب المرق (Tryptone و MR و VP).'
-              : 'تم التقاط المستعمرة بالإبرة المعقّمة ✓ — لقّح سطح Citrate أو اغرز وامسح TSI.'
-            : toolId === 'loop'
+              : 'تم التقاط المستعمرة بالإبرة المعقّمة ✓ — لقّح سطح Citrate أو اغرز وامسح TSI.', en: toolId === 'loop'
               ? 'Colony picked on sterile loop ✓ — swirl into Tryptone, MR, or VP broth.'
-              : 'Colony picked on sterile needle ✓ — streak Citrate slant or stab-and-streak TSI.'
+              : 'Colony picked on sterile needle ✓ — streak Citrate slant or stab-and-streak TSI.' }
         );
       }
       return out.status;
@@ -258,9 +339,7 @@ export function ImvicTsiWorkbench({
         const name = tube === 'tryptone' ? 'Tryptone' : tube === 'mr' ? 'MR' : 'VP';
         showToast(
           'success',
-          isAr
-            ? `تم تلقيح أنبوب ${name} بنجاح ✓ — التقط مستعمرة جديدة للأنبوب التالي.`
-            : `${name} broth inoculated ✓ — pick fresh inoculum for the next tube.`
+          { ar: `تم تلقيح أنبوب ${name} بنجاح ✓ — التقط مستعمرة جديدة للأنبوب التالي.`, en: `${name} broth inoculated ✓ — pick fresh inoculum for the next tube.` }
         );
       }
       return out.status;
@@ -279,9 +358,7 @@ export function ImvicTsiWorkbench({
       if (out.status === 'inoculated') {
         showToast(
           'success',
-          isAr
-            ? 'تم تلقيح سطح سترات سيمونز المائل بنجاح ✓ — انتقل الآن إلى وسط TSI.'
-            : 'Simmons Citrate slant streaked cleanly ✓ — proceed to TSI stab-and-streak.'
+          { ar: 'تم تلقيح سطح سترات سيمونز المائل بنجاح ✓ — انتقل الآن إلى وسط TSI.', en: 'Simmons Citrate slant streaked cleanly ✓ — proceed to TSI stab-and-streak.' }
         );
       }
       return out.status;
@@ -303,16 +380,12 @@ export function ImvicTsiWorkbench({
       if (out.status === 'stabbed') {
         showToast(
           'info',
-          isAr
-            ? 'تم وخز قعر TSI اللاهوائي ✓ — اسحب الإبرة للأعلى وامسح السطح المائل بحركة متعرجة.'
-            : 'TSI deep anaerobic butt stabbed ✓ — withdraw and fishtail-streak the slant.'
+          { ar: 'تم وخز قعر TSI اللاهوائي ✓ — اسحب الإبرة للأعلى وامسح السطح المائل بحركة متعرجة.', en: 'TSI deep anaerobic butt stabbed ✓ — withdraw and fishtail-streak the slant.' }
         );
       } else if (out.status === 'complete') {
         showToast(
           'success',
-          isAr
-            ? 'اكتمل وخز ومسح وسط TSI بنجاح ✓'
-            : 'TSI butt stab & slant streak complete ✓'
+          { ar: 'اكتمل وخز ومسح وسط TSI بنجاح ✓', en: 'TSI butt stab & slant streak complete ✓' }
         );
       }
       return out.status;
@@ -331,9 +404,7 @@ export function ImvicTsiWorkbench({
       labAudio.stopFlameLoop();
       showToast(
         'success',
-        isAr
-          ? 'اكتمل حضن الأنابيب الخمسة (35–37 °C لمدة 18–24 ساعة) ✓ — انتقل لإضافة الكواشف.'
-          : '5-tube rack incubated at 35–37 °C for 18–24 h ✓ — proceed to chemical reagents.'
+        { ar: 'اكتمل حضن الأنابيب الخمسة (35–37 °C لمدة 18–24 ساعة) ✓ — انتقل لإضافة الكواشف.', en: '5-tube rack incubated at 35–37 °C for 18–24 h ✓ — proceed to chemical reagents.' }
       );
     }
     return out.status;
@@ -365,7 +436,7 @@ export function ImvicTsiWorkbench({
           barritts_a: "Barritt's A added (5/5) ✓ — now add Barritt's B (40% KOH) to VP.",
           barritts_b: "Barritt's B added (5/5) ✓ — grab & shake the VP tube gently to aerate!",
         };
-        showToast('success', isAr ? msgAr[reagent] : msgEn[reagent]);
+        showToast('success', { ar: msgAr[reagent], en: msgEn[reagent] });
       }
       return out.status;
     },
@@ -383,9 +454,7 @@ export function ImvicTsiWorkbench({
       if (out.status === 'aerated') {
         showToast(
           'success',
-          isAr
-            ? 'اكتملت تهوية أنبوب VP وأكسدة الأسيتوين ✓ — انتقل لفحص الأنابيب وتسجيل النتائج.'
-            : 'VP tube aerated & oxidized ✓ — proceed to inspect tubes and record results.'
+          { ar: 'اكتملت تهوية أنبوب VP وأكسدة الأسيتوين ✓ — انتقل لفحص الأنابيب وتسجيل النتائج.', en: 'VP tube aerated & oxidized ✓ — proceed to inspect tubes and record results.' }
         );
       }
       return out.status;
@@ -425,6 +494,9 @@ export function ImvicTsiWorkbench({
   const handleSubmitVerdict = useCallback(() => {
     if (!isReadyToSubmitImvicTsi(state)) return;
     const res = evaluateImvicTsiRun(state);
+    if (!res.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     setState((prev) => ({ ...prev, submitted: true }));
     setEvaluation(res);
     setResultModalOpen(true);
@@ -437,17 +509,24 @@ export function ImvicTsiWorkbench({
       void narrateCue('verdict_imvic_fail', lang);
     }
     onCompleted(res.score, res.passed);
-  }, [state, pushOverlayHistory, lang, onCompleted]);
+  }, [state, pushOverlayHistory, lang, onCompleted, logMistakeByCode]);
 
   const handleReset = useCallback(() => {
     stopNarration();
     labAudio.stopFlameLoop();
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
+    prevMistakeCountsRef.current = {
+      aseptic: 0,
+      citrate: 0,
+      order: 0,
+      wrongTube: 0,
+    };
     setState(createInitialImvicTsiState(resolveInitialIsolateOverride()));
     setEvaluation(null);
     setResultModalOpen(false);
     setToast(null);
-  }, []);
+  }, [diagnostics]);
 
   // ==================== LIVE GOAL BANNER ====================
   const goalText = useMemo(() => {
@@ -732,7 +811,7 @@ export function ImvicTsiWorkbench({
                   : 'bg-slate-900 border-slate-700 text-white'
           }`}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -750,7 +829,9 @@ export function ImvicTsiWorkbench({
             onInoculateTsi={handleInoculateTsi}
             onIncubateRack={handleIncubateRack}
             onProceedToReagents={handleProceedToReagents}
-            onWarn={(msg) => showToast('warning', msg)}
+            onWarn={(msg) => {
+              if (shouldShowAlert) showToast('warning', msg);
+            }}
           />
         )}
 
@@ -760,7 +841,9 @@ export function ImvicTsiWorkbench({
             onDispenseDrop={handleDispenseDrop}
             onAerateVp={handleAerateVp}
             onProceedToReading={handleProceedToReading}
-            onWarn={(msg) => showToast('error', msg)}
+            onWarn={(msg) => {
+              if (shouldShowAlert) showToast('error', msg);
+            }}
           />
         )}
 
@@ -789,6 +872,7 @@ export function ImvicTsiWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="imvic-tsi-id"
           testId="imvic-result-modal"
           passed={evaluation.passed}
           accuracyScore={evaluation.score}

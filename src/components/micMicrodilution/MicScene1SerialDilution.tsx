@@ -460,8 +460,10 @@ export function MicScene1SerialDilution({
                 <text x="79" y="39" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="800" direction="ltr">
                   CAMHB: {state.wells.slice(1).filter((w) => w.hasCamhb).length}/11
                 </text>
-                <text x="79" y="58" textAnchor="middle" fill="#fde047" fontSize="11" fontWeight="800" direction="ltr">
-                  1:2 Serial: {state.final50DiscardedToWaste ? '10/10 ✓' : `${state.serialCursor}/10`}
+                <text x="79" y="58" textAnchor="middle" fill="#fde047" fontSize="11" fontWeight="800" direction={isAr ? 'rtl' : 'ltr'}>
+                  {isAr
+                    ? `تخفيف 1:2: ${state.final50DiscardedToWaste ? '10/10 ✓' : `${state.serialCursor}/10`}`
+                    : `1:2 Serial: ${state.final50DiscardedToWaste ? '10/10 ✓' : `${state.serialCursor}/10`}`}
                 </text>
               </g>
             )}
@@ -599,8 +601,8 @@ export function MicScene1SerialDilution({
                 strokeDasharray={wasteHighlighted ? '5 3' : 'none'}
               />
               <rect x="-33" y="-33" width="66" height="9" rx="3" fill="#be123c" />
-              <text x="0" y="5" textAnchor="middle" fill="#9f1239" fontSize="8.8" fontWeight="900" direction="ltr">
-                BIOHAZARD
+              <text x="0" y="5" textAnchor="middle" fill="#9f1239" fontSize="8.8" fontWeight="900" direction={isAr ? 'rtl' : 'ltr'}>
+                {isAr ? 'نفايات حيوية' : 'BIOHAZARD'}
               </text>
               <text x="0" y="42" textAnchor="middle" fill={wasteHighlighted ? '#be123c' : '#0f172a'} fontSize={isMobile ? 11 : 12.5} fontWeight="900">
                 {isAr ? 'سلة النفايات' : 'Waste Bin'}
@@ -673,6 +675,7 @@ export function MicScene1SerialDilution({
                 volumeLabel={volDisplay}
                 isDragging={draggingPipette}
                 hideParkedLabel={isMobile}
+                isAr={isAr}
               />
             </g>
           </g>

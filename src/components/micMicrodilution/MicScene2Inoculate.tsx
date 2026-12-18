@@ -353,10 +353,19 @@ export function MicScene2Inoculate({
             {isMobile ? (
               <g transform="translate(136, 46)">
                 <rect x="0" y="0" width="260" height="62" rx="10" fill="#0f172a" />
-                <text x="130" y="21" textAnchor="middle" fill="#2dd4bf" fontSize="11.5" fontWeight="900" direction="ltr">
-                  Final Load: 5 × 10⁵ CFU/mL (100 µL)
+                <text
+                  x="130"
+                  y="21"
+                  textAnchor="middle"
+                  fill="#2dd4bf"
+                  fontSize="11.5"
+                  fontWeight="900"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
+                >
+                  {isAr ? 'التركيز النهائي: 5×10⁵ CFU/mL (100 µL)' : 'Final Load: 5 × 10⁵ CFU/mL (100 µL)'}
                 </text>
-                <text x="130" y="40" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="800">
+                <text x="130" y="40" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="800" direction={isAr ? 'rtl' : 'ltr'} unicodeBidi="embed">
                   {state.plateIncubated
                     ? isAr
                       ? 'اكتمل الحضن الهوائي ✓'
@@ -373,8 +382,17 @@ export function MicScene2Inoculate({
                     ? `التلقيح: ${state.inoculatedCount}/11 بئر (A12 SC معقّم)`
                     : `Inoculated: ${state.inoculatedCount}/11 (Keep A12 SC sterile)`}
                 </text>
-                <text x="130" y="55" textAnchor="middle" fill="#fde047" fontSize="9.5" fontWeight="700" direction="ltr">
-                  {track.incubationHoursLabel.en}
+                <text
+                  x="130"
+                  y="55"
+                  textAnchor="middle"
+                  fill="#fde047"
+                  fontSize="9.5"
+                  fontWeight="700"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
+                >
+                  {track.incubationHoursLabel[lang]}
                 </text>
               </g>
             ) : (
@@ -383,8 +401,17 @@ export function MicScene2Inoculate({
                 <text x="79" y="20" textAnchor="middle" fill="#2dd4bf" fontSize="11" fontWeight="900" direction="ltr">
                   5 × 10⁵ CFU/mL
                 </text>
-                <text x="79" y="39" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="800" direction="ltr">
-                  Wells: {state.inoculatedCount}/11 (A1–A11)
+                <text
+                  x="79"
+                  y="39"
+                  textAnchor="middle"
+                  fill="#f8fafc"
+                  fontSize="11"
+                  fontWeight="800"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
+                >
+                  {isAr ? `الآبار: ${state.inoculatedCount}/11 (A1–A11)` : `Wells: ${state.inoculatedCount}/11 (A1–A11)`}
                 </text>
                 <text x="79" y="58" textAnchor="middle" fill={state.plateSealed ? '#34d399' : '#fde047'} fontSize="11" fontWeight="800">
                   {state.plateIncubated
@@ -591,8 +618,18 @@ export function MicScene2Inoculate({
                 strokeDasharray={state.plateSealed && !state.plateIncubated ? '6 4' : 'none'}
               />
               <rect x={isMobile ? -36 : -68} y="-34" width={isMobile ? 72 : 136} height="22" rx="5" fill="#0f172a" />
-              <text x="0" y="-19" textAnchor="middle" fill="#2dd4bf" fontSize={isMobile ? 11 : 12.5} fontWeight="900" fontFamily="monospace" direction="ltr">
-                35 °C AIR
+              <text
+                x="0"
+                y="-19"
+                textAnchor="middle"
+                fill="#2dd4bf"
+                fontSize={isMobile ? 11 : 12.5}
+                fontWeight="900"
+                fontFamily="monospace"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
+              >
+                {isAr ? '35 °C هواء' : '35 °C AIR'}
               </text>
               <rect
                 x={isMobile ? -36 : -68}
@@ -603,16 +640,33 @@ export function MicScene2Inoculate({
                 fill={isIncubating ? '#ccfbf1' : state.plateIncubated ? '#d1fae5' : '#cbd5e1'}
                 stroke="#475569"
               />
-              <text x="0" y="19" textAnchor="middle" fill="#0f172a" fontSize={isMobile ? 11.5 : 13} fontWeight="900" direction="ltr">
+              <text
+                x="0"
+                y="19"
+                textAnchor="middle"
+                fill="#0f172a"
+                fontSize={isMobile ? 11.5 : 13}
+                fontWeight="900"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
+              >
                 {isIncubating
                   ? `${incubatingPct}%`
                   : state.plateIncubated
                   ? state.trackId === 'saureus-vancomycin'
-                    ? '24 h ✓'
-                    : '18 h ✓'
+                    ? isAr
+                      ? '24 س ✓'
+                      : '24 h ✓'
+                    : isAr
+                      ? '18 س ✓'
+                      : '18 h ✓'
                   : state.trackId === 'saureus-vancomycin'
-                  ? '24 h'
-                  : '16–20 h'}
+                  ? isAr
+                    ? '24 س'
+                    : '24 h'
+                  : isAr
+                    ? '16–20 س'
+                    : '16–20 h'}
               </text>
               <text x="0" y="57" textAnchor="middle" fill="#0f172a" fontSize={isMobile ? 10.5 : 12} fontWeight="900">
                 {isAr ? 'حاضنة 35 °C' : '35 °C Incubator'}
@@ -685,6 +739,7 @@ export function MicScene2Inoculate({
                 volumeLabel="50"
                 isDragging={dragItem === 'pipette'}
                 hideParkedLabel={isMobile}
+                isAr={isAr}
               />
             </g>
           </g>

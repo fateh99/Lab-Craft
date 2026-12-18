@@ -69,7 +69,11 @@ export type ThumbnailKey =
   | 'cosmetics-iso11930-challenge'
   | 'cleanroom-em-usp1116'
   | 'cosmetics-iso21149-enumeration'
-  | 'bod5-water-demand';
+  | 'bod5-water-demand'
+  | 'disinfectant-efficacy-en1276'
+  | 'legionella-iso11731'
+  | 'standard-solution-dilution'
+  | 'calorimetry-thermochemistry';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 

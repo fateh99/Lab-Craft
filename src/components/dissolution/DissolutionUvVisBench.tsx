@@ -101,7 +101,7 @@ export function DissolutionUvVisBench({
   const [strayLightAlarm, setStrayLightAlarm] = useState(false);
   const [benchBanner, setBenchBanner] = useState<{
     tone: 'ok' | 'warn' | 'err';
-    text: string;
+    message: { ar: string; en: string };
   } | null>(null);
 
   const rubTrackersRef = useRef<Record<CuvetteKey, RubTrackerState>>({
@@ -139,10 +139,10 @@ export function DissolutionUvVisBench({
       if (bannerTimerRef.current !== null) {
         window.clearTimeout(bannerTimerRef.current);
       }
-      setBenchBanner({ tone, text: isAr ? ar : en });
+      setBenchBanner({ tone, message: { ar, en } });
       bannerTimerRef.current = window.setTimeout(() => setBenchBanner(null), 3200);
     },
-    [isAr]
+    []
   );
 
   const triggerBeamPulse = useCallback(() => {
@@ -721,7 +721,7 @@ export function DissolutionUvVisBench({
                 : 'bg-amber-50 border-amber-300 text-amber-950'
           }`}
         >
-          {benchBanner.text}
+          {benchBanner.message[lang]}
         </div>
       )}
 
@@ -919,8 +919,16 @@ export function DissolutionUvVisBench({
                 fontSize="11.5"
                 fontFamily="JetBrains Mono, monospace"
                 fontWeight="800"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
               >
-                {lidOpen ? '● LID OPEN' : '● DARK SEAL'}
+                {isAr
+                  ? lidOpen
+                    ? '● الغطاء مفتوح'
+                    : '● إغلاق معتم'
+                  : lidOpen
+                    ? '● LID OPEN'
+                    : '● DARK SEAL'}
               </text>
               <line
                 x1={layout.lcd.x + 12}
@@ -936,8 +944,10 @@ export function DissolutionUvVisBench({
                 fill="#94A3B8"
                 fontSize="11.5"
                 fontWeight="700"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
               >
-                ABSORBANCE (AU)
+                {isAr ? 'الامتصاصية (AU)' : 'ABSORBANCE (AU)'}
               </text>
               <text
                 data-testid="diss-uv-abs-val"
@@ -1009,12 +1019,19 @@ export function DissolutionUvVisBench({
               x={layout.zeroKey.x + layout.zeroKey.width / 2}
               y={layout.zeroKey.y + layout.zeroKey.height / 2 + 5}
               textAnchor="middle"
+              direction={isAr ? 'rtl' : 'ltr'}
               fill="#FFFFFF"
               fontSize="14"
-              fontFamily="JetBrains Mono, monospace"
+              fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
               fontWeight="800"
             >
-              {state.uvBlankZeroed ? 'ZERO ✓' : 'ZERO'}
+              {isAr
+                ? state.uvBlankZeroed
+                  ? 'تصفير ✓'
+                  : 'تصفير'
+                : state.uvBlankZeroed
+                  ? 'ZERO ✓'
+                  : 'ZERO'}
             </text>
           </g>
 
@@ -1047,12 +1064,13 @@ export function DissolutionUvVisBench({
               x={layout.readKey.x + layout.readKey.width / 2}
               y={layout.readKey.y + layout.readKey.height / 2 + 5}
               textAnchor="middle"
+              direction={isAr ? 'rtl' : 'ltr'}
               fill="#FFFFFF"
               fontSize="14"
-              fontFamily="JetBrains Mono, monospace"
+              fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
               fontWeight="800"
             >
-              READ
+              {isAr ? 'قراءة' : 'READ'}
             </text>
           </g>
 
@@ -1350,8 +1368,10 @@ export function DissolutionUvVisBench({
             fontSize="11.5"
             fontFamily="JetBrains Mono, monospace"
             fontWeight="800"
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="embed"
           >
-            DETECTOR
+            {isAr ? 'الكاشف' : 'DETECTOR'}
           </text>
 
           {/* ================= BOTTOM ZONE: THUMB-FRIENDLY DRAGGABLE TOOLS & CUVETTES TRAY ================= */}

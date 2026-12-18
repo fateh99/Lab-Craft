@@ -411,11 +411,13 @@ export function MicPipetteGraphic({
   volumeLabel,
   isDragging,
   hideParkedLabel = false,
+  isAr = false,
 }: {
   pipette: MicPipetteState;
   volumeLabel: string;
   isDragging: boolean;
   hideParkedLabel?: boolean;
+  isAr?: boolean;
 }) {
   const liquidColor =
     pipette.liquid === 'camhb'
@@ -501,12 +503,14 @@ export function MicPipetteGraphic({
           fill="#0f172a"
           fontSize="11"
           fontWeight="900"
-          direction="ltr"
+          direction={pipette.liquid === 'empty' && pipette.hasTip && isAr ? 'rtl' : 'ltr'}
         >
           {pipette.liquid !== 'empty'
             ? `${pipette.volumeUl} µL`
             : pipette.hasTip
-            ? 'Tip ✓'
+            ? isAr
+              ? 'طرف ✓'
+              : 'Tip ✓'
             : '50/100 µL'}
         </text>
       )}

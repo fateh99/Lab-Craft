@@ -28,8 +28,10 @@ import {
   rinseSlideWithWater,
 } from '../../engine/stainingEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import type { TranslationKey } from '../../i18n/translations';
 import { labAudio } from '../../utils/audio';
 import { playError, playSuccess } from '../../utils/soundEngine';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { StudioTopBar } from '../studio/StudioTopBar';
 
 export interface StainingBenchProps {
@@ -77,6 +79,8 @@ export function StainingBench({
 }: StainingBenchProps) {
   const { t, lang } = useI18n();
   const organism = getCompendialOrganism(organismId);
+  const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [stainState, setStainState] = useState(() =>
     createInitialStainingState(organismId, protocol)
@@ -88,7 +92,7 @@ export function StainingBench({
   const [hoverZone, setHoverZone] = useState<'flame' | 'slide' | null>(null);
   const [drops, setDrops] = useState<DropParticle[]>([]);
   const [banner, setBanner] = useState<{
-    text: string;
+    key: TranslationKey;
     tone: 'info' | 'warning' | 'success';
   } | null>(null);
   const [liveCoverslipDeg, setLiveCoverslipDeg] = useState<number>(45);
@@ -115,13 +119,42 @@ export function StainingBench({
   );
 
   const showNotice = (
-    text: string,
+    key: TranslationKey,
     tone: 'info' | 'warning' | 'success' = 'info'
   ) => {
-    setBanner({ text, tone });
+    if (tone === 'warning' && !shouldShowAlert) return;
+    setBanner({ key, tone });
     if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
     bannerTimerRef.current = window.setTimeout(() => setBanner(null), 3600);
   };
+
+  useEffect(() => {
+    if (stainState.heatFixed || (protocol === 'lpcb' && stainState.lpcbDropApplied)) {
+      markStepDone?.('heat-fix-smear');
+    }
+    if (
+      (stainState.crystalVioletSec >= 10 && stainState.iodineSec >= 10) ||
+      (protocol === 'lpcb' && stainState.lpcbDropApplied)
+    ) {
+      markStepDone?.('primary-and-mordant');
+    }
+    if (
+      (stainState.appliedSafranin && stainState.blottedDry) ||
+      (protocol === 'lpcb' && stainState.coverslipPlaced)
+    ) {
+      markStepDone?.('decolorize-and-counterstain');
+    }
+  }, [
+    markStepDone,
+    protocol,
+    stainState.heatFixed,
+    stainState.crystalVioletSec,
+    stainState.iodineSec,
+    stainState.appliedSafranin,
+    stainState.blottedDry,
+    stainState.lpcbDropApplied,
+    stainState.coverslipPlaced,
+  ]);
 
   useEffect(() => {
     return () => {
@@ -150,10 +183,30 @@ export function StainingBench({
   useEffect(() => {
     if (outcome.overDecolorized && !prevOverDecolRef.current) {
       prevOverDecolRef.current = true;
-      playError();
-      showNotice(t('staining.warnOverDecolorized'), 'warning');
+      logMistake?.({
+        id: 'mistake-gram-over-decolorized',
+        code: 'gram-over-decolorized',
+        severity: 'critical',
+        stepNumber: 3,
+        whatWentWrong: {
+          ar: 'تمت إزالة اللون بالكحول لأكثر من 20 ثانية مما جرّد البكتيريا موجبة الغرام من معقد البنفسجي.',
+          en: 'Alcohol-acetone decolorization exceeded 20 seconds, stripping Crystal Violet-Iodine from Gram-positive walls.',
+        },
+        whyThisHappened: {
+          ar: 'الإفراط في مزيل اللون يكسر احتباس الصبغة داخل طبقة الببتيدوغليكان فتظهر الخلايا وردية كسالبة الغرام كذباً.',
+          en: 'Over-decolorization washes dye complex from peptidoglycan, causing Gram-positive cocci/rods to falsely stain pink/red.',
+        },
+        whatIsCorrect: {
+          ar: 'اكتفِ بـ 10–15 ثانية من الكحول-أسيتون واشطف بالماء المقطر فوراً لإيقاف التفاعل.',
+          en: 'Limit decolorization strictly to 10–15 seconds and rinse immediately with distilled water.',
+        },
+      });
+      if (!isRealistic) {
+        playError();
+        showNotice('staining.warnOverDecolorized', 'warning');
+      }
     }
-  }, [outcome.overDecolorized, t]);
+  }, [outcome.overDecolorized, isRealistic, logMistake]);
 
   // Spawn animated reagent / water drops while hovering over the glass slide
   const spawnDrop = (color: string) => {
@@ -223,8 +276,28 @@ export function StainingBench({
           setStainState((prev) => {
             const next = recordHeatFixDwell(prev, dtMs, enteredNow);
             if (!prev.heatScorched && next.heatScorched) {
-              playError();
-              showNotice(t('staining.warnScorched'), 'warning');
+              logMistake?.({
+                id: 'mistake-gram-heat-scorched',
+                code: 'gram-heat-scorched',
+                severity: 'major',
+                stepNumber: 1,
+                whatWentWrong: {
+                  ar: 'تم حرق اللطاخة البكتيرية في اللهب (Heat Scorching) أثناء التثبيت.',
+                  en: 'Bacterial smear was heat-scorched inside the Bunsen flame during fixation.',
+                },
+                whyThisHappened: {
+                  ar: 'تجاوز زمن المكوث في اللهب يتلف مورفولوجيا الخلية ويفجّر الجدار البكتيري.',
+                  en: 'Excessive flame dwell lyses cell walls and distorts cellular morphology.',
+                },
+                whatIsCorrect: {
+                  ar: 'مرّر الشريحة 3 تمريرات سريعة لطيفة فوق اللهب فقط دون إبقائها ثابتة.',
+                  en: 'Pass the slide gently 3 quick times through the flame without dwelling.',
+                },
+              });
+              if (!isRealistic) {
+                playError();
+                showNotice('staining.warnScorched', 'warning');
+              }
             }
             return next;
           });
@@ -272,8 +345,28 @@ export function StainingBench({
               prev.heatPasses === 0 &&
               prev.activeReagent !== 'none'
             ) {
-              playError();
-              showNotice(t('staining.warnNoHeatFix'), 'warning');
+              logMistake?.({
+                id: 'mistake-gram-unfixed-wash',
+                code: 'gram-unfixed-wash',
+                severity: 'critical',
+                stepNumber: 1,
+                whatWentWrong: {
+                  ar: 'تم شطف الشريحة بالماء قبل التثبيت الحراري فانجرفت اللطاخة من على الزجاج.',
+                  en: 'Slide was rinsed with water before heat fixation, washing the smear off the glass.',
+                },
+                whyThisHappened: {
+                  ar: 'التثبيت الحراري يلصق البروتينات البكتيرية بالزجاج؛ بدونه يزيل تيار الماء كل الخلايا.',
+                  en: 'Heat fixation coagulates surface proteins onto glass; without it, rinsing removes the entire specimen.',
+                },
+                whatIsCorrect: {
+                  ar: 'ثبّت اللطاخة بتمرير الشريحة 3 مرات فوق لهب بنزن قبل إضافة الصبغات والشطف.',
+                  en: 'Heat-fix the smear with 3 quick flame passes prior to staining and rinsing.',
+                },
+              });
+              if (!isRealistic) {
+                playError();
+                showNotice('staining.warnNoHeatFix', 'warning');
+              }
             }
             return next;
           });
@@ -301,11 +394,31 @@ export function StainingBench({
           setStainState((prev) => {
             const next = lowerCoverslipOntoSlide(prev, angleDeg);
             if (next.airBubbles) {
-              playError();
-              showNotice(t('staining.warnAirBubbles'), 'warning');
+              logMistake?.({
+                id: 'mistake-lpcb-air-bubbles',
+                code: 'lpcb-air-bubbles',
+                severity: 'minor',
+                stepNumber: 3,
+                whatWentWrong: {
+                  ar: 'انحصرت فقاعات هواء تحت ساترة الشريحة عند إنزالها بزاوية خاطئة.',
+                  en: 'Air bubbles were trapped beneath the coverslip during steep/flat placement.',
+                },
+                whyThisHappened: {
+                  ar: 'إنزال الساترة عمودياً يحبس الهواء ويشابه الأبواغ الدائرية فيحجب تفاصيل الخيوط الفطرية.',
+                  en: 'Dropping the coverslip flat traps air pockets that mimic conidia under microscopy.',
+                },
+                whatIsCorrect: {
+                  ar: 'أنزل الساترة بزاوية 45° مائلة لطرد الهواء تدريجياً خارج قطرة LPCB.',
+                  en: 'Lower the coverslip gently at a 45° angle to expel air smoothly.',
+                },
+              });
+              if (!isRealistic) {
+                playError();
+                showNotice('staining.warnAirBubbles', 'warning');
+              }
             } else {
               playSuccess();
-              showNotice(t('staining.cleanCoverslipOk'), 'success');
+              showNotice('staining.cleanCoverslipOk', 'success');
             }
             return next;
           });
@@ -371,8 +484,28 @@ export function StainingBench({
           prev.heatPasses === 0 &&
           prev.activeReagent !== 'none'
         ) {
-          playError();
-          showNotice(t('staining.warnNoHeatFix'), 'warning');
+          logMistake?.({
+            id: 'mistake-gram-unfixed-wash',
+            code: 'gram-unfixed-wash',
+            severity: 'critical',
+            stepNumber: 1,
+            whatWentWrong: {
+              ar: 'تم شطف الشريحة بالماء قبل التثبيت الحراري فانجرفت اللطاخة من على الزجاج.',
+              en: 'Slide was rinsed with water before heat fixation, washing the smear off the glass.',
+            },
+            whyThisHappened: {
+              ar: 'التثبيت الحراري يلصق البروتينات البكتيرية بالزجاج؛ بدونه يزيل تيار الماء كل الخلايا.',
+              en: 'Heat fixation coagulates surface proteins onto glass; without it, rinsing removes the entire specimen.',
+            },
+            whatIsCorrect: {
+              ar: 'ثبّت اللطاخة بتمرير الشريحة 3 مرات فوق لهب بنزن قبل إضافة الصبغات والشطف.',
+              en: 'Heat-fix the smear with 3 quick flame passes prior to staining and rinsing.',
+            },
+          });
+          if (!isRealistic) {
+            playError();
+            showNotice('staining.warnNoHeatFix', 'warning');
+          }
         }
         return next;
       });
@@ -395,7 +528,7 @@ export function StainingBench({
       setStainState((prev) => {
         const next = lowerCoverslipOntoSlide(prev, 45);
         playSuccess();
-        showNotice(t('staining.cleanCoverslipOk'), 'success');
+        showNotice('staining.cleanCoverslipOk', 'success');
         return next;
       });
       setEquippedReagent(null);
@@ -409,8 +542,28 @@ export function StainingBench({
     setStainState((prev) => {
       const next = recordHeatFixDwell(prev, 260, true);
       if (!prev.heatScorched && next.heatScorched) {
-        playError();
-        showNotice(t('staining.warnScorched'), 'warning');
+        logMistake?.({
+          id: 'mistake-gram-heat-scorched',
+          code: 'gram-heat-scorched',
+          severity: 'major',
+          stepNumber: 1,
+          whatWentWrong: {
+            ar: 'تم حرق اللطاخة البكتيرية في اللهب (Heat Scorching) أثناء التثبيت.',
+            en: 'Bacterial smear was heat-scorched inside the Bunsen flame during fixation.',
+          },
+          whyThisHappened: {
+            ar: 'تجاوز زمن المكوث في اللهب يتلف مورفولوجيا الخلية ويفجّر الجدار البكتيري.',
+            en: 'Excessive flame dwell lyses cell walls and distorts cellular morphology.',
+          },
+          whatIsCorrect: {
+            ar: 'مرّر الشريحة 3 تمريرات سريعة لطيفة فوق اللهب فقط دون إبقائها ثابتة.',
+            en: 'Pass the slide gently 3 quick times through the flame without dwelling.',
+          },
+        });
+        if (!isRealistic) {
+          playError();
+          showNotice('staining.warnScorched', 'warning');
+        }
       }
       return next;
     });
@@ -601,7 +754,7 @@ export function StainingBench({
             {banner.tone === 'warning' && (
               <AlertTriangle className="w-4 h-4 shrink-0" />
             )}
-            <span>{banner.text}</span>
+            <span>{t(banner.key)}</span>
           </div>
         )}
 

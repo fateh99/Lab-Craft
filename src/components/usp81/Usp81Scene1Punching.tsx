@@ -24,6 +24,7 @@ import {
   isPointInRect,
 } from '../../utils/kineticPointer';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 export interface Usp81Scene1PunchingProps {
   state: Usp81State;
@@ -34,7 +35,7 @@ export interface Usp81Scene1PunchingProps {
   };
   onDiscardPlug: () => void;
   onProceedToScene2: () => void;
-  onWarn: (msg: string) => void;
+  onWarn: (msg: BilingualMessage) => void;
 }
 
 interface SpacingFlash {
@@ -135,9 +136,7 @@ export function Usp81Scene1Punching({
           lastBlockedWarnRef.current = now;
           labAudio.playFailureTone();
           onWarn(
-            isAr
-              ? 'أفرغ سدادة الآغار المقطوعة في طبق النفايات الحيوية أولاً قبل حفر البئر التالي.'
-              : 'Drop the removed agar plug into the Biohazard Plug Dish before punching the next well.'
+            { ar: 'أفرغ سدادة الآغار المقطوعة في طبق النفايات الحيوية أولاً قبل حفر البئر التالي.', en: 'Drop the removed agar plug into the Biohazard Plug Dish before punching the next well.' }
           );
         }
         return;
@@ -166,13 +165,11 @@ export function Usp81Scene1Punching({
               : 'too-close-rim',
         });
         onWarn(
-          res.validation.reason === 'too-close-well'
-            ? isAr
+          { ar: res.validation.reason === 'too-close-well'
               ? `البئر قريب جداً (${res.validation.minNeighborDistMm} مم < ${USP81_MIN_WELL_SPACING_MM} مم) — خطر تداخل الهالات!`
-              : `Well too close (${res.validation.minNeighborDistMm} mm < ${USP81_MIN_WELL_SPACING_MM} mm) — zone overlap risk!`
-            : isAr
-              ? `قريب جداً من حافة الطبق (${res.validation.rimClearanceMm} مم < ${USP81_MIN_RIM_CLEARANCE_MM} مم) — ابتعد عن الحافة!`
-              : `Too close to rim (${res.validation.rimClearanceMm} mm < ${USP81_MIN_RIM_CLEARANCE_MM} mm) — punch further inward!`
+              : `قريب جداً من حافة الطبق (${res.validation.rimClearanceMm} مم < ${USP81_MIN_RIM_CLEARANCE_MM} مم) — ابتعد عن الحافة!`, en: res.validation.reason === 'too-close-well'
+              ? `Well too close (${res.validation.minNeighborDistMm} mm < ${USP81_MIN_WELL_SPACING_MM} mm) — zone overlap risk!`
+              : `Too close to rim (${res.validation.rimClearanceMm} mm < ${USP81_MIN_RIM_CLEARANCE_MM} mm) — punch further inward!` }
         );
         return;
       }

@@ -180,8 +180,10 @@ export const AetScene3Verdict: React.FC<AetScene3VerdictProps> = ({
                         fontSize={13}
                         fontWeight={800}
                         fill="#e2e8f0"
+                        direction={isAr ? 'rtl' : 'ltr'}
+                        unicodeBidi="embed"
                       >
-                        Day {d}
+                        {isAr ? `يوم ${d}` : `Day ${d}`}
                       </text>
                     </g>
                   );
@@ -203,8 +205,10 @@ export const AetScene3Verdict: React.FC<AetScene3VerdictProps> = ({
                   fontSize={10.5}
                   fontWeight={800}
                   fill="#38bdf8"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
                 >
-                  D14 Limit ≤ {paDay14MaxAllowed.toFixed(1)}
+                  {isAr ? `حد ي14 ≤ ${paDay14MaxAllowed.toFixed(1)}` : `D14 Limit ≤ ${paDay14MaxAllowed.toFixed(1)}`}
                 </text>
 
                 {/* Reference NI Ceiling for C. albicans */}
@@ -225,8 +229,10 @@ export const AetScene3Verdict: React.FC<AetScene3VerdictProps> = ({
                   fontSize={10.5}
                   fontWeight={800}
                   fill="#fda4af"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
                 >
-                  CA NI Max ({caNiCeiling.toFixed(1)})
+                  {isAr ? `حد أقصى CA (${caNiCeiling.toFixed(1)})` : `CA NI Max (${caNiCeiling.toFixed(1)})`}
                 </text>
 
                 {/* C. albicans Curve (Amber) */}

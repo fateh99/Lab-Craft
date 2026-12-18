@@ -56,6 +56,9 @@ import { WaterFiltrationLabPadModal } from './WaterFiltrationLabPadModal';
 import { WaterFiltrationScene1 } from './WaterFiltrationScene1';
 import { WaterFiltrationScene2 } from './WaterFiltrationScene2';
 import { WaterFiltrationScene3 } from './WaterFiltrationScene3';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 
 export interface WaterFiltrationWorkbenchProps {
   muted: boolean;
@@ -64,11 +67,7 @@ export interface WaterFiltrationWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 /**
  * Hands-on 3-Scene Industrial & Pharmaceutical QC Simulation:
@@ -83,6 +82,9 @@ export function WaterFiltrationWorkbench({
 }: WaterFiltrationWorkbenchProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<WaterFiltrationState>(() =>
     createInitialWaterFiltrationState()
@@ -101,8 +103,8 @@ export function WaterFiltrationWorkbench({
   const hasNarratedIncubatedRef = useRef(false);
 
   const showToast = useCallback(
-    (tone: ToastState['tone'], text: string) => {
-      setToast({ id: Date.now(), tone, text });
+    (tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
     },
     []
   );
@@ -122,6 +124,23 @@ export function WaterFiltrationWorkbench({
       stopNarration();
     };
   }, []);
+
+  useEffect(() => {
+    if (state.scene === 'transfer' || state.scene === 'counting') {
+      markStepDone?.('aseptic-membrane-mount');
+    }
+    if (state.incubationComplete || state.scene === 'counting') {
+      markStepDone?.('bubble-free-r2a-transfer');
+    }
+    if (state.submittedVerdict !== null) {
+      markStepDone?.('count-wfi-limit');
+    }
+  }, [
+    markStepDone,
+    state.scene,
+    state.incubationComplete,
+    state.submittedVerdict,
+  ]);
 
   const pushOverlayHistory = useCallback(() => {
     try {
@@ -201,9 +220,7 @@ export function WaterFiltrationWorkbench({
       labAudio.playSterileChime();
       showToast(
         'info',
-        isAr
-          ? 'اكتمل ترشيح 100 mL — أطفئ مضخة التفريغ قبل فتح مشبك القمع!'
-          : '100 mL filtered — switch the vacuum pump OFF before opening the clamp!'
+        { ar: 'اكتمل ترشيح 100 mL — أطفئ مضخة التفريغ قبل فتح مشبك القمع!', en: '100 mL filtered — switch the vacuum pump OFF before opening the clamp!' }
       );
       if (!muted) {
         void narrateCue('step_water_filtered', lang);
@@ -233,9 +250,7 @@ export function WaterFiltrationWorkbench({
       labAudio.playSuccess();
       showToast(
         'success',
-        isAr
-          ? 'انتهت مدة حضن 5 أيام على R2A — انتقل الآن لعدّ المستعمرات على الشبكة!'
-          : '5-Day R2A incubation complete — proceed to count colonies on the gridded membrane!'
+        { ar: 'انتهت مدة حضن 5 أيام على R2A — انتقل الآن لعدّ المستعمرات على الشبكة!', en: '5-Day R2A incubation complete — proceed to count colonies on the gridded membrane!' }
       );
       if (!muted) {
         void narrateCue('step_water_incubated', lang);
@@ -246,6 +261,7 @@ export function WaterFiltrationWorkbench({
   const handleReset = useCallback(() => {
     labAudio.stopAllLoops();
     stopNarration();
+    diagnostics?.resetDiagnostics();
     hasNarratedFilteredRef.current = false;
     hasNarratedIncubatedRef.current = false;
     setIncubating(false);
@@ -254,72 +270,94 @@ export function WaterFiltrationWorkbench({
     setState(createInitialWaterFiltrationState());
     showToast(
       'info',
-      isAr ? 'تم توليد عينة مياه حقن (WFI) جديدة' : 'New randomized WFI sample batch initialized'
+      { ar: 'تم توليد عينة مياه حقن (WFI) جديدة', en: 'New randomized WFI sample batch initialized' }
     );
-  }, [isAr, showToast]);
+  }, [diagnostics, showToast]);
 
   // ==================== SCENE 1 HANDLERS ====================
   const handleBareHandTouch = useCallback(() => {
-    labAudio.playFailureTone();
     setState((prev) => recordBareHandMembraneTouch(prev));
-    showToast(
-      'error',
-      isAr
-        ? 'تحذير تعقيم! يُمنع لمس غشاء 0.45 µm باليد — اسحب الملقط المعقّم لالتقاطه.'
-        : 'Aseptic contamination warning! Never touch the 0.45 µm filter bare-handed — drag the Sterile Forceps!'
-    );
-  }, [isAr, showToast]);
+    logMistakeByCode?.('bare-hand-membrane', { stepNumber: 1 });
+    if (shouldShowAlert) {
+      labAudio.playFailureTone();
+      showToast(
+        'error',
+        { ar: 'تحذير تعقيم! يُمنع لمس غشاء 0.45 µm باليد — اسحب الملقط المعقّم لالتقاطه.', en: 'Aseptic contamination warning! Never touch the 0.45 µm filter bare-handed — drag the Sterile Forceps!' }
+      );
+    }
+  }, [logMistakeByCode, shouldShowAlert, showToast]);
 
   const handlePlaceMembrane = useCallback(
     (centered: boolean) => {
+      let offCenter = false;
       setState((prev) => {
         const res = placeMembraneOnManifold(prev, centered);
         if (res.placed) {
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'تم تثبيت غشاء 0.45 µm في مركز القاعدة ✓ — اسحب الآن القمع الزجاجي فوقه'
-              : '0.45 µm gridded membrane centered on manifold ✓ — drag the Sterile Funnel down to lock'
+            { ar: 'تم تثبيت غشاء 0.45 µm في مركز القاعدة ✓ — اسحب الآن القمع الزجاجي فوقه', en: '0.45 µm gridded membrane centered on manifold ✓ — drag the Sterile Funnel down to lock' }
           );
         } else if (res.reason === 'off-center') {
-          labAudio.playFailureTone();
-          showToast(
-            'warning',
-            isAr
-              ? 'تحذير تعقيم! تم إسقاط الغشاء خارج المركز — التقطه بالملقط وضعه بدقة وسط القاعدة.'
-              : 'Aseptic warning! Membrane dropped off-center — use forceps to center it on the manifold frit.'
-          );
+          offCenter = true;
         }
         return res.nextState;
       });
+      if (offCenter) {
+        logMistakeByCode?.('water-membrane-off-center', {
+          stepNumber: 1,
+          severity: 'major',
+          whatWentWrong: {
+            ar: 'وُضع غشاء 0.45 µm خارج مركز قرص الترشيح الداعم.',
+            en: 'The 0.45 µm membrane filter was seated off-center on the manifold frit.',
+          },
+          whyThisHappened: {
+            ar: 'انحراف الغشاء عن المركز يترك فجوة جانبية تسمح بمرور مياه WFI دون ترشيح كامل عند الحافة.',
+            en: 'Off-center placement breaks the perimeter gasket seal, letting sample bypass the 0.45 µm pores.',
+          },
+          whatIsCorrect: {
+            ar: 'ضع الغشاء بالملقط المعقّم متمركزاً تماماً فوق القاعدة المسامية قبل إغلاق القمع.',
+            en: 'Center the membrane squarely over the porous support frit with sterile forceps before locking the funnel.',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playFailureTone();
+          showToast(
+            'warning',
+            { ar: 'تحذير تعقيم! تم إسقاط الغشاء خارج المركز — التقطه بالملقط وضعه بدقة وسط القاعدة.', en: 'Aseptic warning! Membrane dropped off-center — use forceps to center it on the manifold frit.' }
+          );
+        }
+      }
     },
-    [isAr, showToast]
+    [logMistakeByCode, shouldShowAlert, showToast]
   );
 
   const handleAssembleFunnel = useCallback(() => {
+    let noMembrane = false;
     setState((prev) => {
       const res = assembleFiltrationFunnel(prev);
       if (res.assembled) {
         labAudio.playGlassClink();
         showToast(
           'success',
-          isAr
-            ? 'تم تثبيت القمع المعقّم فوق الغشاء ✓ — اسحب قارورة 100 mL WFI لسكب العينة'
-            : 'Sterile funnel magnetically locked over membrane ✓ — drag the 100 mL WFI bottle to pour'
+          { ar: 'تم تثبيت القمع المعقّم فوق الغشاء ✓ — اسحب قارورة 100 mL WFI لسكب العينة', en: 'Sterile funnel magnetically locked over membrane ✓ — drag the 100 mL WFI bottle to pour' }
         );
       } else if (res.reason === 'no-membrane') {
-        labAudio.playFailureTone();
-        showToast(
-          'warning',
-          isAr
-            ? 'ضع غشاء 0.45 µm المعقّم على قاعدة الترشيح بالملقط قبل تركيب القمع!'
-            : 'Seat a sterile 0.45 µm membrane on the manifold base with forceps before locking the funnel!'
-        );
+        noMembrane = true;
       }
       return res.nextState;
     });
-  }, [isAr, showToast]);
+    if (noMembrane) {
+      logMistakeByCode?.('unsealed-filtration-funnel', { stepNumber: 1 });
+      if (shouldShowAlert) {
+        labAudio.playFailureTone();
+        showToast(
+          'warning',
+          { ar: 'ضع غشاء 0.45 µm المعقّم على قاعدة الترشيح بالملقط قبل تركيب القمع!', en: 'Seat a sterile 0.45 µm membrane on the manifold base with forceps before locking the funnel!' }
+        );
+      }
+    }
+  }, [logMistakeByCode, shouldShowAlert, showToast]);
 
   const handlePourDelta = useCallback(
     (deltaMl: number) => {
@@ -344,50 +382,59 @@ export function WaterFiltrationWorkbench({
   }, []);
 
   const handleOpenClamp = useCallback(() => {
+    let reason: string | undefined;
     setState((prev) => {
       const res = openFunnelClamp(prev);
       if (!res.opened) {
-        if (res.reason === 'vacuum-still-on') {
-          labAudio.playOverpressureAlarm();
-          showToast(
-            'error',
-            isAr
-              ? 'خطر تمزّق الغشاء! مضخة التفريغ ما زالت تعمل — أطفئ المضخة أولاً قبل فتح القمع.'
-              : 'Membrane lock/tear warning! Vacuum pump is still ON — switch it OFF before opening the clamp.'
-          );
-        } else if (res.reason === 'not-filtered') {
-          labAudio.playFailureTone();
-          showToast(
-            'warning',
-            isAr
-              ? 'أكمل ترشيح 100 mL من العينة أولاً.'
-              : 'Finish filtering the full 100 mL sample first.'
-          );
-        }
+        reason = res.reason;
       } else {
         labAudio.playGlassClink();
         showToast(
           'success',
-          isAr
-            ? 'تم فتح مشبك القمع بأمان بعد إطفاء التفريغ ✓'
-            : 'Funnel clamp released safely with vacuum OFF ✓'
+          { ar: 'تم فتح مشبك القمع بأمان بعد إطفاء التفريغ ✓', en: 'Funnel clamp released safely with vacuum OFF ✓' }
         );
       }
       return res.nextState;
     });
-  }, [isAr, showToast]);
+    if (reason === 'vacuum-still-on') {
+      logMistakeByCode?.('unlocked-funnel-under-vacuum', { stepNumber: 1 });
+      if (shouldShowAlert) {
+        labAudio.playOverpressureAlarm();
+        showToast(
+          'error',
+          { ar: 'خطر تمزّق الغشاء! مضخة التفريغ ما زالت تعمل — أطفئ المضخة أولاً قبل فتح القمع.', en: 'Membrane lock/tear warning! Vacuum pump is still ON — switch it OFF before opening the clamp.' }
+        );
+      }
+    } else if (reason === 'not-filtered') {
+      logMistakeByCode?.('unlocked-funnel-under-vacuum', { stepNumber: 1 });
+      if (shouldShowAlert) {
+        labAudio.playFailureTone();
+        showToast(
+          'warning',
+          { ar: 'أكمل ترشيح 100 mL من العينة أولاً.', en: 'Finish filtering the full 100 mL sample first.' }
+        );
+      }
+    }
+  }, [logMistakeByCode, shouldShowAlert, showToast]);
 
   const handleProceedToTransfer = useCallback(() => {
+    let vacOn = false;
     setState((prev) => {
       const res = advanceToTransferScene(prev);
       if (res.accepted) {
         labAudio.playClick();
       } else if (res.reason === 'vacuum-still-on') {
-        labAudio.playOverpressureAlarm();
+        vacOn = true;
       }
       return res.nextState;
     });
-  }, []);
+    if (vacOn) {
+      logMistakeByCode?.('unlocked-funnel-under-vacuum', { stepNumber: 1 });
+      if (shouldShowAlert) {
+        labAudio.playOverpressureAlarm();
+      }
+    }
+  }, [logMistakeByCode, shouldShowAlert]);
 
   // ==================== SCENE 2 HANDLERS ====================
   const handlePickMembrane = useCallback(() => {
@@ -398,9 +445,7 @@ export function WaterFiltrationWorkbench({
         labAudio.playSoftPop();
         showToast(
           'success',
-          isAr
-            ? 'تم رفع الغشاء من الحافة بالملقط — اسحبه أفقياً فوق طبق R2A للدحرجة بدون فقاعات'
-            : 'Membrane gripped by outer edge — sweep across R2A dish edge-to-edge to roll bubble-free'
+          { ar: 'تم رفع الغشاء من الحافة بالملقط — اسحبه أفقياً فوق طبق R2A للدحرجة بدون فقاعات', en: 'Membrane gripped by outer edge — sweep across R2A dish edge-to-edge to roll bubble-free' }
         );
       }
       return res.nextState;
@@ -415,9 +460,7 @@ export function WaterFiltrationWorkbench({
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'دحرجة مثالية بدون فقاعات على وسط R2A ✓ — اسحب الغطاء المعقّم فوق الطبق'
-              : 'Bubble-free roll onto R2A Agar complete ✓ — drag the Sterile Lid onto the dish'
+            { ar: 'دحرجة مثالية بدون فقاعات على وسط R2A ✓ — اسحب الغطاء المعقّم فوق الطبق', en: 'Bubble-free roll onto R2A Agar complete ✓ — drag the Sterile Lid onto the dish' }
           );
         }
         return next;
@@ -427,15 +470,31 @@ export function WaterFiltrationWorkbench({
   );
 
   const handleAbruptDrop = useCallback(() => {
-    labAudio.playFailureTone();
     setState((prev) => dropMembraneAbruptly(prev));
-    showToast(
-      'error',
-      isAr
-        ? 'إسقاط مفاجئ! انحبست 3 فقاعات هواء تحت الغشاء — مرّر الملقط فوق كل فقاعة لتسويتها'
-        : 'Abrupt drop trapped 3 air bubbles underneath — press or sweep forceps over each bubble!'
-    );
-  }, [isAr, showToast]);
+    logMistakeByCode?.('water-membrane-air-bubbles', {
+      stepNumber: 2,
+      severity: 'major',
+      whatWentWrong: {
+        ar: 'تم إسقاط الغشاء فجأة على وسط R2A بدلاً من دحرجته من الحافة، مما حبس فقاعات هواء تحته.',
+        en: 'Membrane was dropped flat onto R2A agar instead of rolling from one edge, trapping air bubbles underneath.',
+      },
+      whyThisHappened: {
+        ar: 'فقاعات الهواء المحبوسة تمنع انتشار المغذيات من وسط R2A إلى سطح الغشاء وقد تقلّل عدد المستعمرات الظاهرة.',
+        en: 'Trapped air pockets insulate filter areas from R2A nutrient diffusion and cause false-low CFU counts.',
+      },
+      whatIsCorrect: {
+        ar: 'دحرج الغشاء بلطف من طرف إلى آخر على R2A أو سوِّ أي فقاعات بالملقط المسطح المعقّم.',
+        en: 'Roll the membrane gently edge-to-edge onto R2A agar and smooth out any trapped bubbles with sterile forceps.',
+      },
+    });
+    if (shouldShowAlert) {
+      labAudio.playFailureTone();
+      showToast(
+        'error',
+        { ar: 'إسقاط مفاجئ! انحبست 3 فقاعات هواء تحت الغشاء — مرّر الملقط فوق كل فقاعة لتسويتها', en: 'Abrupt drop trapped 3 air bubbles underneath — press or sweep forceps over each bubble!' }
+      );
+    }
+  }, [logMistakeByCode, shouldShowAlert, showToast]);
 
   const handleSmoothBubble = useCallback(
     (bubbleId: string) => {
@@ -445,9 +504,7 @@ export function WaterFiltrationWorkbench({
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'تمت تسوية جميع الفقاعات بنجاح! اسحب غطاء طبق R2A المعقّم لإغلاقه'
-              : 'All air bubbles smoothed out! Drag the sterile lid onto the R2A dish'
+            { ar: 'تمت تسوية جميع الفقاعات بنجاح! اسحب غطاء طبق R2A المعقّم لإغلاقه', en: 'All air bubbles smoothed out! Drag the sterile lid onto the R2A dish' }
           );
         }
         return next;
@@ -461,9 +518,7 @@ export function WaterFiltrationWorkbench({
     setState((prev) => coverR2ADish(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم إغلاق طبق R2A ✓ — اسحب الطبق مباشرة إلى داخل حاضنة 30–35 °C'
-        : 'R2A dish covered ✓ — drag the closed plate directly into the 30–35 °C Incubator'
+      { ar: 'تم إغلاق طبق R2A ✓ — اسحب الطبق مباشرة إلى داخل حاضنة 30–35 °C', en: 'R2A dish covered ✓ — drag the closed plate directly into the 30–35 °C Incubator' }
     );
   }, [isAr, showToast]);
 
@@ -473,9 +528,7 @@ export function WaterFiltrationWorkbench({
     setIncubating(true);
     showToast(
       'info',
-      isAr
-        ? 'تم إدخال طبق R2A إلى الحاضنة — بدأ حضن 5 أيام المعجّل تلقائياً'
-        : 'R2A dish loaded into chamber — 5-day accelerated incubation started automatically'
+      { ar: 'تم إدخال طبق R2A إلى الحاضنة — بدأ حضن 5 أيام المعجّل تلقائياً', en: 'R2A dish loaded into chamber — 5-day accelerated incubation started automatically' }
     );
   }, [isAr, showToast]);
 
@@ -496,6 +549,9 @@ export function WaterFiltrationWorkbench({
   const handleSubmitVerdict = useCallback(
     (verdict: WaterVerdictId) => {
       const result = evaluateWaterFiltrationRun(state, verdict);
+      if (!result.passed) {
+        logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+      }
       setState((prev) => ({ ...prev, submittedVerdict: verdict }));
       setEvaluation(result);
       setResultModalOpen(true);
@@ -514,7 +570,7 @@ export function WaterFiltrationWorkbench({
         }
       }
     },
-    [state, pushOverlayHistory, onCompleted, muted, lang]
+    [state, logMistakeByCode, pushOverlayHistory, onCompleted, muted, lang]
   );
 
   // ==================== RESULT MODAL DATA ====================
@@ -773,7 +829,7 @@ export function WaterFiltrationWorkbench({
             ) : (
               <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
             )}
-            <span>{toast.text}</span>
+            <span>{toast.message[lang]}</span>
           </div>
         </div>
       )}
@@ -826,6 +882,7 @@ export function WaterFiltrationWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="water-membrane-filtration"
           testId="water-result-modal"
           passed={evaluation.passed}
           title={

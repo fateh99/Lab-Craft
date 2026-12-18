@@ -342,6 +342,7 @@ export function CosmeticsScene2Neutralize({
                 !curAssay.sampleTransferredToNeutralizer
               }
               compact={isMobile}
+              lang={lang}
             />
             <text
               x="0"
@@ -350,8 +351,10 @@ export function CosmeticsScene2Neutralize({
               fontSize="8.2"
               fontWeight="800"
               fill="#334155"
+              direction={isAr ? 'rtl' : 'ltr'}
+              unicodeBidi="embed"
             >
-              {state.activeTimepoint} SAMPLE (1 g)
+              {isAr ? `عينة ${state.activeTimepoint} (1 g)` : `${state.activeTimepoint} SAMPLE (1 g)`}
             </text>
           </g>
 
@@ -384,6 +387,7 @@ export function CosmeticsScene2Neutralize({
                 (dragTool === 'pipette' && state.pipetteCargo === 'raw-cosmetic') ||
                 (curAssay.sampleTransferredToNeutralizer && !curAssay.neutralized)
               }
+              lang={lang}
             />
           </g>
 
@@ -399,6 +403,7 @@ export function CosmeticsScene2Neutralize({
                 (dragTool === 'spreader' && curAssay.aliquotPlatedOnAgar && !curAssay.platedAndLogged)
               }
               compact={isMobile}
+              lang={lang}
             />
           </g>
 
@@ -535,12 +540,12 @@ export function CosmeticsScene2Neutralize({
 
           {/* Tip Box */}
           <g transform={`translate(${tipBoxPos.x}, ${tipBoxPos.y})`} data-testid="cosmetics-s2-tip-box">
-            <TipBoxSvg highlighted={dragTool === 'pipette' && !state.pipetteHasTip} />
+            <TipBoxSvg highlighted={dragTool === 'pipette' && !state.pipetteHasTip} lang={lang} />
           </g>
 
           {/* Waste Bin */}
           <g transform={`translate(${wasteBinPos.x}, ${wasteBinPos.y})`} data-testid="cosmetics-s2-waste-bin">
-            <WasteBinSvg />
+            <WasteBinSvg lang={lang} />
           </g>
 
           {/* Sterile L-Spreader Dock */}
@@ -555,8 +560,17 @@ export function CosmeticsScene2Neutralize({
               stroke={curAssay.aliquotPlatedOnAgar && !curAssay.platedAndLogged ? '#0284C7' : '#CBD5E1'}
               strokeWidth="1.8"
             />
-            <text x="0" y="40" textAnchor="middle" fontSize="7.4" fontWeight="800" fill="#0369A1">
-              L-SPREADER
+            <text
+              x="0"
+              y="40"
+              textAnchor="middle"
+              fontSize={isAr ? '8.2' : '7.4'}
+              fontWeight="800"
+              fill="#0369A1"
+              direction={isAr ? 'rtl' : 'ltr'}
+              unicodeBidi="embed"
+            >
+              {isAr ? 'ناشر L' : 'L-SPREADER'}
             </text>
             {dragTool !== 'spreader' && (
               <g

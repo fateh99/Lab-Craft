@@ -713,12 +713,16 @@ export const ZnScene2HotStaining: React.FC<ZnScene2HotStainingProps> = ({
                   fontSize={12}
                   fontWeight={800}
                   fill={state.stainStage === 'decolorize' ? '#0369a1' : '#059669'}
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
                   unicodeBidi="isolate"
                 >
                   {state.stainStage === 'decolorize'
-                    ? `Acid-Alc: ${Math.round(state.decolorSec)}s (${ZN_DECOLOR_MIN_SEC}–${ZN_DECOLOR_MAX_SEC}s)`
-                    : `Steam: ${Math.round(state.steamProgressPct)}% (${ZN_STEAM_MIN_C}–${ZN_STEAM_MAX_C}°C)`}
+                    ? isAr
+                      ? `حمض-كحول: ${Math.round(state.decolorSec)} ث (${ZN_DECOLOR_MIN_SEC}–${ZN_DECOLOR_MAX_SEC} ث)`
+                      : `Acid-Alc: ${Math.round(state.decolorSec)}s (${ZN_DECOLOR_MIN_SEC}–${ZN_DECOLOR_MAX_SEC}s)`
+                    : isAr
+                      ? `التبخير: ${Math.round(state.steamProgressPct)}% (${ZN_STEAM_MIN_C}–${ZN_STEAM_MAX_C}°C)`
+                      : `Steam: ${Math.round(state.steamProgressPct)}% (${ZN_STEAM_MIN_C}–${ZN_STEAM_MAX_C}°C)`}
                 </text>
                 <text
                   x={layout.gauge.w - 10}
@@ -727,10 +731,16 @@ export const ZnScene2HotStaining: React.FC<ZnScene2HotStainingProps> = ({
                   fontSize={11}
                   fontWeight={800}
                   fill={state.slideTempC >= 80 ? '#dc2626' : '#64748b'}
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
                   unicodeBidi="isolate"
                 >
-                  {state.slideTempC >= 80 ? 'BOIL!' : '90°C MAX'}
+                  {state.slideTempC >= 80
+                    ? isAr
+                      ? 'غليان!'
+                      : 'BOIL!'
+                    : isAr
+                      ? 'أقصى 90°C'
+                      : '90°C MAX'}
                 </text>
 
                 {/* Bar track */}
@@ -824,10 +834,12 @@ export const ZnScene2HotStaining: React.FC<ZnScene2HotStainingProps> = ({
                   fontSize={12}
                   fontWeight={700}
                   fill="#047857"
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
                   unicodeBidi="isolate"
                 >
-                  {`Optimal Steam: ${ZN_STEAM_MIN_C}–${ZN_STEAM_MAX_C} °C | Boil ≥ 90 °C`}
+                  {isAr
+                    ? `التبخير المثالي: ${ZN_STEAM_MIN_C}–${ZN_STEAM_MAX_C} °C | غليان ≥ 90 °C`
+                    : `Optimal Steam: ${ZN_STEAM_MIN_C}–${ZN_STEAM_MAX_C} °C | Boil ≥ 90 °C`}
                 </text>
 
                 {/* Steaming Progress (5 min accelerated) */}
@@ -838,10 +850,12 @@ export const ZnScene2HotStaining: React.FC<ZnScene2HotStainingProps> = ({
                   fontSize={13}
                   fontWeight={800}
                   fill="#334155"
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
                   unicodeBidi="isolate"
                 >
-                  {`5-Min Steaming: ${Math.round(state.steamProgressPct)}%`}
+                  {isAr
+                    ? `تبخير 5 دقائق: ${Math.round(state.steamProgressPct)}%`
+                    : `5-Min Steaming: ${Math.round(state.steamProgressPct)}%`}
                 </text>
                 <rect x={18} y={138} width={layout.gauge.w - 36} height={10} rx={5} fill="#e2e8f0" />
                 <rect
@@ -867,10 +881,12 @@ export const ZnScene2HotStaining: React.FC<ZnScene2HotStainingProps> = ({
                       ? '#059669'
                       : '#0369a1'
                   }
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
                   unicodeBidi="isolate"
                 >
-                  {`3% Acid-Alcohol: ${Math.round(state.decolorSec)} s (15–30 s)`}
+                  {isAr
+                    ? `حمض-كحول 3%: ${Math.round(state.decolorSec)} ث (15–30 ث)`
+                    : `3% Acid-Alcohol: ${Math.round(state.decolorSec)} s (15–30 s)`}
                 </text>
               </>
             )}

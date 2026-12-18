@@ -45,6 +45,9 @@ import { ZnLabPadModal } from './ZnLabPadModal';
 import { ZnScene1SmearFix } from './ZnScene1SmearFix';
 import { ZnScene2HotStaining } from './ZnScene2HotStaining';
 import { ZnScene3Microscopy } from './ZnScene3Microscopy';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 
 export interface ZnWorkbenchProps {
   muted: boolean;
@@ -53,11 +56,7 @@ export interface ZnWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function resolveSampleParam() {
   if (typeof window === 'undefined') return undefined;
@@ -77,6 +76,9 @@ export function ZnWorkbench({
 }: ZnWorkbenchProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<ZnState>(() =>
     createInitialZnState(resolveSampleParam())
@@ -92,8 +94,8 @@ export function ZnWorkbench({
 
   const specimen = ZN_SPECIMENS[state.specimenId];
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
   }, []);
 
   useEffect(() => {
@@ -177,9 +179,18 @@ export function ZnWorkbench({
       labAudio.playSuccess();
       void narrateCue('step_zn_stained', lang);
     }
+    if (s1Done || state.activeScene > 1) {
+      markStepDone?.('heat-carbol-fuchsin');
+    }
+    if (s2Done || state.activeScene > 2) {
+      markStepDone?.('acid-alcohol-and-methylene');
+    }
+    if (state.submitted) {
+      markStepDone?.('oil-immersion-who-grade');
+    }
     prevS1DoneRef.current = s1Done;
     prevS2DoneRef.current = s2Done;
-  }, [state, lang]);
+  }, [state, lang, markStepDone]);
 
   // ==================== SCENE 1 HANDLERS ====================
   const handleToggleBurner = useCallback(() => {
@@ -201,9 +212,7 @@ export function ZnWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'success',
-          isAr
-            ? 'تم التقاط عينة البلغم بالحلقة ✓ — افردها بحركة بيضاوية على الشريحة.'
-            : 'Sputum collected on sterile loop ✓ — rub in an oval smear on the slide.'
+          { ar: 'تم التقاط عينة البلغم بالحلقة ✓ — افردها بحركة بيضاوية على الشريحة.', en: 'Sputum collected on sterile loop ✓ — rub in an oval smear on the slide.' }
         );
       }
       return res.state;
@@ -218,9 +227,7 @@ export function ZnWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'اكتمل فرد المسحة البيضاوية ✓ — أشعل اللهب ومرّر الشريحة بالملقط 3 مرات.'
-              : 'Oval smear complete ✓ — ignite burner and pass slide 3 times through flame.'
+            { ar: 'اكتمل فرد المسحة البيضاوية ✓ — أشعل اللهب ومرّر الشريحة بالملقط 3 مرات.', en: 'Oval smear complete ✓ — ignite burner and pass slide 3 times through flame.' }
           );
         }
         return res.state;
@@ -236,17 +243,13 @@ export function ZnWorkbench({
         labAudio.playClick();
         showToast(
           'info',
-          isAr
-            ? `تمريرة تثبيت حراري ${res.state.fixPasses}/3 ✓`
-            : `Heat fixation pass ${res.state.fixPasses}/3 ✓`
+          { ar: `تمريرة تثبيت حراري ${res.state.fixPasses}/3 ✓`, en: `Heat fixation pass ${res.state.fixPasses}/3 ✓` }
         );
       } else if (res.event === 'completed') {
         labAudio.stopFlameLoop();
         showToast(
           'success',
-          isAr
-            ? 'تم التثبيت الحراري 3/3 بنجاح ✓ — انتقل إلى التلوين الساخن.'
-            : 'Heat fixation complete (3/3) ✓ — proceed to Hot Carbol Fuchsin Staining.'
+          { ar: 'تم التثبيت الحراري 3/3 بنجاح ✓ — انتقل إلى التلوين الساخن.', en: 'Heat fixation complete (3/3) ✓ — proceed to Hot Carbol Fuchsin Staining.' }
         );
       }
       return res.state;
@@ -255,21 +258,41 @@ export function ZnWorkbench({
 
   const handleFlameDwell = useCallback(
     (dtMs: number, stationaryInFlame: boolean) => {
+      let scorched = false;
       setState((prev) => {
         const res = tickZnFlameDwell(prev, dtMs, stationaryInFlame);
         if (res.scorched) {
-          labAudio.playSizzle();
-          showToast(
-            'error',
-            isAr
-              ? 'تحذير: احتراق المسحة! حرّك الشريحة بسلاسة ولا تثبّتها فوق اللهب.'
-              : 'Scorch warning! Keep the slide moving smoothly across the flame.'
-          );
+          scorched = true;
         }
         return res.state;
       });
+      if (scorched) {
+        logMistakeByCode?.('zn-flame-scorch', {
+          stepNumber: 1,
+          severity: 'major',
+          whatWentWrong: {
+            ar: 'تثبيت الشريحة طويلاً فوق اللهب أدى إلى احتراق المسحة وتشويه جدار العصيات.',
+            en: 'Holding the slide stationary over the flame scorched the sputum smear.',
+          },
+          whyThisHappened: {
+            ar: 'الحرارة المفرطة تحطّم طبقة أحماض الميكوليك الشمعية فتفقد المتفطرات مقاومتها لإزالة اللون وتظهر كاذبة سلبية.',
+            en: 'Overheating ruptures waxy mycolic-acid cell walls, preventing acid-fast retention and causing false negatives.',
+          },
+          whatIsCorrect: {
+            ar: 'مرّر الشريحة 3 مرات سريعة وسلسة عبر مخروط اللهب دون تثبيت.',
+            en: 'Pass the slide smoothly 3 times through the flame cone without dwelling.',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playSizzle();
+          showToast(
+            'error',
+            { ar: 'تحذير: احتراق المسحة! حرّك الشريحة بسلاسة ولا تثبّتها فوق اللهب.', en: 'Scorch warning! Keep the slide moving smoothly across the flame.' }
+          );
+        }
+      }
     },
-    [isAr, showToast]
+    [logMistakeByCode, shouldShowAlert, showToast]
   );
 
   const handleAdvanceToScene2 = useCallback(() => {
@@ -289,6 +312,7 @@ export function ZnWorkbench({
 
   const handleApplyCarbol = useCallback(
     (deltaPct: number) => {
+      let wrongStage = false;
       setState((prev) => {
         const res = applyZnCarbolFuchsin(prev, deltaPct);
         if (res.event === 'flooding') {
@@ -297,54 +321,91 @@ export function ZnWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'تم غمر الشريحة بكاربول فوكسين ✓ — حرّك اللهب اليدوي أسفل الشريحة للتبخير (60–70°م).'
-              : 'Slide flooded with Carbol Fuchsin ✓ — sweep handheld flame gently underneath (60–70 °C).'
+            { ar: 'تم غمر الشريحة بكاربول فوكسين ✓ — حرّك اللهب اليدوي أسفل الشريحة للتبخير (60–70°م).', en: 'Slide flooded with Carbol Fuchsin ✓ — sweep handheld flame gently underneath (60–70 °C).' }
           );
         } else if (res.event === 'wrong-stage') {
-          labAudio.playError();
-          showToast(
-            'warning',
-            isAr
-              ? 'تُستخدم صبغة كاربول فوكسين في مرحلة الغمر الأولي فقط.'
-              : 'Carbol Fuchsin is applied during the primary flooding stage.'
-          );
+          wrongStage = true;
         }
         return res.state;
       });
+      if (wrongStage) {
+        logMistakeByCode?.('zn-wrong-stage', {
+          stepNumber: 2,
+          severity: 'minor',
+          whatWentWrong: {
+            ar: 'أُضيفت صبغة كاربول فوكسين في مرحلة غير مخصصة للغمر الأولي.',
+            en: 'Carbol Fuchsin was applied outside the primary flooding stage.',
+          },
+          whyThisHappened: {
+            ar: 'تعتمد صبغة تسيل–نيلسن تسلسلاً صارماً: كاربول فوكسين الساخن ← شطف ← حمض-كحول 3% ← شطف ← أزرق الميثيلين.',
+            en: 'Ziehl-Neelsen requires strict sequence: hot Carbol Fuchsin → rinse → 3% Acid-Alcohol → rinse → Methylene Blue.',
+          },
+          whatIsCorrect: {
+            ar: 'نفّذ كل كاشف في مرحلته المحددة دون خلط الترتيب.',
+            en: 'Apply each reagent strictly in its proper Ziehl-Neelsen sequence.',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'warning',
+            { ar: 'تُستخدم صبغة كاربول فوكسين في مرحلة الغمر الأولي فقط.', en: 'Carbol Fuchsin is applied during the primary flooding stage.' }
+          );
+        }
+      }
     },
-    [isAr, playSoftPourSound, showToast]
+    [logMistakeByCode, playSoftPourSound, shouldShowAlert, showToast]
   );
 
   const handleTickSteam = useCallback(
     (dtMs: number, flameUnderSlide: boolean, isSweeping: boolean) => {
+      let boiled = false;
       setState((prev) => {
         const res = tickZnSteaming(prev, dtMs, flameUnderSlide, isSweeping);
         if (res.event === 'boiled') {
-          labAudio.playSizzle();
-          showToast(
-            'error',
-            isAr
-              ? 'غليان الصبغة — ترسّب كاذب! أعد الغمر بكاربول فوكسين وحرّك اللهب ذهاباً وإياباً.'
-              : 'Stain boiled dry — false precipitate! Re-flood with Carbol Fuchsin and keep flame sweeping.'
-          );
+          boiled = true;
         } else if (res.event === 'completed') {
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'اكتمل التبخير اللطيف 5 دقائق دون غليان ✓ — اشطف بالماء المقطر الآن.'
-              : 'Gentle 5-min steaming complete ✓ — rinse excess stain with Distilled Water.'
+            { ar: 'اكتمل التبخير اللطيف 5 دقائق دون غليان ✓ — اشطف بالماء المقطر الآن.', en: 'Gentle 5-min steaming complete ✓ — rinse excess stain with Distilled Water.' }
           );
         }
         return res.state;
       });
+      if (boiled) {
+        logMistakeByCode?.('zn-stain-boiled', {
+          stepNumber: 2,
+          severity: 'major',
+          whatWentWrong: {
+            ar: 'ارتفعت الحرارة حتى غليان صبغة كاربول فوكسين وجفافها على الشريحة.',
+            en: 'Carbol Fuchsin stain boiled dry on the slide during heating.',
+          },
+          whyThisHappened: {
+            ar: 'غليان الصبغة يخلّف رواسب بلورية حمراء تلتبس على الفاحص مع العصيات المقاومة للحمض (AFB).',
+            en: 'Boiling precipitates red dye crystals across the smear that mimic AFB and obscure true bacilli.',
+          },
+          whatIsCorrect: {
+            ar: 'حرّك اللهب ذهاباً وإياباً لتبخير لطيف عند 60–70 °C لمدة 5 دقائق دون السماح بالغليان أو الجفاف.',
+            en: 'Sweep the flame gently back and forth for steaming at 60–70 °C without boiling or drying.',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playSizzle();
+          showToast(
+            'error',
+            { ar: 'غليان الصبغة — ترسّب كاذب! أعد الغمر بكاربول فوكسين وحرّك اللهب ذهاباً وإياباً.', en: 'Stain boiled dry — false precipitate! Re-flood with Carbol Fuchsin and keep flame sweeping.' }
+          );
+        }
+      }
     },
-    [isAr, showToast]
+    [logMistakeByCode, shouldShowAlert, showToast]
   );
 
   const handleApplyWater = useCallback(
     (deltaPct: number) => {
+      let timingErr: 'under' | 'over' | null = null;
+      let wrongStage = false;
       setState((prev) => {
         const res = applyZnWaterRinse(prev, deltaPct);
         if (res.event === 'rinsing') {
@@ -353,83 +414,122 @@ export function ZnWorkbench({
           labAudio.playSuccess();
           showToast(
             'info',
-            isAr
-              ? 'تم الشطف الأول ✓ — اسحب الآن حمض–كحول 3% لمدة 15–30 ثانية.'
-              : 'Rinse 1 complete ✓ — decolorize with 3% Acid-Alcohol (15–30 s).'
+            { ar: 'تم الشطف الأول ✓ — اسحب الآن حمض–كحول 3% لمدة 15–30 ثانية.', en: 'Rinse 1 complete ✓ — decolorize with 3% Acid-Alcohol (15–30 s).' }
           );
         } else if (res.event === 'rinse2-done-optimal') {
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'إزالة لون مثالية وشطف نظيف ✓ — لوّن الآن بأزرق الميثيلين (0.3%).'
-              : 'Optimal decolorization & rinse ✓ — apply 0.3% Methylene Blue counterstain.'
+            { ar: 'إزالة لون مثالية وشطف نظيف ✓ — لوّن الآن بأزرق الميثيلين (0.3%).', en: 'Optimal decolorization & rinse ✓ — apply 0.3% Methylene Blue counterstain.' }
           );
-        } else if (res.event === 'rinse2-done-under' || res.event === 'rinse2-done-over') {
-          labAudio.playError();
-          showToast(
-            'warning',
-            res.event === 'rinse2-done-under'
-              ? isAr
-                ? 'تم الشطف مبكراً (<15 ث) — أكمل التلوين المضاد بأزرق الميثيلين.'
-                : 'Rinsed early (<15 s) — proceed with 0.3% Methylene Blue counterstain.'
-              : isAr
-              ? 'طالت مدة الحمض–كحول (>30 ث) — أكمل التلوين المضاد بأزرق الميثيلين.'
-              : 'Extended decolorization (>30 s) — proceed with 0.3% Methylene Blue counterstain.'
-          );
+        } else if (res.event === 'rinse2-done-under') {
+          timingErr = 'under';
+        } else if (res.event === 'rinse2-done-over') {
+          timingErr = 'over';
         } else if (res.event === 'rinse3-done') {
           showToast(
             'success',
-            isAr
-              ? 'اكتملت جميع خطوات تسيل–نيلسن ✓ — انتقل إلى الفحص بالعدسة الزيتية 100×.'
-              : 'All Ziehl-Neelsen staining steps complete ✓ — proceed to 100× Oil Microscopy.'
+            { ar: 'اكتملت جميع خطوات تسيل–نيلسن ✓ — انتقل إلى الفحص بالعدسة الزيتية 100×.', en: 'All Ziehl-Neelsen staining steps complete ✓ — proceed to 100× Oil Microscopy.' }
           );
         } else if (res.event === 'wrong-stage') {
-          labAudio.playError();
-          showToast(
-            'warning',
-            isAr
-              ? 'أكمل الخطوة الكيميائية الحالية قبل الشطف بالماء المقطر.'
-              : 'Complete the active staining step before rinsing with Distilled Water.'
-          );
+          wrongStage = true;
         }
         return res.state;
       });
+      if (timingErr) {
+        logMistakeByCode?.('zn-decolorization-timing', {
+          stepNumber: 2,
+          severity: 'major',
+          whatWentWrong: {
+            ar:
+              timingErr === 'under'
+                ? 'تم الشطف بعد حمض–كحول 3% مبكراً (< 15 ثانية).'
+                : 'طالت مدة التعرّض لحمض–كحول 3% فوق 30 ثانية قبل الشطف.',
+            en:
+              timingErr === 'under'
+                ? '3% Acid-Alcohol was rinsed too early (< 15 s).'
+                : '3% Acid-Alcohol decolorization exceeded 30 s before rinsing.',
+          },
+          whyThisHappened: {
+            ar: 'قِصَر الإزالة يترك خلفية غير مقاومة للحمض حمراء، وإطالتها قد تجرّد حتى العصيات الضعيفة من لونها.',
+            en: 'Under-decolorization leaves red background cells (false positives), whereas over-decolorization risks stripping AFB.',
+          },
+          whatIsCorrect: {
+            ar: 'أزِل اللون بحمض–كحول 3% ضمن النافذة القياسية 15–30 ثانية حتى يصبح الجريان شبه شفاف ثم اشطف فوراً.',
+            en: 'Decolorize with 3% Acid-Alcohol for 15–30 s until run-off clears, then rinse promptly.',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'warning',
+            {
+              ar:
+                timingErr === 'under'
+                  ? 'تم الشطف مبكراً (<15 ث) — أكمل التلوين المضاد بأزرق الميثيلين.'
+                  : 'طالت مدة الحمض–كحول (>30 ث) — أكمل التلوين المضاد بأزرق الميثيلين.',
+              en:
+                timingErr === 'under'
+                  ? 'Rinsed early (<15 s) — proceed with 0.3% Methylene Blue counterstain.'
+                  : 'Extended decolorization (>30 s) — proceed with 0.3% Methylene Blue counterstain.',
+            }
+          );
+        }
+      } else if (wrongStage) {
+        logMistakeByCode?.('zn-wrong-stage', { stepNumber: 2, severity: 'minor' });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'warning',
+            { ar: 'أكمل الخطوة الكيميائية الحالية قبل الشطف بالماء المقطر.', en: 'Complete the active staining step before rinsing with Distilled Water.' }
+          );
+        }
+      }
     },
-    [isAr, playSoftPourSound, showToast]
+    [logMistakeByCode, playSoftPourSound, shouldShowAlert, showToast]
   );
 
   const handleApplyAcidAlcohol = useCallback(
     (deltaSec: number) => {
+      let overDecolorized = false;
+      let wrongStage = false;
       setState((prev) => {
         const res = applyZnAcidAlcohol(prev, deltaSec);
         if (res.event === 'decolorizing' || res.event === 'optimal-window') {
           playSoftPourSound();
         } else if (res.event === 'over-decolorized') {
-          labAudio.playError();
-          showToast(
-            'warning',
-            isAr
-              ? 'تجاوزت 30 ثانية! ارفع الزجاجة واشطف بالماء المقطر فوراً.'
-              : 'Exceeded 30 s! Lift bottle and rinse with Distilled Water immediately.'
-          );
+          overDecolorized = true;
         } else if (res.event === 'wrong-stage') {
-          labAudio.playError();
-          showToast(
-            'warning',
-            isAr
-              ? 'يُضاف حمض–كحول 3% فقط بعد التبخير اللطيف والشطف الأول بالماء.'
-              : 'Apply 3% Acid-Alcohol only after gentle steaming and the first water rinse.'
-          );
+          wrongStage = true;
         }
         return res.state;
       });
+      if (overDecolorized) {
+        logMistakeByCode?.('zn-decolorization-timing', { stepNumber: 2, severity: 'major' });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'warning',
+            { ar: 'تجاوزت 30 ثانية! ارفع الزجاجة واشطف بالماء المقطر فوراً.', en: 'Exceeded 30 s! Lift bottle and rinse with Distilled Water immediately.' }
+          );
+        }
+      } else if (wrongStage) {
+        logMistakeByCode?.('zn-wrong-stage', { stepNumber: 2, severity: 'minor' });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'warning',
+            { ar: 'يُضاف حمض–كحول 3% فقط بعد التبخير اللطيف والشطف الأول بالماء.', en: 'Apply 3% Acid-Alcohol only after gentle steaming and the first water rinse.' }
+          );
+        }
+      }
     },
-    [isAr, playSoftPourSound, showToast]
+    [logMistakeByCode, playSoftPourSound, shouldShowAlert, showToast]
   );
 
   const handleApplyMethyleneBlue = useCallback(
     (deltaPct: number) => {
+      let wrongStage = false;
       setState((prev) => {
         const res = applyZnMethyleneBlue(prev, deltaPct);
         if (res.event === 'flooding') {
@@ -438,23 +538,25 @@ export function ZnWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'اكتمل التلوين المضاد بأزرق الميثيلين ✓ — نفّذ الشطف النهائي بالماء المقطر.'
-              : 'Methylene Blue counterstain complete ✓ — perform final gentle water rinse.'
+            { ar: 'اكتمل التلوين المضاد بأزرق الميثيلين ✓ — نفّذ الشطف النهائي بالماء المقطر.', en: 'Methylene Blue counterstain complete ✓ — perform final gentle water rinse.' }
           );
         } else if (res.event === 'wrong-stage') {
-          labAudio.playError();
-          showToast(
-            'warning',
-            isAr
-              ? 'أكمل إزالة اللون بحمض–كحول 3% والشطف بالماء قبل إضافة أزرق الميثيلين.'
-              : 'Complete 3% Acid-Alcohol decolorization and rinsing before Methylene Blue.'
-          );
+          wrongStage = true;
         }
         return res.state;
       });
+      if (wrongStage) {
+        logMistakeByCode?.('zn-wrong-stage', { stepNumber: 2, severity: 'minor' });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'warning',
+            { ar: 'أكمل إزالة اللون بحمض–كحول 3% والشطف بالماء قبل إضافة أزرق الميثيلين.', en: 'Complete 3% Acid-Alcohol decolorization and rinsing before Methylene Blue.' }
+          );
+        }
+      }
     },
-    [isAr, playSoftPourSound, showToast]
+    [logMistakeByCode, playSoftPourSound, shouldShowAlert, showToast]
   );
 
   const handleAdvanceToScene3 = useCallback(() => {
@@ -470,38 +572,54 @@ export function ZnWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'success',
-          isAr
-            ? 'تم وضع قطرة زيت الغمر ✓ — اسحب الشريحة الآن إلى منضدة المجهر.'
-            : '1 drop of Immersion Oil applied ✓ — drag slide onto Microscope Stage.'
+          { ar: 'تم وضع قطرة زيت الغمر ✓ — اسحب الشريحة الآن إلى منضدة المجهر.', en: '1 drop of Immersion Oil applied ✓ — drag slide onto Microscope Stage.' }
         );
       }
       return res.state;
     });
-  }, [isAr, showToast]);
+  }, [showToast]);
 
   const handleMountSlide = useCallback(() => {
+    let needsOil = false;
     setState((prev) => {
       const res = mountZnSlideOnStage(prev);
       if (res.event === 'mounted') {
         labAudio.playPipetteSnap();
         showToast(
           'success',
-          isAr
-            ? 'الشريحة جاهزة تحت عدسة 100× الزيتية ✓ — اسحب عجلة الضابط الدقيق للتوضيح.'
-            : 'Slide mounted under 100× oil objective ✓ — drag Fine Focus Wheel vertically.'
+          { ar: 'الشريحة جاهزة تحت عدسة 100× الزيتية ✓ — اسحب عجلة الضابط الدقيق للتوضيح.', en: 'Slide mounted under 100× oil objective ✓ — drag Fine Focus Wheel vertically.' }
         );
       } else if (res.event === 'needs-oil') {
-        labAudio.playError();
-        showToast(
-          'warning',
-          isAr
-            ? 'ضع قطرة زيت الغمر على الشريحة أولاً!'
-            : 'Apply 1 drop of Immersion Oil to the slide first!'
-        );
+        needsOil = true;
       }
       return res.state;
     });
-  }, [isAr, showToast]);
+    if (needsOil) {
+      logMistakeByCode?.('zn-missing-immersion-oil', {
+        stepNumber: 3,
+        severity: 'minor',
+        whatWentWrong: {
+          ar: 'تمت محاولة تثبيت الشريحة تحت عدسة 100× الزيتية قبل إضافة قطرة زيت الغمر.',
+          en: 'Slide mounting under the 100× objective was attempted without applying Immersion Oil.',
+        },
+        whyThisHappened: {
+          ar: 'زيت الغمر (معامل انكسار 1.515) ضروري لمنع انكسار الضوء وفقدان الدقة تحت عدسة 100× عند فحص العصيات الدقيقة.',
+          en: 'Immersion oil (n = 1.515) eliminates air-glass refraction required to resolve slender acid-fast bacilli at 1000×.',
+        },
+        whatIsCorrect: {
+          ar: 'ضع قطرة واحدة من زيت الغمر فوق المسحة الجافة ثم ثبّت الشريحة على المنضدة.',
+          en: 'Place 1 drop of Immersion Oil onto the dried smear before mounting on the microscope stage.',
+        },
+      });
+      if (shouldShowAlert) {
+        labAudio.playError();
+        showToast(
+          'warning',
+          { ar: 'ضع قطرة زيت الغمر على الشريحة أولاً!', en: 'Apply 1 drop of Immersion Oil to the slide first!' }
+        );
+      }
+    }
+  }, [logMistakeByCode, shouldShowAlert, showToast]);
 
   const handleAdjustFocus = useCallback((nextFocus: number) => {
     setState((prev) => adjustZnFineFocus(prev, nextFocus));
@@ -522,6 +640,9 @@ export function ZnWorkbench({
   const handleSubmitVerdict = useCallback(() => {
     if (state.selectedResult === null || state.selectedGrade === null) return;
     const res = evaluateZiehlNeelsenRun(state);
+    if (!res.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     setState((prev) => ({ ...prev, submitted: true }));
     setEvaluation(res);
     setResultModalOpen(true);
@@ -534,17 +655,18 @@ export function ZnWorkbench({
       void narrateCue('verdict_zn_fail', lang);
     }
     onCompleted(res.accuracyScore, res.passed);
-  }, [state, pushOverlayHistory, lang, onCompleted]);
+  }, [state, logMistakeByCode, pushOverlayHistory, lang, onCompleted]);
 
   const handleReset = useCallback(() => {
     stopNarration();
     labAudio.stopFlameLoop();
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     setState(createInitialZnState(resolveSampleParam()));
     setEvaluation(null);
     setResultModalOpen(false);
     setToast(null);
-  }, []);
+  }, [diagnostics]);
 
   // Top bar compact goal text
   const goalText = useMemo(() => {
@@ -706,7 +828,7 @@ export function ZnWorkbench({
               : 'bg-slate-900 border-slate-700 text-white'
           }`}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -722,7 +844,11 @@ export function ZnWorkbench({
             onHeatFixPass={handleHeatFixPass}
             onFlameDwell={handleFlameDwell}
             onAdvanceToScene2={handleAdvanceToScene2}
-            onToast={(msg, tone) => showToast(tone ?? 'info', msg)}
+            onToast={(msg, tone) => {
+              const t = tone ?? 'info';
+              if (t === 'warning' && !shouldShowAlert) return;
+              showToast(t, msg);
+            }}
           />
         )}
 
@@ -749,7 +875,11 @@ export function ZnWorkbench({
             onPanField={handlePanField}
             onSelectVerdict={handleSelectVerdict}
             onSubmitVerdict={handleSubmitVerdict}
-            onToast={(msg, tone) => showToast(tone ?? 'info', msg)}
+            onToast={(msg, tone) => {
+              const t = tone ?? 'info';
+              if (t === 'warning' && !shouldShowAlert) return;
+              showToast(t, msg);
+            }}
           />
         )}
       </main>
@@ -766,6 +896,7 @@ export function ZnWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="ziehl-neelsen-afb"
           testId="zn-result-modal"
           passed={evaluation.passed}
           accuracyScore={evaluation.accuracyScore}

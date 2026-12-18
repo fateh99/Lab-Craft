@@ -70,6 +70,9 @@ import { SurfaceHygieneScene1Swab } from './SurfaceHygieneScene1Swab';
 import { SurfaceHygieneScene2Atp } from './SurfaceHygieneScene2Atp';
 import { SurfaceHygieneScene2Culture } from './SurfaceHygieneScene2Culture';
 import { SurfaceHygieneScene3Verdict } from './SurfaceHygieneScene3Verdict';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 
 export interface SurfaceHygieneWorkbenchProps {
   muted: boolean;
@@ -78,11 +81,7 @@ export interface SurfaceHygieneWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function resolveSurfaceQueryParams() {
   if (typeof window === 'undefined') {
@@ -118,6 +117,9 @@ export function SurfaceHygieneWorkbench({
   const { lang, isRtl } = useI18n();
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [pendingIndustry, setPendingIndustry] = useState<SurfaceIndustryId>(() => {
     const q = resolveSurfaceQueryParams();
@@ -158,8 +160,8 @@ export function SurfaceHygieneWorkbench({
   const industry = SURFACE_INDUSTRIES[state.industryId];
   const scenario = SURFACE_SCENARIOS[state.scenarioId];
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
   }, []);
 
   useEffect(() => {
@@ -178,6 +180,28 @@ export function SurfaceHygieneWorkbench({
     };
   }, [lang]);
 
+  useEffect(() => {
+    if (state.scene === 2 || state.scene === 3) {
+      markStepDone?.('swab-100cm2-template');
+    }
+    if (
+      state.scene === 3 ||
+      state.luminometerReadingDone ||
+      state.cultureCountRecorded !== null
+    ) {
+      markStepDone?.('rodac-press-and-plate');
+    }
+    if (state.submitted) {
+      markStepDone?.('calculate-cfu-per-cm2');
+    }
+  }, [
+    markStepDone,
+    state.scene,
+    state.luminometerReadingDone,
+    state.cultureCountRecorded,
+    state.submitted,
+  ]);
+
   // Accelerated 15-second ATP Luminometer countdown loop (~240ms per simulated second)
   useEffect(() => {
     if (!state.luminometerMeasuring || state.luminometerReadingDone) return;
@@ -188,9 +212,7 @@ export function SurfaceHygieneWorkbench({
           labAudio.playSuccessFanfare();
           showToast(
             'success',
-            isAr
-              ? `اكتمل قياس ATP: ${res.next.measuredRlu} RLU`
-              : `ATP Bioluminescence Complete: ${res.next.measuredRlu} RLU`
+            { ar: `اكتمل قياس ATP: ${res.next.measuredRlu} RLU`, en: `ATP Bioluminescence Complete: ${res.next.measuredRlu} RLU` }
           );
         } else {
           labAudio.playClockTick(1.1);
@@ -254,16 +276,15 @@ export function SurfaceHygieneWorkbench({
   // Start Run from Pre-Bench Matrix Selector
   const handleStartMatrix = useCallback(() => {
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     const q = resolveSurfaceQueryParams();
     setState(startSurfaceMatrixRun(pendingIndustry, pendingMethod, q.scenario));
     showToast(
       'info',
-      isAr
-        ? `بدأت جلسة ${SURFACE_INDUSTRIES[pendingIndustry].badge.ar} — ثبّت إطار 10×10 سم أولاً`
-        : `Started ${SURFACE_INDUSTRIES[pendingIndustry].badge.en} run — seat the 10×10 cm template first`
+      { ar: `بدأت جلسة ${SURFACE_INDUSTRIES[pendingIndustry].badge.ar} — ثبّت إطار 10×10 سم أولاً`, en: `Started ${SURFACE_INDUSTRIES[pendingIndustry].badge.en} run — seat the 10×10 cm template first` }
     );
     void narrateCue('sh_scene1_start', lang);
-  }, [pendingIndustry, pendingMethod, isAr, lang, showToast]);
+  }, [diagnostics, pendingIndustry, pendingMethod, lang, showToast]);
 
   // ============================================================================
   // SCENE 1 HANDLERS
@@ -276,9 +297,7 @@ export function SurfaceHygieneWorkbench({
         labAudio.playPipetteSnap();
         showToast(
           'success',
-          isAr
-            ? 'تم تثبيت إطار التحديد 10×10 سم (100 cm²) ✓ — اسحب المسحة من الغلاف'
-            : '10×10 cm (100 cm²) template seated flat ✓ — pull swab out of sleeve'
+          { ar: 'تم تثبيت إطار التحديد 10×10 سم (100 cm²) ✓ — اسحب المسحة من الغلاف', en: '10×10 cm (100 cm²) template seated flat ✓ — pull swab out of sleeve' }
         );
       }
       return res.next;
@@ -286,28 +305,46 @@ export function SurfaceHygieneWorkbench({
   }, [isAr, showToast]);
 
   const handleUncapSwab = useCallback(() => {
+    let needTemplate = false;
     setState((prev) => {
       const res = uncapSurfaceSwab(prev);
       if (res.changed) {
         labAudio.playSoftPop();
         showToast(
           'info',
-          isAr
-            ? 'تم فتح المسحة المعقّمة — امسح أفقياً ↔ ثم عمودياً ↕ ثم قطرياً ↗↙ داخل الإطار'
-            : 'Sterile swab uncapped — scrub Horizontal ↔, Vertical ↕, then Diagonal ↗↙'
+          { ar: 'تم فتح المسحة المعقّمة — امسح أفقياً ↔ ثم عمودياً ↕ ثم قطرياً ↗↙ داخل الإطار', en: 'Sterile swab uncapped — scrub Horizontal ↔, Vertical ↕, then Diagonal ↗↙' }
         );
       } else if (res.reason === 'need_template') {
-        labAudio.playFailureTone();
-        showToast(
-          'warning',
-          isAr
-            ? 'مخالفة ISO 18593! يجب تثبيت إطار 10×10 سم لتحديد المساحة قبل المسح'
-            : 'ISO 18593 SOP Warning! Place the 10×10 cm delimiting template before swabbing'
-        );
+        needTemplate = true;
       }
       return res.next;
     });
-  }, [isAr, showToast]);
+    if (needTemplate) {
+      logMistakeByCode?.('surface-no-template', {
+        stepNumber: 1,
+        severity: 'major',
+        whatWentWrong: {
+          ar: 'تم فتح المسحة ومحاولة المسح قبل تثبيت إطار التحديد 10×10 سم (100 cm²).',
+          en: 'Swab was uncapped before seating the 10×10 cm (100 cm²) delimiting template.',
+        },
+        whyThisHappened: {
+          ar: 'يفرض معيار ISO 18593 تحديد مساحة 100 cm² بإطار معقّم لحساب الحمل الميكروبي بدقة بوحدة CFU/100 cm².',
+          en: 'ISO 18593 mandates delimiting an exact 100 cm² area so viable counts can be expressed accurately as CFU/100 cm².',
+        },
+        whatIsCorrect: {
+          ar: 'ثبّت إطار 10×10 سم المعقّم على سطح الفولاذ المقاوم للصدأ أولاً ثم افتح المسحة.',
+          en: 'Place the sterile 10×10 cm template squarely on the stainless surface before uncapping the swab.',
+        },
+      });
+      if (shouldShowAlert) {
+        labAudio.playFailureTone();
+        showToast(
+          'warning',
+          { ar: 'مخالفة ISO 18593! يجب تثبيت إطار 10×10 سم لتحديد المساحة قبل المسح', en: 'ISO 18593 SOP Warning! Place the 10×10 cm delimiting template before swabbing' }
+        );
+      }
+    }
+  }, [logMistakeByCode, shouldShowAlert, showToast]);
 
   const handleSwabStroke = useCallback(
     (dx: number, dy: number) => {
@@ -323,25 +360,19 @@ export function SurfaceHygieneWorkbench({
             labAudio.playSterileChime();
             showToast(
               'info',
-              isAr
-                ? 'اكتمل المسار الأفقي (33%) ✓ — انتقل الآن للحركات العمودية ↕'
-                : 'Horizontal Pass 1 complete (33%) ✓ — switch to Vertical ↕ strokes'
+              { ar: 'اكتمل المسار الأفقي (33%) ✓ — انتقل الآن للحركات العمودية ↕', en: 'Horizontal Pass 1 complete (33%) ✓ — switch to Vertical ↕ strokes' }
             );
           } else if (res.phaseCompleted === 'vertical') {
             labAudio.playSterileChime();
             showToast(
               'info',
-              isAr
-                ? 'اكتمل المسار العمودي (66%) ✓ — أكمِل بحركات قطرية ↗↙ مع تدوير المسحة'
-                : 'Vertical Pass 2 complete (66%) ✓ — finish with Diagonal ↗↙ strokes'
+              { ar: 'اكتمل المسار العمودي (66%) ✓ — أكمِل بحركات قطرية ↗↙ مع تدوير المسحة', en: 'Vertical Pass 2 complete (66%) ✓ — finish with Diagonal ↗↙ strokes' }
             );
           } else if (res.phaseCompleted === 'diagonal') {
             labAudio.playSuccessFanfare();
             showToast(
               'success',
-              isAr
-                ? 'اكتمل المسح المتقاطع 100% وفق ISO 18593 ✓'
-                : 'ISO 18593 3-pass cross-hatch swabbing complete (100%) ✓'
+              { ar: 'اكتمل المسح المتقاطع 100% وفق ISO 18593 ✓', en: 'ISO 18593 3-pass cross-hatch swabbing complete (100%) ✓' }
             );
           }
         }
@@ -352,15 +383,31 @@ export function SurfaceHygieneWorkbench({
   );
 
   const handleOutsideTemplateViolation = useCallback(() => {
-    labAudio.playBeep(360, 0.1);
     setState((prev) => recordOutsideTemplateViolation(prev));
-    showToast(
-      'warning',
-      isAr
-        ? 'تحذير! خرجت المسحة خارج حدود 10×10 سم (تجاوز المساحة المعايرة)'
-        : 'Area overflow warning! Keep swab strictly inside the 10×10 cm template frame'
-    );
-  }, [isAr, showToast]);
+    logMistakeByCode?.('surface-outside-template', {
+      stepNumber: 1,
+      severity: 'minor',
+      whatWentWrong: {
+        ar: 'خرجت المسحة خارج حدود إطار التحديد المعايَر 10×10 سم.',
+        en: 'Swab strokes strayed outside the calibrated 10×10 cm template boundary.',
+      },
+      whyThisHappened: {
+        ar: 'مسح مساحة أكبر من 100 cm² يضخّم الحصيلة الميكروبية أو الـ RLU فوق القيمة الحقيقية للمساحة المعايرة.',
+        en: 'Swabbing beyond the 100 cm² perimeter over-collects soil/flora and skews CFU/100 cm² and RLU upward.',
+      },
+      whatIsCorrect: {
+        ar: 'حافظ على حركة المسحة (أفقياً وعمودياً وقطرياً) محصورة تماماً داخل إطار 10×10 سم.',
+        en: 'Confine horizontal, vertical, and diagonal swab strokes strictly within the 10×10 cm template.',
+      },
+    });
+    if (shouldShowAlert) {
+      labAudio.playBeep(360, 0.1);
+      showToast(
+        'warning',
+        { ar: 'تحذير! خرجت المسحة خارج حدود 10×10 سم (تجاوز المساحة المعايرة)', en: 'Area overflow warning! Keep swab strictly inside the 10×10 cm template frame' }
+      );
+    }
+  }, [logMistakeByCode, shouldShowAlert, showToast]);
 
   const handleAdvanceToScene2 = useCallback(() => {
     labAudio.playClick();
@@ -379,9 +426,7 @@ export function SurfaceHygieneWorkbench({
         labAudio.playPipetteSnap();
         showToast(
           'info',
-          isAr
-            ? 'أُعيدت المسحة إلى الأنبوب ✓ — اثنِ الصمام العنبري جانبياً لكسره'
-            : 'Swab reinserted ✓ — swipe/bend the amber Snap-Valve sideways to break'
+          { ar: 'أُعيدت المسحة إلى الأنبوب ✓ — اثنِ الصمام العنبري جانبياً لكسره', en: 'Swab reinserted ✓ — swipe/bend the amber Snap-Valve sideways to break' }
         );
       }
       return res.next;
@@ -395,9 +440,7 @@ export function SurfaceHygieneWorkbench({
         labAudio.playScissorSnip();
         showToast(
           'success',
-          isAr
-            ? 'انكسر صمام Snap-Valve ✓ — اضغط باستمرار على البصلة لعصر كاشف لوسيفيرين'
-            : 'Snap-Valve clicked open ✓ — press & hold bulb to dispense Luciferin reagent'
+          { ar: 'انكسر صمام Snap-Valve ✓ — اضغط باستمرار على البصلة لعصر كاشف لوسيفيرين', en: 'Snap-Valve clicked open ✓ — press & hold bulb to dispense Luciferin reagent' }
         );
       }
       return res.next;
@@ -412,9 +455,7 @@ export function SurfaceHygieneWorkbench({
           labAudio.playLiquidDrop();
           showToast(
             'success',
-            isAr
-              ? 'نزل الكاشف إلى رأس المسحة ✓ — أمسِك الأنبوب ورجّه يميناً ويساراً (5 ثوانٍ)'
-              : 'Reagent flushed onto swab tip ✓ — grab & shake tube side-to-side (5 s)'
+            { ar: 'نزل الكاشف إلى رأس المسحة ✓ — أمسِك الأنبوب ورجّه يميناً ويساراً (5 ثوانٍ)', en: 'Reagent flushed onto swab tip ✓ — grab & shake tube side-to-side (5 s)' }
           );
         }
         return res.next;
@@ -431,9 +472,7 @@ export function SurfaceHygieneWorkbench({
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'تم التفاعل (100%) ✓ — افتح غطاء جهاز ATP Luminometer وأدخل الأنبوب'
-              : 'Reaction mixed (100%) ✓ — swipe open Luminometer lid & insert tube'
+            { ar: 'تم التفاعل (100%) ✓ — افتح غطاء جهاز ATP Luminometer وأدخل الأنبوب', en: 'Reaction mixed (100%) ✓ — swipe open Luminometer lid & insert tube' }
           );
         } else if (res.next.atpShakePct > prev.atpShakePct) {
           labAudio.playLiquidDrop();
@@ -453,9 +492,7 @@ export function SurfaceHygieneWorkbench({
           if (res.startedCountdown) {
             showToast(
               'info',
-              isAr
-                ? 'تم إغلاق الحجرة — بدء العد التنازلي 15 ثانية لقياس RLU...'
-                : 'Chamber sealed — 15-second bioluminescence RLU read started...'
+              { ar: 'تم إغلاق الحجرة — بدء العد التنازلي 15 ثانية لقياس RLU...', en: 'Chamber sealed — 15-second bioluminescence RLU read started...' }
             );
           }
         }
@@ -466,36 +503,70 @@ export function SurfaceHygieneWorkbench({
   );
 
   const handleInsertInLuminometer = useCallback(() => {
+    let reason: string | undefined;
     setState((prev) => {
       const res = insertTubeInLuminometer(prev);
       if (res.changed) {
         labAudio.playPipetteSnap();
         showToast(
           'success',
-          isAr
-            ? 'أُدخل الأنبوب داخل الحجرة ✓ — اسحب الغطاء للأسفل لإغلاقه وبدء القياس'
-            : 'Tube seated in chamber ✓ — swipe lid shut to start 15 s measurement'
+          { ar: 'أُدخل الأنبوب داخل الحجرة ✓ — اسحب الغطاء للأسفل لإغلاقه وبدء القياس', en: 'Tube seated in chamber ✓ — swipe lid shut to start 15 s measurement' }
         );
-      } else if (res.reason === 'not_mixed') {
-        labAudio.playFailureTone();
-        showToast(
-          'warning',
-          isAr
-            ? 'أكمِل كسر الصمام وعصر الكاشف والرجّ قبل إدخال المسحة في الجهاز!'
-            : 'Snap the valve, dispense reagent, and shake for 5 s before inserting!'
-        );
-      } else if (res.reason === 'lid_closed') {
-        labAudio.playBeep(440, 0.08);
-        showToast(
-          'warning',
-          isAr
-            ? 'افتح غطاء جهاز ATP Luminometer أولاً قبل إدخال الأنبوب!'
-            : 'Swipe open the Luminometer flip-top lid first!'
-        );
+      } else {
+        reason = res.reason;
       }
       return res.next;
     });
-  }, [isAr, showToast]);
+    if (reason === 'not_mixed') {
+      logMistakeByCode?.('surface-atp-not-mixed', {
+        stepNumber: 2,
+        severity: 'major',
+        whatWentWrong: {
+          ar: 'أُدخل أنبوب ATP إلى جهاز Luminometer قبل كسر صمام Snap-Valve وعصر الكاشف والرجّ 5 ثوانٍ.',
+          en: 'ATP swab was inserted into the Luminometer before breaking Snap-Valve, flushing reagent, and shaking 5 s.',
+        },
+        whyThisHappened: {
+          ar: 'بدون تفاعل كاشف لوسيفيرين–لوسيفيريز مع الـ ATP المحرَّر عبر الرجّ، تصبح قراءة RLU منخفضة كاذباً.',
+          en: 'Without Luciferin-Luciferase enzymatic mixing, bioluminescence fails to reach peak emission, causing false-low RLU.',
+        },
+        whatIsCorrect: {
+          ar: 'اكسر صمام Snap-Valve ثم اعصر البصلة ورجّ الأنبوب 5 ثوانٍ قبل إدخاله في الجهاز.',
+          en: 'Snap the valve, squeeze the bulb to flush reagent, and shake for 5 s before chamber insertion.',
+        },
+      });
+      if (shouldShowAlert) {
+        labAudio.playFailureTone();
+        showToast(
+          'warning',
+          { ar: 'أكمِل كسر الصمام وعصر الكاشف والرجّ قبل إدخال المسحة في الجهاز!', en: 'Snap the valve, dispense reagent, and shake for 5 s before inserting!' }
+        );
+      }
+    } else if (reason === 'lid_closed') {
+      logMistakeByCode?.('surface-atp-lid-closed', {
+        stepNumber: 2,
+        severity: 'minor',
+        whatWentWrong: {
+          ar: 'تمت محاولة إدخال أنبوب ATP بينما غطاء حجرة Luminometer ما زال مغلقاً.',
+          en: 'ATP tube insertion was attempted while the Luminometer chamber lid remained closed.',
+        },
+        whyThisHappened: {
+          ar: 'يجب فتح الحجرة المعتمة وإغلاقها بعد إدخال الأنبوب لحجب الضوء الخارجي أثناء عدّ الفوتونات.',
+          en: 'Opening and sealing the light-tight chamber protects the photomultiplier from ambient light interference.',
+        },
+        whatIsCorrect: {
+          ar: 'افتح غطاء جهاز ATP Luminometer أولاً، أدخل الأنبوب، ثم أغلقه لبدء عدّ 15 ثانية.',
+          en: 'Swipe open the Luminometer flip-top lid first, insert the swab, then close it to start the 15 s read.',
+        },
+      });
+      if (shouldShowAlert) {
+        labAudio.playBeep(440, 0.08);
+        showToast(
+          'warning',
+          { ar: 'افتح غطاء جهاز ATP Luminometer أولاً قبل إدخال الأنبوب!', en: 'Swipe open the Luminometer flip-top lid first!' }
+        );
+      }
+    }
+  }, [logMistakeByCode, shouldShowAlert, showToast]);
 
   // ============================================================================
   // SCENE 2B (CULTURE) HANDLERS
@@ -508,9 +579,7 @@ export function SurfaceHygieneWorkbench({
         labAudio.playSoftPop();
         showToast(
           'success',
-          isAr
-            ? 'كُسر طرف المسحة داخل 10 mL من مرق التعادل ✓ — رجّ الأنبوب يميناً ويساراً'
-            : 'Swab tip released into 10 mL neutralizer ✓ — grab & shake tube side-to-side'
+          { ar: 'كُسر طرف المسحة داخل 10 mL من مرق التعادل ✓ — رجّ الأنبوب يميناً ويساراً', en: 'Swab tip released into 10 mL neutralizer ✓ — grab & shake tube side-to-side' }
         );
       }
       return res.next;
@@ -525,9 +594,7 @@ export function SurfaceHygieneWorkbench({
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'تم فصل الميكروبات ومعادلة بقايا المطهر (100%) ✓ — ركّب قمعاً على الماصة'
-              : 'Microbes eluted & sanitizers neutralized (100%) ✓ — mount a sterile pipette tip'
+            { ar: 'تم فصل الميكروبات ومعادلة بقايا المطهر (100%) ✓ — ركّب قمعاً على الماصة', en: 'Microbes eluted & sanitizers neutralized (100%) ✓ — mount a sterile pipette tip' }
           );
         } else if (res.next.neutralizerShakePct > prev.neutralizerShakePct) {
           labAudio.playLiquidDrop();
@@ -545,9 +612,7 @@ export function SurfaceHygieneWorkbench({
         labAudio.playPipetteSnap();
         showToast(
           'info',
-          isAr
-            ? 'تم تركيب قمع معقّم ✓ — اسحب 1.0 mL من أنبوب مرق التعادل'
-            : 'Sterile tip attached ✓ — aspirate 1.0 mL from neutralized broth tube'
+          { ar: 'تم تركيب قمع معقّم ✓ — اسحب 1.0 mL من أنبوب مرق التعادل', en: 'Sterile tip attached ✓ — aspirate 1.0 mL from neutralized broth tube' }
         );
       }
       return res.next;
@@ -555,28 +620,31 @@ export function SurfaceHygieneWorkbench({
   }, [isAr, showToast]);
 
   const handleCultureAspirate = useCallback(() => {
+    let needMix = false;
     setState((prev) => {
       const res = aspirateNeutralizedBroth(prev);
       if (res.changed) {
         labAudio.playLiquidDrop();
         showToast(
           'info',
-          isAr
-            ? 'تم سحب 1.0 mL ✓ — فرّغ العينة فوق طبق الآغار'
-            : 'Aspirated 1.0 mL ✓ — dispense onto the agar plate'
+          { ar: 'تم سحب 1.0 mL ✓ — فرّغ العينة فوق طبق الآغار', en: 'Aspirated 1.0 mL ✓ — dispense onto the agar plate' }
         );
       } else if (res.reason === 'need_neutralizer_mix') {
-        labAudio.playFailureTone();
-        showToast(
-          'warning',
-          isAr
-            ? 'رجّ أنبوب مرق التعادل أولاً لفصل الخلايا ومعادلة بقايا المطهر!'
-            : 'Shake the 10 mL neutralizer tube to 100% before aspirating!'
-        );
+        needMix = true;
       }
       return res.next;
     });
-  }, [isAr, showToast]);
+    if (needMix) {
+      logMistakeByCode?.('insufficient-neutralizer-shake', { stepNumber: 2 });
+      if (shouldShowAlert) {
+        labAudio.playFailureTone();
+        showToast(
+          'warning',
+          { ar: 'رجّ أنبوب مرق التعادل أولاً لفصل الخلايا ومعادلة بقايا المطهر!', en: 'Shake the 10 mL neutralizer tube to 100% before aspirating!' }
+        );
+      }
+    }
+  }, [logMistakeByCode, shouldShowAlert, showToast]);
 
   const handleCultureDispense = useCallback(() => {
     setState((prev) => {
@@ -585,14 +653,12 @@ export function SurfaceHygieneWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'success',
-          isAr
-            ? 'تم توزيع 1.0 mL على الطبق ✓ — تخلّص من القمع المستعمل في سلة الأقماع'
-            : 'Dispensed 1.0 mL onto agar ✓ — eject used tip into the Eject Bin'
+          { ar: 'تم توزيع 1.0 mL على الطبق ✓ — تخلّص من القمع المستعمل في سلة الأقماع', en: 'Dispensed 1.0 mL onto agar ✓ — eject used tip into the Eject Bin' }
         );
       }
       return res.next;
     });
-  }, [isAr, showToast]);
+  }, [showToast]);
 
   const handleCultureEjectTip = useCallback(() => {
     setState((prev) => {
@@ -601,40 +667,56 @@ export function SurfaceHygieneWorkbench({
         labAudio.playTipEject();
         showToast(
           'info',
-          isAr
-            ? 'تم طرد القمع المستعمل ✓ — استخدم ناشر L المعقّم للنشر الدائري'
-            : 'Used tip ejected ✓ — grab the Sterile L-Spreader to sweep in circles'
+          { ar: 'تم طرد القمع المستعمل ✓ — استخدم ناشر L المعقّم للنشر الدائري', en: 'Used tip ejected ✓ — grab the Sterile L-Spreader to sweep in circles' }
         );
       }
       return res.next;
     });
-  }, [isAr, showToast]);
+  }, [showToast]);
 
   const handleCultureSpread = useCallback(
     (deltaPct: number) => {
+      let needEject = false;
       setState((prev) => {
         const res = spreadCulturePlate(prev, deltaPct);
         if (res.completedNow) {
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'اكتمل النشر المتجانس (100%) ✓ — اسحب الطبق إلى حاضنة 30 °C'
-              : 'Uniform spread complete (100%) ✓ — drag plate into 30 °C Incubator'
+            { ar: 'اكتمل النشر المتجانس (100%) ✓ — اسحب الطبق إلى حاضنة 30 °C', en: 'Uniform spread complete (100%) ✓ — drag plate into 30 °C Incubator' }
           );
         } else if (res.reason === 'eject_tip_first') {
-          labAudio.playBeep(440, 0.08);
-          showToast(
-            'warning',
-            isAr
-              ? 'تخلّص من قمع الماصة المستعمل في السلة قبل النشر!'
-              : 'Eject the used pipette tip into the Eject Bin before spreading!'
-          );
+          needEject = true;
         }
         return res.next;
       });
+      if (needEject) {
+        logMistakeByCode?.('reused-contaminated-tip', {
+          stepNumber: 2,
+          severity: 'minor',
+          whatWentWrong: {
+            ar: 'بدأت عملية النشر بالناشر قبل التخلص من طرف الماصة المستعمل في السلة.',
+            en: 'Plate spreading was attempted before ejecting the used pipette tip into the waste bin.',
+          },
+          whyThisHappened: {
+            ar: 'إبقاء الأطراف الملوّثة على الماصة يعرض سطح الطاولة والأدوات للتلوث المتقاطع.',
+            en: 'Leaving used tips mounted increases cross-contamination risk on the sterile bench.',
+          },
+          whatIsCorrect: {
+            ar: 'اطرد الطرف المستعمل في حاوية المخلفات أولاً ثم افرد العينة بناشر L المعقم.',
+            en: 'Eject the used pipette tip into the bin first, then spread the inoculum with the sterile L-spreader.',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playBeep(440, 0.08);
+          showToast(
+            'warning',
+            { ar: 'تخلّص من قمع الماصة المستعمل في السلة قبل النشر!', en: 'Eject the used pipette tip into the Eject Bin before spreading!' }
+          );
+        }
+      }
     },
-    [isAr, showToast]
+    [logMistakeByCode, shouldShowAlert, showToast]
   );
 
   const handleCultureIncubate = useCallback(() => {
@@ -644,9 +726,7 @@ export function SurfaceHygieneWorkbench({
         labAudio.playSuccessFanfare();
         showToast(
           'success',
-          isAr
-            ? 'اكتمل التحضين عند 30 °C (48–72 ساعة) ✓ — انقر على الطبق لعدّ المستعمرات'
-            : 'Incubation complete at 30 °C (48–72 h) ✓ — tap plate to count colonies'
+          { ar: 'اكتمل التحضين عند 30 °C (48–72 ساعة) ✓ — انقر على الطبق لعدّ المستعمرات', en: 'Incubation complete at 30 °C (48–72 h) ✓ — tap plate to count colonies' }
         );
       }
       return res.next;
@@ -664,9 +744,7 @@ export function SurfaceHygieneWorkbench({
       setState((prev) => confirmVisualColonyCount(prev, count));
       showToast(
         'success',
-        isAr
-          ? `تم تسجيل العدّ البصري: N = ${count} مستعمرة ✓`
-          : `Visual colony count saved: N = ${count} CFU ✓`
+        { ar: `تم تسجيل العدّ البصري: N = ${count} مستعمرة ✓`, en: `Visual colony count saved: N = ${count} CFU ✓` }
       );
     },
     [isAr, showToast]
@@ -684,6 +762,9 @@ export function SurfaceHygieneWorkbench({
 
   const handleSubmitVerdict = useCallback(() => {
     const ev = evaluateSurfaceHygieneRun(state);
+    if (!ev.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     setEvaluation(ev);
     setState((prev) => ({ ...prev, submitted: true }));
     pushOverlayHistory();
@@ -697,17 +778,18 @@ export function SurfaceHygieneWorkbench({
       void narrateCue('verdict_surface_hygiene_fail', lang);
     }
     onCompleted(ev.score, ev.passed);
-  }, [state, pushOverlayHistory, lang, onCompleted]);
+  }, [state, logMistakeByCode, pushOverlayHistory, lang, onCompleted]);
 
   const handleRetryNewScenario = useCallback(() => {
     closeOverlayCleanly(() => {
+      diagnostics?.resetDiagnostics();
       setResultModalOpen(false);
       setEvaluation(null);
       setState(
         createInitialSurfaceHygieneState(state.industryId, state.method, 'setup', null)
       );
     });
-  }, [closeOverlayCleanly, state.industryId, state.method]);
+  }, [closeOverlayCleanly, diagnostics, state.industryId, state.method]);
 
   const verdictLabel = (v: SurfaceVerdictChoice | null): string => {
     if (v === 'pass') return isAr ? 'إفراج عن الخط (PASS)' : 'Release Line (PASS)';
@@ -794,6 +876,7 @@ export function SurfaceHygieneWorkbench({
         onBack={onExit}
         onReset={() => {
           labAudio.playClick();
+          diagnostics?.resetDiagnostics();
           setEvaluation(null);
           setResultModalOpen(false);
           setState(
@@ -912,7 +995,7 @@ export function SurfaceHygieneWorkbench({
                 : '#0c4a6e',
           }}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -1164,6 +1247,7 @@ export function SurfaceHygieneWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="surface-hygiene-swabbing"
           passed={evaluation.passed}
           accuracyScore={evaluation.score}
           xpBadge={evaluation.passed ? `+${SURFACE_HYGIENE_XP_REWARD} XP` : undefined}

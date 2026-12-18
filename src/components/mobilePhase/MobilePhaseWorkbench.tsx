@@ -3,15 +3,15 @@ import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
   AlertTriangle,
-  BookOpen,
   Droplets,
   Gauge,
   Sparkles,
-  Tablet,
-  X,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
   DiagnosisIssue,
   MOBILE_PHASE_TARGETS,
@@ -119,6 +119,9 @@ export function MobilePhaseWorkbench({
   onCompleted,
 }: MobilePhaseWorkbenchProps) {
   const { t, dir } = useI18n();
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistake, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [lab, setLab] = useState<MobilePhaseState>(() =>
     createInitialMobilePhaseState()
@@ -140,6 +143,7 @@ export function MobilePhaseWorkbench({
   const evalOpenRef = useRef(false);
   const labPadOpenRef = useRef(false);
   const onExitRef = useRef(onExit);
+  const highRpmLoggedRef = useRef(false);
 
   activePourRef.current = activePour;
   labPadOpenRef.current = labPadOpen;
@@ -366,17 +370,68 @@ export function MobilePhaseWorkbench({
     };
   }, [floatingDrag, isPointOverBeaker]);
 
+  // ================= LIVE LABPAD STEP TRACKING & HIGH-RPM MISTAKE LOGGING =================
+  useEffect(() => {
+    const meohDiff = Math.abs(lab.methanolMl - MOBILE_PHASE_TARGETS.methanolMl);
+    const waterDiff = Math.abs(lab.waterMl - MOBILE_PHASE_TARGETS.waterMl);
+    if (meohDiff <= 4 && waterDiff <= 4 && lab.methanolMl > 0 && lab.waterMl > 0) {
+      markStepDone?.('weigh-and-dissolve');
+    }
+    if (
+      lab.phProbeDipped &&
+      lab.mixHomogeneity >= MOBILE_PHASE_TARGETS.minHomogeneityForMixed
+    ) {
+      markStepDone?.('adjust-target-ph');
+    }
+    if (evaluation !== null) {
+      markStepDone?.('filter-and-degas');
+    }
+  }, [
+    markStepDone,
+    lab.methanolMl,
+    lab.waterMl,
+    lab.phProbeDipped,
+    lab.mixHomogeneity,
+    evaluation,
+  ]);
+
+  useEffect(() => {
+    if (lab.rpm > MOBILE_PHASE_TARGETS.maxSafeRpm && !highRpmLoggedRef.current) {
+      highRpmLoggedRef.current = true;
+      logMistake?.({
+        id: 'mistake-mp-high-rpm-bubbles',
+        code: 'mp-high-rpm-bubbles',
+        severity: 'major',
+        stepNumber: 2,
+        whatWentWrong: {
+          ar: 'تم رفع سرعة المحرك المغناطيسي فوق 1000 RPM مما سبب تجوفاً وفقاعات هواء داخل الطور المتحرك.',
+          en: 'Magnetic stirrer exceeded 1000 RPM, causing vortex cavitation and air entrainment in the mobile phase.',
+        },
+        whyThisHappened: {
+          ar: 'الفقاعات الذائبة والمحتبسة في الطور المتحرك تتجمع في رأس مضخة HPLC وتنتج قمم ضوضاء حادة.',
+          en: 'Entrained air bubbles collect in HPLC pump check-valves, producing unstable baseline noise and flow loss.',
+        },
+        whatIsCorrect: {
+          ar: 'حافظ على سرعة مزج معتدلة بين 300 و 800 RPM حتى بلوغ تجانس ≥ 85% دون فقاعات.',
+          en: 'Maintain a smooth stirring speed between 300 and 800 RPM until ≥ 85% homogeneity without cavitation.',
+        },
+      });
+    }
+  }, [lab.rpm, logMistake]);
+
   // ================= ACTIONS: RESET & CHECK RESULT =================
   const handleReset = useCallback(() => {
     labAudio.playClick();
     labAudio.stopPourLoop();
     labAudio.stopStirrerHum();
+    highRpmLoggedRef.current = false;
+    diagnostics?.resetDiagnostics();
     setActivePour(null);
     setFloatingDrag(null);
     setLivePh(null);
     setEvaluation(null);
     setLab(createInitialMobilePhaseState());
-  }, []);
+  }, [diagnostics]);
 
   const handleCheckResult = useCallback(() => {
     labAudio.stopPourLoop();
@@ -384,6 +439,27 @@ export function MobilePhaseWorkbench({
     setActivePour(null);
     const result = evaluateMobilePhase(labRef.current);
     setEvaluation(result);
+    if (!result.passed) {
+      for (const issue of result.issues) {
+        logMistake?.({
+          id: `mistake-mp-${issue.code}`,
+          code: `mp-${issue.code}`,
+          severity: issue.severity === 'error' ? 'critical' : 'major',
+          whatWentWrong: {
+            ar: formatDiagnosisText(issue, 'ar'),
+            en: formatDiagnosisText(issue, 'en'),
+          },
+          whyThisHappened: {
+            ar: 'انحراف نسبة الميثانول/الماء أو الـ pH يغيّر زمن الاستبقاء (Rt) ومطابقة التماثل في عمود HPLC C18.',
+            en: 'Deviating organic/aqueous ratio or buffer pH shifts HPLC C18 retention time (Rt) and peak tailing.',
+          },
+          whatIsCorrect: {
+            ar: 'أضف 60.0 mL ميثانول + 40.0 mL ماء (بنسبة 60:40)، امزج فوق 85%، واضبط pH = 6.80 ± 0.10.',
+            en: 'Dispense 60.0 mL Methanol + 40.0 mL Water (60:40), mix to ≥ 85%, and adjust pH to 6.80 ± 0.10.',
+          },
+        });
+      }
+    }
     onCompleted?.(result.score, result.passed);
 
     window.history.pushState(
@@ -405,7 +481,7 @@ export function MobilePhaseWorkbench({
     } else {
       labAudio.playFailureTone();
     }
-  }, [onCompleted]);
+  }, [logMistake, onCompleted]);
 
   const formatDiagnosis = (issue: DiagnosisIssue): string => {
     switch (issue.code) {
@@ -631,7 +707,7 @@ export function MobilePhaseWorkbench({
 
         {/* OVER-RPM CAVITATION WARNING TOAST (>1000 RPM) */}
         <AnimatePresence>
-          {isOverRpm && (
+          {isOverRpm && shouldShowAlert && (
             <motion.div
               data-testid="mp-high-rpm-warning"
               initial={{ opacity: 0, y: -8, scale: 0.96 }}
@@ -939,79 +1015,18 @@ export function MobilePhaseWorkbench({
         testId="mp-labpad-btn"
       />
 
-      <AnimatePresence>
-        {labPadOpen && (
-          <motion.div
-            role="dialog"
-            aria-modal="true"
-            data-testid="mp-labpad-modal"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.16 }}
-            onClick={() => setLabPadOpen(false)}
-            className="fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-md flex items-end sm:items-center justify-center p-3 sm:p-5"
-          >
-            <motion.div
-              initial={{ y: 24, scale: 0.96, opacity: 0 }}
-              animate={{ y: 0, scale: 1, opacity: 1 }}
-              exit={{ y: 16, scale: 0.97, opacity: 0 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-lg rounded-3xl bg-white/95 border border-slate-200 shadow-2xl overflow-hidden"
-            >
-              <div className="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Tablet className="w-4 h-4 text-sky-400" aria-hidden="true" />
-                  <h2 className="text-sm font-extrabold">
-                    {t('studio.labPadBtn')} · {t('mobilePhase.labPadTitle')}
-                  </h2>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setLabPadOpen(false)}
-                  className="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="p-4 sm:p-5 space-y-3 max-h-[70dvh] overflow-y-auto">
-                {[
-                  {
-                    title: t('mobilePhase.labPadRatioTitle'),
-                    body: t('mobilePhase.labPadRatioBody'),
-                  },
-                  {
-                    title: t('mobilePhase.labPadPhTitle'),
-                    body: t('mobilePhase.labPadPhBody'),
-                  },
-                  {
-                    title: t('mobilePhase.labPadBubblesTitle'),
-                    body: t('mobilePhase.labPadBubblesBody'),
-                  },
-                ].map((card, i) => (
-                  <div
-                    key={i}
-                    className="rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-1"
-                  >
-                    <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
-                      <BookOpen className="w-4 h-4 text-sky-600 shrink-0" />
-                      <span>{card.title}</span>
-                    </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
-                      {card.body}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      <UnifiedLabPadModal
+        open={labPadOpen}
+        labId="chem-mobile-phase-prep"
+        onClose={() => setLabPadOpen(false)}
+        testId="mp-labpad-modal"
+      />
 
       {/* ==================== UNIFIED BLURRED RESULT OVERLAY ==================== */}
       <StudioResultModal
         open={evaluation !== null}
         testId="mp-result-modal"
+        labId="chem-mobile-phase-prep"
         passed={evaluation?.passed ?? false}
         title={
           evaluation?.passed
@@ -1039,4 +1054,55 @@ export function MobilePhaseWorkbench({
       />
     </div>
   );
+}
+
+function formatDiagnosisText(issue: DiagnosisIssue, lang: 'ar' | 'en'): string {
+  const deltaMl = (issue.deltaMl ?? 0).toFixed(1);
+  const deltaPh = (issue.deltaPh ?? 0).toFixed(2);
+  switch (issue.code) {
+    case 'methanol_over':
+      return lang === 'ar'
+        ? `كمية الميثانول زائدة بمقدار ${deltaMl} mL عن 60.0 mL.`
+        : `Methanol volume is ${deltaMl} mL above target (60.0 mL).`;
+    case 'methanol_under':
+      return lang === 'ar'
+        ? `كمية الميثانول ناقصة بمقدار ${deltaMl} mL عن 60.0 mL.`
+        : `Methanol volume is ${deltaMl} mL below target (60.0 mL).`;
+    case 'water_over':
+      return lang === 'ar'
+        ? `كمية الماء المقطر زائدة بمقدار ${deltaMl} mL عن 40.0 mL.`
+        : `Purified water volume is ${deltaMl} mL above target (40.0 mL).`;
+    case 'water_under':
+      return lang === 'ar'
+        ? `كمية الماء المقطر ناقصة بمقدار ${deltaMl} mL عن 40.0 mL.`
+        : `Purified water volume is ${deltaMl} mL below target (40.0 mL).`;
+    case 'ph_acidic':
+      return lang === 'ar'
+        ? `الوسط حامضي منخفض عن 6.80 بمقدار ${deltaPh}.`
+        : `Mobile phase pH is ${deltaPh} units too acidic (< 6.80).`;
+    case 'ph_alkaline':
+      return lang === 'ar'
+        ? `الوسط قاعدي مرتفع عن 6.80 بمقدار ${deltaPh}.`
+        : `Mobile phase pH is ${deltaPh} units too alkaline (> 6.80).`;
+    case 'missing_stir_bar':
+      return lang === 'ar'
+        ? 'لم تُسقَط كبسولة التحريك المغناطيسي (PTFE Stir Bar) داخل الدورق.'
+        : 'PTFE magnetic stir bar was not placed inside the beaker.';
+    case 'unmixed_solution':
+      return lang === 'ar'
+        ? 'الطور المتحرك غير متجانس (< 85%) لعدم تشغيل المحرك المغناطيسي كافياً.'
+        : 'Mobile phase homogeneity is below 85% due to insufficient stirring.';
+    case 'measured_before_mixing':
+      return lang === 'ar'
+        ? 'قِيسَ الأس الهيدروجيني قبل مزج المحلول بنسبة ≥ 85%.'
+        : 'pH was probed before solution reached ≥ 85% homogeneity.';
+    case 'air_bubbles_high_rpm':
+      return lang === 'ar'
+        ? 'تكوّنت فقاعات هواء وتجوف دوّامي بسبب سرعة تقليب تفوق 1000 RPM.'
+        : 'Vortex cavitation (>1000 RPM) trapped air bubbles in the mobile phase.';
+    case 'ph_not_checked':
+      return lang === 'ar'
+        ? 'لم يُغمس مجس pH الزجاجي للتحقق من الأس الهيدروجيني قبل التسليم.'
+        : 'Glass pH electrode was not dipped to verify final pH.';
+  }
 }

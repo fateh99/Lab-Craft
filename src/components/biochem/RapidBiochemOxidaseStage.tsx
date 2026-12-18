@@ -443,7 +443,7 @@ export function RapidBiochemOxidaseStage({
                   fill="#64748B"
                   fontFamily="JetBrains Mono, monospace"
                 >
-                  STRIP
+                  {isAr ? 'شريط' : 'STRIP'}
                 </text>
                 <rect
                   x="118"
@@ -480,7 +480,7 @@ export function RapidBiochemOxidaseStage({
                   TMPD
                 </text>
                 <text x="235" y="154" textAnchor="middle" className="fill-slate-400 font-lab-mono font-bold text-[8px]">
-                  STRIP
+                  {isAr ? 'شريط' : 'STRIP'}
                 </text>
                 <rect
                   x="268"
@@ -630,14 +630,17 @@ export function RapidBiochemOxidaseStage({
                 {state.oxidaseTimerSec.toFixed(1)}s
               </text>
               <text
-                x="166"
+                x={isAr ? '272' : '166'}
                 y="42"
+                textAnchor={isAr ? 'middle' : 'start'}
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="isolate"
                 fontSize="13.5"
                 fontWeight="800"
                 fill="#CBD5E1"
-                fontFamily="JetBrains Mono, monospace"
+                fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
               >
-                AUTO 10.0s TIMER
+                {isAr ? 'مؤقت 10.0 ث التلقائي' : 'AUTO 10.0s TIMER'}
               </text>
               <rect x="166" y="54" width="212" height="10" rx="5" fill="#334155" />
               <rect
@@ -691,9 +694,11 @@ export function RapidBiochemOxidaseStage({
                 x="502"
                 y="174"
                 textAnchor="middle"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="isolate"
                 className="fill-slate-400 font-lab-mono font-bold text-[8.5px]"
               >
-                AUTO 10.0s TIMER
+                {isAr ? 'مؤقت 10.0 ث' : 'AUTO 10.0s TIMER'}
               </text>
               <text
                 x="502"

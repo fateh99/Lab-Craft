@@ -389,6 +389,7 @@ export function CosmeticsScene1Inoculate({
                   tiltDeg={bottleTilt[k.id]}
                   highlighted={highlightJar}
                   compact={isMobile}
+                  lang={lang}
                 />
                 {/* Below-jar strain & inoculum pill */}
                 <text
@@ -455,7 +456,7 @@ export function CosmeticsScene1Inoculate({
 
           {/* Sterile Tip Box */}
           <g transform={`translate(${tipBoxPos.x}, ${tipBoxPos.y})`} data-testid="cosmetics-tip-box">
-            <TipBoxSvg highlighted={dragKind === 'pipette' && !state.pipetteHasTip} />
+            <TipBoxSvg highlighted={dragKind === 'pipette' && !state.pipetteHasTip} lang={lang} />
           </g>
 
           {/* Biohazard Tip Waste Bin */}
@@ -467,6 +468,7 @@ export function CosmeticsScene1Inoculate({
                 state.pipetteTipUsedFor !== null &&
                 state.pipetteLoadedStrain === null
               }
+              lang={lang}
             />
           </g>
 
@@ -484,8 +486,23 @@ export function CosmeticsScene1Inoculate({
                 strokeWidth="1.6"
                 strokeDasharray="4 3"
               />
-              <text x="0" y="59" textAnchor="middle" fontSize="7.2" fontWeight="800" fill="#334155">
-                {state.activeSpatulaClean ? 'STERILE SPATULA' : 'SWAP SPATULA'}
+              <text
+                x="0"
+                y="59"
+                textAnchor="middle"
+                fontSize={isAr ? '8' : '7.2'}
+                fontWeight="800"
+                fill="#334155"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
+              >
+                {isAr
+                  ? state.activeSpatulaClean
+                    ? 'ملوق معقّم'
+                    : 'بدّل الملوق'
+                  : state.activeSpatulaClean
+                    ? 'STERILE SPATULA'
+                    : 'SWAP SPATULA'}
               </text>
               {dragKind !== 'spatula' && (
                 <g

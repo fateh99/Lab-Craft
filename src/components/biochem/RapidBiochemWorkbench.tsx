@@ -45,6 +45,8 @@ import {
   isLabCraftHistoryState,
 } from '../../engine/navHistoryEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
@@ -58,6 +60,7 @@ import { RapidBiochemCatalaseStage } from './RapidBiochemCatalaseStage';
 import { RapidBiochemOxidaseStage } from './RapidBiochemOxidaseStage';
 import { RapidBiochemCoagulaseStage } from './RapidBiochemCoagulaseStage';
 import { RapidBiochemIdentifyPanel } from './RapidBiochemIdentifyPanel';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 
 export interface RapidBiochemWorkbenchProps {
   muted: boolean;
@@ -66,11 +69,7 @@ export interface RapidBiochemWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function formatOutcomeShort(
   outcome: BiochemOutcome | null,
@@ -94,6 +93,9 @@ export function RapidBiochemWorkbench({
 }: RapidBiochemWorkbenchProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<RapidBiochemState>(() =>
     createInitialBiochemState()
@@ -111,8 +113,8 @@ export function RapidBiochemWorkbench({
   const isolate = UNKNOWN_ISOLATES[state.isolateId];
 
   const showToast = useCallback(
-    (tone: ToastState['tone'], text: string) => {
-      setToast({ id: Date.now(), tone, text });
+    (tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
     },
     []
   );
@@ -132,6 +134,24 @@ export function RapidBiochemWorkbench({
       stopNarration();
     };
   }, []);
+
+  useEffect(() => {
+    if (state.recordedCatalase !== null) {
+      markStepDone?.('catalase-test');
+    }
+    if (state.recordedOxidase !== null) {
+      markStepDone?.('oxidase-test');
+    }
+    if (state.recordedCoagulase !== null && state.submitted) {
+      markStepDone?.('coagulase-and-id');
+    }
+  }, [
+    state.recordedCatalase,
+    state.recordedOxidase,
+    state.recordedCoagulase,
+    state.submitted,
+    markStepDone,
+  ]);
 
   // Multi-level History API back stack for overlays
   const pushOverlayHistory = useCallback(() => {
@@ -212,9 +232,7 @@ export function RapidBiochemWorkbench({
       labAudio.playSterileChime();
       showToast(
         'info',
-        isAr
-          ? 'انتهت 10 ثوانٍ على شريط TMPD! راقب اللون وسجّل النتيجة'
-          : '10.0s elapsed on the TMPD strip! Observe color and record your result'
+        { ar: 'انتهت 10 ثوانٍ على شريط TMPD! راقب اللون وسجّل النتيجة', en: '10.0s elapsed on the TMPD strip! Observe color and record your result' }
       );
     }
   }, [state.oxidaseTimerSec, isAr, showToast]);
@@ -222,6 +240,7 @@ export function RapidBiochemWorkbench({
   const handleReset = useCallback(() => {
     stopNarration();
     labAudio.stopAllLoops();
+    diagnostics?.resetDiagnostics();
     narratedOxidaseDoneRef.current = false;
     setState(createInitialBiochemState());
     setEvaluation(null);
@@ -229,11 +248,9 @@ export function RapidBiochemWorkbench({
     setToast(null);
     showToast(
       'info',
-      isAr
-        ? 'تم تحميل عزلة بكتيرية مجهولة جديدة'
-        : 'New randomized unknown isolate loaded on the bench'
+      { ar: 'تم تحميل عزلة بكتيرية مجهولة جديدة', en: 'New randomized unknown isolate loaded on the bench' }
     );
-  }, [isAr, showToast]);
+  }, [diagnostics, showToast]);
 
   const handleSwitchTab = (tab: BiochemTestTab) => {
     labAudio.playClick();
@@ -251,9 +268,7 @@ export function RapidBiochemWorkbench({
     setState((prev) => transferCatalaseColonyToSlide(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم مسح المستعمرة على الشريحة — اسحب الآن قطّارة 3% H₂O₂ فوقها واضغط مطوّلاً'
-        : 'Colony smeared on slide — drag the 3% H₂O₂ dropper over it and hold to squeeze drops'
+      { ar: 'تم مسح المستعمرة على الشريحة — اسحب الآن قطّارة 3% H₂O₂ فوقها واضغط مطوّلاً', en: 'Colony smeared on slide — drag the 3% H₂O₂ dropper over it and hold to squeeze drops' }
     );
   }, [isAr, showToast]);
 
@@ -263,9 +278,7 @@ export function RapidBiochemWorkbench({
         labAudio.playError();
         showToast(
           'warning',
-          isAr
-            ? 'انقل مستعمرة بكتيرية بالعود الخشبي إلى الشريحة أولاً قبل إضافة 3% H₂O₂'
-            : 'Smear a colony onto the slide with the wooden stick before adding 3% H₂O₂'
+          { ar: 'انقل مستعمرة بكتيرية بالعود الخشبي إلى الشريحة أولاً قبل إضافة 3% H₂O₂', en: 'Smear a colony onto the slide with the wooden stick before adding 3% H₂O₂' }
         );
         return prev;
       }
@@ -276,16 +289,12 @@ export function RapidBiochemWorkbench({
         labAudio.playCatalaseFizz(1.4);
         showToast(
           'success',
-          isAr
-            ? 'فوران فوري واضح لفقاعات O₂ على الشريحة!'
-            : 'Vigorous O₂ effervescence bubbles rising immediately!'
+          { ar: 'فوران فوري واضح لفقاعات O₂ على الشريحة!', en: 'Vigorous O₂ effervescence bubbles rising immediately!' }
         );
       } else {
         showToast(
           'info',
-          isAr
-            ? 'بقيت قطرة 3% H₂O₂ صافية وهادئة بلا أي فقاعات'
-            : 'The 3% H₂O₂ drop remains completely clear and still'
+          { ar: 'بقيت قطرة 3% H₂O₂ صافية وهادئة بلا أي فقاعات', en: 'The 3% H₂O₂ drop remains completely clear and still' }
         );
       }
       return next;
@@ -301,9 +310,7 @@ export function RapidBiochemWorkbench({
       }
       showToast(
         'success',
-        isAr
-          ? `تم تسجيل الكاتالاز: ${formatOutcomeShort(outcome, true)} — انتقل لاختبار الأوكسيداز`
-          : `Catalase recorded: ${formatOutcomeShort(outcome, false)} — proceed to Test 2: Oxidase`
+        { ar: `تم تسجيل الكاتالاز: ${formatOutcomeShort(outcome, true)} — انتقل لاختبار الأوكسيداز`, en: `Catalase recorded: ${formatOutcomeShort(outcome, false)} — proceed to Test 2: Oxidase` }
       );
     },
     [isAr, lang, muted, showToast]
@@ -328,26 +335,46 @@ export function RapidBiochemWorkbench({
         const smeared = smearOxidaseStrip(prepared);
         const withTimer = startOxidaseTimer(smeared);
         if (withTimer.oxidaseFalsePositiveActive) {
-          labAudio.playError();
-          showToast(
-            'warning',
-            isAr
-              ? 'تنبيه SOP! العروة المعدنية تؤكسد TMPD كاذباً بالحديد — اضغط "شريط جديد" واستخدم العروة البلاستيكية'
-              : 'SOP Warning! Metal nichrome wire triggers false-positive iron oxidation — use Fresh Strip + Plastic Loop'
-          );
+          logMistakeByCode?.('metal-loop-oxidase-false-positive', {
+            severity: 'critical',
+            stepNumber: 2,
+            whatWentWrong: {
+              ar: 'استُخدمت عروة نيكروم معدنية لفرك المستعمرة على شريط الأوكسيداز TMPD.',
+              en: 'A metal nichrome wire loop was used to smear the colony onto the TMPD oxidase strip.',
+            },
+            whyThisHappened: {
+              ar: 'أيونات الحديد في سبيكة النيكروم تؤكسد صبغة TMPD كيميائياً وتُظهر لوناً بنفسجياً إيجابياً كاذباً.',
+              en: 'Iron in nichrome wire chemically oxidizes TMPD dye, triggering a false-positive purple reaction.',
+            },
+            whatIsCorrect: {
+              ar: 'استخدم دائماً عروة بلاستيكية أو عوداً خشبياً غير معدني عند إجراء اختبار الأوكسيداز.',
+              en: 'Always use a sterile plastic loop or non-metallic applicator for the TMPD oxidase test.',
+            },
+          });
+          if (shouldShowAlert) {
+            labAudio.playError();
+            showToast(
+              'warning',
+              { ar: 'تنبيه SOP! العروة المعدنية تؤكسد TMPD كاذباً بالحديد — اضغط "شريط جديد" واستخدم العروة البلاستيكية', en: 'SOP Warning! Metal nichrome wire triggers false-positive iron oxidation — use Fresh Strip + Plastic Loop' }
+            );
+          } else {
+            labAudio.playSoftPop();
+            showToast(
+              'info',
+              { ar: 'اكتمل فرك العينة على شريط TMPD — بدأ مؤقت 10 ثوانٍ تلقائياً', en: 'Colony rubbed onto TMPD strip — 10-second timer started automatically' }
+            );
+          }
         } else {
           labAudio.playSoftPop();
           showToast(
             'info',
-            isAr
-              ? 'اكتمل فرك العينة على شريط TMPD — بدأ مؤقت 10 ثوانٍ تلقائياً'
-              : 'Colony rubbed onto TMPD strip — 10-second timer started automatically'
+            { ar: 'اكتمل فرك العينة على شريط TMPD — بدأ مؤقت 10 ثوانٍ تلقائياً', en: 'Colony rubbed onto TMPD strip — 10-second timer started automatically' }
           );
         }
         return withTimer;
       });
     },
-    [isAr, showToast]
+    [showToast, logMistakeByCode, shouldShowAlert]
   );
 
   const handleResetOxidaseStrip = useCallback(() => {
@@ -356,9 +383,7 @@ export function RapidBiochemWorkbench({
     setState((prev) => resetOxidaseStrip(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم تجهيز شريط أوكسيداز جديد — اسحب العروة البلاستيكية المعقّمة الآن'
-        : 'Fresh white oxidase strip placed — drag the Sterile Plastic Loop now'
+      { ar: 'تم تجهيز شريط أوكسيداز جديد — اسحب العروة البلاستيكية المعقّمة الآن', en: 'Fresh white oxidase strip placed — drag the Sterile Plastic Loop now' }
     );
   }, [isAr, showToast]);
 
@@ -371,9 +396,7 @@ export function RapidBiochemWorkbench({
       }
       showToast(
         'success',
-        isAr
-          ? `تم تسجيل الأوكسيداز: ${formatOutcomeShort(outcome, true)} — انتقل لاختبار الكوأغيولاز`
-          : `Oxidase recorded: ${formatOutcomeShort(outcome, false)} — proceed to Test 3: Coagulase`
+        { ar: `تم تسجيل الأوكسيداز: ${formatOutcomeShort(outcome, true)} — انتقل لاختبار الكوأغيولاز`, en: `Oxidase recorded: ${formatOutcomeShort(outcome, false)} — proceed to Test 3: Coagulase` }
       );
     },
     [isAr, lang, muted, showToast]
@@ -385,9 +408,7 @@ export function RapidBiochemWorkbench({
     setState((prev) => dispenseRabbitPlasma(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم تقطير بلازما الأرانب — اسحب العود الخشبي للطبق ثم دوّره دائرياً داخل القطرة'
-        : 'Rabbit Plasma dispensed — drag the Wooden Stick to pick a colony and swirl inside the drop'
+      { ar: 'تم تقطير بلازما الأرانب — اسحب العود الخشبي للطبق ثم دوّره دائرياً داخل القطرة', en: 'Rabbit Plasma dispensed — drag the Wooden Stick to pick a colony and swirl inside the drop' }
     );
   }, [isAr, showToast]);
 
@@ -401,9 +422,7 @@ export function RapidBiochemWorkbench({
     setState((prev) => emulsifyCoagulaseColony(prev));
     showToast(
       'info',
-      isAr
-        ? 'اكتمل الاستحلاب — أمسك الشريحة واسحبها يميناً ويساراً بشكل متناوب لمراقبة التكتّل'
-        : 'Colony emulsified — grab the slide and rock it left & right alternately to inspect clumping'
+      { ar: 'اكتمل الاستحلاب — أمسك الشريحة واسحبها يميناً ويساراً بشكل متناوب لمراقبة التكتّل', en: 'Colony emulsified — grab the slide and rock it left & right alternately to inspect clumping' }
     );
   }, [isAr, showToast]);
 
@@ -427,9 +446,7 @@ export function RapidBiochemWorkbench({
       }
       showToast(
         'success',
-        isAr
-          ? `تم تسجيل الكوأغيولاز: ${formatOutcomeShort(outcome, true)} — انتقل للتشخيص النهائي`
-          : `Coagulase recorded: ${formatOutcomeShort(outcome, false)} — open Step 4: Identify`
+        { ar: `تم تسجيل الكوأغيولاز: ${formatOutcomeShort(outcome, true)} — انتقل للتشخيص النهائي`, en: `Coagulase recorded: ${formatOutcomeShort(outcome, false)} — open Step 4: Identify` }
       );
     },
     [isAr, lang, muted, showToast]
@@ -443,6 +460,9 @@ export function RapidBiochemWorkbench({
 
   const handleSubmitFinalId = () => {
     const result = evaluateRapidBiochemRun(state);
+    if (!result.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     setState((prev) => ({ ...prev, submitted: true }));
     setEvaluation(result);
     pushOverlayHistory();
@@ -713,7 +733,7 @@ export function RapidBiochemWorkbench({
               ) : (
                 <Info className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
               )}
-              <span className="truncate">{toast.text}</span>
+              <span className="truncate">{toast.message[lang]}</span>
             </div>
           )}
         </section>
@@ -729,6 +749,7 @@ export function RapidBiochemWorkbench({
       {/* Standardized Compendial Debrief Result Modal */}
       <StudioResultModal
         open={resultModalOpen && Boolean(evaluation)}
+        labId="rapid-biochem-id"
         testId="biochem-result-modal"
         passed={Boolean(evaluation?.passed)}
         title={

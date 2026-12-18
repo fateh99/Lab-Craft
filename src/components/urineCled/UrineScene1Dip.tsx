@@ -304,9 +304,10 @@ export function UrineScene1Dip({
                   fill="#0f766e"
                   fontSize="12.5"
                   fontWeight="900"
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
                 >
-                  90° Vertical
+                  {isAr ? 'عمودي 90°' : '90° Vertical'}
                 </text>
               </g>
             )}

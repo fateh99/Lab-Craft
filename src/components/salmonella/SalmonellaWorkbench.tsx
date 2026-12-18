@@ -68,6 +68,9 @@ import { SalmonellaLabPadModal } from './SalmonellaLabPadModal';
 import { SalmonellaScene1PreEnrichment } from './SalmonellaScene1PreEnrichment';
 import { SalmonellaScene2Selective } from './SalmonellaScene2Selective';
 import { SalmonellaScene3XldVerdict } from './SalmonellaScene3XldVerdict';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 
 export interface SalmonellaWorkbenchProps {
   muted: boolean;
@@ -76,11 +79,7 @@ export interface SalmonellaWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function resolveSalmonellaQueryParams() {
   if (typeof window === 'undefined') {
@@ -114,6 +113,9 @@ export function SalmonellaWorkbench({
   const { lang, isRtl } = useI18n();
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [pendingMatrix, setPendingMatrix] = useState<SalmonellaMatrixId>(() => {
     const q = resolveSalmonellaQueryParams();
@@ -148,8 +150,8 @@ export function SalmonellaWorkbench({
   const matrix = SALMONELLA_MATRICES[state.matrixId];
   const profile = SALMONELLA_PROFILES[state.profileId];
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
   }, []);
 
   useEffect(() => {
@@ -220,16 +222,15 @@ export function SalmonellaWorkbench({
 
   const handleStartMatrix = useCallback(() => {
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     const q = resolveSalmonellaQueryParams();
     setState(startSalmonellaRun(pendingMatrix, q.profile));
     showToast(
       'info',
-      isAr
-        ? `بدأت جلسة ${SALMONELLA_MATRICES[pendingMatrix].badge.ar} — ضع كيس 225 mL BPW على الميزان واضغط TARE`
-        : `Started ${SALMONELLA_MATRICES[pendingMatrix].badge.en} run — place 225 mL BPW bag on balance & press TARE`
+      { ar: `بدأت جلسة ${SALMONELLA_MATRICES[pendingMatrix].badge.ar} — ضع كيس 225 mL BPW على الميزان واضغط TARE`, en: `Started ${SALMONELLA_MATRICES[pendingMatrix].badge.en} run — place 225 mL BPW bag on balance & press TARE` }
     );
     void narrateCue('sal_scene1_bpw', lang);
-  }, [pendingMatrix, isAr, lang, showToast]);
+  }, [pendingMatrix, lang, showToast, diagnostics]);
 
   // ============================================================================
   // SCENE 1 HANDLERS (BPW PRE-ENRICHMENT)
@@ -242,9 +243,7 @@ export function SalmonellaWorkbench({
         labAudio.playPipetteSnap();
         showToast(
           'info',
-          isAr
-            ? 'وُضع كيس BPW (225 mL) على الميزان ✓ — اضغط TARE لتصفير القراءة'
-            : '225 mL BPW bag seated on balance ✓ — tap TARE to zero to 0.0 g'
+          { ar: 'وُضع كيس BPW (225 mL) على الميزان ✓ — اضغط TARE لتصفير القراءة', en: '225 mL BPW bag seated on balance ✓ — tap TARE to zero to 0.0 g' }
         );
       }
       return res.next;
@@ -258,22 +257,18 @@ export function SalmonellaWorkbench({
         labAudio.playClick();
         showToast(
           'success',
-          isAr
-            ? 'تم التصفير (0.0 g) ✓ — اسحب الملعقة المعقّمة فوق الكيس لوزن 25.0 g'
-            : 'Balance tared (0.0 g) ✓ — drag & tilt Sterile Scoop over bag to weigh 25.0 g'
+          { ar: 'تم التصفير (0.0 g) ✓ — اسحب الملعقة المعقّمة فوق الكيس لوزن 25.0 g', en: 'Balance tared (0.0 g) ✓ — drag & tilt Sterile Scoop over bag to weigh 25.0 g' }
         );
-      } else if (res.reason === 'no_bag') {
+      } else if (res.reason === 'no_bag' && shouldShowAlert) {
         labAudio.playBeep(420, 0.08);
         showToast(
           'warning',
-          isAr
-            ? 'ضع كيس BPW (225 mL) على كفّة الميزان قبل الضغط على TARE!'
-            : 'Place the 225 mL BPW bag onto the balance pan before pressing TARE!'
+          { ar: 'ضع كيس BPW (225 mL) على كفّة الميزان قبل الضغط على TARE!', en: 'Place the 225 mL BPW bag onto the balance pan before pressing TARE!' }
         );
       }
       return res.next;
     });
-  }, [isAr, showToast]);
+  }, [showToast, shouldShowAlert]);
 
   const handleDispenseScoop = useCallback(
     (grams: number) => {
@@ -285,24 +280,23 @@ export function SalmonellaWorkbench({
             labAudio.playSuccessFanfare();
             showToast(
               'success',
-              isAr
-                ? 'تم وزن 25.0 g في 225 mL BPW (نسبة 1:10 القياسية) ✓ — جانِس الكيس الآن'
-                : 'Weighed 25.0 g into 225 mL BPW (1:10 ISO ratio) ✓ — homogenize bag now'
+              { ar: 'تم وزن 25.0 g في 225 mL BPW (نسبة 1:10 القياسية) ✓ — جانِس الكيس الآن', en: 'Weighed 25.0 g into 225 mL BPW (1:10 ISO ratio) ✓ — homogenize bag now' }
             );
           }
         } else if (res.reason === 'not_tared') {
-          labAudio.playFailureTone();
-          showToast(
-            'warning',
-            isAr
-              ? 'مخالفة وزن! اضغط TARE على الميزان لتصفير وزن كيس BPW قبل إضافة العينة'
-              : 'SOP Warning! Press TARE to zero the BPW bag weight before adding sample'
-          );
+          logMistakeByCode?.('unzeroed-balance-or-wrong-weight', { stepNumber: 1 });
+          if (shouldShowAlert) {
+            labAudio.playFailureTone();
+            showToast(
+              'warning',
+              { ar: 'مخالفة وزن! اضغط TARE على الميزان لتصفير وزن كيس BPW قبل إضافة العينة', en: 'SOP Warning! Press TARE to zero the BPW bag weight before adding sample' }
+            );
+          }
         }
         return res.next;
       });
     },
-    [isAr, showToast]
+    [showToast, shouldShowAlert, logMistakeByCode]
   );
 
   const handleHomogenize = useCallback(
@@ -313,9 +307,7 @@ export function SalmonellaWorkbench({
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'اكتمل التجانس 100% ✓ — اسحب كيس BPW داخل حاضنة 37 °C (18 ساعة)'
-              : '100% homogenized ✓ — drag BPW bag into the 37 °C Incubator (18 h)'
+            { ar: 'اكتمل التجانس 100% ✓ — اسحب كيس BPW داخل حاضنة 37 °C (18 ساعة)', en: '100% homogenized ✓ — drag BPW bag into the 37 °C Incubator (18 h)' }
           );
         } else if (res.next.homogenizePct > prev.homogenizePct) {
           const now = Date.now();
@@ -337,9 +329,7 @@ export function SalmonellaWorkbench({
         labAudio.playSuccessFanfare();
         showToast(
           'success',
-          isAr
-            ? 'اكتمل الإثراء الأولي في BPW (18 ساعة @ 37 °C) ✓'
-            : 'BPW Pre-Enrichment complete (18 h @ 37 °C) ✓'
+          { ar: 'اكتمل الإثراء الأولي في BPW (18 ساعة @ 37 °C) ✓', en: 'BPW Pre-Enrichment complete (18 h @ 37 °C) ✓' }
         );
       }
       return res.next;
@@ -362,9 +352,7 @@ export function SalmonellaWorkbench({
       setState((prev) => setPipetteVolumeDial(prev, vol));
       showToast(
         'info',
-        isAr
-          ? `ضُبطت الماصة على ${vol.toFixed(1)} mL (${vol === 0.1 ? '100 µL لوسط RVS' : '1000 µL لوسط MKTTn'})`
-          : `Pipette dial set to ${vol.toFixed(1)} mL (${vol === 0.1 ? '100 µL for RVS' : '1000 µL for MKTTn'})`
+        { ar: `ضُبطت الماصة على ${vol.toFixed(1)} mL (${vol === 0.1 ? '100 µL لوسط RVS' : '1000 µL لوسط MKTTn'})`, en: `Pipette dial set to ${vol.toFixed(1)} mL (${vol === 0.1 ? '100 µL for RVS' : '1000 µL for MKTTn'})` }
       );
     },
     [isAr, showToast]
@@ -377,9 +365,7 @@ export function SalmonellaWorkbench({
         labAudio.playPipetteSnap();
         showToast(
           'info',
-          isAr
-            ? 'تم تركيب قمع معقّم ✓ — اسحب المرق من دورق BPW المخصّب'
-            : 'Sterile tip attached ✓ — aspirate from the incubated BPW flask'
+          { ar: 'تم تركيب قمع معقّم ✓ — اسحب المرق من دورق BPW المخصّب', en: 'Sterile tip attached ✓ — aspirate from the incubated BPW flask' }
         );
       }
       return res.next;
@@ -393,22 +379,21 @@ export function SalmonellaWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'info',
-          isAr
-            ? `تم سحب ${res.next.pipetteLoadedMl.toFixed(1)} mL من BPW ✓ — فرّغها في الأنبوب المناسب`
-            : `Aspirated ${res.next.pipetteLoadedMl.toFixed(1)} mL from BPW ✓ — dispense into matching selective tube`
+          { ar: `تم سحب ${res.next.pipetteLoadedMl.toFixed(1)} mL من BPW ✓ — فرّغها في الأنبوب المناسب`, en: `Aspirated ${res.next.pipetteLoadedMl.toFixed(1)} mL from BPW ✓ — dispense into matching selective tube` }
         );
       } else if (res.reason === 'tip_used') {
-        labAudio.playFailureTone();
-        showToast(
-          'warning',
-          isAr
-            ? 'تخلّص من القمع المستعمل في سلة الأقماع وركّب قمعاً جديداً منعاً للتلوث المتبادل!'
-            : 'Eject the used tip into the Eject Bin and attach a fresh sterile tip first!'
-        );
+        logMistakeByCode?.('reused-contaminated-tip', { stepNumber: 2 });
+        if (shouldShowAlert) {
+          labAudio.playFailureTone();
+          showToast(
+            'warning',
+            { ar: 'تخلّص من القمع المستعمل في سلة الأقماع وركّب قمعاً جديداً منعاً للتلوث المتبادل!', en: 'Eject the used tip into the Eject Bin and attach a fresh sterile tip first!' }
+          );
+        }
       }
       return res.next;
     });
-  }, [isAr, showToast]);
+  }, [showToast, shouldShowAlert, logMistakeByCode]);
 
   const handleDispenseSelective = useCallback(
     (target: 'rvs' | 'mkttn') => {
@@ -419,40 +404,55 @@ export function SalmonellaWorkbench({
           if (target === 'rvs') {
             showToast(
               'success',
-              isAr
-                ? 'تم تلقيح RVS بـ 0.1 mL ✓ — تخلّص من القمع المستعمل ثم اضبط الماصة على 1.0 mL لـ MKTTn'
-                : 'Inoculated RVS with 0.1 mL ✓ — eject used tip, then dial 1.0 mL for MKTTn'
+              { ar: 'تم تلقيح RVS بـ 0.1 mL ✓ — تخلّص من القمع المستعمل ثم اضبط الماصة على 1.0 mL لـ MKTTn', en: 'Inoculated RVS with 0.1 mL ✓ — eject used tip, then dial 1.0 mL for MKTTn' }
             );
           } else {
             showToast(
               'success',
-              isAr
-                ? 'تم تلقيح MKTTn بـ 1.0 mL ✓ — تخلّص من القمع وحرّك أنبوب MKTTn لتعليق CaCO₃'
-                : 'Inoculated MKTTn with 1.0 mL ✓ — eject tip & gently swirl MKTTn to suspend CaCO₃'
+              { ar: 'تم تلقيح MKTTn بـ 1.0 mL ✓ — تخلّص من القمع وحرّك أنبوب MKTTn لتعليق CaCO₃', en: 'Inoculated MKTTn with 1.0 mL ✓ — eject tip & gently swirl MKTTn to suspend CaCO₃' }
             );
           }
-        } else if (res.reason === 'rvs_excess_volume') {
-          labAudio.playFailureTone();
-          void narrateCue('sal_rvs_volume_warning', lang);
-          showToast(
-            'error',
-            isAr
-              ? 'تحذير ISO 6579-1: الكمية الزائدة تضعف انتقائية وسط RVS — الحد الصحيح 0.1 mL فقط!'
-              : 'ISO 6579-1 SOP Alert: Excess volume (1.0 mL) weakens RVS selectivity — strictly 0.1 mL only!'
-          );
-        } else if (res.reason === 'mkttn_wrong_volume') {
-          labAudio.playFailureTone();
-          showToast(
-            'warning',
-            isAr
-              ? 'تحذير ISO 6579-1: وسط MKTTn يتطلب لقاح 1.0 mL (1000 µL) وليس 0.1 mL!'
-              : 'ISO 6579-1 Alert: MKTTn requires 1.0 mL (1000 µL) inoculum, not 0.1 mL!'
-          );
+        } else if (res.reason === 'rvs_excess_volume' || res.reason === 'mkttn_wrong_volume') {
+          logMistakeByCode?.('salmonella-wrong-selective-volume', {
+            severity: 'critical',
+            stepNumber: 2,
+            whatWentWrong: {
+              ar: res.reason === 'rvs_excess_volume'
+                ? 'تمت محاولة حقن 1.0 mL في وسط RVS بدلاً من 0.1 mL المحددة.'
+                : 'تمت محاولة حقن 0.1 mL في وسط MKTTn بدلاً من 1.0 mL المطلوبة.',
+              en: res.reason === 'rvs_excess_volume'
+                ? 'Attempted to dispense 1.0 mL into RVS instead of the strict 0.1 mL limit.'
+                : 'Attempted to dispense 0.1 mL into MKTTn instead of the required 1.0 mL inoculum.',
+            },
+            whyThisHappened: {
+              ar: 'الحجم الزائد في RVS يضعف سميّة أخضر المالاكيت وكلوريد المغنيسيوم للميكروبات المنافسة، بينما الحجم الناقص في MKTTn يقلل حساسية عزل السالمونيلا.',
+              en: 'Excess volume in RVS dilutes its malachite green / MgCl₂ selectivity, whereas under-dosing MKTTn lowers Salmonella recovery sensitivity.',
+            },
+            whatIsCorrect: {
+              ar: 'اضبط الماصة على 0.1 mL لوسط RVS، وعلى 1.0 mL لوسط MKTTn وفق ISO 6579-1.',
+              en: 'Dial 0.1 mL strictly for RVS broth and 1.0 mL for MKTTn broth per ISO 6579-1.',
+            },
+          });
+          if (shouldShowAlert) {
+            labAudio.playFailureTone();
+            if (res.reason === 'rvs_excess_volume') {
+              void narrateCue('sal_rvs_volume_warning', lang);
+              showToast(
+                'error',
+                { ar: 'تحذير ISO 6579-1: الكمية الزائدة تضعف انتقائية وسط RVS — الحد الصحيح 0.1 mL فقط!', en: 'ISO 6579-1 SOP Alert: Excess volume (1.0 mL) weakens RVS selectivity — strictly 0.1 mL only!' }
+              );
+            } else {
+              showToast(
+                'warning',
+                { ar: 'تحذير ISO 6579-1: وسط MKTTn يتطلب لقاح 1.0 mL (1000 µL) وليس 0.1 mL!', en: 'ISO 6579-1 Alert: MKTTn requires 1.0 mL (1000 µL) inoculum, not 0.1 mL!' }
+              );
+            }
+          }
         }
         return res.next;
       });
     },
-    [isAr, lang, showToast]
+    [lang, showToast, shouldShowAlert, logMistakeByCode]
   );
 
   const handleEjectTip = useCallback(() => {
@@ -462,7 +462,7 @@ export function SalmonellaWorkbench({
         labAudio.playTipEject();
         showToast(
           'info',
-          isAr ? 'تم التخلص من القمع المستعمل ✓' : 'Used pipette tip ejected ✓'
+          { ar: 'تم التخلص من القمع المستعمل ✓', en: 'Used pipette tip ejected ✓' }
         );
       }
       return res.next;
@@ -477,9 +477,7 @@ export function SalmonellaWorkbench({
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'تعلّق راسب CaCO₃ بالكامل ✓ — اسحب RVS إلى 41.5 °C و MKTTn إلى 37 °C'
-              : 'CaCO₃ sediment suspended ✓ — drag RVS to 41.5 °C & MKTTn to 37 °C'
+            { ar: 'تعلّق راسب CaCO₃ بالكامل ✓ — اسحب RVS إلى 41.5 °C و MKTTn إلى 37 °C', en: 'CaCO₃ sediment suspended ✓ — drag RVS to 41.5 °C & MKTTn to 37 °C' }
           );
         } else if (res.next.mkttnSwirlPct > prev.mkttnSwirlPct) {
           labAudio.playLiquidDrop();
@@ -492,46 +490,87 @@ export function SalmonellaWorkbench({
 
   const handlePlaceSelectiveInIncubator = useCallback(
     (tube: 'rvs' | 'mkttn', chamberTempC: 41.5 | 37) => {
-      setState((prev) => {
-        const res = placeSelectiveTubeInIncubator(prev, tube, chamberTempC);
-        if (res.changed) {
-          labAudio.playPipetteSnap();
-          showToast(
-            'success',
+      const res = placeSelectiveTubeInIncubator(state, tube, chamberTempC);
+      if (res.next !== state) {
+        setState(res.next);
+      }
+
+      if (res.changed) {
+        labAudio.playPipetteSnap();
+        showToast('success', {
+          ar:
             tube === 'rvs'
-              ? isAr
-                ? 'وُضع أنبوب RVS في حجرة 41.5 °C الصحيحة ✓'
-                : 'RVS seated in 41.5 °C compartment ✓'
-              : isAr
-              ? 'وُضع أنبوب MKTTn في حجرة 37.0 °C الصحيحة ✓'
-              : 'MKTTn seated in 37.0 °C compartment ✓'
-          );
-        } else if (res.reason === 'wrong_temp') {
+              ? 'وُضع أنبوب RVS في حجرة 41.5 °C الصحيحة ✓'
+              : 'وُضع أنبوب MKTTn في حجرة 37.0 °C الصحيحة ✓',
+          en:
+            tube === 'rvs'
+              ? 'RVS seated in 41.5 °C compartment ✓'
+              : 'MKTTn seated in 37.0 °C compartment ✓',
+        });
+      } else if (res.reason === 'wrong_temp') {
+        logMistakeByCode?.('salmonella-wrong-incubation-temp', {
+          stepNumber: 2,
+          severity: 'critical',
+          whatWentWrong: {
+            ar:
+              tube === 'rvs'
+                ? 'تم وضع أنبوب مرق RVS عند 37 °C بدلاً من 41.5 °C.'
+                : 'تم وضع أنبوب مرق MKTTn عند 41.5 °C بدلاً من 37.0 °C.',
+            en:
+              tube === 'rvs'
+                ? 'RVS selective broth tube was placed at 37 °C instead of 41.5 °C.'
+                : 'MKTTn selective broth tube was placed at 41.5 °C instead of 37.0 °C.',
+          },
+          whyThisHappened: {
+            ar: 'وفق ISO 6579-1، تتطلب RVS حرارة 41.5 °C لتثبيط الفلورا المرافقة بينما تُحضَن MKTTn عند 37.0 °C لحماية السالمونيلا المجهَدة.',
+            en: 'Per ISO 6579-1, RVS requires 41.5 °C to suppress competing flora while MKTTn requires 37.0 °C to recover stressed Salmonella.',
+          },
+          whatIsCorrect: {
+            ar: 'ضع أنبوب RVS في الحجرة اليسرى (41.5 °C) وأنبوب MKTTn في الحجرة اليمنى (37.0 °C) بعد رجّ راسب CaCO₃.',
+            en: 'Seat RVS in the 41.5 °C compartment and MKTTn in the 37.0 °C compartment after suspending CaCO₃ sediment.',
+          },
+        });
+        if (shouldShowAlert) {
           labAudio.playFailureTone();
           void narrateCue('sal_temp_mismatch_warning', lang);
-          showToast(
-            'error',
-            tube === 'rvs'
-              ? isAr
+          showToast('error', {
+            ar:
+              tube === 'rvs'
                 ? 'خطأ حراري ISO 6579-1! يجب حضن RVS عند 41.5 °C (يسار) وليس 37 °C!'
-                : 'Temperature Mismatch! RVS MUST be incubated at 41.5 °C (Left), not 37 °C!'
-              : isAr
-              ? 'خطأ حراري ISO 6579-1! يجب حضن MKTTn عند 37.0 °C (يمين) وليس 41.5 °C!'
-              : 'Temperature Mismatch! MKTTn MUST be incubated at 37.0 °C (Right), not 41.5 °C!'
-          );
-        } else if (res.reason === 'mkttn_not_swirled') {
-          labAudio.playBeep(440, 0.08);
-          showToast(
-            'warning',
-            isAr
-              ? 'حرّك أنبوب MKTTn بلطف أولاً لتعليق راسب CaCO₃ الأبيض قبل الحضن!'
-              : 'Swirl the MKTTn tube first to suspend the white CaCO₃ sediment before incubating!'
-          );
+                : 'خطأ حراري ISO 6579-1! يجب حضن MKTTn عند 37.0 °C (يمين) وليس 41.5 °C!',
+            en:
+              tube === 'rvs'
+                ? 'Temperature Mismatch! RVS MUST be incubated at 41.5 °C (Left), not 37 °C!'
+                : 'Temperature Mismatch! MKTTn MUST be incubated at 37.0 °C (Right), not 41.5 °C!',
+          });
         }
-        return res.next;
-      });
+      } else if (res.reason === 'mkttn_not_swirled') {
+        logMistakeByCode?.('insufficient-neutralizer-shake', {
+          stepNumber: 2,
+          severity: 'major',
+          whatWentWrong: {
+            ar: 'وُضع أنبوب MKTTn في الحاضنة قبل تعليق راسب كربونات الكالسيوم CaCO₃ بالرجّ.',
+            en: 'MKTTn tube was placed into incubation before swirling to suspend the CaCO₃ buffer sediment.',
+          },
+          whyThisHappened: {
+            ar: 'راسب CaCO₃ ينظم الأس الهيدروجيني للوسط؛ بقاءه مترسباً يخفض الانتقائية وتكافؤ الظروف.',
+            en: 'Suspended CaCO₃ buffers pH during selective enrichment; leaving it settled at the bottom reduces buffering capacity.',
+          },
+          whatIsCorrect: {
+            ar: 'حرّك أنبوب MKTTn بلطف حتى يمتزج الراسب الأبيض تماماً قبل إدخاله حجرة 37.0 °C.',
+            en: 'Swirl the MKTTn tube thoroughly to suspend the white CaCO₃ precipitate before seating at 37.0 °C.',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playBeep(440, 0.08);
+          showToast('warning', {
+            ar: 'حرّك أنبوب MKTTn بلطف أولاً لتعليق راسب CaCO₃ الأبيض قبل الحضن!',
+            en: 'Swirl the MKTTn tube first to suspend the white CaCO₃ sediment before incubating!',
+          });
+        }
+      }
     },
-    [isAr, lang, showToast]
+    [state, lang, logMistakeByCode, shouldShowAlert, showToast]
   );
 
   const handleCompleteSelectiveIncubation = useCallback(() => {
@@ -541,9 +580,7 @@ export function SalmonellaWorkbench({
         labAudio.playSuccessFanfare();
         showToast(
           'success',
-          isAr
-            ? 'اكتمل الإثراء الانتقائي (24 ساعة) ✓ — انتقل للتخطيط على آغار XLD'
-            : '24 h Dual Selective Enrichment complete ✓ — proceed to XLD Agar'
+          { ar: 'اكتمل الإثراء الانتقائي (24 ساعة) ✓ — انتقل للتخطيط على آغار XLD', en: '24 h Dual Selective Enrichment complete ✓ — proceed to XLD Agar' }
         );
       }
       return res.next;
@@ -572,20 +609,18 @@ export function SalmonellaWorkbench({
         labAudio.playFlameIgnite();
         showToast(
           'info',
-          isAr
-            ? 'توهّجت العروة بالاحمرار 🔥 — انتظر ثانية لتبرد قبل غمسها في RVS أو MKTTn'
-            : 'Loop flamed red-hot 🔥 — cooling briefly in air before dipping'
+          { ar: 'توهّجت العروة بالاحمرار 🔥 — انتظر ثانية لتبرد قبل غمسها في RVS أو MKTTn', en: 'Loop flamed red-hot 🔥 — cooling briefly in air before dipping' }
         );
-      } else if (res.reason === 'burner_off') {
+      } else if (res.reason === 'burner_off' && shouldShowAlert) {
         labAudio.playBeep(420, 0.08);
         showToast(
           'warning',
-          isAr ? 'أشعل موقد بنزن أولاً بالنقر على صمام الغاز!' : 'Ignite the Bunsen burner first by tapping its valve!'
+          { ar: 'أشعل موقد بنزن أولاً بالنقر على صمام الغاز!', en: 'Ignite the Bunsen burner first by tapping its valve!' }
         );
       }
       return res.next;
     });
-  }, [isAr, showToast]);
+  }, [showToast, shouldShowAlert]);
 
   const handleCoolLoop = useCallback(() => {
     setState((prev) => {
@@ -594,14 +629,12 @@ export function SalmonellaWorkbench({
         labAudio.playSterileChime();
         showToast(
           'success',
-          isAr
-            ? 'بردت العروة المعقّمة ✓ — اغمسها الآن في أنبوب RVS أو MKTTn'
-            : 'Sterile loop cooled ✓ — dip into enriched RVS or MKTTn broth'
+          { ar: 'بردت العروة المعقّمة ✓ — اغمسها الآن في أنبوب RVS أو MKTTn', en: 'Sterile loop cooled ✓ — dip into enriched RVS or MKTTn broth' }
         );
       }
       return res.next;
     });
-  }, [isAr, showToast]);
+  }, [showToast]);
 
   const handleDipLoop = useCallback(
     (source: 'rvs' | 'mkttn') => {
@@ -611,31 +644,31 @@ export function SalmonellaWorkbench({
           labAudio.playLiquidDrop();
           showToast(
             'success',
-            isAr
-              ? `تم تحميل اللقاح من ${source.toUpperCase()} ✓ — خطّط وسط XLD بحركة متعرجة رباعية`
-              : `Loop loaded from ${source.toUpperCase()} ✓ — swipe a multi-quadrant zigzag across XLD Agar`
+            { ar: `تم تحميل اللقاح من ${source.toUpperCase()} ✓ — خطّط وسط XLD بحركة متعرجة رباعية`, en: `Loop loaded from ${source.toUpperCase()} ✓ — swipe a multi-quadrant zigzag across XLD Agar` }
           );
         } else if (res.reason === 'not_flamed') {
-          labAudio.playFailureTone();
-          showToast(
-            'warning',
-            isAr
-              ? 'مخالفة تعقيم! لهّب العروة في موقد بنزن حتى الاحمرار قبل غمسها في المرق'
-              : 'Aseptic violation! Flame the loop red-hot in the Bunsen burner before dipping'
-          );
+          logMistakeByCode?.('unsterile-loop-or-sizzle', { stepNumber: 3 });
+          if (shouldShowAlert) {
+            labAudio.playFailureTone();
+            showToast(
+              'warning',
+              { ar: 'مخالفة تعقيم! لهّب العروة في موقد بنزن حتى الاحمرار قبل غمسها في المرق', en: 'Aseptic violation! Flame the loop red-hot in the Bunsen burner before dipping' }
+            );
+          }
         } else if (res.reason === 'too_hot') {
-          labAudio.playSizzle();
-          showToast(
-            'warning',
-            isAr
-              ? 'العروة ساخنة جداً (أزيز حراري)! انتظر لحظة لتبرد قبل أخذ اللقاح'
-              : 'Hot loop sizzle! Let the loop cool for a moment before sampling broth'
-          );
+          logMistakeByCode?.('unsterile-loop-or-sizzle', { stepNumber: 3 });
+          if (shouldShowAlert) {
+            labAudio.playSizzle();
+            showToast(
+              'warning',
+              { ar: 'العروة ساخنة جداً (أزيز حراري)! انتظر لحظة لتبرد قبل أخذ اللقاح', en: 'Hot loop sizzle! Let the loop cool for a moment before sampling broth' }
+            );
+          }
         }
         return res.next;
       });
     },
-    [isAr, showToast]
+    [showToast, shouldShowAlert, logMistakeByCode]
   );
 
   const handleStreakXld = useCallback(
@@ -646,9 +679,7 @@ export function SalmonellaWorkbench({
           labAudio.playSterileChime();
           showToast(
             'success',
-            isAr
-              ? 'اكتمل التخطيط الرباعي على XLD (100%) ✓ — اسحب الطبق إلى حاضنة 37 °C'
-              : 'XLD 4-quadrant isolation streak complete (100%) ✓ — drag plate to 37 °C Incubator'
+            { ar: 'اكتمل التخطيط الرباعي على XLD (100%) ✓ — اسحب الطبق إلى حاضنة 37 °C', en: 'XLD 4-quadrant isolation streak complete (100%) ✓ — drag plate to 37 °C Incubator' }
           );
         } else if (res.next.xldStreakPct > prev.xldStreakPct) {
           const now = Date.now();
@@ -670,9 +701,7 @@ export function SalmonellaWorkbench({
         labAudio.playSuccessFanfare();
         showToast(
           'success',
-          isAr
-            ? 'اكتمل حضن طبق XLD (24 ساعة @ 37 °C) ✓ — انقر على الطبق لفحص المستعمرات'
-            : 'XLD plate incubated (24 h @ 37 °C) ✓ — tap plate to open Magnified Colony Lens'
+          { ar: 'اكتمل حضن طبق XLD (24 ساعة @ 37 °C) ✓ — انقر على الطبق لفحص المستعمرات', en: 'XLD plate incubated (24 h @ 37 °C) ✓ — tap plate to open Magnified Colony Lens' }
         );
       }
       return res.next;
@@ -686,9 +715,7 @@ export function SalmonellaWorkbench({
         labAudio.playSterileChime();
         showToast(
           'info',
-          isAr
-            ? 'ظهرت تفاعلات شريط التأكيد (TSI + Urea + LDC) — تحقّق من اليوريا قبل القرار!'
-            : 'Confirmation Strip (TSI + Urea + LDC) developed — check Urea & LDC before deciding!'
+          { ar: 'ظهرت تفاعلات شريط التأكيد (TSI + Urea + LDC) — تحقّق من اليوريا قبل القرار!', en: 'Confirmation Strip (TSI + Urea + LDC) developed — check Urea & LDC before deciding!' }
         );
       }
       return res.next;
@@ -697,6 +724,9 @@ export function SalmonellaWorkbench({
 
   const handleSubmitVerdict = useCallback(() => {
     const ev = evaluateSalmonellaRun(state);
+    if (!ev.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     setEvaluation(ev);
     setState((prev) => ({ ...prev, submitted: true }));
     pushOverlayHistory();
@@ -710,15 +740,28 @@ export function SalmonellaWorkbench({
       void narrateCue('verdict_salmonella_fail', lang);
     }
     onCompleted(ev.score, ev.passed);
-  }, [state, pushOverlayHistory, lang, onCompleted]);
+  }, [state, pushOverlayHistory, lang, onCompleted, logMistakeByCode]);
 
   const handleRetryNewSample = useCallback(() => {
     closeOverlayCleanly(() => {
+      diagnostics?.resetDiagnostics();
       setResultModalOpen(false);
       setEvaluation(null);
       setState(createInitialSalmonellaState(state.matrixId, 'setup', null));
     });
-  }, [closeOverlayCleanly, state.matrixId]);
+  }, [closeOverlayCleanly, state.matrixId, diagnostics]);
+
+  useEffect(() => {
+    if (state.scene === 2 || state.scene === 3) {
+      markStepDone?.('pre-enrichment-bpw');
+    }
+    if (state.scene === 3) {
+      markStepDone?.('selective-enrichment-415');
+    }
+    if (state.submitted && evaluation !== null) {
+      markStepDone?.('xld-tsi-urea-confirm');
+    }
+  }, [state.scene, state.submitted, evaluation, markStepDone]);
 
   const morphLabel = (m: XldMorphologyChoice | null): string => {
     if (m === 'red-black') return isAr ? 'حمراء / مشتبهة بمركز أسود' : 'Red with Black Center';
@@ -811,6 +854,7 @@ export function SalmonellaWorkbench({
         onBack={onExit}
         onReset={() => {
           labAudio.playClick();
+          diagnostics?.resetDiagnostics();
           setEvaluation(null);
           setResultModalOpen(false);
           setState(createInitialSalmonellaState(state.matrixId, 'setup', null));
@@ -903,7 +947,7 @@ export function SalmonellaWorkbench({
                 : '#0c4a6e',
           }}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -1086,6 +1130,7 @@ export function SalmonellaWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="salmonella-detection"
           passed={evaluation.passed}
           accuracyScore={evaluation.score}
           xpBadge={evaluation.passed ? `+${SALMONELLA_XP_REWARD} XP` : undefined}

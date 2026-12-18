@@ -606,15 +606,24 @@ export function SurfaceHygieneScene2Atp({
                 fill="#a7f3d0"
                 fontSize="9.5"
                 fontWeight="700"
-                direction="ltr"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
               >
                 {state.luminometerMeasuring
-                  ? `${state.luminometerCountdownSec}s`
+                  ? isAr
+                    ? `${state.luminometerCountdownSec} ث`
+                    : `${state.luminometerCountdownSec}s`
                   : state.luminometerReadingDone
-                  ? 'READY'
+                  ? isAr
+                    ? 'جاهز'
+                    : 'READY'
                   : state.luminometerLidOpen
-                  ? 'OPEN'
-                  : 'IDLE'}
+                  ? isAr
+                    ? 'مفتوح'
+                    : 'OPEN'
+                  : isAr
+                    ? 'خامل'
+                    : 'IDLE'}
               </text>
 
               {/* Main Digital RLU Readout */}
@@ -639,9 +648,10 @@ export function SurfaceHygieneScene2Atp({
                     fill="#99f6e4"
                     fontSize="10"
                     fontWeight="700"
-                    direction="ltr"
+                    direction={isAr ? 'rtl' : 'ltr'}
+                    unicodeBidi="embed"
                   >
-                    COUNTING PHOTONS...
+                    {isAr ? 'عدّ الفوتونات...' : 'COUNTING PHOTONS...'}
                   </text>
                 </g>
               ) : state.luminometerReadingDone && state.measuredRlu !== null ? (
@@ -672,9 +682,10 @@ export function SurfaceHygieneScene2Atp({
                     fill="#ccfbf1"
                     fontSize="11.5"
                     fontWeight="800"
-                    direction="ltr"
+                    direction={isAr ? 'rtl' : 'ltr'}
+                    unicodeBidi="embed"
                   >
-                    RLU · {industry.badge.en.toUpperCase()}
+                    {isAr ? `RLU · ${industry.badge.ar}` : `RLU · ${industry.badge.en.toUpperCase()}`}
                   </text>
                 </g>
               ) : (
@@ -698,9 +709,10 @@ export function SurfaceHygieneScene2Atp({
                     fill="#7dd3fc"
                     fontSize="10.5"
                     fontWeight="700"
-                    direction="ltr"
+                    direction={isAr ? 'rtl' : 'ltr'}
+                    unicodeBidi="embed"
                   >
-                    RLU (15s ASSAY)
+                    {isAr ? 'RLU (قياس 15 ث)' : 'RLU (15s ASSAY)'}
                   </text>
                 </g>
               )}
@@ -744,9 +756,10 @@ export function SurfaceHygieneScene2Atp({
                 fill="#475569"
                 fontSize="10"
                 fontWeight="800"
-                direction="ltr"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
               >
-                BIOLUMINESCENCE QC
+                {isAr ? 'جودة التلألؤ الحيوي' : 'BIOLUMINESCENCE QC'}
               </text>
             </g>
           </g>
@@ -1054,9 +1067,12 @@ export function SurfaceHygieneScene2Atp({
                   fill="#047857"
                   fontSize="13"
                   fontWeight="800"
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
                 >
-                  PASS ≤ {industry.atpLimits.passMax} RLU
+                  {isAr
+                    ? `مقبول ≤ ${industry.atpLimits.passMax} RLU`
+                    : `PASS ≤ ${industry.atpLimits.passMax} RLU`}
                 </text>
                 <text
                   x={isMobile ? 168 : 174}
@@ -1065,9 +1081,12 @@ export function SurfaceHygieneScene2Atp({
                   fill="#b45309"
                   fontSize="13"
                   fontWeight="800"
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
                 >
-                  CAUTION {industry.atpLimits.passMax + 1}–{industry.atpLimits.cautionMax} RLU
+                  {isAr
+                    ? `تحذير ${industry.atpLimits.passMax + 1}–${industry.atpLimits.cautionMax} RLU`
+                    : `CAUTION ${industry.atpLimits.passMax + 1}–${industry.atpLimits.cautionMax} RLU`}
                 </text>
                 <text
                   x={isMobile ? 168 : 174}
@@ -1076,9 +1095,12 @@ export function SurfaceHygieneScene2Atp({
                   fill="#be123c"
                   fontSize="13"
                   fontWeight="800"
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
                 >
-                  FAIL &gt; {industry.atpLimits.cautionMax} RLU
+                  {isAr
+                    ? `مرفوض > ${industry.atpLimits.cautionMax} RLU`
+                    : `FAIL > ${industry.atpLimits.cautionMax} RLU`}
                 </text>
               </g>
             )}

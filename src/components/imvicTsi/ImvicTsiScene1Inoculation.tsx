@@ -22,6 +22,7 @@ import {
 } from '../../utils/kineticPointer';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
 import { ImvicTubeVisual } from './ImvicTubeVisual';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 export interface ImvicTsiScene1InoculationProps {
   state: ImvicTsiState;
@@ -58,7 +59,7 @@ export interface ImvicTsiScene1InoculationProps {
     | 'already-done';
   onIncubateRack: () => 'incubated' | 'incomplete-tubes' | 'already-incubated';
   onProceedToReagents: () => void;
-  onWarn: (msg: string) => void;
+  onWarn: (msg: BilingualMessage) => void;
 }
 
 type DragTarget = 'loop' | 'needle' | 'rack';
@@ -171,7 +172,7 @@ export function ImvicTsiScene1Inoculation({
   }, [isPortrait]);
 
   const safeWarn = useCallback(
-    (msg: string) => {
+    (msg: BilingualMessage) => {
       const now = Date.now();
       if (now - warnThrottleRef.current > 1100) {
         warnThrottleRef.current = now;
@@ -256,9 +257,7 @@ export function ImvicTsiScene1Inoculation({
       // 1. Flame warning if dragged over burner while off
       if (!state.burnerOn && isPointInRect(pt, layout.flameZone)) {
         safeWarn(
-          isAr
-            ? 'أشعل موقد بنزن أولاً عبر مفتاح الغاز لتعقيم العروة والإبرة باللهب الأزرق.'
-            : 'Turn on the Bunsen burner gas switch first to flame-sterilize the wire.'
+          { ar: 'أشعل موقد بنزن أولاً عبر مفتاح الغاز لتعقيم العروة والإبرة باللهب الأزرق.', en: 'Turn on the Bunsen burner gas switch first to flame-sterilize the wire.' }
         );
       }
 
@@ -269,15 +268,11 @@ export function ImvicTsiScene1Inoculation({
           labAudio.playPipetteSnap();
         } else if (res === 'hot-killed') {
           safeWarn(
-            isAr
-              ? 'السلك لا يزال متوهجاً وحاراً! ارفعه في الهواء ليبرد ثانيةً قبل لمس المستعمرة حتى لا تموت البكتيريا.'
-              : 'Wire is still red-hot! Let it cool in air for a moment before touching the colony or heat kills the cells.'
+            { ar: 'السلك لا يزال متوهجاً وحاراً! ارفعه في الهواء ليبرد ثانيةً قبل لمس المستعمرة حتى لا تموت البكتيريا.', en: 'Wire is still red-hot! Let it cool in air for a moment before touching the colony or heat kills the cells.' }
           );
         } else if (res === 'unsterile') {
           safeWarn(
-            isAr
-              ? 'مخالفة تعقيم! التقطت المستعمرة دون تعقيم السلك باللهب الأزرق أولاً — عقّم السلك باللهب.'
-              : 'Aseptic warning! Always flame-sterilize the wire in the blue Bunsen cone before picking a colony.'
+            { ar: 'مخالفة تعقيم! التقطت المستعمرة دون تعقيم السلك باللهب الأزرق أولاً — عقّم السلك باللهب.', en: 'Aseptic warning! Always flame-sterilize the wire in the blue Bunsen cone before picking a colony.' }
           );
         }
       }
@@ -296,21 +291,15 @@ export function ImvicTsiScene1Inoculation({
             labAudio.playLiquidPour();
           } else if (res === 'need-loop') {
             safeWarn(
-              isAr
-                ? 'استخدم عروة التلقيح (Loop) لتلقيح المرق السائل (Tryptone / MR / VP)، واحتفظ بالإبرة للآغار المائل.'
-                : 'Use the Inoculating Loop for liquid broths (Tryptone, MR, VP) — reserve the Straight Needle for slants.'
+              { ar: 'استخدم عروة التلقيح (Loop) لتلقيح المرق السائل (Tryptone / MR / VP)، واحتفظ بالإبرة للآغار المائل.', en: 'Use the Inoculating Loop for liquid broths (Tryptone, MR, VP) — reserve the Straight Needle for slants.' }
             );
           } else if (res === 'no-colony') {
             safeWarn(
-              isAr
-                ? 'التقط مستعمرة من طبق العزلة المجهولة بالعروة المعقّمة أولاً.'
-                : 'Pick a fresh colony from the Unknown Isolate plate with your sterilized loop first.'
+              { ar: 'التقط مستعمرة من طبق العزلة المجهولة بالعروة المعقّمة أولاً.', en: 'Pick a fresh colony from the Unknown Isolate plate with your sterilized loop first.' }
             );
           } else if (res === 'hot-wire') {
             safeWarn(
-              isAr
-                ? 'انتظر لحظة حتى يبرد السلك قبل غمسه في المرق.'
-                : 'Allow the wire to cool before dipping into the broth.'
+              { ar: 'انتظر لحظة حتى يبرد السلك قبل غمسه في المرق.', en: 'Allow the wire to cool before dipping into the broth.' }
             );
           }
         }
@@ -332,21 +321,15 @@ export function ImvicTsiScene1Inoculation({
             labAudio.playPipetteSnap();
           } else if (res === 'stab-mistake') {
           safeWarn(
-            isAr
-              ? 'لا تطعن قعر سترات سيمونز! استهلاك السترات هوائي — خطّط السطح المائل فقط بحركة متعرّجة (Fishtail).'
-              : 'Do NOT stab the Simmons Citrate butt! Citrate utilization is aerobic — fishtail-streak the upper slant only.'
+            { ar: 'لا تطعن قعر سترات سيمونز! استهلاك السترات هوائي — خطّط السطح المائل فقط بحركة متعرّجة (Fishtail).', en: 'Do NOT stab the Simmons Citrate butt! Citrate utilization is aerobic — fishtail-streak the upper slant only.' }
           );
         } else if (res === 'need-needle') {
           safeWarn(
-            isAr
-              ? 'استخدم الإبرة المستقيمة المعقّمة (Needle) لتخطيط سطح سترات سيمونز المائل.'
-              : 'Use the sterilized Straight Needle to fishtail-streak the Simmons Citrate slant.'
+            { ar: 'استخدم الإبرة المستقيمة المعقّمة (Needle) لتخطيط سطح سترات سيمونز المائل.', en: 'Use the sterilized Straight Needle to fishtail-streak the Simmons Citrate slant.' }
           );
         } else if (res === 'no-colony') {
             safeWarn(
-              isAr
-                ? 'التقط مستعمرة بالإبرة المستقيمة من طبق العزلة أولاً.'
-                : 'Pick a colony with the Straight Needle from the Unknown Isolate plate first.'
+              { ar: 'التقط مستعمرة بالإبرة المستقيمة من طبق العزلة أولاً.', en: 'Pick a colony with the Straight Needle from the Unknown Isolate plate first.' }
             );
           }
         }
@@ -373,15 +356,11 @@ export function ImvicTsiScene1Inoculation({
               labAudio.playPipetteSnap();
             } else if (res === 'need-needle') {
               safeWarn(
-                isAr
-                  ? 'استخدم الإبرة المستقيمة (Needle) لطعن قعر وسط TSI ثم تخطيط السطح المائل.'
-                  : 'Use the Straight Needle to stab the TSI butt and fishtail-streak the slant.'
+                { ar: 'استخدم الإبرة المستقيمة (Needle) لطعن قعر وسط TSI ثم تخطيط السطح المائل.', en: 'Use the Straight Needle to stab the TSI butt and fishtail-streak the slant.' }
               );
             } else if (res === 'no-colony') {
               safeWarn(
-                isAr
-                  ? 'التقط مستعمرة بالإبرة المستقيمة المعقّمة قبل طعن وسط TSI.'
-                  : 'Pick a colony with the sterilized Straight Needle before stabbing TSI.'
+                { ar: 'التقط مستعمرة بالإبرة المستقيمة المعقّمة قبل طعن وسط TSI.', en: 'Pick a colony with the sterilized Straight Needle before stabbing TSI.' }
               );
             }
           }

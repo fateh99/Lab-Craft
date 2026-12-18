@@ -18,6 +18,7 @@ import {
 } from '../../utils/kineticPointer';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 export interface Usp81Scene2DilutionProps {
   state: Usp81State;
@@ -30,7 +31,7 @@ export interface Usp81Scene2DilutionProps {
     target: Usp81DilutionTarget
   ) => 'dispensed' | 'empty-pipette' | 'already-prepared' | 'wrong-tube';
   onProceedToPlateAssay: () => void;
-  onWarn: (msg: string) => void;
+  onWarn: (msg: BilingualMessage) => void;
 }
 
 const DESKTOP_VB = { width: 820, height: 410 };
@@ -208,9 +209,7 @@ export function Usp81Scene2Dilution({
             } else if (status === 'wrong-tube') {
               labAudio.playFailureTone();
               onWarn(
-                isAr
-                  ? `أنبوب خاطئ! اتبع التسلسل: المحلول الأم ← S3 (1:10) ← S2 (1:2) ← S1 (1:2).`
-                  : 'Wrong dilution tube! Follow sequence: Stock → S3 (1:10) → S2 (1:2) → S1 (1:2).'
+                { ar: `أنبوب خاطئ! اتبع التسلسل: المحلول الأم ← S3 (1:10) ← S2 (1:2) ← S1 (1:2).`, en: 'Wrong dilution tube! Follow sequence: Stock → S3 (1:10) → S2 (1:2) → S1 (1:2).' }
               );
             }
             return;
@@ -245,23 +244,17 @@ export function Usp81Scene2Dilution({
             if (status === 'no-tip') {
               labAudio.playFailureTone();
               onWarn(
-                isAr
-                  ? 'ثبّت طرفاً معقماً جديداً من علبة الأطراف أولاً.'
-                  : 'Attach a fresh sterile tip from the Tip Box before aspirating.'
+                { ar: 'ثبّت طرفاً معقماً جديداً من علبة الأطراف أولاً.', en: 'Attach a fresh sterile tip from the Tip Box before aspirating.' }
               );
             } else if (status === 'source-not-ready') {
               labAudio.playFailureTone();
               onWarn(
-                isAr
-                  ? `الأنبوب ${cand.id} غير محضّر بعد! حضّر S3 أولاً ثم S2 ثم S1.`
-                  : `Tube ${cand.id} is not prepared yet! Dilute Stock → S3 → S2 → S1 in sequence.`
+                { ar: `الأنبوب ${cand.id} غير محضّر بعد! حضّر S3 أولاً ثم S2 ثم S1.`, en: `Tube ${cand.id} is not prepared yet! Dilute Stock → S3 → S2 → S1 in sequence.` }
               );
             } else if (status === 'carryover-contamination') {
               labAudio.playFailureTone();
               onWarn(
-                isAr
-                  ? 'تحذير تلوث انتقالي (Carryover)! أعدت استخدام نفس الطرف بين تخفيفين — بدّل الطرف العقيم في كل خطوة!'
-                  : 'Carryover Contamination SOP Penalty! You reused a tip across dilutions — always swap to a fresh sterile tip!'
+                { ar: 'تحذير تلوث انتقالي (Carryover)! أعدت استخدام نفس الطرف بين تخفيفين — بدّل الطرف العقيم في كل خطوة!', en: 'Carryover Contamination SOP Penalty! You reused a tip across dilutions — always swap to a fresh sterile tip!' }
               );
             } else if (status === 'aspirated') {
               labAudio.playLiquidPour();
@@ -421,12 +414,13 @@ export function Usp81Scene2Dilution({
                   x={layout.stockPos.x + 22}
                   y={layout.stockPos.y - 4}
                   textAnchor="middle"
+                  direction={isAr ? 'rtl' : 'ltr'}
                   fill="#0F172A"
                   fontSize="14"
-                  fontFamily="JetBrains Mono, monospace"
+                  fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
                   fontWeight="800"
                 >
-                  STOCK
+                  {isAr ? 'الأساسي' : 'STOCK'}
                 </text>
                 <text
                   x={layout.stockPos.x + 22}
@@ -465,12 +459,13 @@ export function Usp81Scene2Dilution({
                   x={layout.stockPos.x}
                   y={layout.stockPos.y + 68}
                   textAnchor="middle"
+                  direction={isAr ? 'rtl' : 'ltr'}
                   fill="#0F172A"
                   fontSize="14.5"
-                  fontFamily="JetBrains Mono, monospace"
+                  fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
                   fontWeight="800"
                 >
-                  STOCK
+                  {isAr ? 'المحلول الأساسي' : 'STOCK'}
                 </text>
                 <text
                   x={layout.stockPos.x}

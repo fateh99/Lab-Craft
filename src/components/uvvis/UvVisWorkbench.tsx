@@ -28,6 +28,8 @@ import {
 } from '../../engine/uvVisEngine';
 import { createHistoryState } from '../../engine/navHistoryEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { labAudio } from '../../utils/audio';
 import { applyTouchPointerOffset } from '../../utils/kineticPointer';
 import { playError, playSuccess } from '../../utils/soundEngine';
@@ -78,6 +80,14 @@ export function UvVisWorkbench({
 }: UvVisWorkbenchProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
+  const resolvedLabId =
+    diagnostics?.labId ??
+    (launchedFromInstruments
+      ? 'physics-uv-vis-optics'
+      : 'uv-vis-calibration-curve');
 
   const [state, setState] = useState<UvVisSimulationState>(() =>
     createInitialUvVisState()
@@ -90,7 +100,7 @@ export function UvVisWorkbench({
   const [concInput, setConcInput] = useState('');
   const [toast, setToast] = useState<{
     tone: 'ok' | 'warn' | 'err';
-    text: string;
+    message: { ar: string; en: string };
   } | null>(null);
 
   const cradleRef = useRef<HTMLDivElement | null>(null);
@@ -130,12 +140,12 @@ export function UvVisWorkbench({
       if (toastTimerRef.current !== null) {
         window.clearTimeout(toastTimerRef.current);
       }
-      setToast({ tone, text: isAr ? ar : en });
+      setToast({ tone, message: { ar, en } });
       toastTimerRef.current = window.setTimeout(() => {
         setToast(null);
       }, 3400);
     },
-    [isAr]
+    []
   );
 
   const triggerBeamPulse = useCallback(() => {
@@ -210,6 +220,7 @@ export function UvVisWorkbench({
 
   const handleReset = useCallback(() => {
     completedReportedRef.current = false;
+    diagnostics?.resetDiagnostics();
     setShowReport(false);
     setLabPadOpen(false);
     setConcInput('');
@@ -219,7 +230,7 @@ export function UvVisWorkbench({
       'تمت إعادة ضبط المطياف وتوليد عينة مجهولة جديدة.',
       'Spectrophotometer reset with a fresh unknown concentration.'
     );
-  }, [showFeedback]);
+  }, [showFeedback, diagnostics]);
 
   const handleStepWavelength = useCallback((deltaNm: number) => {
     setState((prev) => ({
@@ -244,29 +255,59 @@ export function UvVisWorkbench({
     setState((prev) => {
       const res = performBlankCalibration(prev);
       if (res.status === 'need_blank_cuvette') {
-        playError();
-        showFeedback(
-          'warn',
-          'أدخل كيوفيت المحلول المرجعي (Blank) داخل الحجرة أولاً ثم اضغط ZERO / BLANK.',
-          'Insert the Blank solvent cuvette into the holder before pressing ZERO / BLANK.'
-        );
+        if (shouldShowAlert) {
+          playError();
+          showFeedback(
+            'warn',
+            'أدخل كيوفيت المحلول المرجعي (Blank) داخل الحجرة أولاً ثم اضغط ZERO / BLANK.',
+            'Insert the Blank solvent cuvette into the holder before pressing ZERO / BLANK.'
+          );
+        }
         return prev;
       }
       if (res.status === 'lid_open') {
-        playError();
-        showFeedback(
-          'err',
-          'خطأ ضوء شارد محيطي! أغلق غطاء الحجرة قبل التصفير (ZERO / BLANK).',
-          'Ambient Stray Light Error! Close the dark compartment lid before zeroing.'
-        );
+        logMistakeByCode?.('stray-light-lid-open', {
+          severity: 'major',
+          stepNumber: 1,
+          whatWentWrong: {
+            ar: 'تم تصفير الجهاز (ZERO / BLANK) وغطاء حجرة الكيوفيت مفتوح.',
+            en: 'Zero baseline (ZERO / BLANK) was pressed while the sample chamber lid was open.',
+          },
+          whyThisHappened: {
+            ar: 'دخول الضوء المحيط إلى الكاشف يفسد نقطة الصفر 0.000 Abs ويحرّف جميع قياسات التركيز.',
+            en: 'Ambient room light hitting the detector corrupts the 0.000 Abs zero baseline.',
+          },
+          whatIsCorrect: {
+            ar: 'أغلق غطاء الحجرة المظلمة دائماً قبل الضغط على ZERO / BLANK أو READ.',
+            en: 'Always shut the dark sample compartment lid before pressing ZERO / BLANK or READ.',
+          },
+        });
+        if (shouldShowAlert) {
+          playError();
+          showFeedback(
+            'err',
+            'خطأ ضوء شارد محيطي! أغلق غطاء الحجرة قبل التصفير (ZERO / BLANK).',
+            'Ambient Stray Light Error! Close the dark compartment lid before zeroing.'
+          );
+        }
         return res.nextState;
       }
       if (res.status === 'unwiped_warning') {
-        showFeedback(
-          'warn',
-          'تم التصفير (0.000 Abs) — تنبيه: لم تمسح وجه كيوفيت Blank بورق العدسات.',
-          'Zeroed (0.000 Abs) — Note: Blank cuvette optical faces were not wiped.'
-        );
+        logMistakeByCode?.('dirty-cuvette-fingerprints', { stepNumber: 1 });
+        if (shouldShowAlert) {
+          showFeedback(
+            'warn',
+            'تم التصفير (0.000 Abs) — تنبيه: لم تمسح وجه كيوفيت Blank بورق العدسات.',
+            'Zeroed (0.000 Abs) — Note: Blank cuvette optical faces were not wiped.'
+          );
+        } else {
+          playSuccess();
+          showFeedback(
+            'ok',
+            'تم تصفير المطياف (0.000 Abs)!',
+            'Baseline zeroed (0.000 Abs)!'
+          );
+        }
       } else {
         playSuccess();
         showFeedback(
@@ -280,7 +321,7 @@ export function UvVisWorkbench({
         scene: prev.scene === 'setup' ? 'calibration' : prev.scene,
       };
     });
-  }, [showFeedback, triggerBeamPulse]);
+  }, [showFeedback, triggerBeamPulse, shouldShowAlert, logMistakeByCode]);
 
   const handlePressRead = useCallback(() => {
     triggerBeamPulse();
@@ -334,30 +375,57 @@ export function UvVisWorkbench({
       ).length;
 
       if (reading.strayLightError) {
-        playError();
-        showFeedback(
-          'err',
-          'خطأ ضوء شارد محيطي (الغطاء مفتوح)! أغلق الغطاء وأعد القياس.',
-          'Ambient Stray Light Error (Lid Open)! Close the lid and re-measure.'
-        );
+        logMistakeByCode?.('stray-light-lid-open', {
+          severity: 'critical',
+          stepNumber: 1,
+          whatWentWrong: {
+            ar: 'تم القياس وغطاء حجرة الكيوفيت مفتوحاً (تسرب ضوء شارد محيطي).',
+            en: 'Absorbance was read with the dark sample compartment lid open (stray light error).',
+          },
+          whyThisHappened: {
+            ar: 'الضوء الغرفي يدخل إلى الكاشف الضوئي فيرفع شدة الضوء المقاسة ويخفض الامتصاصية المحسوبة.',
+            en: 'Ambient room light strikes the photodiode, corrupting transmittance and absorbance values.',
+          },
+          whatIsCorrect: {
+            ar: 'أغلق غطاء حجرة الكيوفيت تماماً قبل التصفير ZERO وقبل قراءة كل عينة READ.',
+            en: 'Always close the sample compartment lid tightly before pressing ZERO or READ.',
+          },
+        });
+        if (shouldShowAlert) {
+          playError();
+          showFeedback(
+            'err',
+            'خطأ ضوء شارد محيطي (الغطاء مفتوح)! أغلق الغطاء وأعد القياس.',
+            'Ambient Stray Light Error (Lid Open)! Close the lid and re-measure.'
+          );
+        }
       } else if (reading.smudgeError) {
-        showFeedback(
-          'warn',
-          `Abs = ${reading.absorbance.toFixed(3)} — تنبيه: الكيوفيت غير ممسوح (+0.18 Abs تشتت بصمة)!`,
-          `Abs = ${reading.absorbance.toFixed(3)} — Warning: Unwiped cuvette (+0.18 Abs smudge scatter)!`
-        );
+        logMistakeByCode?.('dirty-cuvette-fingerprints');
+        if (shouldShowAlert) {
+          showFeedback(
+            'warn',
+            `Abs = ${reading.absorbance.toFixed(3)} — تنبيه: الكيوفيت غير ممسوح (+0.18 Abs تشتت بصمة)!`,
+            `Abs = ${reading.absorbance.toFixed(3)} — Warning: Unwiped cuvette (+0.18 Abs smudge scatter)!`
+          );
+        }
       } else if (reading.offPeakError) {
-        showFeedback(
-          'warn',
-          `Abs = ${reading.absorbance.toFixed(3)} عند ${prev.wavelengthNm} nm — حساسية منخفضة (اضبط 243 nm).`,
-          `Abs = ${reading.absorbance.toFixed(3)} at ${prev.wavelengthNm} nm — low sensitivity (set 243 nm).`
-        );
+        logMistakeByCode?.('wrong-wavelength');
+        if (shouldShowAlert) {
+          showFeedback(
+            'warn',
+            `Abs = ${reading.absorbance.toFixed(3)} عند ${prev.wavelengthNm} nm — حساسية منخفضة (اضبط 243 nm).`,
+            `Abs = ${reading.absorbance.toFixed(3)} at ${prev.wavelengthNm} nm — low sensitivity (set 243 nm).`
+          );
+        }
       } else if (!prev.isBlanked) {
-        showFeedback(
-          'warn',
-          `Abs = ${reading.absorbance.toFixed(3)} — تنبيه: لم يُصفَّر Blank (+0.12 Abs انزياح)!`,
-          `Abs = ${reading.absorbance.toFixed(3)} — Warning: Unblanked baseline (+0.12 Abs offset)!`
-        );
+        logMistakeByCode?.('missed-blank-zero');
+        if (shouldShowAlert) {
+          showFeedback(
+            'warn',
+            `Abs = ${reading.absorbance.toFixed(3)} — تنبيه: لم يُصفَّر Blank (+0.12 Abs انزياح)!`,
+            `Abs = ${reading.absorbance.toFixed(3)} — Warning: Unblanked baseline (+0.12 Abs offset)!`
+          );
+        }
       } else {
         playSuccess();
         if (id === 'unknown') {
@@ -514,11 +582,13 @@ export function UvVisWorkbench({
             labAudio.playClick();
             const isClean = isCuvetteWiped(prev.wipeProgress, drag.cuvetteId);
             if (!isClean) {
-              showFeedback(
-                'warn',
-                'تم إدخال الكيوفيت دون مسح البصمات — اسحب ورق العدسات لمسحها أو أغلق الغطاء للقياس.',
-                'Cuvette inserted unwiped — wipe fingerprints first or close lid to measure.'
-              );
+              if (shouldShowAlert) {
+                showFeedback(
+                  'warn',
+                  'تم إدخال الكيوفيت دون مسح البصمات — اسحب ورق العدسات لمسحها أو أغلق الغطاء للقياس.',
+                  'Cuvette inserted unwiped — wipe fingerprints first or close lid to measure.'
+                );
+              }
             } else {
               showFeedback(
                 'ok',
@@ -610,6 +680,10 @@ export function UvVisWorkbench({
     setState(finalState);
     const result = evaluateUvVisRun(finalState);
 
+    if (!result.sop.blankedOk) logMistakeByCode?.('missed-blank-zero');
+    if (!result.sop.wipingOk) logMistakeByCode?.('dirty-cuvette-fingerprints');
+    if (!result.sop.wavelengthOk) logMistakeByCode?.('wrong-wavelength');
+
     if (result.passed) {
       playSuccess();
       void narrateCue('verdict_uvvis_pass', lang);
@@ -629,6 +703,37 @@ export function UvVisWorkbench({
     );
     setShowReport(true);
   };
+
+  useEffect(() => {
+    if (resolvedLabId === 'physics-uv-vis-optics') {
+      if (isWavelengthAtPeak(state.wavelengthNm)) {
+        markStepDone?.('scan-lambda-max');
+      }
+      if (state.isBlanked) {
+        markStepDone?.('zero-blank-optical');
+      }
+      if (standardReadings.length >= 4 && unknownReading) {
+        markStepDone?.('compute-absorptivity');
+      }
+    } else {
+      if (isWavelengthAtPeak(state.wavelengthNm) && state.isBlanked) {
+        markStepDone?.('set-lambda-and-blank');
+      }
+      if (standardReadings.length >= 4) {
+        markStepDone?.('measure-standards-series');
+      }
+      if (unknownReading) {
+        markStepDone?.('measure-unknown-and-solve');
+      }
+    }
+  }, [
+    resolvedLabId,
+    state.wavelengthNm,
+    state.isBlanked,
+    standardReadings.length,
+    unknownReading,
+    markStepDone,
+  ]);
 
   const evaluation = useMemo(() => evaluateUvVisRun(state), [state]);
 
@@ -887,7 +992,7 @@ export function UvVisWorkbench({
                 : 'bg-amber-50 border-amber-300 text-amber-950'
           }`}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -1108,6 +1213,7 @@ export function UvVisWorkbench({
       {/* Informational LabPad Modal */}
       <UvVisLabPadModal
         open={labPadOpen}
+        labId={resolvedLabId}
         state={state}
         onClose={() => setLabPadOpen(false)}
       />
@@ -1115,6 +1221,7 @@ export function UvVisWorkbench({
       {/* Standardized Blurred Debrief Overlay (StudioResultModal) */}
       <StudioResultModal
         open={showReport}
+        labId={resolvedLabId}
         testId="uvvis-result-modal"
         passed={evaluation.passed}
         title={

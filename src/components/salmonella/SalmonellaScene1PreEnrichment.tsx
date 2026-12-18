@@ -457,9 +457,9 @@ export function SalmonellaScene1PreEnrichment({
                   fill={state.bagOnBalance && !state.balanceTared ? '#ffffff' : '#334155'}
                   fontSize="11"
                   fontWeight="900"
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
                 >
-                  TARE
+                  {isAr ? 'تصفير' : 'TARE'}
                 </text>
               </g>
               <text

@@ -443,8 +443,17 @@ export function CosmeticsEnumScene3Verdict({
                   />
 
                   {scenario.plates[inspectedPlate].colonies.length === 0 ? (
-                    <text x="130" y="134" textAnchor="middle" fontSize="14" fontWeight="900" fill="#34D399" direction="ltr">
-                      0 CFU — NO GROWTH
+                    <text
+                      x="130"
+                      y="134"
+                      textAnchor="middle"
+                      fontSize="14"
+                      fontWeight="900"
+                      fill="#34D399"
+                      direction={isAr ? 'rtl' : 'ltr'}
+                      unicodeBidi="embed"
+                    >
+                      {isAr ? '0 CFU — لا يوجد نمو' : '0 CFU — NO GROWTH'}
                     </text>
                   ) : (
                     <g transform="translate(130, 130)">

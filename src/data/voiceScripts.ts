@@ -2178,6 +2178,312 @@ export const VOICE_SCRIPTS = {
       en: 'Review the three APHA 5210B validity gates and the dilution fraction calculation in the scientific debrief, then retry to master the full protocol.',
     },
   },
+  // ==================== DISINFECTANT EFFICACY TESTING (EN 1276 / EN 13697 / USP <1072>) ====================
+  'disinfectant-scene1': {
+    id: 'disinfectant-scene1',
+    category: 'spotlight',
+    text: {
+      ar: 'رَكِّبْ طَرَفاً مُعَقَّماً جَدِيداً، وَأَضِفِ المَادَّةَ البُرُوتِينِيَّةَ المُتَدَاخِلَةَ ثُمَّ اللِّقَاحَ المَرْجِعِيَّ إِلَى أُنْبُوبِ الِاخْتِبَارِ وَشَاهِدِ المَاءِ الصُّلْبِ، وَجَفِّفِ القُرْصَ المَعْدِنِيَّ قَبْلَ إِضَافَةِ المُطَهِّرِ.',
+      en: 'Mount a sterile tip, add BSA interfering protein and ATCC inoculum to both Test and Hard Water Control, dry the stainless-steel coupon in surface mode, then apply disinfectant to Test only.',
+    },
+  },
+  'disinfectant-scene2': {
+    id: 'disinfectant-scene2',
+    category: 'spotlight',
+    text: {
+      ar: 'رَاقِبْ مُؤَقِّتَ التَّلَامُسِ حَتَّى النَّافِذَةِ الخَضْرَاءِ عِنْدَ خَمْسِ دَقَائِقَ، ثُمَّ انْقُلِ العَيِّنَةَ أَوِ القُرْصَ فَوْراً إِلَى مَرَقِ المُعَادَلَةِ الكِيمْيَائِيَّةِ وَرُجَّهُ بِالخَرَزِ الزُّجَاجِيِّ قَبْلَ الزَّرْعِ.',
+      en: 'Watch the contact timer reach the five-minute green window, then transfer the sample or coupon immediately into D/E Neutralizing Broth and shake with glass beads before plating.',
+    },
+  },
+  'disinfectant-scene3': {
+    id: 'disinfectant-scene3',
+    category: 'spotlight',
+    text: {
+      ar: 'افْحَصْ أَطْبَاقَ الِاسْتِرْدَادِ بِالمُكَبِّرِ البَصَرِيِّ، وَدَقِّقْ شَاهِدَ سَمِّيَّةِ المُعَادِلِ، ثُمَّ احْسُبِ الخَفْضَ اللُّوغَارِيتْمِيَّ وَأَصْدِرْ قَرَارَ ضَبْطِ الجَوْدَةِ النِّهَائِيَّ.',
+      en: 'Inspect recovery plates under the optical magnifier, audit the Neutralizer Toxicity Control, calculate the Log10 reduction, and issue your final quality control verdict.',
+    },
+  },
+  'disinfectant-labpad': {
+    id: 'disinfectant-labpad',
+    category: 'spotlight',
+    text: {
+      ar: 'افْتَحْ دَلِيلَ المِفَكِّرَةِ المَرْجِعِيَّةِ لِمُرَاجَعَةِ حُدُودِ الخَفْضِ اللُّوغَارِيتْمِيِّ الدُّسْتُورِيَّةِ وَكِيمْيَاءِ مُعَادَلَةِ اللِّيسِيثِينِ وَثِيُوسَلْفَاتِ الصُّودْيُومِ.',
+      en: 'Open LabPad anytime to review official Log10 acceptance thresholds and chemical neutralization mechanisms of Lecithin, Polysorbate 80, and Sodium Thiosulfate.',
+    },
+  },
+  disinfectant_intro: {
+    id: 'disinfectant_intro',
+    category: 'welcome',
+    text: {
+      ar: 'مَرْحَبًا بِكَ فِي مُخْتَبَرِ اخْتِبَارِ كَفَاءَةِ المُطَهِّرَاتِ وَالمُعَقِّمَاتِ. حَدِّدْ ظُرُوفَ التَّلَوُّثِ العُضْوِيِّ وَنَوْعَ المُطَهِّرِ وَالسُّلَالَةَ البَكْتِيرِيَّةَ، ثُمَّ اخْتَرِ بُرُوتُوكُولَ التَّعْلِيقِ أَوِ الأَسْطُحِ المَعْدِنِيَّةِ.',
+      en: 'Welcome to the Disinfectant Efficacy Testing lab per EN 1276, EN 13697, and USP 1072. Configure soil load, disinfectant, and ATCC strain, then launch suspension or surface testing.',
+    },
+  },
+  disinfectant_scene1_challenge: {
+    id: 'disinfectant_scene1_challenge',
+    category: 'step-complete',
+    text: {
+      ar: 'ثَبِّتْ طَرَفاً مُعَقَّماً جَدِيداً وَأَضِفِ المَادَّةَ البُرُوتِينِيَّةَ وَاللِّقَاحَ البَكْتِيرِيَّ، مَعَ تَبْدِيلِ الطَّرَفِ عِنْدَ كُلِّ كَاشِفٍ، وَإِبْقَاءِ شَاهِدِ المَاءِ الصُّلْبِ دُونَ أَيِّ مُطَهِّرٍ.',
+      en: 'Mount a sterile tip, dispense BSA soil and ATCC inoculum with fresh tip changes per reagent, and keep Hard Water Control strictly untreated before applying disinfectant to Test.',
+    },
+  },
+  disinfectant_scene2_neutralize: {
+    id: 'disinfectant_scene2_neutralize',
+    category: 'step-complete',
+    text: {
+      ar: 'انْتَظِرْ نَافِذَةَ خَمْسِ دَقَائِقَ ثُمَّ نَفِّذِ المُعَادَلَةَ الكِيمْيَائِيَّةَ الإِلْزَامِيَّةَ فِي مَرَقِ دِي إِي فَوْراً، وَرُجَّ الأُنْبُوبَ جَانِبِيّاً، ثُمَّ ازْرَعْ عَلَى الآغَارِ وَاحْضُنْهُ عِنْدَ سِتٍّ وَثَلَاثِينَ دَرَجَةً مِئَوِيَّةً.',
+      en: 'Hit the 5-minute contact window, immediately neutralize in D/E Broth with glass-bead shaking, spread onto TSA recovery plates, and incubate at 36 degrees Celsius.',
+    },
+  },
+  disinfectant_scene3_verdict: {
+    id: 'disinfectant_scene3_verdict',
+    category: 'step-complete',
+    text: {
+      ar: 'انْقُرْ عَلَى الأَطْبَاقِ لِتَكْبِيرِ المُسْتَعْمَرَاتِ، وَتَحَقَّقْ مِنْ سَلَامَةِ شَاهِدِ سَمِّيَّةِ المُعَادِلِ، ثُمَّ اخْتَرْ قِيمَةَ الخَفْضِ اللُّوغَارِيتْمِيِّ الصَّحِيحَةَ وَقَرَارَ الجَوْدَةِ.',
+      en: 'Tap each plate to inspect colonies under 1x or 2x magnification, verify the Neutralizer Toxicity Control, select the calculated Log10 reduction, and issue your QC verdict.',
+    },
+  },
+  disinfectant_err_carryover: {
+    id: 'disinfectant_err_carryover',
+    category: 'step-complete',
+    text: {
+      ar: 'خَطَأٌ حَرِجٌ. تَرْحِيلُ بَقَايَا المُطَهِّرِ إِلَى الطَّبَقِ يَمْنَعُ نُمُوَّ الجَرَاثِيمِ الحَيَّةِ وَيُعْطِي كَفَاءَةً كَاذِبَةً. المُعَادَلَةُ الكِيمْيَائِيَّةُ فِي مَرَقِ دِي إِي إِلْزَامِيَّةٌ.',
+      en: 'Critical error. Carrying residual disinfectant directly onto agar prevents survivor growth and creates false efficacy. D/E chemical neutralization is mandatory.',
+    },
+  },
+  disinfectant_err_overtime: {
+    id: 'disinfectant_err_overtime',
+    category: 'step-complete',
+    text: {
+      ar: 'تَنْبِيهٌ مَخْبَرِيٌّ. تَجَاوَزْتَ زَمَنَ التَّلَامُسِ المُحَدَّدَ، مِمَّا يَجْعَلُ نَتِيجَةَ القَتْلِ البَكْتِيرِيِّ مُبَالَغاً فِي فَعَّالِيَتِهَا. عَادِلِ العَيِّنَةَ فَوْراً.',
+      en: 'Laboratory warning. You exceeded the specified contact time window, inflating bactericidal efficacy. Neutralize immediately.',
+    },
+  },
+  disinfectant_complete_pass: {
+    id: 'disinfectant_complete_pass',
+    category: 'verdict',
+    text: {
+      ar: 'أَحْسَنْتَ. أَتْقَنْتَ بُرُوتُوكُولَ كَفَاءَةِ المُطَهِّرَاتِ وَتَحَدِّي الحِمْلِ البُرُوتِينِيِّ وَالمُعَادَلَةَ الكِيمْيَائِيَّةَ وَحِسَابَ الخَفْضِ اللُّوغَارِيتْمِيِّ بِدِقَّةٍ مِهَنِيَّةٍ عَالِيَةٍ.',
+      en: 'Well done. You mastered disinfectant efficacy challenge testing, chemical D/E neutralization, toxicity control auditing, and Log10 reduction scoring.',
+    },
+  },
+  disinfectant_complete_fail: {
+    id: 'disinfectant_complete_fail',
+    category: 'verdict',
+    text: {
+      ar: 'رَاجِعْ شَاهِدَ سَمِّيَّةِ المُعَادِلِ وَطَرْحَ اللُّوغَارِيتْمَيْنِ وَتَنْبِيهَاتِ المُعَادَلَةِ فِي التَّقْرِيرِ العِلْمِيِّ، ثُمَّ أَعِدِ الِاخْتِبَارَ لِإِتْقَانِ كَافَّةِ الشُّرُوطِ.',
+      en: 'Review your Neutralizer Toxicity Control check, Log10 subtraction, and carryover notes in the scientific debrief, then retry the assay.',
+    },
+  },
+  // ==================== LEGIONELLA DETECTION & ENUMERATION (ISO 11731) ====================
+  'legionella-scene1': {
+    id: 'legionella-scene1',
+    category: 'spotlight',
+    text: {
+      ar: 'ثَبِّتْ غِشَاءَ التَّرْشِيحِ الدَّقِيقِ بِالمِلْقَطِ المُعَقَّمِ، وَأَقْفِلِ القُمْعَ الزُّجَاجِيَّ، ثُمَّ صُبَّ العَيِّنَةَ المَائِيَّةَ وَاضْغَطْ صِمَامَ التَّفْرِيغِ، وَانْقُلِ الغِشَاءَ إِلَى أُنْبُوبِ الإِذَابَةِ لِرَجِّهِ جَانِبِيّاً.',
+      en: 'Seat the 0.2 micrometer membrane with sterile forceps, lock the funnel, pour water, hold the vacuum valve, then transfer and shake the membrane in Page’s Saline.',
+    },
+  },
+  'legionella-scene2': {
+    id: 'legionella-scene2',
+    category: 'spotlight',
+    text: {
+      ar: 'وَزِّعِ المُسْتَخْلَصَ بِأَطْرَافٍ مُعَقَّمَةٍ جَدِيدَةٍ، وَنَفِّذِ المُعَالَجَةَ الحَرَارِيَّةَ عِنْدَ خَمْسِينَ دَرَجَةً مِئَوِيَّةً وَالصَّدْمَةَ الحَمْضِيَّةَ لِمُدَّةِ خَمْسِ دَقَائِقَ، ثُمَّ افْرِدْ عَلَى الأَوْسَاطِ الفَحْمِيَّةِ وَاحْضُنْهَا رَطْبَةً.',
+      en: 'Aliquot eluate with fresh sterile tips, run 50 degree Celsius heat and 5-minute pH 2.2 acid pretreatments, spread on BCYE and GVPC charcoal agar, and incubate in a humid 36 degree box.',
+    },
+  },
+  'legionella-scene3': {
+    id: 'legionella-scene3',
+    category: 'spotlight',
+    text: {
+      ar: 'شَغِّلِ الإِضَاءَةَ المَائِلَةَ لِفَحْصِ مُسْتَعْمَرَاتِ الزُّجَاجِ المُصَنْفَرِ، وَخَطِّطْ بِالعُرْوَةِ نِصْفَيِ الطَّبَقِ المَقْسُومِ لِتَأْكِيدِ اعْتِمَادِيَّةِ الحِمْضِ الأَمِينِيِّ، ثُمَّ احْسُبِ التَّرْكِيزَ النِّهَائِيَّ وَأَصْدِرِ القَرَارَ.',
+      en: 'Toggle oblique light to inspect ground-glass colonies, streak both BCYE+Cys and BCYE-Cys halves with the loop, calculate confirmed CFU per liter, and issue your public health verdict.',
+    },
+  },
+  'legionella-labpad': {
+    id: 'legionella-labpad',
+    category: 'spotlight',
+    text: {
+      ar: 'افْتَحْ دَلِيلَ المِفَكِّرَةِ المَرْجِعِيَّةِ لِمُرَاجَعَةِ حُدُودِ مِيَاهِ المُسْتَشْفَيَاتِ وَأَبْرَاجِ التَّبْرِيدِ، وَأَسْرَارِ الفَحْمِ الأَسْوَدِ وَالمُعَالَجَةِ الحَرَارِيَّةِ وَمُعَادَلَةِ الحِسَابِ القِيَاسِيَّةِ.',
+      en: 'Open LabPad anytime to inspect Matrix B hospital vs. Matrix C cooling tower action limits, charcoal agar chemistry, and the ISO 11731 CFU per liter equation.',
+    },
+  },
+  legionella_intro: {
+    id: 'legionella_intro',
+    category: 'welcome',
+    text: {
+      ar: 'مَرْحَبًا بِكَ فِي مُخْتَبَرِ الكَشْفِ وَالعَدِّ الكَمِّيِّ لِبَكْتِيرْيَا اللِّيجْيُونِيلَا فِي المِيَاهِ. اخْتَرْ مَصْفُوفَةَ مِيَاهِ المُسْتَشْفَى أَوْ بُرْجِ التَّبْرِيدِ الصِّنَاعِيِّ، لِبَدْءِ التَّرْشِيحِ الغِشَائِيِّ.',
+      en: 'Welcome to the ISO 11731 Legionella Water QC Lab. Select Hospital Hot Water Matrix B or Industrial Cooling Tower Matrix C to start membrane filtration.',
+    },
+  },
+  legionella_scene1_elution: {
+    id: 'legionella_scene1_elution',
+    category: 'step-complete',
+    text: {
+      ar: 'ثَبِّتْ غِشَاءَ المِيكْرُونَاتِ الدَّقِيقَةِ بِالمِلْقَطِ ثُمَّ أَقْفِلِ القُمْعَ وَرَشِّحِ المَاءَ بِالتَّفْرِيغِ، وَبَعْدَ ذَلِكَ انْقُلِ الغِشَاءَ إِلَى المَحْلُولِ المِلْحِيِّ وَرُجَّهُ جَيِّدًا لِفَصْلِ البَكْتِيرْيَا.',
+      en: 'Mount the 0.2 micrometer filter, lock the funnel, pour water, vacuum filter to 100 percent, then transfer the membrane to Page’s Saline and shake to elute cells.',
+    },
+  },
+  legionella_scene2_pretreat: {
+    id: 'legionella_scene2_pretreat',
+    category: 'step-complete',
+    text: {
+      ar: 'رَكِّبْ طَرَفًا مُعَقَّمًا جَدِيدًا لِتَوْزِيعِ المُسْتَخْلَصِ عَلَى الأَنَابِيبِ الثَّلَاثَةِ، مَعَ الحِرْصِ عَلَى ضَبْطِ الحَمَّامِ المَائِيِّ عِنْدَ خَمْسِينَ دَرَجَةً مِئَوِيَّةً، وَاحْتِرَامِ نَافِذَةِ الخَمْسِ دَقَائِقَ لِلْحَمْضِ.',
+      en: 'Aliquot eluate with sterile tips, keep the water bath at 50 degrees Celsius, complete the 5-minute acid shock, spread charcoal plates with the L-spreader, and incubate in the humidified 36 degree box.',
+    },
+  },
+  legionella_scene3_verdict: {
+    id: 'legionella_scene3_verdict',
+    category: 'step-complete',
+    text: {
+      ar: 'تَفَحَّصِ الأَطْبَاقَ الفَحْمِيَّةَ السَّوْدَاءَ بِالإِضَاءَةِ المَائِلَةِ، وَخَطِّطِ العَزْلَةَ عَلَى الطَّبَقِ المَقْسُومِ لِاخْتِبَارِ الحَاجَةِ الإِلْزَامِيَّةِ لِلْحِمْضِ الأَمِينِيِّ، ثُمَّ احْسُبِ النَّتِيجَةَ النِّهَائِيَّةَ.',
+      en: 'Inspect the black charcoal plates with oblique illumination, streak the split BCYE+Cys and BCYE-Cys plate with your loop, calculate confirmed CFU per liter, and submit your verdict.',
+    },
+  },
+  legionella_err_overheat: {
+    id: 'legionella_err_overheat',
+    category: 'step-complete',
+    text: {
+      ar: 'تَحْذِيرٌ مَخْبَرِيٌّ. رَفْعُ دَرَجَةِ حَرَارَةِ الحَمَّامِ المَائِيِّ فَوْقَ خَمْسٍ وَخَمْسِينَ دَرَجَةً مِئَوِيَّةً يَقْتُلُ بَكْتِيرْيَا اللِّيجْيُونِيلَا نَفْسَهَا وَيُعْطِي نَتِيجَةً سَلْبِيَّةً كَاذِبَةً.',
+      en: 'Laboratory warning. Heating above 55 degrees Celsius destroys Legionella itself and causes false-negative results.',
+    },
+  },
+  legionella_err_acid: {
+    id: 'legionella_err_acid',
+    category: 'step-complete',
+    text: {
+      ar: 'تَنْبِيهٌ دَقِيقٌ. تَجَاوُزُ زَمَنِ الصَّدْمَةِ الحَمْضِيَّةِ بَعْدَ خَمْسِ دَقَائِقَ يَبْدَأُ بِإِضْعَافِ خَلَايَا اللِّيجْيُونِيلَا وَتَقْلِيلِ فُرْصَةِ اسْتِرْدَادِهَا عَلَى الآغَارِ.',
+      en: 'Timing warning. Exceeding the 5-minute acid buffer shock reduces Legionella viability on selective agar.',
+    },
+  },
+  legionella_complete_pass: {
+    id: 'legionella_complete_pass',
+    category: 'verdict',
+    text: {
+      ar: 'أَحْسَنْتَ. أَتْقَنْتَ بُرُوتُوكُولَ الكَشْفِ عَنِ اللِّيجْيُونِيلَا وَالمُعَالَجَةَ الحَرَارِيَّةَ وَالحَمْضِيَّةَ وَالتَّأْكِيدَ بِالْحِمْضِ الأَمِينِيِّ وَحِسَابَ التَّرْكِيزِ بِكُلِّ احْتِرَافِيَّةٍ.',
+      en: 'Well done. You mastered ISO 11731 membrane filtration, selective heat and acid pretreatments, L-cysteine split confirmation, and CFU per liter risk auditing.',
+    },
+  },
+  legionella_complete_fail: {
+    id: 'legionella_complete_fail',
+    category: 'verdict',
+    text: {
+      ar: 'رَاجِعْ نَتِيجَةَ الطَّبَقِ المَقْسُومِ وَمُعَامِلَاتِ التَّرْكِيزِ فِي المَاءِ فِي التَّقْرِيرِ العِلْمِيِّ، ثُمَّ أَعِدِ التَّجْرِبَةَ لِإِتْقَانِ كَافَّةِ المَعَايِيرِ الدُّسْتُورِيَّةِ.',
+      en: 'Review your split-plate cysteine confirmation and concentration volume factors in the scientific report, then retry the assay.',
+    },
+  },
+  'chem-std-weigh': {
+    id: 'chem-std-weigh',
+    category: 'spotlight',
+    text: {
+      ar: 'افْتَحْ حَاجِزَ الهَوَاءِ الزُّجَاجِيَّ وَضَعْ قَارِبَ الوَزْنِ عَلَى الكَفَّةِ، ثُمَّ اضْغَطْ زِرَّ التَّصْفِيرِ وَزِنِ البَلُّورَاتِ الزَّرْقَاءَ بِدِقَّةٍ قَبْلَ إِغْلَاقِ الحَاجِزِ.',
+      en: 'Open the glass draft shield, place the weighing boat on the pan, press TARE to zero, weigh 6.2420 grams with the spatula, and close the shield.',
+    },
+  },
+  'chem-std-rinse': {
+    id: 'chem-std-rinse',
+    category: 'spotlight',
+    text: {
+      ar: 'أَذِبِ البَلُّورَاتِ فِي البِيكَرِ بِالكَامِلِ، ثُمَّ اسْكُبِ المَحْلُولَ عَبْرَ القُمْعِ فِي الدَّوْرَقِ الحَجْمِيِّ وَاشْطُفِ الجُدْرَانَ مَرَّتَيْنِ بِالمَاءِ المُقَطَّرِ.',
+      en: 'Dissolve the crystals completely in the beaker, pour through the funnel into the 250 milliliter volumetric flask, and rinse twice quantitatively.',
+    },
+  },
+  'chem-std-meniscus': {
+    id: 'chem-std-meniscus',
+    category: 'spotlight',
+    text: {
+      ar: 'اضْبُطْ زَاوِيَةَ النَّظَرِ عَلَى مُسْتَوَى العَيْنِ الصِّفْرِيِّ وَأَكْمِلْ بِالقَطَّارَةِ حَتَّى يَلْمَسَ قَاعُ التَّقَعُّرِ الخَطَّ، ثُمَّ سُدَّ الدَّوْرَقَ وَاقْلِبْهُ عَشْرَ مَرَّاتٍ.',
+      en: 'Align the eye-level angle to zero degrees, top up drop-by-drop with the Pasteur dropper to the mark, cap the flask, and invert ten times.',
+    },
+  },
+  'chem-std-labpad': {
+    id: 'chem-std-labpad',
+    category: 'spotlight',
+    text: {
+      ar: 'افْتَحْ دَلِيلَ المِفْكِّرَةِ المَخْبَرِيَّةِ لِمُرَاجَعَةِ مُعَادَلَةِ التَّخْفِيفِ الكَمِّيِّ وَالْكُتْلَةِ المُولِيَّةِ وَحُدُودِ الجَوْدَةِ وَسِجِلِّ الدِّقَّةِ التَّحْلِيلِيَّةِ.',
+      en: 'Open LabPad anytime to review stoichiometry mass formulas, quantitative dilution equations, and the one point five percent acceptance criteria.',
+    },
+  },
+  welcome_standard_solution: {
+    id: 'welcome_standard_solution',
+    category: 'welcome',
+    text: {
+      ar: 'مَرْحَبًا بِكَ فِي مُخْتَبَرِ تَحْضِيرِ المَحَالِيلِ القِيَاسِيَّةِ وَالتَّخْفِيفِ الكَمِّيِّ. ابْدَأْ بِحِسَابِ الكُتْلَةِ وَتَصْفِيرِ المِيزَانِ التَّحْلِيلِيِّ لِتَحْضِيرِ المَحْلُولِ الأُمِّ.',
+      en: 'Welcome to the Standard Solutions Preparation and Quantitative Dilution laboratory. Calculate and weigh your primary standard cleanly to prepare the stock solution.',
+    },
+  },
+  verdict_standard_solution_pass: {
+    id: 'verdict_standard_solution_pass',
+    category: 'verdict',
+    text: {
+      ar: 'أَحْسَنْتَ. أَتْمَمْتَ التَّوْزِينَ الدَّقِيقَ وَالشَّطْفَ الكَمِّيَّ وَضَبْطَ التَّقَعُّرِ وَالتَّخْفِيفَ القِيَاسِيَّ ضِمْنَ حُدُودِ الجَوْدَةِ العِلْمِيَّةِ.',
+      en: 'Excellent work! You completed primary standard weighing, quantitative rinsing, meniscus leveling, and volumetric dilution well within quality control tolerance.',
+    },
+  },
+  verdict_standard_solution_fail: {
+    id: 'verdict_standard_solution_fail',
+    category: 'verdict',
+    text: {
+      ar: 'رَاجِعْ تَقْرِيرَ التَّشْرِيحِ التَّحْلِيلِيِّ لِلْأَخْطَاءِ فِي الوَزْنِ أَوِ الشَّطْفِ أَوِ اخْتِلَافِ المَنْظَرِ، ثُمَّ أَعِدِ التَّجْرِبَةَ بِدِقَّةٍ مَخْبَرِيَّةٍ.',
+      en: 'Review the quantitative stoichiometry autopsy for weighing, rinsing, parallax, or homogenization errors, then retry the preparation carefully.',
+    },
+  },
+  'thermo-nest-calibrate': {
+    id: 'thermo-nest-calibrate',
+    category: 'spotlight',
+    text: {
+      ar: 'ادْمِجِ الكُوبَ الثَّانِيَ دَاخِلَ الأَوَّلِ لِلْعَزْلِ الحَرَارِيِّ، ثُمَّ اسْكُبِ المَاءَ البَارِدَ وَالسَّاخِنَ وَأَغْلِقِ الغِطَاءَ وَأَدْخِلِ المَجَسَّ فِي مُنْتَصَفِ السَّائِلِ لِمُعَايَرَةِ السَّعَةِ الحَرَارِيَّةِ.',
+      en: 'Nest the inner polystyrene cup for insulation, pour cold and warm water, cap the lid, and insert the probe mid-depth to calibrate the calorimeter constant.',
+    },
+  },
+  'thermo-exothermic': {
+    id: 'thermo-exothermic',
+    category: 'spotlight',
+    text: {
+      ar: 'اسْكُبْ مَحْلُولَ حِمْضِ الهِيدْرُوكْلُورِيكِ ثُمَّ هِيدْرُوكْسِيدَ الصُّودِيُومِ، وَأَغْلِقِ الغِطَاءَ وَحَرِّكِ السِّلْكَ لِرَصْدِ ارْتِفَاعِ الحَرَارَةِ فِي تَفَاعُلِ التَّعَادُلِ الطَّارِدِ.',
+      en: 'Pour hydrochloric acid then sodium hydroxide, cap the lid, and stir smoothly to track the temperature rise of the exothermic neutralization.',
+    },
+  },
+  'thermo-endothermic': {
+    id: 'thermo-endothermic',
+    category: 'spotlight',
+    text: {
+      ar: 'صَفِّرْ قَارِبَ الوَزْنِ ثُمَّ زِنْ ثَمَانِيَةً فَاصِلَةً صِفْرَ صِفْرَ أَرْبَعَةَ صِفْرَ غِرَامَاتٍ مِنْ نِتْرَاتِ الأَمُونِيُومِ وَأَذِبْهَا فِي المَسْعَرِ لِمُشَاهَدَةِ التَّبْرِيدِ المَاصِّ لِلْحَرَارَةِ.',
+      en: 'Tare the weighing boat, weigh eight point zero zero four zero grams of ammonium nitrate, and dissolve it in the cup to observe endothermic cooling.',
+    },
+  },
+  'thermo-labpad': {
+    id: 'thermo-labpad',
+    category: 'spotlight',
+    text: {
+      ar: 'اسْحَبْ نُقْطَتَيِ المُنْحَنَى لِتَمْدِيدِ خَطِّ التَّبْرِيدِ عَكْسِيًّا نَحْوَ لَحْظَةِ الخَلْطِ، ثُمَّ افْتَحِ المِفْكِّرَةَ المَخْبَرِيَّةَ لِمُرَاجَعَةِ مُعَادَلَاتِ المُحْتَوَى الحَرَارِيِّ.',
+      en: 'Drag the tail anchor dots to back-extrapolate to mixing time, and open LabPad anytime for First Law equations and acceptance tolerances.',
+    },
+  },
+  welcome_calorimetry: {
+    id: 'welcome_calorimetry',
+    category: 'welcome',
+    text: {
+      ar: 'مَرْحَبًا بِكَ فِي مُخْتَبَرِ المَسْعَرَاتِ وَالكِيمِيَاءِ الحَرَارِيَّةِ. ابْدَأْ بِتَجْمِيعِ الأَكْوَابِ المُزْدَوَجَةِ وَمُعَايَرَةِ السَّعَةِ الحَرَارِيَّةِ لِلْمَسْعَرِ.',
+      en: 'Welcome to the Calorimetry and Thermochemistry laboratory. Begin by nesting the double insulating cups and calibrating the calorimeter heat capacity.',
+    },
+  },
+  verdict_calorimetry_pass: {
+    id: 'verdict_calorimetry_pass',
+    category: 'verdict',
+    text: {
+      ar: 'مُمْتَازٌ. لَقَدْ قِسْتَ حَرَارَةَ التَّعَادُلِ الطَّارِدَةِ وَحَرَارَةَ الإِذَابَةِ المَاصَّةِ مَعَ الاسْتِيفَاءِ العَكْسِيِّ ضِمْنَ حُدُودِ الجَوْدَةِ.',
+      en: 'Excellent work! You quantified both exothermic neutralization and endothermic dissolution enthalpies accurately within quality control tolerance.',
+    },
+  },
+  verdict_calorimetry_fail: {
+    id: 'verdict_calorimetry_fail',
+    category: 'verdict',
+    text: {
+      ar: 'رَاجِعْ تَقْرِيرَ التَّشْرِيحِ الحَرَارِيِّ لِلْأَخْطَاءِ فِي العَزْلِ أَوِ التَّصْفِيرِ أَوِ الإِشَارَاتِ، ثُمَّ أَعِدِ التَّجْرِبَةَ بِدِقَّةٍ مَخْبَرِيَّةٍ.',
+      en: 'Review the quantitative thermochemistry autopsy for insulation, tare, calibration, or sign errors, then repeat the experiment carefully.',
+    },
+  },
 } as const satisfies Record<string, VoiceScriptEntry>;
 
 export type VoiceCueId = keyof typeof VOICE_SCRIPTS;

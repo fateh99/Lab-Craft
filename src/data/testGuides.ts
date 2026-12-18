@@ -14,7 +14,9 @@ export type TestStartGuideId =
   | 'pcr-gel-electrophoresis'
   | 'usp-dissolution-paddle'
   | 'acid-base-titration'
-  | 'uv-vis-calibration-curve';
+  | 'uv-vis-calibration-curve'
+  | 'standard-solution-dilution'
+  | 'calorimetry-thermochemistry';
 
 export type GuideStepIconId =
   | 'flame'
@@ -445,6 +447,92 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Unwiped fingerprint smudges add +0.18 Abs scatter, and leaving the lid open causes an Ambient Stray Light Error.',
     },
   },
+
+  'standard-solution-dilution': {
+    id: 'standard-solution-dilution',
+    title: {
+      ar: 'تحضير المحاليل القياسية والتخفيف الكمي',
+      en: 'Standard Solutions Preparation & Quantitative Dilution',
+    },
+    objective: {
+      ar: 'توزين 6.2420 g من CuSO₄·5H₂O، النقل مع الشطف الكمي 2× إلى دورق 250 mL، ضبط التقعّر بزاوية 0°، ثم التخفيف إلى 0.0200 M.',
+      en: 'Weigh 6.2420 g of CuSO₄·5H₂O, dissolve and 2× rinse into a 250 mL flask, level at 0° eye-level, and dilute 20.00 mL to 100.0 mL.',
+    },
+    steps: [
+      {
+        icon: 'gauge',
+        ar: 'افتح حاجز الهواء، ضع قارب الوزن واضغط TARE (0.0000 g)، أضف 6.2420 g بالملعقة، ثم أغلق الباب.',
+        en: 'Open the draft shield, seat the weighing boat, press TARE, scoop 6.2420 g with the spatula, and shut the door.',
+      },
+      {
+        icon: 'flask',
+        ar: 'أذب البلورات في البيكر، اسكب عبر القمع إلى الدورق 250 mL، واشطف البيكر مرتين (2×) بالماء المقطر.',
+        en: 'Dissolve crystals completely in the beaker, pour through the funnel into the 250 mL flask, and rinse twice.',
+      },
+      {
+        icon: 'dropper',
+        ar: 'اضبط زاوية النظر على 0°، أكمل للعلامة بقطارة باستور دون تجاوز، واقلب الدورق المغلق 10 مرات.',
+        en: 'Align eye-level to 0°, finish drop-by-drop to the 250 mL mark, stopper, and invert 10 times.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'انقل 20.00 mL بالماصة الحجمية إلى دورق 100 mL وأتمم الحجم والمجانسة قبل اعتماد النتيجة.',
+        en: 'Pipette 20.00 mL into the 100 mL flask, level at 0°, mix 10×, and submit final QC verdict.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الأدوات والمحاليل', en: 'Drag Tools & Glassware' },
+      { id: 'press-hold', ar: 'ثبّت فوق الفوهة للصب', en: 'Hold Over Neck to Pour' },
+      { id: 'tap-equip', ar: 'زر TARE ومزلق الزاوية', en: 'TARE Key & Eye Slider' },
+    ],
+    labTip: {
+      ar: 'نسيان زر TARE أو شطف البيكر أو قلب الدورق 10 مرات ينتقل مباشرة إلى التركيز النهائي ويظهر في التشريح الكمي.',
+      en: 'Skipping TARE, 2× rinses, 0° meniscus alignment, or 10× inversions skews final molarity.',
+    },
+  },
+
+  'calorimetry-thermochemistry': {
+    id: 'calorimetry-thermochemistry',
+    title: {
+      ar: 'المسعرات والكيمياء الحرارية (ΔH)',
+      en: 'Calorimetry & Thermochemistry (ΔH)',
+    },
+    objective: {
+      ar: 'معايرة السعة الحرارية C_cal، قياس حرارة تعادل HCl/NaOH الطاردة وحرارة إذابة NH₄NO₃ الماصة، ثم الاستيفاء العكسي لتحديد ΔH ضمن ±3.0%.',
+      en: 'Calibrate C_cal, measure exothermic HCl/NaOH neutralization and endothermic NH₄NO₃ dissolution, and back-extrapolate ΔT₀ within ±3.0%.',
+    },
+    steps: [
+      {
+        icon: 'flask',
+        ar: 'ادخل الكوب الثاني داخل الأول للعزل، اسكب الماء البارد والساخن، أغلق الغطاء، أدخل المجس، وحرّك السلك لمعايرة C_cal.',
+        en: 'Nest the inner polystyrene cup, add cold & warm water, cap the lid, insert probe mid-depth, and stir to calibrate C_cal.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'أضف HCl ثم NaOH (1.000 M)، أغلق الغطاء واستمر بالتحريك لتسجيل منحنى التعادل الطارد (-57.30 kJ/mol).',
+        en: 'Pour 1.000 M HCl then NaOH, close the lid, and stir to record the exothermic neutralization curve (-57.30 kJ/mol).',
+      },
+      {
+        icon: 'dropper',
+        ar: 'صفّر قارب الوزن (TARE)، زن 8.0040 g من NH₄NO₃، أذبها في المسعر وأغلق الغطاء لقياس التبريد الماص (+25.70 kJ/mol).',
+        en: 'TARE the weighing boat, weigh 8.0040 g NH₄NO₃, dissolve in the cup, and cap to track endothermic cooling (+25.70 kJ/mol).',
+      },
+      {
+        icon: 'chart',
+        ar: 'اسحب نقطتي المنحنى للاستيفاء العكسي عند t₀، وأدخل قيمتي ΔH بإشارتيهما (- و+) ثم اعتمد تقرير ضبط الجودة.',
+        en: 'Drag the tail anchor dots to back-extrapolate at t₀, enter signed ΔH values (- and +), and submit QC verdict.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الكوب والغطاء والمجس', en: 'Drag Cup, Lid & Probe' },
+      { id: 'press-hold', ar: 'ثبّت فوق الكوب للسكب', en: 'Hold Over Cup to Pour' },
+      { id: 'tap-equip', ar: 'تحريك السلك ونقطتي المنحنى', en: 'Stir Loop & Plot Anchors' },
+    ],
+    labTip: {
+      ar: 'نسيان الكوب الثاني أو فتح الغطاء يضاعف فقدان الحرارة النيوتوني، وملامسة المجس للقاع تحرّف القراءة ±0.35 °C.',
+      en: 'Missing the double cup or lid speeds Newtonian cooling; touching the wall biases temperature by ±0.35 °C.',
+    },
+  },
 };
 
 export const ALL_TEST_START_GUIDE_IDS: readonly TestStartGuideId[] = Object.keys(
@@ -466,6 +554,8 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'acid-base-titration': 'acid-base-titration',
   'uv-vis-calibration-curve': 'uv-vis-calibration-curve',
   'physics-uv-vis-optics': 'uv-vis-calibration-curve',
+  'standard-solution-dilution': 'standard-solution-dilution',
+  'calorimetry-thermochemistry': 'calorimetry-thermochemistry',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',

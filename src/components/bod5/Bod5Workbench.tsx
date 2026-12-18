@@ -29,11 +29,22 @@ import {
   createInitialScene3State,
   evaluateBod5Final,
   pickRandomBod5Scenario,
+  rebuildBod5ScenarioWithReadings,
 } from '../../engine/bod5Engine';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { applyBod5RealisticConsequences } from '../../engine/labDiagnosticsEngine';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { LabModeToggle } from '../LabModeToggle';
 import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import type { VoiceCueId } from '../../data/voiceScripts';
+import {
+  BilingualToastState,
+  BilingualToastTone,
+  toLocalizedToast,
+} from '../../utils/bilingualToast';
+import { LocalizedText } from '../../types/lab';
 import {
   CompendialReferenceInfo,
   StudioComparisonRow,
@@ -51,12 +62,6 @@ export interface Bod5WorkbenchProps {
   onExit: () => void;
   onCompleted: (score: number, passed: boolean) => void;
   onRequestTour?: () => void;
-}
-
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
 }
 
 function parseInitialParams(): {
@@ -121,7 +126,7 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
   onCompleted,
   onRequestTour,
 }) => {
-  const { lang, isRtl } = useI18n();
+  const { lang, setLang, isRtl } = useI18n();
   const isAr = lang === 'ar';
   const initial = useMemo(() => parseInitialParams(), []);
 
@@ -142,17 +147,22 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
   const [labPadOpen, setLabPadOpen] = useState(false);
   const [resultModalOpen, setResultModalOpen] = useState(false);
   const [evaluation, setEvaluation] = useState<Bod5EvaluationResult | null>(null);
-  const [toast, setToast] = useState<ToastState | null>(null);
+  const [toast, setToast] = useState<BilingualToastState | null>(null);
   const [realityPhotoSrc, setRealityPhotoSrc] = useState<string>('/images/env/bod5-bottles.webp');
   const toastCounterRef = useRef(1);
+  const diagnostics = useLabDiagnosticsOptional();
+  const { isRealistic, handleSopDeviation } = useLabToastAndDiagnostics();
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    const id = ++toastCounterRef.current;
-    setToast({ id, tone, text });
-    window.setTimeout(() => {
-      setToast((prev) => (prev && prev.id === id ? null : prev));
-    }, 4400);
-  }, []);
+  const showToast = useCallback(
+    (tone: BilingualToastTone, msgOrAr: LocalizedText | string, en?: string) => {
+      const id = ++toastCounterRef.current;
+      setToast({ id, tone, message: toLocalizedToast(msgOrAr, en) });
+      window.setTimeout(() => {
+        setToast((prev) => (prev && prev.id === id ? null : prev));
+      }, 4400);
+    },
+    []
+  );
 
   // Voice narration cues per scene
   useEffect(() => {
@@ -174,6 +184,7 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
 
   const handleStartMatrix = (chosenMatrix: Bod5MatrixId) => {
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     setMatrixId(chosenMatrix);
     setScenario(pickRandomBod5Scenario(chosenMatrix));
     setScene1(createInitialScene1State(chosenMatrix));
@@ -186,6 +197,7 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
 
   const handleRestart = () => {
     stopNarration();
+    diagnostics?.resetDiagnostics();
     setScenario(pickRandomBod5Scenario(matrixId));
     setScene1(createInitialScene1State(matrixId));
     setScene2(createInitialScene2State());
@@ -237,22 +249,44 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
       };
 
       const msg = messages[code];
-      showToast('error', isAr ? msg.ar : msg.en);
-      if (msg.cue && !muted) {
-        narrateCue(msg.cue, lang);
-      }
+      handleSopDeviation({
+        code,
+        onGuidedAlert: () => {
+          showToast('error', msg);
+          if (msg.cue && !muted) {
+            narrateCue(msg.cue, lang);
+          }
+        },
+      });
     },
-    [isAr, lang, muted, showToast]
+    [handleSopDeviation, lang, muted, showToast]
   );
 
   const handleStepFeedback = useCallback(
     (ar: string, en: string) => {
-      showToast('success', isAr ? ar : en);
+      if (isRealistic) return;
+      showToast('success', { ar, en });
     },
-    [isAr, showToast]
+    [isRealistic, showToast]
   );
 
+  const handleScene1Complete = useCallback(() => {
+    setScene('incubate');
+  }, []);
+
+  const handleScene2Complete = useCallback(() => {
+    const combinedMistakes = Array.from(new Set([...scene1.mistakes, ...scene2.mistakes]));
+    if (isRealistic && combinedMistakes.length > 0) {
+      setScenario((prev) => {
+        const adjusted = applyBod5RealisticConsequences(prev, combinedMistakes);
+        return rebuildBod5ScenarioWithReadings(prev, adjusted);
+      });
+    }
+    setScene('verdict');
+  }, [isRealistic, scene1.mistakes, scene2.mistakes]);
+
   const handleSubmitVerdict = () => {
+    diagnostics?.markStepDone('measure-do5-audit-verdict');
     const res = evaluateBod5Final({
       scenario,
       scene1Mistakes: scene1.mistakes,
@@ -484,6 +518,10 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
 
         {/* Hardware & Navigation Utilities */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <div className="hidden md:block">
+            <LabModeToggle compact testIdPrefix="bod5-header-mode-toggle" />
+          </div>
+
           <button
             type="button"
             data-tour="bod5-labpad-trigger"
@@ -509,10 +547,22 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
           <button
             type="button"
             onClick={onToggleMute}
-            aria-label={muted ? 'Unmute' : 'Mute'}
+            aria-label={muted ? (isAr ? 'تشغيل الصوت' : 'Unmute') : (isAr ? 'كتم الصوت' : 'Mute')}
             className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
           >
             {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+          </button>
+
+          <button
+            type="button"
+            data-testid="bod5-lang-toggle"
+            onClick={() => {
+              labAudio.playClick();
+              setLang(isAr ? 'en' : 'ar');
+            }}
+            className="h-8 px-2.5 rounded-xl bg-white border border-slate-200 hover:border-sky-300 text-xs font-extrabold text-slate-700 cursor-pointer whitespace-nowrap transition-colors"
+          >
+            {isAr ? 'EN' : 'عربي'}
           </button>
 
           {scene !== 'setup' && (
@@ -528,9 +578,9 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
         </div>
       </header>
 
-      {/* Non-intrusive SOP Toast */}
+      {/* Non-intrusive SOP Toast (positioned below header + live cue bar) */}
       {toast && (
-        <div className="fixed top-15 inset-x-3 sm:inset-x-auto sm:end-4 z-40 max-w-md pointer-events-none">
+        <div className="fixed top-26 sm:top-24 inset-x-3 sm:inset-x-auto sm:end-4 z-40 max-w-md pointer-events-none">
           <div
             className={`px-3.5 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-bold leading-snug ${
               toast.tone === 'error'
@@ -540,7 +590,7 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
                   : 'bg-slate-900 text-white border-slate-700'
             }`}
           >
-            {toast.text}
+            {toast.message[lang]}
           </div>
         </div>
       )}
@@ -564,6 +614,12 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
                   ? 'ستُجري جميع خطوات الاختبار يدوياً بالسحب والإمساك: قياس ومعادلة pH، توزيع حجم العينة Vₛ، الملء بماء التخفيف المُهوّى دون فقاعات، قراءة DO₁، الختم المائي في الطوق المتسع، الحضن المظلم 5 أيام عند 20 °C، ثم قياس DO₅ وتدقيق شروط الصلاحية الثلاثة.'
                   : 'Perform every step hands-on via direct touch/pointer gestures: pH check & neutralization, volumetric dispensing (Vₛ), bubble-free aerated dilution fill, initial DO₁ reading, flared-collar water seal, 5-day dark 20 °C incubation, final DO₅, and 3-gate validity auditing.'}
               </p>
+              <div className="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-600">
+                  {isAr ? 'اختر وضع التشغيل:' : 'Select Execution Mode:'}
+                </span>
+                <LabModeToggle testIdPrefix="bod5-setup-mode-toggle" />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -633,7 +689,7 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
           onChangeState={setScene1}
           onMistakeAlert={handleMistakeAlert}
           onStepFeedback={handleStepFeedback}
-          onComplete={() => setScene('incubate')}
+          onComplete={handleScene1Complete}
         />
       )}
 
@@ -646,7 +702,7 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
           onChangeState={setScene2}
           onMistakeAlert={handleMistakeAlert}
           onStepFeedback={handleStepFeedback}
-          onComplete={() => setScene('verdict')}
+          onComplete={handleScene2Complete}
         />
       )}
 
@@ -668,6 +724,7 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
       <StudioResultModal
         open={resultModalOpen}
         testId="bod5-result-modal"
+        labId="bod5-water-demand"
         passed={Boolean(evaluation?.passed)}
         title={
           evaluation?.passed

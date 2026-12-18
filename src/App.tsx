@@ -7,6 +7,8 @@ import {
   PlayerProgress,
 } from './types/lab';
 import { MISSIONS, getMissionById, isInDevelopmentMission } from './data/missions';
+import { isKnownLabId } from './data/labPadRegistry';
+import { LabDiagnosticsProvider } from './context/LabDiagnosticsContext';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { FirebaseProvider, useFirebase } from './firebase/FirebaseContext';
 import { mergePlayerProgress } from './firebase/payloadGuards';
@@ -53,6 +55,10 @@ import { CosmeticsChallengeWorkbench } from './components/cosmeticsChallenge/Cos
 import { CleanroomEmWorkbench } from './components/cleanroomEm/CleanroomEmWorkbench';
 import { CosmeticsEnumWorkbench } from './components/cosmeticsEnum/CosmeticsEnumWorkbench';
 import { Bod5Workbench } from './components/bod5/Bod5Workbench';
+import { DisinfectantWorkbench } from './components/disinfectant/DisinfectantWorkbench';
+import { LegionellaWorkbench } from './components/legionella/LegionellaWorkbench';
+import { StandardSolutionDilutionLab } from './components/labs/StandardSolutionDilutionLab';
+import { CalorimetryThermochemistryLab } from './components/labs/CalorimetryThermochemistryLab';
 import { SafetyBriefingModal } from './components/SafetyBriefingModal';
 import { ComingSoonPreviewModal } from './components/ComingSoonPreviewModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
@@ -342,7 +348,11 @@ function LabCraftShell({
       activeMission?.id === 'cosmetics-iso11930-challenge' ||
       activeMission?.id === 'cleanroom-em-usp1116' ||
       activeMission?.id === 'cosmetics-iso21149-enumeration' ||
-      activeMission?.id === 'bod5-water-demand'
+      activeMission?.id === 'bod5-water-demand' ||
+      activeMission?.id === 'disinfectant-efficacy-en1276' ||
+      activeMission?.id === 'legionella-iso11731' ||
+      activeMission?.id === 'standard-solution-dilution' ||
+      activeMission?.id === 'calorimetry-thermochemistry'
     ) {
       return;
     }
@@ -458,7 +468,10 @@ function LabCraftShell({
       mission.id !== 'cosmetics-iso11930-challenge' &&
       mission.id !== 'cleanroom-em-usp1116' &&
       mission.id !== 'cosmetics-iso21149-enumeration' &&
-      mission.id !== 'bod5-water-demand'
+      mission.id !== 'bod5-water-demand' &&
+      mission.id !== 'disinfectant-efficacy-en1276' &&
+      mission.id !== 'standard-solution-dilution' &&
+      mission.id !== 'calorimetry-thermochemistry'
     ) {
       window.history.pushState(createHistoryState(1, 'mission_bench'), '');
     }
@@ -1458,6 +1471,118 @@ function LabCraftShell({
     );
   }
 
+  if (activeMission?.id === 'disinfectant-efficacy-en1276') {
+    const exitDisinfectant = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="disinfectant-efficacy-en1276"
+        onBack={exitDisinfectant}
+      >
+        <DisinfectantWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitDisinfectant}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'disinfectant-efficacy-en1276',
+              score,
+              passed,
+              660
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'legionella-iso11731') {
+    const exitLegionella = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="legionella-iso11731"
+        onBack={exitLegionella}
+      >
+        <LegionellaWorkbench
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitLegionella}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'legionella-iso11731',
+              score,
+              passed,
+              680
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'standard-solution-dilution') {
+    const exitStdDilution = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="standard-solution-dilution"
+        onBack={exitStdDilution}
+      >
+        <StandardSolutionDilutionLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitStdDilution}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'standard-solution-dilution',
+              score,
+              passed,
+              540
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'calorimetry-thermochemistry') {
+    const exitCalorimetry = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="calorimetry-thermochemistry"
+        onBack={exitCalorimetry}
+      >
+        <CalorimetryThermochemistryLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitCalorimetry}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'calorimetry-thermochemistry',
+              score,
+              passed,
+              560
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
   if (activeMission && !isInDevelopmentMission(activeMission.id)) {
     return (
       <LabErrorBoundary
@@ -1631,12 +1756,30 @@ function LabCraftShell({
   );
   };
 
+  const resolvedDiagnosticsLabId =
+    activeMission &&
+    !isInDevelopmentMission(activeMission.id) &&
+    isKnownLabId(activeMission.id)
+      ? activeMission.id
+      : isKnownLabId(activeGuideId)
+        ? activeGuideId
+        : null;
+
   return (
     <TestGuideProvider
       activeGuideId={activeGuideId}
       suppressAutoOpen={safetyModalOpen || welcomeVisible || sessionEnded}
     >
-      {renderActiveView()}
+      <LabDiagnosticsProvider
+        labId={resolvedDiagnosticsLabId}
+        resetKey={`${resolvedDiagnosticsLabId ?? 'dashboard'}-${runKey}`}
+        mode={missionMode === 'exam' ? 'realistic' : 'guided'}
+        onModeChange={(next) =>
+          setMissionMode(next === 'realistic' ? 'exam' : 'guided')
+        }
+      >
+        {renderActiveView()}
+      </LabDiagnosticsProvider>
       <PwaUpdateBanner
         open={pwaUpdate.updateAvailable}
         onRefresh={pwaUpdate.refreshNow}

@@ -623,9 +623,11 @@ export function WaterFiltrationScene1({
                     x="63"
                     y="102"
                     textAnchor="middle"
+                    direction={isAr ? 'rtl' : 'ltr'}
+                    unicodeBidi="embed"
                     className="fill-sky-900 font-lab-mono font-extrabold text-[8.5px]"
                   >
-                    0.45 µm PACK
+                    {isAr ? 'عبوة 0.45 µm' : '0.45 µm PACK'}
                   </text>
                   <text
                     x="63"
@@ -1159,8 +1161,10 @@ export function WaterFiltrationScene1({
                 fontSize={isPortrait ? '10' : '8'}
                 fontWeight="700"
                 fill="#94A3B8"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
               >
-                VACUUM
+                {isAr ? 'التفريغ' : 'VACUUM'}
               </text>
               <text
                 x="74"
@@ -1229,8 +1233,10 @@ export function WaterFiltrationScene1({
                   fontSize={isPortrait ? '11.5' : '9.5'}
                   fontWeight="800"
                   fill={state.vacuumPumpOn ? '#FFFFFF' : '#334155'}
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
                 >
-                  VALVE
+                  {isAr ? 'الصمام' : 'VALVE'}
                 </text>
                 <text
                   x="106"
@@ -1239,8 +1245,10 @@ export function WaterFiltrationScene1({
                   fontSize={isPortrait ? '14' : '11'}
                   fontWeight="900"
                   fill={state.vacuumPumpOn ? '#FFFFFF' : '#334155'}
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="embed"
                 >
-                  {state.vacuumPumpOn ? 'ON' : 'OFF'}
+                  {isAr ? (state.vacuumPumpOn ? 'تشغيل' : 'إيقاف') : state.vacuumPumpOn ? 'ON' : 'OFF'}
                 </text>
               </g>
 
@@ -1251,8 +1259,16 @@ export function WaterFiltrationScene1({
                 fontSize={isPortrait ? '11.5' : '8.5'}
                 fontWeight="800"
                 fill={state.vacuumPumpOn ? '#0284C7' : '#475569'}
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
               >
-                {state.vacuumPumpOn ? 'VACUUM ON' : 'VACUUM OFF'}
+                {isAr
+                  ? state.vacuumPumpOn
+                    ? 'المضخة تعمل'
+                    : 'المضخة متوقفة'
+                  : state.vacuumPumpOn
+                    ? 'VACUUM ON'
+                    : 'VACUUM OFF'}
               </text>
             </g>
 

@@ -35,7 +35,11 @@ export type SpotlightTourId =
   | 'cosmetics-iso11930-challenge'
   | 'cleanroom-em-usp1116'
   | 'cosmetics-iso21149-enumeration'
-  | 'bod5-water-demand';
+  | 'bod5-water-demand'
+  | 'disinfectant-efficacy-en1276'
+  | 'legionella-iso11731'
+  | 'standard-solution-dilution'
+  | 'calorimetry-thermochemistry';
 
 export interface SpotlightStep {
   id: string;
@@ -1635,6 +1639,218 @@ export const SPOTLIGHT_TOURS: Readonly<
       },
     ],
   },
+  'disinfectant-efficacy-en1276': {
+    id: 'disinfectant-efficacy-en1276',
+    steps: [
+      {
+        id: 'disinfectant-scene1',
+        target: 'disinfectant-scene1',
+        title: {
+          ar: '1. تحدي BSA وتلقيح ATCC وتطبيق المطهّر',
+          en: '1. BSA Soil Challenge, ATCC & Disinfectant',
+        },
+        instruction: {
+          ar: 'ركّب طرفاً معقماً، أضف BSA (0.3 أو 3.0 g/L) ثم لقاح ATCC إلى Test والشاهد، وجفّف القرص في وضع الأسطح قبل إضافة المطهّر.',
+          en: 'Mount a sterile tip, add BSA interfering soil and ATCC inoculum to Test & Water Control, dry 316L coupons in surface mode, then apply disinfectant to Test only.',
+        },
+      },
+      {
+        id: 'disinfectant-scene2',
+        target: 'disinfectant-scene2',
+        title: {
+          ar: '2. مؤقّت 5:00 min والمعادلة الإلزامية في D/E',
+          en: '2. 5:00 min Contact & Mandatory D/E Neutralization',
+        },
+        instruction: {
+          ar: 'انتظر نافذة التلامس 5:00 min ثم انقل العينة أو القرص فوراً إلى مرق D/E مع رجّ الخرز الزجاجي 100% قبل الزرع على أطباق TSA.',
+          en: 'Hit the exact 5:00 min window, immediately quench into D/E Neutralizing Broth and shake glass beads to 100% before plating & spreading onto TSA.',
+        },
+      },
+      {
+        id: 'disinfectant-scene3',
+        target: 'disinfectant-scene3',
+        title: {
+          ar: '3. عدّاد 1×/2×، سمّية المعادل وحساب Log₁₀ R',
+          en: '3. 1×/2× Colony Counter, NTC & Log₁₀ Verdict',
+        },
+        instruction: {
+          ar: 'افحص شاهد الماء N₀ وطبق الاختبار Nₐ بالمكبّر، تحقّق من استرداد المعادل ≥ 50%، واحسب Log₁₀(N₀) − Log₁₀(Nₐ) لإصدار القرار.',
+          en: 'Inspect magnified N₀ & Nₐ plates, audit Neutralizer Toxicity Control (≥ 50%), and calculate Log₁₀(N₀) − Log₁₀(Nₐ) to issue your QC verdict.',
+        },
+      },
+      {
+        id: 'disinfectant-labpad',
+        target: 'disinfectant-labpad-trigger',
+        title: {
+          ar: '4. دليل LabPad لـ EN 1276 و EN 13697 و USP <1072>',
+          en: '4. LabPad EN 1276 / EN 13697 / USP <1072> Guide',
+        },
+        instruction: {
+          ar: 'افتح LabPad لمراجعة عتبات ≥ 5.0 و ≥ 4.0 و ≥ 3.0 Log₁₀ وكيمياء الليسيثين وتوين 80 وثيوسلفات الصوديوم.',
+          en: 'Open LabPad anytime to review ≥ 5.0 / ≥ 4.0 / ≥ 3.0 Log₁₀ thresholds and Lecithin, Tween 80 & Sodium Thiosulfate neutralization chemistry.',
+        },
+      },
+    ],
+  },
+  'legionella-iso11731': {
+    id: 'legionella-iso11731',
+    steps: [
+      {
+        id: 'legionella-scene1',
+        target: 'legionella-scene1',
+        title: {
+          ar: '1. الترشيح عبر غشاء 0.2 µm والإذابة في Page’s Saline',
+          en: '1. 0.2 µm Filtration & Page’s Saline Elution',
+        },
+        instruction: {
+          ar: 'ثبّت غشاء 0.2 µm، أقفل القمع، صبّ العينة واضغط صمام التفريغ، ثم انقل الغشاء لأنبوب 10 mL ورجّه جانبياً.',
+          en: 'Seat the 0.2 µm filter, lock the funnel, pour water, hold the Vacuum Valve, then elute membrane in 10 mL Page’s Saline.',
+        },
+      },
+      {
+        id: 'legionella-scene2',
+        target: 'legionella-scene2',
+        title: {
+          ar: '2. المعالجة الحرارية 50 °C والحمضية pH 2.2 ووسط GVPC',
+          en: '2. 50 °C Heat, pH 2.2 Acid & BCYE/GVPC Plating',
+        },
+        instruction: {
+          ar: 'وزّع المستخلص بأطراف معقّمة، نفّذ 50 °C و pH 2.2 في نافذة 5 دقائق، افرد القطرات بناشر L واحضن عند 36 °C.',
+          en: 'Aliquot with fresh sterile tips, run 50 °C heat & 5 min pH 2.2 acid shock, L-spread charcoal plates, and incubate at 36 °C.',
+        },
+      },
+      {
+        id: 'legionella-scene3',
+        target: 'legionella-scene3',
+        title: {
+          ar: '3. الإضاءة المائلة وتأكيد L-Cysteine وحساب CFU/L',
+          en: '3. Oblique Light, L-Cysteine Split & CFU/L Verdict',
+        },
+        instruction: {
+          ar: 'شغّل الإضاءة المائلة لرؤية مستعمرات الزجاج المصنفر، خطّط بالعروة نصفي BCYE(+Cys/−Cys)، ثم احسب CFU/L وأصدر القرار.',
+          en: 'Toggle oblique light for ground-glass colonies, streak both BCYE(+Cys/−Cys) halves with the loop, calculate CFU/L, and issue verdict.',
+        },
+      },
+      {
+        id: 'legionella-labpad',
+        target: 'legionella-labpad-trigger',
+        title: {
+          ar: '4. دليل LabPad لـ ISO 11731 ومصفوفتي B و C',
+          en: '4. LabPad ISO 11731 Matrix B/C Field Manual',
+        },
+        instruction: {
+          ar: 'افتح LabPad لمراجعة حدود المستشفيات (< 100 / ≥ 1,000) وأبراج التبريد (< 1,000 / ≥ 10,000) وكيمياء الفحم الأسود.',
+          en: 'Open LabPad anytime for Hospital vs. Cooling Tower thresholds, charcoal chemistry, and the CFU/L equation.',
+        },
+      },
+    ],
+  },
+  'standard-solution-dilution': {
+    id: 'standard-solution-dilution',
+    steps: [
+      {
+        id: 'chem-std-weigh',
+        target: 'chem-workbench-svg',
+        title: {
+          ar: '1. التصفير والوزن التحليلي 0.1 mg',
+          en: '1. Analytical Balance Tare & Weighing',
+        },
+        instruction: {
+          ar: 'افتح حاجز الهواء، ضع القارب واضغط TARE، زن 6.2420 g بالملعقة، ثم أغلق الحاجز لتثبيت القراءة.',
+          en: 'Open the draft shield, seat the boat, press TARE, weigh 6.2420 g with the spatula, and shut the door.',
+        },
+      },
+      {
+        id: 'chem-std-rinse',
+        target: 'chem-workbench-svg',
+        title: {
+          ar: '2. الإذابة والشطف الكمي 2×',
+          en: '2. Dissolution & 2× Quantitative Rinsing',
+        },
+        instruction: {
+          ar: 'أذب البلورات تماماً، صب المحلول في الدورق 250 mL عبر القمع، واشطف البيكر مرتين لاسترجاع كل قطرة زرقاء.',
+          en: 'Dissolve crystals fully, pour into the 250 mL flask via funnel, and rinse the beaker twice.',
+        },
+      },
+      {
+        id: 'chem-std-meniscus',
+        target: 'chem-workbench-svg',
+        title: {
+          ar: '3. عدسة التقعّر 3.5× وزاوية العين 0°',
+          en: '3. 3.5× Meniscus Loupe & 0° Eye-Level',
+        },
+        instruction: {
+          ar: 'اضبط مزلق الزاوية على 0° وأكمل الحجم بالقطارة حتى ملامسة الخط، ثم ضع السدادة واقلب الدورق 10 مرات.',
+          en: 'Align the Parallax Slider to 0°, finish drop-by-drop to the mark, cap, and invert 10 times.',
+        },
+      },
+      {
+        id: 'chem-std-labpad',
+        target: 'chem-labpad-trigger',
+        title: {
+          ar: '4. التخفيف C₁V₁ = C₂V₂ ودليل LabPad',
+          en: '4. C₁V₁ = C₂V₂ Dilution & LabPad',
+        },
+        instruction: {
+          ar: 'انقل 20.00 mL إلى الدورق 100 mL، وافتح LabPad لمراجعة المعادلات ومعايير ±1.5%.',
+          en: 'Pipette 20.00 mL into the 100 mL flask and open LabPad anytime for equations and ±1.5% QC specs.',
+        },
+      },
+    ],
+  },
+  'calorimetry-thermochemistry': {
+    id: 'calorimetry-thermochemistry',
+    steps: [
+      {
+        id: 'thermo-nest-calibrate',
+        target: 'thermo-workbench-svg',
+        title: {
+          ar: '1. تجميع الأكواب المزدوجة ومعايرة C_cal',
+          en: '1. Double-Cup Insulation & C_cal Calibration',
+        },
+        instruction: {
+          ar: 'ضع الكوب الثاني داخل الأول للعزل، اسكب الماء البارد والساخن، أغلق الغطاء وأدخل المجس بمنتصف السائل لمعايرة C_cal.',
+          en: 'Nest the inner cup, add cold & warm water, cap the lid, and insert the probe mid-depth to calibrate C_cal.',
+        },
+      },
+      {
+        id: 'thermo-exothermic',
+        target: 'thermo-workbench-svg',
+        title: {
+          ar: '2. تفاعل التعادل الطارد (HCl + NaOH)',
+          en: '2. Exothermic Neutralization (HCl + NaOH)',
+        },
+        instruction: {
+          ar: 'اسكب 50.0 mL من HCl ثم NaOH، أغلق الغطاء وحرّك السلك لرصد ارتفاع الحرارة والتوهج الحراري فوق 26 °C.',
+          en: 'Pour 50.0 mL HCl then NaOH, cap the lid, and stir to observe temperature rise and heat shimmer above 26 °C.',
+        },
+      },
+      {
+        id: 'thermo-endothermic',
+        target: 'thermo-workbench-svg',
+        title: {
+          ar: '3. إذابة NH₄NO₃ الماصة للحرارة',
+          en: '3. Endothermic NH₄NO₃ Dissolution',
+        },
+        instruction: {
+          ar: 'صفّر قارب الوزن (TARE)، زن 8.0040 g من نترات الأمونيوم، أفرغها في الماء وحرّك لتشاهد التكاثف البارد تحت 18 °C.',
+          en: 'TARE the boat, weigh 8.0040 g NH₄NO₃, dump into water, and stir to observe cool condensation below 18 °C.',
+        },
+      },
+      {
+        id: 'thermo-labpad',
+        target: 'thermo-labpad-trigger',
+        title: {
+          ar: '4. الاستيفاء العكسي ودليل LabPad',
+          en: '4. Back-Extrapolation & LabPad',
+        },
+        instruction: {
+          ar: 'اسحب نقطتي المنحنى لتمديد خط التبريد إلى t₀، وأدخل قيم ΔH بإشارتيهما. افتح LabPad لمراجعة المعادلات ومعايير ±3.0%.',
+          en: 'Drag plot anchor points to extrapolate back to t₀, enter signed ΔH, and check LabPad for ±3.0% QC limits.',
+        },
+      },
+    ],
+  },
 };
 
 export const ALL_SPOTLIGHT_TOUR_IDS: readonly SpotlightTourId[] = Object.keys(
@@ -1678,6 +1894,10 @@ const SPOTLIGHT_ALIAS_MAP: Readonly<Record<string, SpotlightTourId>> = {
   'cleanroom-em-usp1116': 'cleanroom-em-usp1116',
   'cosmetics-iso21149-enumeration': 'cosmetics-iso21149-enumeration',
   'bod5-water-demand': 'bod5-water-demand',
+  'disinfectant-efficacy-en1276': 'disinfectant-efficacy-en1276',
+  'legionella-iso11731': 'legionella-iso11731',
+  'standard-solution-dilution': 'standard-solution-dilution',
+  'calorimetry-thermochemistry': 'calorimetry-thermochemistry',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',

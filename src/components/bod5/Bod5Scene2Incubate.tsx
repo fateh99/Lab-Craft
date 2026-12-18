@@ -14,6 +14,7 @@ import {
   setIncubationDayDial,
 } from '../../engine/bod5Engine';
 import { Language } from '../../types/lab';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { clientToSvgPoint, isPointInCircle, isPointInRect, Point2D } from '../../utils/kineticPointer';
 import { labAudio } from '../../utils/audio';
 import {
@@ -56,9 +57,16 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
   onComplete,
 }) => {
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const isRealistic = diagnostics?.mode === 'realistic';
   const isIndustrial = scenario.matrixId === 'industrial-wastewater';
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const completedRef = useRef(false);
+  const hasScheduledScene3Ref = useRef(false);
+  const scene3TimerRef = useRef<number | null>(null);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const onStepFeedbackRef = useRef(onStepFeedback);
+  onStepFeedbackRef.current = onStepFeedback;
 
   const [isMobile, setIsMobile] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
@@ -187,24 +195,63 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [dragItem, scenario.blankDo1, scenario.sampleDo1, onChangeState, onStepFeedback]);
 
-  // Complete Scene 2 once Day 5 is reached in dark incubator
+  const scene2Ready = isScene2Complete(state, isRealistic);
+
   useEffect(() => {
-    if (!completedRef.current && isScene2Complete(state)) {
-      completedRef.current = true;
-      labAudio.playSuccessFanfare();
-      onStepFeedback(
-        'اكتمل الحضن المظلم 5 أيام عند 20 °C! جارٍ الانتقال لقياس DO₅ وتدقيق الصلاحية...',
-        '5-Day Dark 20 °C incubation complete! Advancing to DO₅ reading and APHA 5210B audit...'
-      );
-      const timer = window.setTimeout(() => {
-        onComplete();
-      }, 950);
-      return () => window.clearTimeout(timer);
+    if (scene2Ready) {
+      diagnostics?.markStepDone('measure-do1-seal-incubate');
     }
-  }, [state, onComplete, onStepFeedback]);
+  }, [scene2Ready, diagnostics]);
+
+  const handleAdvanceNow = () => {
+    if (scene3TimerRef.current !== null) {
+      window.clearTimeout(scene3TimerRef.current);
+      scene3TimerRef.current = null;
+    }
+    onCompleteRef.current();
+  };
+
+  // Complete Scene 2 once Day 5 is reached in dark incubator
+  // Depends ONLY on boolean scene2Ready so unrelated toast/pointer re-renders never cancel the 1200ms timeout.
+  useEffect(() => {
+    if (!scene2Ready) {
+      hasScheduledScene3Ref.current = false;
+      return;
+    }
+    if (hasScheduledScene3Ref.current) return;
+    hasScheduledScene3Ref.current = true;
+    labAudio.playSuccessFanfare();
+    onStepFeedbackRef.current(
+      'اكتمل الحضن المظلم 5 أيام عند 20 °C! جارٍ الانتقال لقياس DO₅ وتدقيق الصلاحية...',
+      '5-Day Dark 20 °C incubation complete! Advancing to DO₅ reading and APHA 5210B audit...'
+    );
+    scene3TimerRef.current = window.setTimeout(() => {
+      scene3TimerRef.current = null;
+      onCompleteRef.current();
+    }, 1200);
+  }, [scene2Ready]);
+
+  useEffect(() => {
+    return () => {
+      if (scene3TimerRef.current !== null) {
+        window.clearTimeout(scene3TimerRef.current);
+        scene3TimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Guided step prompt
   const cueText = (() => {
+    if (scene2Ready) {
+      return isAr
+        ? 'اكتمل الحضن المظلم 5 أيام — جاري الانتقال لقياس DO₅... (اضغط هنا للمتابعة فوراً)'
+        : '5-day dark incubation complete — advancing to DO₅... (Tap here to continue now)';
+    }
+    if (isRealistic) {
+      return isAr
+        ? 'اختبار واقعي — المشهد 2: أجرِ قياس DO₁ وأكمل تحضير القارورتين والحضن المظلم 5 أيام'
+        : 'Realistic Mode — Scene 2: Perform DO₁ measurement, bottle sealing, and 5-day dark incubation';
+    }
     if (!state.blankStopperRemoved && !state.blankDo1Measured) {
       return isAr
         ? '1. اسحب السدادة الزجاجية عن قارورة Blank (أو Sample) ثم اغمر مجس DO لتسجيل DO₁'
@@ -339,11 +386,16 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
         while (delta < -Math.PI) delta += Math.PI * 2;
         if (delta > 0.03) {
           const dayAdvance = (delta / (Math.PI * 1.45)) * 5;
-          const res = setIncubationDayDial(stateRef.current, stateRef.current.incubationDay + dayAdvance);
+          const res = setIncubationDayDial(
+            stateRef.current,
+            stateRef.current.incubationDay + dayAdvance,
+            isRealistic
+          );
           if (res.alert) {
-            labAudio.playError();
+            if (!isRealistic) labAudio.playError();
             onMistakeAlert(res.alert);
-          } else {
+          }
+          if (!res.alert || isRealistic) {
             const prevFloor = Math.floor(stateRef.current.incubationDay);
             const nextFloor = Math.floor(res.nextState.incubationDay);
             if (nextFloor > prevFloor) {
@@ -384,10 +436,10 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
             ? 'sample'
             : null;
       if (target) {
-        const res = placeEvaporationCap(stateRef.current, target);
+        const res = placeEvaporationCap(stateRef.current, target, isRealistic);
         onChangeState(() => res.nextState);
         if (res.alert) {
-          labAudio.playError();
+          if (!isRealistic) labAudio.playError();
           onMistakeAlert(res.alert);
         } else {
           labAudio.playCapTwist();
@@ -396,10 +448,10 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
     } else if (item === 'bottle-blank' || item === 'bottle-sample') {
       const target = item === 'bottle-blank' ? 'blank' : 'sample';
       if (isPointInRect(pos, incRect)) {
-        const res = loadBottleIntoIncubator(stateRef.current, target);
+        const res = loadBottleIntoIncubator(stateRef.current, target, isRealistic);
         onChangeState(() => res.nextState);
         if (res.alert) {
-          labAudio.playError();
+          if (!isRealistic) labAudio.playError();
           onMistakeAlert(res.alert);
         } else {
           labAudio.playGlassClink();
@@ -431,13 +483,30 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
       data-spotlight="bod5-scene2-incubate"
       className="flex flex-col flex-1 min-h-0 w-full bg-slate-50 select-none touch-none overflow-hidden"
     >
-      <div className="shrink-0 px-3 py-1.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
-        <p className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">{cueText}</p>
+      <div
+        className={`shrink-0 px-3 py-1.5 border-b flex items-center justify-between gap-2 transition-colors ${
+          scene2Ready ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-200'
+        }`}
+      >
+        {scene2Ready ? (
+          <button
+            type="button"
+            data-testid="bod5-scene2-advance-btn"
+            onClick={handleAdvanceNow}
+            className="text-start text-xs sm:text-sm font-extrabold text-emerald-900 leading-snug underline decoration-emerald-500/60 underline-offset-2 animate-pulse cursor-pointer"
+          >
+            {cueText}
+          </button>
+        ) : (
+          <p className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">{cueText}</p>
+        )}
         <span
-          dir="ltr"
+          dir={isAr ? 'rtl' : 'ltr'}
           className="shrink-0 text-[11px] font-mono font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-0.5"
         >
-          20 °C Dark • Day {state.incubationDay.toFixed(1)}/5
+          {isAr
+            ? `20 °C مظلم • يوم ${state.incubationDay.toFixed(1)}/5`
+            : `20 °C Dark • Day ${state.incubationDay.toFixed(1)}/5`}
         </span>
       </div>
 
@@ -478,6 +547,7 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
             x={layout.doMeter.x}
             y={layout.doMeter.y}
             scale={layout.doMeter.scale}
+            lang={lang}
             readingMgL={lastLcdReading}
             label={isAr ? 'جهاز DO₁ المذاب' : 'DO METER'}
             locked={lastLcdLocked}
@@ -489,6 +559,7 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
             y={layout.incubator.y}
             width={layout.incubator.width}
             height={layout.incubator.height}
+            lang={lang}
             blankLoaded={state.blankInIncubator}
             sampleLoaded={state.sampleInIncubator}
             doorClosed={state.incubatorDoorClosed}
@@ -506,7 +577,8 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
               x={blankPos.x}
               y={blankPos.y}
               scale={layout.blankBottle.scale}
-              label="Blank"
+              lang={lang}
+              label={isAr ? 'الشاهد' : 'Blank'}
               subLabel={
                 state.blankCapOn
                   ? isAr
@@ -517,7 +589,9 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
                       ? 'ختم مائي ✓'
                       : 'Water Seal ✓'
                     : state.blankStopperReseated
-                      ? `${Math.round(state.blankWaterSealPct)}% Seal`
+                      ? isAr
+                        ? `ختم ${Math.round(state.blankWaterSealPct)}%`
+                        : `${Math.round(state.blankWaterSealPct)}% Seal`
                       : state.blankDo1Measured
                         ? isAr
                           ? 'اضغط السدادة للإغلاق'
@@ -551,7 +625,8 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
               x={samplePos.x}
               y={samplePos.y}
               scale={layout.sampleBottle.scale}
-              label="Sample"
+              lang={lang}
+              label={isAr ? 'العينة' : 'Sample'}
               subLabel={
                 state.sampleCapOn
                   ? isAr
@@ -562,7 +637,9 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
                       ? 'ختم مائي ✓'
                       : 'Water Seal ✓'
                     : state.sampleStopperReseated
-                      ? `${Math.round(state.sampleWaterSealPct)}% Seal`
+                      ? isAr
+                        ? `ختم ${Math.round(state.sampleWaterSealPct)}%`
+                        : `${Math.round(state.sampleWaterSealPct)}% Seal`
                       : state.sampleDo1Measured
                         ? isAr
                           ? 'اضغط السدادة للإغلاق'

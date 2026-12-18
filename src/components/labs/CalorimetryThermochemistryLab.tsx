@@ -1,0 +1,2265 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Calculator,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Flame,
+  HelpCircle,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import type { LocalizedText } from '../../types/lab';
+import type { LabRunMode } from '../../types/labDiagnostics';
+import { useI18n } from '../../i18n/I18nContext';
+import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { LabModeToggle } from '../LabModeToggle';
+import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
+import { shouldShowGuidedAlert } from '../../engine/labDiagnosticsEngine';
+import {
+  toLocalizedToast,
+  type BilingualToastState,
+} from '../../utils/bilingualToast';
+import { labAudio } from '../../utils/audio';
+import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
+import type { VoiceCueId } from '../../data/voiceScripts';
+import {
+  WEIGHING_BOAT_MASS_G,
+  computeBalanceDisplayMass,
+  getSvgPoint,
+  type SvgCoordinatePoint,
+} from '../chem/chemEngine';
+import {
+  AnalyticalBalanceSVG,
+  ChemPostLabAutopsy,
+  type AutopsyComparisonCard,
+} from '../chem/ChemPrimitives';
+import {
+  CAL_COLD_TEMP_C,
+  CAL_COLD_VOLUME_ML,
+  CAL_WARM_TEMP_C,
+  CAL_WARM_VOLUME_ML,
+  DISS_SOLUTION_MASS_G,
+  DISS_TARGET_MASS_G,
+  DISS_WATER_VOLUME_ML,
+  MIXING_T0_SEC,
+  NEUT_MOLES,
+  NEUT_SOLUTION_MASS_G,
+  NEUT_VOLUME_HCL_ML,
+  NEUT_VOLUME_NAOH_ML,
+  ROOM_TEMP_C,
+  RUN_DURATION_SEC,
+  THERMO_QC_TOLERANCE_PCT,
+  TRUE_CALORIMETER_CONSTANT,
+  TRUE_DELTA_H_NEUT_KJ,
+  TRUE_DELTA_H_SOL_KJ,
+  WATER_SPECIFIC_HEAT,
+  buildCalibrationCurve,
+  buildDissolutionCurve,
+  buildNeutralizationCurve,
+  computeBackExtrapolation,
+  computeExperimentalCcal,
+  createInitialThermoState,
+  evaluateThermoLab,
+  getWarmBeakerTempAfterDelay,
+  interpolateCurveTemp,
+  type ThermoCalorimetryState,
+  type ThermoSceneId,
+} from '../chem/thermoEngine';
+import {
+  CoffeeCupCalorimeterSVG,
+  DigitalThermometerSVG,
+  LiveTempTimePlotSVG,
+  ThermoRealityBridgeCard,
+} from '../chem/ThermoPrimitives';
+
+export interface CalorimetryThermochemistryLabProps {
+  muted: boolean;
+  onToggleMute: () => void;
+  onExit: () => void;
+  onCompleted: (score: number, passed: boolean) => void;
+  onRequestTour?: () => void;
+}
+
+type ActiveDragTool =
+  | 'nested-cup'
+  | 'cold-cyl'
+  | 'warm-beaker'
+  | 'lid'
+  | 'probe'
+  | 'stirrer'
+  | 'hcl-cyl'
+  | 'naoh-cyl'
+  | 'boat'
+  | 'spatula'
+  | 'boat-dump';
+
+const SCENE_TABS: Array<{ id: ThermoSceneId; num: number; title: LocalizedText }> = [
+  { id: 'scene1', num: 1, title: { ar: 'معايرة المسعر', en: 'Calibrate C_cal' } },
+  { id: 'scene2', num: 2, title: { ar: 'التعادل الطارد', en: 'Neutralization' } },
+  { id: 'scene3', num: 3, title: { ar: 'الذوبان الماص', en: 'Dissolution' } },
+  { id: 'scene4', num: 4, title: { ar: 'الاستقراء وΔH', en: 'Extrapolate & ΔH' } },
+];
+
+export const CalorimetryThermochemistryLab: React.FC<
+  CalorimetryThermochemistryLabProps
+> = ({ muted, onToggleMute, onExit, onCompleted, onRequestTour }) => {
+  const { lang, setLang, isRtl } = useI18n();
+  const isAr = lang === 'ar';
+  const isPortrait = useIsPortraitBench();
+  const diagCtx = useLabDiagnosticsOptional();
+
+  const [localMode, setLocalMode] = useState<LabRunMode>(diagCtx?.mode ?? 'guided');
+  const mode: LabRunMode = diagCtx?.mode ?? localMode;
+
+  const [lab, setLab] = useState<ThermoCalorimetryState>(() =>
+    createInitialThermoState(mode)
+  );
+
+  useEffect(() => {
+    setLab((prev) => (prev.mode === mode ? prev : { ...prev, mode }));
+  }, [mode]);
+
+  const handleModeChange = (nextMode: LabRunMode) => {
+    if (diagCtx) diagCtx.setMode(nextMode);
+    else setLocalMode(nextMode);
+    setLab((prev) => ({ ...prev, mode: nextMode }));
+  };
+
+  const [labPadOpen, setLabPadOpen] = useState(false);
+  const [formulaOpen, setFormulaOpen] = useState(true);
+  const [toast, setToast] = useState<BilingualToastState | null>(null);
+  const [balanceNoisePhase, setBalanceNoisePhase] = useState(0);
+  const [stirOffsetY, setStirOffsetY] = useState(0);
+  const [spatulaLoaded, setSpatulaLoaded] = useState(false);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+  const [activeTool, setActiveTool] = useState<ActiveDragTool | null>(null);
+  const [dragPos, setDragPos] = useState<SvgCoordinatePoint | null>(null);
+
+  const rafRef = useRef<number | null>(null);
+  const simRafRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const lastFrameTsRef = useRef<number>(0);
+  const lastSimTsRef = useRef<number>(0);
+  const lastStirYRef = useRef<number | null>(null);
+  const hasCompletedReportedRef = useRef(false);
+  const hasScheduledAutoAdvanceRef = useRef<Record<string, boolean>>({});
+  const warmReadyAtMsRef = useRef<number | null>(null);
+
+  const showToast = useCallback(
+    (
+      tone: BilingualToastState['tone'],
+      ar: string,
+      en: string,
+      isProceduralWarning = false
+    ) => {
+      if (isProceduralWarning && !shouldShowGuidedAlert(mode)) return;
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(ar, en) });
+      toastTimerRef.current = window.setTimeout(() => setToast(null), 3800);
+    },
+    [mode]
+  );
+
+  // Welcome narration on entry
+  useEffect(() => {
+    void narrateCue('welcome_calorimetry' as VoiceCueId, lang);
+    return () => {
+      stopNarration();
+    };
+  }, [lang]);
+
+  // Analytical balance open-shield jitter in Scene 3
+  useEffect(() => {
+    if (lab.scene !== 'scene3' || !lab.shieldOpen) return;
+    const id = window.setInterval(() => setBalanceNoisePhase((p) => p + 0.7), 180);
+    return () => window.clearInterval(id);
+  }, [lab.scene, lab.shieldOpen]);
+
+  // Track elapsed time before pouring warm water in Scene 1
+  useEffect(() => {
+    if (lab.scene === 'scene1' && lab.coldWaterMl >= 45 && lab.warmWaterMl < 45) {
+      if (warmReadyAtMsRef.current === null) warmReadyAtMsRef.current = Date.now();
+    } else if (lab.warmWaterMl >= 45) {
+      warmReadyAtMsRef.current = null;
+    }
+  }, [lab.scene, lab.coldWaterMl, lab.warmWaterMl]);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (simRafRef.current !== null) cancelAnimationFrame(simRafRef.current);
+      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  // ViewBox geometry & calibrated desktop (760x430) & portrait (420x560) coordinates
+  const vb = useMemo(
+    () => (isPortrait ? { width: 420, height: 560 } : { width: 760, height: 430 }),
+    [isPortrait]
+  );
+
+  const layout = useMemo(() => {
+    if (isPortrait) {
+      return {
+        benchY: 368,
+        cup: { x: 125, y: 175, scale: 1.02 },
+        cupNestRest: { x: 46, y: 310 },
+        lidRest: { x: 344, y: 326 },
+        coldCyl: { x: 54, y: 455 },
+        warmBeaker: { x: 165, y: 455 },
+        probeRest: { x: 325, y: 458 },
+        hclCyl: { x: 75, y: 455 },
+        naohCyl: { x: 185, y: 455 },
+        // Scene 3 balance + cup
+        balance: { x: 12, y: 74, scale: 0.78, panCx: 94, panCy: 163 },
+        saltJar: { x: 20, y: 266 },
+        boatRest: { x: 132, y: 312 },
+        spatulaRest: { x: 132, y: 356 },
+        cupS3: { x: 215, y: 168, scale: 0.94 },
+        lidRestS3: { x: 295, y: 416 },
+        probeRestS3: { x: 356, y: 458 },
+      };
+    }
+    return {
+      benchY: 330,
+      cup: { x: 285, y: 128, scale: 1.06 },
+      cupNestRest: { x: 192, y: 274 },
+      lidRest: { x: 515, y: 286 },
+      coldCyl: { x: 88, y: 248 },
+      warmBeaker: { x: 642, y: 256 },
+      probeRest: { x: 540, y: 166 },
+      hclCyl: { x: 112, y: 248 },
+      naohCyl: { x: 204, y: 248 },
+      // Scene 3 balance + cup
+      balance: { x: 28, y: 112, scale: 0.94, panCx: 126, panCy: 218 },
+      saltJar: { x: 245, y: 202 },
+      boatRest: { x: 332, y: 282 },
+      spatulaRest: { x: 332, y: 230 },
+      cupS3: { x: 468, y: 128, scale: 1.04 },
+      lidRestS3: { x: 675, y: 282 },
+      probeRestS3: { x: 675, y: 162 },
+    };
+  }, [isPortrait]);
+
+  const activeCup = lab.scene === 'scene3' ? layout.cupS3 : layout.cup;
+  const cupRimX = activeCup.x + 85 * activeCup.scale;
+  const cupRimY = activeCup.y + 42 * activeCup.scale;
+
+  /* ------------------------------------------------------------------------ */
+  /* Accelerated 180s Thermal Run Clock (rAF, ~12 real sec per run)           */
+  /* ------------------------------------------------------------------------ */
+  const isAnyRunActive =
+    (lab.scene === 'scene1' && lab.calRunActive && !lab.calRunDone) ||
+    (lab.scene === 'scene2' && lab.neutRunActive && !lab.neutRunDone) ||
+    (lab.scene === 'scene3' && lab.dissRunActive && !lab.dissRunDone);
+
+  useEffect(() => {
+    if (!isAnyRunActive) {
+      if (simRafRef.current !== null) {
+        cancelAnimationFrame(simRafRef.current);
+        simRafRef.current = null;
+      }
+      return;
+    }
+
+    lastSimTsRef.current = performance.now();
+    const step = (now: number) => {
+      const dtRealSec = Math.min(0.1, Math.max(0.01, (now - lastSimTsRef.current) / 1000));
+      lastSimTsRef.current = now;
+      const simDelta = dtRealSec * 16.5; // 180s completes in ~11 real seconds
+
+      setLab((prev) => {
+        if (prev.scene === 'scene1' && prev.calRunActive && !prev.calRunDone) {
+          const nextTime = Math.min(RUN_DURATION_SEC, prev.calSimTimeSec + simDelta);
+          const done = nextTime >= RUN_DURATION_SEC;
+          const run = buildCalibrationCurve(prev);
+          return {
+            ...prev,
+            calSimTimeSec: nextTime,
+            calPoints: run.points,
+            calRunActive: !done,
+            calRunDone: done,
+          };
+        }
+        if (prev.scene === 'scene2' && prev.neutRunActive && !prev.neutRunDone) {
+          const nextTime = Math.min(RUN_DURATION_SEC, prev.neutSimTimeSec + simDelta);
+          const done = nextTime >= RUN_DURATION_SEC;
+          const run = buildNeutralizationCurve(prev);
+          return {
+            ...prev,
+            neutSimTimeSec: nextTime,
+            neutPoints: run.points,
+            neutRunActive: !done,
+            neutRunDone: done,
+          };
+        }
+        if (prev.scene === 'scene3' && prev.dissRunActive && !prev.dissRunDone) {
+          const nextTime = Math.min(RUN_DURATION_SEC, prev.dissSimTimeSec + simDelta);
+          const done = nextTime >= RUN_DURATION_SEC;
+          const run = buildDissolutionCurve(prev);
+          return {
+            ...prev,
+            dissSimTimeSec: nextTime,
+            dissPoints: run.points,
+            dissRunActive: !done,
+            dissRunDone: done,
+          };
+        }
+        return prev;
+      });
+
+      simRafRef.current = requestAnimationFrame(step);
+    };
+
+    simRafRef.current = requestAnimationFrame(step);
+    return () => {
+      if (simRafRef.current !== null) {
+        cancelAnimationFrame(simRafRef.current);
+        simRafRef.current = null;
+      }
+    };
+  }, [isAnyRunActive]);
+
+  /* ------------------------------------------------------------------------ */
+  /* Continuous Tool Pour / Scoop rAF Loop                                    */
+  /* ------------------------------------------------------------------------ */
+  const dragPosRef = useRef<SvgCoordinatePoint | null>(null);
+  dragPosRef.current = dragPos;
+  const activeToolRef = useRef<ActiveDragTool | null>(null);
+  activeToolRef.current = activeTool;
+  const labRef = useRef<ThermoCalorimetryState>(lab);
+  labRef.current = lab;
+  const spatulaLoadedRef = useRef(spatulaLoaded);
+  spatulaLoadedRef.current = spatulaLoaded;
+
+  useEffect(() => {
+    if (!activeTool) {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      return;
+    }
+
+    lastFrameTsRef.current = performance.now();
+    const tick = (now: number) => {
+      const dtSec = Math.min(0.08, Math.max(0.008, (now - lastFrameTsRef.current) / 1000));
+      lastFrameTsRef.current = now;
+      const tool = activeToolRef.current;
+      const pos = dragPosRef.current;
+      const cur = labRef.current;
+
+      if (tool && pos) {
+        const overRim = Math.hypot(pos.x - cupRimX, pos.y - cupRimY) < 76;
+
+        // Scene 1: Pour cold water & warm water
+        if (cur.scene === 'scene1' && tool === 'cold-cyl' && overRim) {
+          setLab((prev) => {
+            if (prev.coldWaterMl >= CAL_COLD_VOLUME_ML) return prev;
+            const next = Math.min(CAL_COLD_VOLUME_ML, prev.coldWaterMl + 48 * dtSec);
+            return { ...prev, coldWaterMl: Math.round(next * 10) / 10 };
+          });
+        } else if (cur.scene === 'scene1' && tool === 'warm-beaker' && overRim) {
+          setLab((prev) => {
+            if (prev.warmWaterMl >= CAL_WARM_VOLUME_ML) return prev;
+            const delaySec =
+              warmReadyAtMsRef.current !== null
+                ? (Date.now() - warmReadyAtMsRef.current) / 1000
+                : prev.warmWaterDelaySec;
+            const next = Math.min(CAL_WARM_VOLUME_ML, prev.warmWaterMl + 56 * dtSec);
+            const startRun = next >= CAL_WARM_VOLUME_ML - 0.5 && !prev.calRunActive && !prev.calRunDone;
+            const nextState: ThermoCalorimetryState = {
+              ...prev,
+              warmWaterMl: Math.round(next * 10) / 10,
+              warmWaterDelaySec: prev.warmWaterMl < 5 ? delaySec : prev.warmWaterDelaySec,
+              calRunActive: startRun ? true : prev.calRunActive,
+              calSimTimeSec: startRun ? Math.max(prev.calSimTimeSec, MIXING_T0_SEC) : prev.calSimTimeSec,
+              calHadOpenLid: startRun && !prev.calLidClosed ? true : prev.calHadOpenLid,
+            };
+            if (startRun) nextState.calPoints = buildCalibrationCurve(nextState).points;
+            return nextState;
+          });
+        }
+
+        // Scene 2: Pour 1.000 M HCl then 1.000 M NaOH
+        if (cur.scene === 'scene2' && tool === 'hcl-cyl' && overRim) {
+          setLab((prev) => {
+            if (prev.hclMl >= NEUT_VOLUME_HCL_ML) return prev;
+            const next = Math.min(NEUT_VOLUME_HCL_ML, prev.hclMl + 48 * dtSec);
+            return { ...prev, hclMl: Math.round(next * 10) / 10 };
+          });
+        } else if (cur.scene === 'scene2' && tool === 'naoh-cyl' && overRim) {
+          setLab((prev) => {
+            if (prev.naohMl >= NEUT_VOLUME_NAOH_ML) return prev;
+            const next = Math.min(NEUT_VOLUME_NAOH_ML, prev.naohMl + 52 * dtSec);
+            const startRun = next >= NEUT_VOLUME_NAOH_ML - 0.5 && !prev.neutRunActive && !prev.neutRunDone;
+            const nextState: ThermoCalorimetryState = {
+              ...prev,
+              naohMl: Math.round(next * 10) / 10,
+              neutRunActive: startRun ? true : prev.neutRunActive,
+              neutSimTimeSec: startRun ? Math.max(prev.neutSimTimeSec, MIXING_T0_SEC) : prev.neutSimTimeSec,
+              neutHadOpenLid: startRun && !prev.neutLidClosed ? true : prev.neutHadOpenLid,
+              neutHadSingleCup: startRun && !prev.secondCupNested ? true : prev.neutHadSingleCup,
+            };
+            if (startRun) nextState.neutPoints = buildNeutralizationCurve(nextState).points;
+            return nextState;
+          });
+        }
+
+        // Scene 3: Spatula dip & pour NH4NO3 crystals onto balance pan
+        if (cur.scene === 'scene3' && tool === 'spatula') {
+          const jarHit =
+            Math.hypot(pos.x - (layout.saltJar.x + 28), pos.y - (layout.saltJar.y + 34)) < 58;
+          if (jarHit && !spatulaLoadedRef.current) {
+            setSpatulaLoaded(true);
+            labAudio.playSuccess();
+          }
+          const panHit =
+            Math.hypot(pos.x - layout.balance.panCx, pos.y - layout.balance.panCy) < 62;
+          if (panHit && cur.boatOnPan && cur.shieldOpen) {
+            const distFromCenter = Math.hypot(
+              pos.x - layout.balance.panCx,
+              pos.y - layout.balance.panCy
+            );
+            const rate = distFromCenter > 34 ? 0.35 : 1.5;
+            if (spatulaLoadedRef.current || cur.saltAddedGrams < 8.8) {
+              setLab((prev) => {
+                if (prev.saltAddedGrams >= 9.2) return prev;
+                const next = Math.min(9.2, Math.round((prev.saltAddedGrams + rate * dtSec) * 10000) / 10000);
+                return { ...prev, saltAddedGrams: next };
+              });
+            }
+          }
+        }
+      }
+
+      rafRef.current = requestAnimationFrame(tick);
+    };
+
+    rafRef.current = requestAnimationFrame(tick);
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [activeTool, cupRimX, cupRimY, layout]);
+
+  /* ------------------------------------------------------------------------ */
+  /* Unified Pointer Handlers (setPointerCapture + -24px touch lift)          */
+  /* ------------------------------------------------------------------------ */
+  const startToolDrag = (tool: ActiveDragTool, e: React.PointerEvent<SVGGElement>) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+      pointerType: e.pointerType,
+      fallbackViewBox: vb,
+    });
+    setActiveTool(tool);
+    setDragPos(pt);
+    if (tool === 'stirrer') {
+      lastStirYRef.current = pt.y;
+    }
+  };
+
+  const handleToolPointerMove = (e: React.PointerEvent<SVGGElement>) => {
+    if (!activeTool) return;
+    const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+      pointerType: e.pointerType,
+      fallbackViewBox: vb,
+    });
+    setDragPos(pt);
+
+    if (activeTool === 'stirrer' && lastStirYRef.current !== null) {
+      const dy = pt.y - lastStirYRef.current;
+      setStirOffsetY((prev) => Math.max(-24, Math.min(20, prev + dy * 0.7)));
+      const travel = Math.abs(dy);
+      if (travel > 2.5) {
+        setLab((prev) => {
+          if (prev.scene === 'scene1') {
+            const next = Math.min(100, prev.calStirPct + travel * 0.95);
+            const nextS = { ...prev, calStirPct: next };
+            if (prev.calRunActive || prev.calRunDone) nextS.calPoints = buildCalibrationCurve(nextS).points;
+            return nextS;
+          }
+          if (prev.scene === 'scene2') {
+            const next = Math.min(100, prev.neutStirPct + travel * 0.95);
+            const nextS = { ...prev, neutStirPct: next };
+            if (prev.neutRunActive || prev.neutRunDone) nextS.neutPoints = buildNeutralizationCurve(nextS).points;
+            return nextS;
+          }
+          if (prev.scene === 'scene3') {
+            const next = Math.min(100, prev.dissStirPct + travel * 0.95);
+            const nextS = { ...prev, dissStirPct: next };
+            if (prev.dissRunActive || prev.dissRunDone) nextS.dissPoints = buildDissolutionCurve(nextS).points;
+            return nextS;
+          }
+          return prev;
+        });
+      }
+      lastStirYRef.current = pt.y;
+    }
+  };
+
+  const endToolDrag = (e: React.PointerEvent<SVGGElement>) => {
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    const tool = activeTool;
+    const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+      pointerType: e.pointerType,
+      fallbackViewBox: vb,
+    });
+    const overRim = Math.hypot(pt.x - cupRimX, pt.y - cupRimY) < 88;
+    const deepInCup =
+      Math.abs(pt.x - cupRimX) < 62 &&
+      pt.y > cupRimY + 86 * activeCup.scale &&
+      pt.y < cupRimY + 170 * activeCup.scale;
+
+    if (tool === 'nested-cup' && lab.scene === 'scene1') {
+      if (Math.hypot(pt.x - cupRimX, pt.y - (cupRimY + 45)) < 96) {
+        setLab((prev) => ({ ...prev, secondCupNested: true }));
+        labAudio.playSuccess();
+      }
+    } else if (tool === 'cold-cyl' && lab.scene === 'scene1' && overRim) {
+      // Auto-dock snap fallback if dropped directly over calorimeter rim
+      setLab((prev) => ({ ...prev, coldWaterMl: CAL_COLD_VOLUME_ML }));
+      labAudio.playClick();
+    } else if (tool === 'warm-beaker' && lab.scene === 'scene1' && overRim) {
+      if (!lab.secondCupNested && mode === 'guided') {
+        showToast(
+          'warning',
+          'ضع الكوب الثاني داخل الكوب الأول أولاً لعزل حراري مزدوج.',
+          'Nest the second foam cup inside the first cup before pouring.',
+          true
+        );
+      } else {
+        setLab((prev) => {
+          const delaySec =
+            warmReadyAtMsRef.current !== null
+              ? (Date.now() - warmReadyAtMsRef.current) / 1000
+              : prev.warmWaterDelaySec;
+          const startRun = !prev.calRunActive && !prev.calRunDone;
+          const nextState: ThermoCalorimetryState = {
+            ...prev,
+            warmWaterMl: CAL_WARM_VOLUME_ML,
+            warmWaterDelaySec: prev.warmWaterMl < 5 ? delaySec : prev.warmWaterDelaySec,
+            calRunActive: startRun ? true : prev.calRunActive,
+            calSimTimeSec: startRun ? Math.max(prev.calSimTimeSec, MIXING_T0_SEC) : prev.calSimTimeSec,
+            calHadOpenLid: startRun && !prev.calLidClosed ? true : prev.calHadOpenLid,
+          };
+          if (startRun) nextState.calPoints = buildCalibrationCurve(nextState).points;
+          return nextState;
+        });
+        labAudio.playSuccess();
+      }
+    } else if (tool === 'hcl-cyl' && lab.scene === 'scene2' && overRim) {
+      setLab((prev) => ({ ...prev, hclMl: NEUT_VOLUME_HCL_ML }));
+      labAudio.playClick();
+    } else if (tool === 'naoh-cyl' && lab.scene === 'scene2' && overRim) {
+      setLab((prev) => {
+        const startRun = !prev.neutRunActive && !prev.neutRunDone;
+        const nextState: ThermoCalorimetryState = {
+          ...prev,
+          naohMl: NEUT_VOLUME_NAOH_ML,
+          neutRunActive: startRun ? true : prev.neutRunActive,
+          neutSimTimeSec: startRun ? Math.max(prev.neutSimTimeSec, MIXING_T0_SEC) : prev.neutSimTimeSec,
+          neutHadOpenLid: startRun && !prev.neutLidClosed ? true : prev.neutHadOpenLid,
+          neutHadSingleCup: startRun && !prev.secondCupNested ? true : prev.neutHadSingleCup,
+        };
+        if (startRun) nextState.neutPoints = buildNeutralizationCurve(nextState).points;
+        return nextState;
+      });
+      labAudio.playSuccess();
+    } else if (tool === 'lid' && overRim) {
+      setLab((prev) => {
+        if (prev.scene === 'scene1') return { ...prev, calLidClosed: true };
+        if (prev.scene === 'scene2') return { ...prev, neutLidClosed: true };
+        if (prev.scene === 'scene3') return { ...prev, dissLidClosed: true };
+        return prev;
+      });
+      labAudio.playClick();
+    } else if (tool === 'probe' && (overRim || deepInCup)) {
+      const placement = deepInCup ? 'bottom' : 'mid';
+      if (placement === 'bottom' && mode === 'guided') {
+        showToast(
+          'warning',
+          'تنبيه: ملامسة المحرار لقاع الكوب تُحدث انحيازاً حرارياً (±0.35 °C). ارفعه لمنتصف المحلول.',
+          'Warning: Resting the probe on the cup floor creates a ±0.35 °C contact bias. Suspend at mid-depth.',
+          true
+        );
+      }
+      setLab((prev) => {
+        if (prev.scene === 'scene1') {
+          return { ...prev, calProbe: placement, calHadBottomBias: prev.calHadBottomBias || placement === 'bottom' };
+        }
+        if (prev.scene === 'scene2') {
+          return { ...prev, neutProbe: placement, neutHadBottomBias: prev.neutHadBottomBias || placement === 'bottom' };
+        }
+        if (prev.scene === 'scene3') {
+          return { ...prev, dissProbe: placement, dissHadBottomBias: prev.dissHadBottomBias || placement === 'bottom' };
+        }
+        return prev;
+      });
+      labAudio.playClick();
+    } else if (tool === 'boat' && lab.scene === 'scene3') {
+      const overPan = Math.hypot(pt.x - layout.balance.panCx, pt.y - layout.balance.panCy) < 88;
+      if (overPan) {
+        if (!lab.shieldOpen) {
+          showToast(
+            'warning',
+            'افتح حاجز الهواء الزجاجي أولاً لوضع قارب الوزن على الكفة.',
+            'Open the glass draft shield first to seat the weighing boat on the pan.',
+            false
+          );
+        } else {
+          setLab((prev) => ({ ...prev, boatOnPan: true }));
+          labAudio.playClick();
+        }
+      }
+    } else if (tool === 'spatula' && lab.scene === 'scene3') {
+      const overJar = Math.hypot(pt.x - (layout.saltJar.x + 28), pt.y - (layout.saltJar.y + 34)) < 68;
+      if (overJar && lab.saltAddedGrams > DISS_TARGET_MASS_G + 0.05) {
+        setLab((prev) => ({
+          ...prev,
+          saltAddedGrams: Math.max(DISS_TARGET_MASS_G, prev.saltAddedGrams - 0.2),
+        }));
+        labAudio.playClick();
+      }
+    } else if (tool === 'boat-dump' && lab.scene === 'scene3' && overRim) {
+      setLab((prev) => {
+        const startRun = !prev.dissRunActive && !prev.dissRunDone;
+        const nextState: ThermoCalorimetryState = {
+          ...prev,
+          saltWeighedConfirmed: true,
+          closedShieldAtConfirm: !prev.shieldOpen,
+          saltDumpedToCup: true,
+          dissRunActive: startRun ? true : prev.dissRunActive,
+          dissSimTimeSec: startRun ? Math.max(prev.dissSimTimeSec, MIXING_T0_SEC) : prev.dissSimTimeSec,
+          dissHadOpenLid: startRun && !prev.dissLidClosed ? true : prev.dissHadOpenLid,
+          dissHadSingleCup: startRun && !prev.secondCupNested ? true : prev.dissHadSingleCup,
+        };
+        if (startRun) nextState.dissPoints = buildDissolutionCurve(nextState).points;
+        return nextState;
+      });
+      labAudio.playSuccess();
+    } else if (tool === 'stirrer') {
+      setStirOffsetY(0);
+    }
+
+    setActiveTool(null);
+    setDragPos(null);
+    lastStirYRef.current = null;
+  };
+
+  /* ------------------------------------------------------------------------ */
+  /* Derived Live Readouts & Scene Status                                     */
+  /* ------------------------------------------------------------------------ */
+  const calCurrentTempC = useMemo(() => {
+    if (lab.calPoints.length <= 1 || lab.calSimTimeSec < MIXING_T0_SEC) {
+      return lab.warmWaterMl >= 45 ? CAL_WARM_TEMP_C : ROOM_TEMP_C;
+    }
+    return interpolateCurveTemp(lab.calPoints, lab.calSimTimeSec);
+  }, [lab.calPoints, lab.calSimTimeSec, lab.warmWaterMl]);
+
+  const neutCurrentTempC = useMemo(() => {
+    if (lab.neutPoints.length <= 1 || lab.neutSimTimeSec < MIXING_T0_SEC) {
+      return ROOM_TEMP_C;
+    }
+    return interpolateCurveTemp(lab.neutPoints, lab.neutSimTimeSec);
+  }, [lab.neutPoints, lab.neutSimTimeSec]);
+
+  const dissCurrentTempC = useMemo(() => {
+    if (lab.dissPoints.length <= 1 || lab.dissSimTimeSec < MIXING_T0_SEC) {
+      return ROOM_TEMP_C;
+    }
+    return interpolateCurveTemp(lab.dissPoints, lab.dissSimTimeSec);
+  }, [lab.dissPoints, lab.dissSimTimeSec]);
+
+  const activeTempC =
+    lab.scene === 'scene1'
+      ? calCurrentTempC
+      : lab.scene === 'scene2'
+        ? neutCurrentTempC
+        : dissCurrentTempC;
+
+  const activeTrend: 'up' | 'down' | 'flat' =
+    lab.scene === 'scene1' && lab.calRunActive
+      ? 'down'
+      : lab.scene === 'scene2' && lab.neutRunActive && lab.neutSimTimeSec < 48
+        ? 'up'
+        : lab.scene === 'scene2' && lab.neutRunActive
+          ? 'down'
+          : lab.scene === 'scene3' && lab.dissRunActive && lab.dissSimTimeSec < 48
+            ? 'down'
+            : lab.scene === 'scene3' && lab.dissRunActive
+              ? 'up'
+              : 'flat';
+
+  const balanceDisplay = useMemo(
+    () =>
+      computeBalanceDisplayMass(
+        {
+          boatOnPan: lab.boatOnPan,
+          isTared: lab.isTared,
+          crystalsAddedGrams: lab.saltAddedGrams,
+          shieldOpen: lab.shieldOpen,
+        },
+        balanceNoisePhase
+      ),
+    [lab.boatOnPan, lab.isTared, lab.saltAddedGrams, lab.shieldOpen, balanceNoisePhase]
+  );
+
+  const calFit = useMemo(
+    () =>
+      computeBackExtrapolation(
+        lab.calPoints.length >= 30 ? lab.calPoints : buildCalibrationCurve(lab).points,
+        lab.calT1Sec,
+        lab.calT2Sec,
+        MIXING_T0_SEC,
+        CAL_COLD_TEMP_C
+      ),
+    [lab]
+  );
+
+  const experimentalCcal = useMemo(
+    () =>
+      computeExperimentalCcal(
+        calFit.tExtrapC,
+        lab.coldWaterMl || CAL_COLD_VOLUME_ML,
+        lab.warmWaterMl || CAL_WARM_VOLUME_ML,
+        getWarmBeakerTempAfterDelay(lab.warmWaterDelaySec),
+        CAL_COLD_TEMP_C
+      ),
+    [calFit.tExtrapC, lab.coldWaterMl, lab.warmWaterMl, lab.warmWaterDelaySec]
+  );
+
+  const evaluation = useMemo(() => evaluateThermoLab(lab), [lab]);
+
+  const autopsyCards = useMemo<AutopsyComparisonCard[]>(
+    () => [
+      {
+        labelAr: 'التعادل الطارد (HCl + NaOH)',
+        labelEn: 'Exothermic Neutralization (ΔH_neut)',
+        targetFormatted: `${TRUE_DELTA_H_NEUT_KJ.toFixed(2)} kJ/mol`,
+        actualFormatted: `${(evaluation.reportedDeltaHNeutKj ?? evaluation.computedDeltaHNeutKj).toFixed(2)} kJ/mol`,
+        errorPct: evaluation.neutErrorPct,
+        inSpec: evaluation.neutInSpec,
+        actualTestId: 'autopsy-delta-h-neut',
+      },
+      {
+        labelAr: 'الذوبان الماص (NH₄NO₃)',
+        labelEn: 'Endothermic Dissolution (ΔH_sol)',
+        targetFormatted: `+${TRUE_DELTA_H_SOL_KJ.toFixed(2)} kJ/mol`,
+        actualFormatted: `${(evaluation.reportedDeltaHSolKj ?? evaluation.computedDeltaHSolKj) >= 0 ? '+' : ''}${(evaluation.reportedDeltaHSolKj ?? evaluation.computedDeltaHSolKj).toFixed(2)} kJ/mol`,
+        errorPct: evaluation.solErrorPct,
+        inSpec: evaluation.solInSpec,
+        actualTestId: 'autopsy-delta-h-sol',
+      },
+    ],
+    [evaluation]
+  );
+
+  // Sync LabPad checklist completion
+  useEffect(() => {
+    if (!diagCtx) return;
+    if (lab.calCcalConfirmed || lab.calSkipped) diagCtx.markStepDone('calibrate-ccal');
+    if (lab.neutRunDone) diagCtx.markStepDone('exothermic-neutralization');
+    if (lab.dissRunDone) diagCtx.markStepDone('endothermic-dissolution');
+    if (lab.submitted) diagCtx.markStepDone('extrapolate-enthalpy-qc');
+  }, [diagCtx, lab.calCcalConfirmed, lab.calSkipped, lab.neutRunDone, lab.dissRunDone, lab.submitted]);
+
+  // Zero-softlock navigation helper
+  const advanceToScene = useCallback((target: ThermoSceneId) => {
+    labAudio.playClick();
+    setActiveTool(null);
+    setDragPos(null);
+    setStirOffsetY(0);
+    setLab((prev) => ({ ...prev, scene: target }));
+  }, []);
+
+  const scene1CanAdvance = lab.calRunDone && (lab.calCcalConfirmed || lab.calSkipped);
+  const scene2CanAdvance = lab.neutRunDone;
+  const scene3CanAdvance = lab.dissRunDone;
+
+  // Auto-advance once in Guided Mode when each scene finishes cleanly
+  useEffect(() => {
+    if (mode !== 'guided') return;
+    if (lab.scene === 'scene1' && scene1CanAdvance && !hasScheduledAutoAdvanceRef.current['s1']) {
+      hasScheduledAutoAdvanceRef.current['s1'] = true;
+      const t = window.setTimeout(() => advanceToScene('scene2'), 900);
+      return () => window.clearTimeout(t);
+    }
+    if (lab.scene === 'scene2' && scene2CanAdvance && !hasScheduledAutoAdvanceRef.current['s2']) {
+      hasScheduledAutoAdvanceRef.current['s2'] = true;
+      const t = window.setTimeout(() => advanceToScene('scene3'), 900);
+      return () => window.clearTimeout(t);
+    }
+    if (lab.scene === 'scene3' && scene3CanAdvance && !hasScheduledAutoAdvanceRef.current['s3']) {
+      hasScheduledAutoAdvanceRef.current['s3'] = true;
+      const t = window.setTimeout(() => advanceToScene('scene4'), 900);
+      return () => window.clearTimeout(t);
+    }
+  }, [mode, lab.scene, scene1CanAdvance, scene2CanAdvance, scene3CanAdvance, advanceToScene]);
+
+  const handleReset = () => {
+    labAudio.playClick();
+    if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    if (simRafRef.current !== null) cancelAnimationFrame(simRafRef.current);
+    setActiveTool(null);
+    setDragPos(null);
+    setStirOffsetY(0);
+    setSpatulaLoaded(false);
+    hasCompletedReportedRef.current = false;
+    hasScheduledAutoAdvanceRef.current = {};
+    warmReadyAtMsRef.current = null;
+    setLab(createInitialThermoState(mode));
+    setToast(null);
+    diagCtx?.resetDiagnostics();
+  };
+
+  const handleSubmitFinal = () => {
+    labAudio.playClick();
+    const submittedState: ThermoCalorimetryState = { ...lab, submitted: true };
+    setLab(submittedState);
+    const res = evaluateThermoLab(submittedState);
+    if (!hasCompletedReportedRef.current) {
+      hasCompletedReportedRef.current = true;
+      onCompleted(res.score, res.passed);
+    }
+    void narrateCue(
+      (res.passed ? 'verdict_calorimetry_pass' : 'verdict_calorimetry_fail') as VoiceCueId,
+      lang
+    );
+  };
+
+  const bannerText = useMemo<LocalizedText>(() => {
+    if (mode === 'realistic') {
+      if (lab.scene === 'scene1') {
+        return {
+          ar: 'المرحلة 1 (اختبار واقعي): اجمع المسعر العازل وعاير ثابت C_cal بخلط 50 mL بارد و50 mL ساخن.',
+          en: 'Scene 1 (Realistic): Assemble the calorimeter and calibrate C_cal with 50 mL cold + 50 mL warm water.',
+        };
+      }
+      if (lab.scene === 'scene2') {
+        return {
+          ar: 'المرحلة 2 (اختبار واقعي): أضف 50 mL HCl ثم 50 mL NaOH وسجّل منحنى التعادل الطارد للحرارة.',
+          en: 'Scene 2 (Realistic): Mix 50.0 mL 1.000 M HCl + 50.0 mL 1.000 M NaOH and record the exothermic curve.',
+        };
+      }
+      if (lab.scene === 'scene3') {
+        return {
+          ar: 'المرحلة 3 (اختبار واقعي): زن 8.0040 g من NH₄NO₃ وانقله للماء المقطّر وسجّل منحنى الذوبان الماص.',
+          en: 'Scene 3 (Realistic): Weigh 8.0040 g NH₄NO₃, dissolve in 100.0 mL water, and record the endothermic trough.',
+        };
+      }
+      return {
+        ar: 'المرحلة 4 (اختبار واقعي): نفّذ الاستقراء الخطي العكسي عند t₀ واحسب ΔH_neut وΔH_sol مع الإشارة الصحيحة.',
+        en: 'Scene 4 (Realistic): Drag tail anchors to extrapolate to t₀ and submit signed ΔH_neut & ΔH_sol values.',
+      };
+    }
+
+    if (lab.scene === 'scene1') {
+      if (!lab.secondCupNested) {
+        return {
+          ar: '1) اسحب الكوب الثاني وضعه داخل الكوب الأول لتشكيل جدار عازل مزدوج.',
+          en: '1) Drag the second foam cup into the first cup to create double-wall insulation.',
+        };
+      }
+      if (lab.coldWaterMl < 45) {
+        return {
+          ar: '2) اسحب مخبار الماء البارد (50 mL · 22.00 °C) إلى المسعر واسكبه.',
+          en: '2) Drag and hold the cold water cylinder (50.0 mL · 22.00 °C) over the calorimeter.',
+        };
+      }
+      if (lab.warmWaterMl < 45) {
+        return {
+          ar: '3) اسكب الماء الساخن (50 mL · 62.00 °C) بسرعة داخل المسعر.',
+          en: '3) Rapidly pour the warm water beaker (50.0 mL · 62.00 °C) into the calorimeter.',
+        };
+      }
+      if (!lab.calLidClosed) {
+        return {
+          ar: '4) اسحب الغطاء العازل لإغلاق المسعر فوراً ومنع فقدان الحرارة.',
+          en: '4) Drag the insulating lid onto the cup rim immediately to minimize heat loss.',
+        };
+      }
+      if (lab.calProbe === 'out') {
+        return {
+          ar: '5) أدخل مسبار المحرار الرقمي في فتحة الغطاء حتى منتصف عمق السائل.',
+          en: '5) Insert the digital thermometer probe through the lid port to mid-liquid depth.',
+        };
+      }
+      if (lab.calStirPct < 70) {
+        return {
+          ar: '6) حرّك المحرّك السلكي للأعلى والأسفل باستمرار حتى يصل التجانس ≥ 70%.',
+          en: '6) Stroke the wire stirrer up and down until mixing reaches ≥ 70%.',
+        };
+      }
+      if (!lab.calRunDone) {
+        return {
+          ar: 'جارٍ تسجيل منحنى الاتزان الحراري (180 s) على الرسم البياني...',
+          en: 'Recording simulated 180 s thermal equilibration curve...',
+        };
+      }
+      return {
+        ar: '✓ اكتملت المعايرة! أكّد قيمة ثابت المسعر C_cal بالأسفل للانتقال للمرحلة 2.',
+        en: '✓ Calibration complete! Confirm C_cal below to advance to Neutralization.',
+      };
+    }
+
+    if (lab.scene === 'scene2') {
+      if (lab.hclMl < 45) {
+        return {
+          ar: '1) اسكب 50.0 mL من حمض 1.000 M HCl داخل المسعر لتسجيل خط الأساس.',
+          en: '1) Pour 50.0 mL of 1.000 M HCl into the calorimeter to establish baseline (22.00 °C).',
+        };
+      }
+      if (lab.naohMl < 45) {
+        return {
+          ar: '2) اسكب 50.0 mL من قاعدة 1.000 M NaOH داخل المسعر لبدء التفاعل الطارد للحرارة.',
+          en: '2) Pour 50.0 mL of 1.000 M NaOH into the cup to start the exothermic reaction.',
+        };
+      }
+      if (!lab.neutLidClosed) {
+        return {
+          ar: '3) أغلق الغطاء العازل فوراً لمنع فقد الحرارة للهواء المحيط.',
+          en: '3) Snap the insulating lid shut immediately to prevent ambient heat loss.',
+        };
+      }
+      if (lab.neutProbe === 'out') {
+        return {
+          ar: '4) أدخل مسبار المحرار الرقمي إلى منتصف عمق المحلول.',
+          en: '4) Insert the thermometer probe to mid-liquid depth.',
+        };
+      }
+      if (lab.neutStirPct < 70) {
+        return {
+          ar: '5) حرّك المحرّك السلكي للأعلى والأسفل لمتابعة صعود الحرارة نحو ~28.4 °C.',
+          en: '5) Stir continuously as temperature climbs toward ~28.4 °C.',
+        };
+      }
+      return lab.neutRunDone
+        ? {
+            ar: '✓ اكتمل تسجيل منحنى التعادل! الانتقال للذوبان الماص للحرارة.',
+            en: '✓ Exothermic neutralization curve complete! Advancing to Scene 3.',
+          }
+        : {
+            ar: 'جارٍ تسجيل ذيل التبريد النيوتني لتفاعل التعادل...',
+            en: 'Recording Newtonian cooling tail for exothermic neutralization...',
+          };
+    }
+
+    if (lab.scene === 'scene3') {
+      if (!lab.saltDumpedToCup) {
+        if (!lab.shieldOpen && !lab.boatOnPan) {
+          return {
+            ar: '1) افتح باب حاجز الهواء للميزان التحليلي وضع قارب الوزن (1.4500 g).',
+            en: '1) Open the balance draft shield and drag the weighing boat onto the pan.',
+          };
+        }
+        if (!lab.isTared) {
+          return {
+            ar: '2) اضغط زر TARE على الميزان لتصفير قارب الوزن إلى 0.0000 g.',
+            en: '2) Press TARE on the balance to zero the empty boat to 0.0000 g.',
+          };
+        }
+        if (Math.abs(lab.saltAddedGrams - DISS_TARGET_MASS_G) > 0.12) {
+          return {
+            ar: '3) اغمس الملعقة في NH₄NO₃ واسكب 8.0040 g (0.1000 mol) فوق القارب.',
+            en: '3) Dip spatula in NH₄NO₃ jar and dose 8.0040 g (0.1000 mol) onto the boat.',
+          };
+        }
+        if (lab.shieldOpen) {
+          return {
+            ar: '4) أغلق حاجز الهواء لتثبيت القراءة الرابعة (STABLE).',
+            en: '4) Close the glass draft shield to stabilize the 4th decimal reading.',
+          };
+        }
+        return {
+          ar: '5) اسحب قارب الملح الموزون مباشرة إلى داخل المسعر (100 mL ماء مقطّر).',
+          en: '5) Drag the weighed NH₄NO₃ boat directly into the calorimeter (100.0 mL water).',
+        };
+      }
+      if (!lab.dissLidClosed) {
+        return {
+          ar: '6) أغلق الغطاء العازل فوراً لمنع تسرب حرارة الهواء الدافئ إلى المحلول البارد.',
+          en: '6) Snap the lid closed right away to prevent room heat warming the cold cup.',
+        };
+      }
+      if (lab.dissProbe === 'out') {
+        return {
+          ar: '7) أدخل مسبار المحرار الرقمي إلى منتصف عمق المحلول.',
+          en: '7) Insert the digital probe to mid-liquid depth.',
+        };
+      }
+      if (lab.dissStirPct < 70) {
+        return {
+          ar: '8) حرّك المحرّك السلكي باستمرار لإذابة بلورات NH₄NO₃ ومراقبة الهبوط إلى ~16.6 °C.',
+          en: '8) Stir continuously to dissolve all NH₄NO₃ crystals as T drops toward ~16.6 °C.',
+        };
+      }
+      return lab.dissRunDone
+        ? {
+            ar: '✓ اكتمل منحنى الذوبان الماص! الانتقال للاستقراء الخطي وحساب ΔH.',
+            en: '✓ Endothermic dissolution curve recorded! Advancing to Scene 4.',
+          }
+        : {
+            ar: 'جارٍ تسجيل ذيل التسخين التدريجي لذوبان NH₄NO₃...',
+            en: 'Recording warming tail for endothermic NH₄NO₃ dissolution...',
+          };
+    }
+
+    return {
+      ar: 'اسحب نقطتي المستقيم الأخضر على الذيل الخطي لكل منحنى للاستقراء إلى t₀، ثم أدخل قيمتي ΔH بالإشارة الصحيحة.',
+      en: 'Drag the teal tail anchors on both graphs to back-extrapolate to t₀, then submit signed ΔH_neut & ΔH_sol.',
+    };
+  }, [lab, mode]);
+
+  const completedStepsCount = [
+    scene1CanAdvance,
+    scene2CanAdvance,
+    scene3CanAdvance,
+    lab.submitted,
+  ].filter(Boolean).length;
+
+  return (
+    <div
+      dir={isRtl ? 'rtl' : 'ltr'}
+      data-testid="calorimetry-thermochemistry-lab"
+      className="min-h-screen flex flex-col bg-slate-50 text-slate-900"
+    >
+      {/* Top Studio Header Bar */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onExit}
+              aria-label={isAr ? 'العودة إلى المكتبة' : 'Back to library'}
+              className="h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+            >
+              {isRtl ? (
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">{isAr ? 'المكتبة' : 'Library'}</span>
+            </button>
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <Flame className="w-4 h-4 text-orange-600 shrink-0" aria-hidden="true" />
+                <h1 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                  {isAr
+                    ? 'المسعرية والكيمياء الحرارية (Calorimetry & ΔH)'
+                    : 'Calorimetry & Thermochemistry'}
+                </h1>
+              </div>
+              <p className="text-[11px] font-semibold text-slate-500 truncate">
+                {isAr
+                  ? 'الكيمياء التحليلية والعامة · المسعر المزدوج والضغط الثابت'
+                  : 'Analytical & General Chemistry · Constant-Pressure Calorimetry'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <LabModeToggle
+              mode={mode}
+              onChange={handleModeChange}
+              compact
+              testIdPrefix="thermo-mode-toggle"
+            />
+            <button
+              type="button"
+              data-testid="thermo-labpad-trigger"
+              onClick={() => {
+                labAudio.playClick();
+                setLabPadOpen(true);
+              }}
+              aria-label={isAr ? 'فتح دليل LabPad' : 'Open LabPad guide'}
+              className="h-8 px-2.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">LabPad</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang(isAr ? 'en' : 'ar')}
+              aria-label={isAr ? 'تبديل اللغة إلى الإنجليزية' : 'Switch language to Arabic'}
+              className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-extrabold cursor-pointer"
+            >
+              {isAr ? 'EN' : 'AR'}
+            </button>
+            <button
+              type="button"
+              onClick={onToggleMute}
+              aria-label={
+                muted
+                  ? isAr
+                    ? 'إلغاء كتم الصوت'
+                    : 'Unmute audio'
+                  : isAr
+                    ? 'كتم الصوت'
+                    : 'Mute audio'
+              }
+              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+            >
+              {muted ? (
+                <VolumeX className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Volume2 className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+            {onRequestTour && (
+              <button
+                type="button"
+                onClick={onRequestTour}
+                aria-label={isAr ? 'جولة إرشادية سريعة' : 'Quick guided tour'}
+                className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+              >
+                <HelpCircle className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="thermo-reset-btn"
+              onClick={handleReset}
+              aria-label={isAr ? 'إعادة ضبط المختبر' : 'Reset laboratory'}
+              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* 4-Scene Step Tabs */}
+        <div className="max-w-7xl mx-auto px-3 sm:px-5 pb-2 flex items-center justify-between gap-2 overflow-x-auto">
+          <div className="flex items-center gap-1.5">
+            {SCENE_TABS.map((tab) => {
+              const active = lab.scene === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  data-testid={`thermo-scene-tab-${tab.id}`}
+                  onClick={() => advanceToScene(tab.id)}
+                  className={`h-7 px-2.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
+                    active
+                      ? 'bg-slate-900 text-white shadow-2xs'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  <span
+                    className={`w-4 h-4 rounded-full text-[10px] font-extrabold inline-flex items-center justify-center ${
+                      active ? 'bg-orange-500 text-white' : 'bg-white text-slate-700'
+                    }`}
+                  >
+                    {tab.num}
+                  </span>
+                  <span>{tab.title[lang]}</span>
+                </button>
+              );
+            })}
+          </div>
+          <span
+            dir="ltr"
+            className="font-lab-mono text-[11px] font-extrabold text-slate-600 shrink-0"
+          >
+            {completedStepsCount}/4 QC
+          </span>
+        </div>
+      </header>
+
+      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 py-3 space-y-3">
+        {/* Contextual Guidance Banner */}
+        <div
+          data-testid="thermo-guidance-banner"
+          className={`rounded-2xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
+            mode === 'realistic'
+              ? 'border-amber-200 bg-amber-50/80 text-amber-950'
+              : 'border-sky-200 bg-sky-50/85 text-sky-950'
+          }`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Sparkles className="w-4 h-4 shrink-0 text-sky-600" aria-hidden="true" />
+            <p className="text-xs font-bold leading-snug">{bannerText[lang]}</p>
+          </div>
+          {lab.scene === 'scene1' && scene1CanAdvance && (
+            <button
+              type="button"
+              data-testid="thermo-advance-scene2-btn"
+              onClick={() => advanceToScene('scene2')}
+              className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer shrink-0"
+            >
+              {isAr ? 'التالي: التعادل ←' : 'Next: Neutralization →'}
+            </button>
+          )}
+          {lab.scene === 'scene2' && scene2CanAdvance && (
+            <button
+              type="button"
+              data-testid="thermo-advance-scene3-btn"
+              onClick={() => advanceToScene('scene3')}
+              className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer shrink-0"
+            >
+              {isAr ? 'التالي: الذوبان ←' : 'Next: Dissolution →'}
+            </button>
+          )}
+          {lab.scene === 'scene3' && scene3CanAdvance && (
+            <button
+              type="button"
+              data-testid="thermo-advance-scene4-btn"
+              onClick={() => advanceToScene('scene4')}
+              className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer shrink-0"
+            >
+              {isAr ? 'التالي: الاستقراء وحساب ΔH ←' : 'Next: Extrapolate & ΔH →'}
+            </button>
+          )}
+        </div>
+
+        {/* Transient Bilingual Toast */}
+        {toast && (
+          <div
+            data-testid="thermo-toast-banner"
+            className={`rounded-xl border px-3.5 py-2 text-xs font-extrabold ${
+              toast.tone === 'warning'
+                ? 'border-amber-300 bg-amber-50 text-amber-950'
+                : toast.tone === 'success'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                  : 'border-sky-300 bg-sky-50 text-sky-950'
+            }`}
+          >
+            {toast.message[lang]}
+          </div>
+        )}
+
+        {/* SCENES 1–3: TACTILE BENCH + LIVE T(t) PLOT */}
+        {lab.scene !== 'scene4' && !lab.submitted && (
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+            {/* Primary Tactile SVG Bench */}
+            <div className="lg:col-span-8 rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+              <svg
+                ref={svgRef}
+                data-testid="thermo-workbench-svg"
+                viewBox={`0 0 ${vb.width} ${vb.height}`}
+                className="w-full h-auto block bg-slate-50 select-none touch-none"
+                style={{ touchAction: 'none', userSelect: 'none' }}
+              >
+                <defs>
+                  <linearGradient id="thermoWallGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#F8FAFC" />
+                    <stop offset="100%" stopColor="#EFF6FF" />
+                  </linearGradient>
+                  <linearGradient id="thermoBenchGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#E2E8F0" />
+                    <stop offset="100%" stopColor="#CBD5E1" />
+                  </linearGradient>
+                </defs>
+
+                {/* Studio background & bench surface */}
+                <rect x="0" y="0" width={vb.width} height={layout.benchY} fill="url(#thermoWallGrad)" />
+                <rect
+                  x="0"
+                  y={layout.benchY}
+                  width={vb.width}
+                  height={vb.height - layout.benchY}
+                  fill="url(#thermoBenchGrad)"
+                />
+                <line
+                  x1="0"
+                  y1={layout.benchY}
+                  x2={vb.width}
+                  y2={layout.benchY}
+                  stroke="#94A3B8"
+                  strokeWidth="1.5"
+                />
+
+                {/* ========================================================= */}
+                {/* SCENE 1: CALORIMETER ASSEMBLY & C_cal CALIBRATION         */}
+                {/* ========================================================= */}
+                {lab.scene === 'scene1' && (
+                  <g data-testid="thermo-scene1-svg">
+                    <CoffeeCupCalorimeterSVG
+                      x={layout.cup.x}
+                      y={layout.cup.y}
+                      scale={layout.cup.scale}
+                      lang={lang}
+                      secondCupNested={lab.secondCupNested}
+                      volumeMl={lab.coldWaterMl + lab.warmWaterMl}
+                      temperatureC={calCurrentTempC}
+                      lidClosed={lab.calLidClosed}
+                      probePlacement={lab.calProbe}
+                      stirPct={lab.calStirPct}
+                      stirOffsetY={stirOffsetY}
+                      highlightNestCup={mode === 'guided' && !lab.secondCupNested}
+                      highlightRim={
+                        mode === 'guided' &&
+                        lab.secondCupNested &&
+                        (lab.coldWaterMl < 45 || lab.warmWaterMl < 45)
+                      }
+                      highlightLidPort={mode === 'guided' && lab.calLidClosed && lab.calProbe === 'out'}
+                      highlightStirrer={
+                        mode === 'guided' &&
+                        lab.warmWaterMl >= 45 &&
+                        lab.calProbe !== 'out' &&
+                        lab.calStirPct < 70
+                      }
+                      onStirPointerDown={(e) => startToolDrag('stirrer', e)}
+                      onStirPointerMove={handleToolPointerMove}
+                      onStirPointerUp={endToolDrag}
+                      onLidToggle={() => setLab((prev) => ({ ...prev, calLidClosed: !prev.calLidClosed }))}
+                    />
+
+                    {/* Unassembled 2nd polystyrene foam cup */}
+                    {!lab.secondCupNested && (
+                      <g
+                        data-testid="thermo-second-cup-tool"
+                        transform={`translate(${
+                          activeTool === 'nested-cup' && dragPos ? dragPos.x : layout.cupNestRest.x
+                        }, ${
+                          activeTool === 'nested-cup' && dragPos ? dragPos.y : layout.cupNestRest.y
+                        })`}
+                        onPointerDown={(e) => startToolDrag('nested-cup', e)}
+                        onPointerMove={handleToolPointerMove}
+                        onPointerUp={endToolDrag}
+                        style={{ touchAction: 'none', userSelect: 'none' }}
+                        className="cursor-grab active:cursor-grabbing"
+                      >
+                        <rect x="-40" y="-44" width="80" height="86" fill="transparent" />
+                        <path
+                          d="M -28,-32 L 28,-32 L 21,28 Q 0,33 -21,28 Z"
+                          fill="#FFFFFF"
+                          stroke={mode === 'guided' ? '#0EA5E9' : '#94A3B8'}
+                          strokeWidth="2.2"
+                        />
+                        <rect x="-30" y="-36" width="60" height="6" rx="3" fill="#F8FAFC" stroke="#94A3B8" strokeWidth="1.2" />
+                        <text x="0" y="45" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#0F172A">
+                          {isAr ? 'كوب عازل 2' : '2nd Foam Cup'}
+                        </text>
+                      </g>
+                    )}
+
+                    {/* Cold water cylinder (50 mL, 22.00 °C) */}
+                    {lab.coldWaterMl < CAL_COLD_VOLUME_ML && (
+                      <CylinderToolSVG
+                        testId="thermo-cold-cyl-tool"
+                        x={activeTool === 'cold-cyl' && dragPos ? dragPos.x : layout.coldCyl.x}
+                        y={activeTool === 'cold-cyl' && dragPos ? dragPos.y : layout.coldCyl.y}
+                        label="50 mL H₂O"
+                        subLabel="22.00 °C"
+                        liquidColor="#7DD3FC"
+                        pouring={activeTool === 'cold-cyl'}
+                        onPointerDown={(e) => startToolDrag('cold-cyl', e)}
+                        onPointerMove={handleToolPointerMove}
+                        onPointerUp={endToolDrag}
+                      />
+                    )}
+
+                    {/* Warm water beaker on hotplate (50 mL, 62.00 °C) */}
+                    {lab.warmWaterMl < CAL_WARM_VOLUME_ML && (
+                      <WarmBeakerToolSVG
+                        x={activeTool === 'warm-beaker' && dragPos ? dragPos.x : layout.warmBeaker.x}
+                        y={activeTool === 'warm-beaker' && dragPos ? dragPos.y : layout.warmBeaker.y}
+                        lang={lang}
+                        tempC={getWarmBeakerTempAfterDelay(lab.warmWaterDelaySec)}
+                        pouring={activeTool === 'warm-beaker'}
+                        onPointerDown={(e) => startToolDrag('warm-beaker', e)}
+                        onPointerMove={handleToolPointerMove}
+                        onPointerUp={endToolDrag}
+                      />
+                    )}
+
+                    {/* Removable Insulating Lid */}
+                    {!lab.calLidClosed && (
+                      <LidToolSVG
+                        x={activeTool === 'lid' && dragPos ? dragPos.x : layout.lidRest.x}
+                        y={activeTool === 'lid' && dragPos ? dragPos.y : layout.lidRest.y}
+                        lang={lang}
+                        onPointerDown={(e) => startToolDrag('lid', e)}
+                        onPointerMove={handleToolPointerMove}
+                        onPointerUp={endToolDrag}
+                      />
+                    )}
+
+                    {/* Digital Thermometer Probe */}
+                    <DigitalThermometerSVG
+                      x={activeTool === 'probe' && dragPos ? dragPos.x : layout.probeRest.x}
+                      y={activeTool === 'probe' && dragPos ? dragPos.y : layout.probeRest.y}
+                      lang={lang}
+                      temperatureC={calCurrentTempC}
+                      trend={activeTrend}
+                      probePlacement={lab.calProbe}
+                      highlight={mode === 'guided' && lab.calLidClosed && lab.calProbe === 'out'}
+                      onPointerDown={(e) => startToolDrag('probe', e)}
+                      onPointerMove={handleToolPointerMove}
+                      onPointerUp={endToolDrag}
+                    />
+                  </g>
+                )}
+
+                {/* ========================================================= */}
+                {/* SCENE 2: EXOTHERMIC NEUTRALIZATION (HCl + NaOH)           */}
+                {/* ========================================================= */}
+                {lab.scene === 'scene2' && (
+                  <g data-testid="thermo-scene2-svg">
+                    <CoffeeCupCalorimeterSVG
+                      x={layout.cup.x}
+                      y={layout.cup.y}
+                      scale={layout.cup.scale}
+                      lang={lang}
+                      secondCupNested={lab.secondCupNested}
+                      volumeMl={lab.hclMl + lab.naohMl}
+                      temperatureC={neutCurrentTempC}
+                      lidClosed={lab.neutLidClosed}
+                      probePlacement={lab.neutProbe}
+                      stirPct={lab.neutStirPct}
+                      stirOffsetY={stirOffsetY}
+                      liquidTint="acid-base"
+                      highlightRim={mode === 'guided' && (lab.hclMl < 45 || lab.naohMl < 45)}
+                      highlightLidPort={mode === 'guided' && lab.neutLidClosed && lab.neutProbe === 'out'}
+                      highlightStirrer={
+                        mode === 'guided' &&
+                        lab.naohMl >= 45 &&
+                        lab.neutProbe !== 'out' &&
+                        lab.neutStirPct < 70
+                      }
+                      onStirPointerDown={(e) => startToolDrag('stirrer', e)}
+                      onStirPointerMove={handleToolPointerMove}
+                      onStirPointerUp={endToolDrag}
+                      onLidToggle={() => setLab((prev) => ({ ...prev, neutLidClosed: !prev.neutLidClosed }))}
+                    />
+
+                    {lab.hclMl < NEUT_VOLUME_HCL_ML && (
+                      <CylinderToolSVG
+                        testId="thermo-hcl-cyl-tool"
+                        x={activeTool === 'hcl-cyl' && dragPos ? dragPos.x : layout.hclCyl.x}
+                        y={activeTool === 'hcl-cyl' && dragPos ? dragPos.y : layout.hclCyl.y}
+                        label="1.0 M HCl"
+                        subLabel="50.0 mL"
+                        liquidColor="#FCA5A5"
+                        pouring={activeTool === 'hcl-cyl'}
+                        onPointerDown={(e) => startToolDrag('hcl-cyl', e)}
+                        onPointerMove={handleToolPointerMove}
+                        onPointerUp={endToolDrag}
+                      />
+                    )}
+
+                    {lab.naohMl < NEUT_VOLUME_NAOH_ML && (
+                      <CylinderToolSVG
+                        testId="thermo-naoh-cyl-tool"
+                        x={activeTool === 'naoh-cyl' && dragPos ? dragPos.x : layout.naohCyl.x}
+                        y={activeTool === 'naoh-cyl' && dragPos ? dragPos.y : layout.naohCyl.y}
+                        label="1.0 M NaOH"
+                        subLabel="50.0 mL"
+                        liquidColor="#93C5FD"
+                        pouring={activeTool === 'naoh-cyl'}
+                        onPointerDown={(e) => startToolDrag('naoh-cyl', e)}
+                        onPointerMove={handleToolPointerMove}
+                        onPointerUp={endToolDrag}
+                      />
+                    )}
+
+                    {!lab.neutLidClosed && (
+                      <LidToolSVG
+                        x={activeTool === 'lid' && dragPos ? dragPos.x : layout.lidRest.x}
+                        y={activeTool === 'lid' && dragPos ? dragPos.y : layout.lidRest.y}
+                        lang={lang}
+                        onPointerDown={(e) => startToolDrag('lid', e)}
+                        onPointerMove={handleToolPointerMove}
+                        onPointerUp={endToolDrag}
+                      />
+                    )}
+
+                    <DigitalThermometerSVG
+                      x={activeTool === 'probe' && dragPos ? dragPos.x : layout.probeRest.x}
+                      y={activeTool === 'probe' && dragPos ? dragPos.y : layout.probeRest.y}
+                      lang={lang}
+                      temperatureC={neutCurrentTempC}
+                      trend={activeTrend}
+                      probePlacement={lab.neutProbe}
+                      highlight={mode === 'guided' && lab.neutLidClosed && lab.neutProbe === 'out'}
+                      onPointerDown={(e) => startToolDrag('probe', e)}
+                      onPointerMove={handleToolPointerMove}
+                      onPointerUp={endToolDrag}
+                    />
+                  </g>
+                )}
+
+                {/* ========================================================= */}
+                {/* SCENE 3: ENDOTHERMIC DISSOLUTION (NH4NO3 + BALANCE)       */}
+                {/* ========================================================= */}
+                {lab.scene === 'scene3' && (
+                  <g data-testid="thermo-scene3-svg">
+                    {/* Reused AnalyticalBalanceSVG with white NH4NO3 crystals */}
+                    <AnalyticalBalanceSVG
+                      x={layout.balance.x}
+                      y={layout.balance.y}
+                      scale={layout.balance.scale}
+                      lang={lang}
+                      displayMassFormatted={balanceDisplay.formatted}
+                      isStable={balanceDisplay.isStable}
+                      isTared={lab.isTared}
+                      shieldOpen={lab.shieldOpen}
+                      boatOnPan={lab.boatOnPan && !lab.saltDumpedToCup}
+                      crystalsGrams={lab.saltAddedGrams}
+                      crystalColor="white"
+                      crystalScaleMaxG={8.4}
+                      onToggleShield={(open) => setLab((prev) => ({ ...prev, shieldOpen: open }))}
+                      onTare={() => {
+                        labAudio.playClick();
+                        setLab((prev) => ({ ...prev, isTared: true }));
+                      }}
+                      highlightShield={mode === 'guided' && !lab.shieldOpen && !lab.boatOnPan}
+                      highlightPan={mode === 'guided' && lab.shieldOpen && !lab.boatOnPan}
+                      highlightTare={mode === 'guided' && lab.boatOnPan && !lab.isTared}
+                    />
+
+                    {/* NH4NO3 reagent jar */}
+                    <g
+                      data-testid="thermo-nh4no3-jar"
+                      transform={`translate(${layout.saltJar.x}, ${layout.saltJar.y})`}
+                    >
+                      <rect x="0" y="10" width="56" height="62" rx="8" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.8" />
+                      <rect x="10" y="0" width="36" height="12" rx="3" fill="#0284C7" />
+                      <rect x="4" y="26" width="48" height="32" rx="4" fill="#F1F5F9" stroke="#CBD5E1" />
+                      <text x="28" y="42" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#0F172A" direction="ltr">
+                        NH₄NO₃
+                      </text>
+                      <text x="28" y="53" textAnchor="middle" fontSize="7" fontWeight="700" fill="#475569" direction="ltr">
+                        80.04 g/mol
+                      </text>
+                    </g>
+
+                    {/* Empty Boat (before placing on pan) */}
+                    {!lab.boatOnPan && !lab.saltDumpedToCup && (
+                      <g
+                        data-testid="thermo-weighing-boat-tool"
+                        transform={`translate(${
+                          activeTool === 'boat' && dragPos ? dragPos.x : layout.boatRest.x
+                        }, ${
+                          activeTool === 'boat' && dragPos ? dragPos.y : layout.boatRest.y
+                        })`}
+                        onPointerDown={(e) => startToolDrag('boat', e)}
+                        onPointerMove={handleToolPointerMove}
+                        onPointerUp={endToolDrag}
+                        style={{ touchAction: 'none', userSelect: 'none' }}
+                        className="cursor-grab active:cursor-grabbing"
+                      >
+                        <rect x="-38" y="-22" width="76" height="44" fill="transparent" />
+                        <path d="M -28,-4 L 28,-4 L 20,7 L -20,7 Z" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.8" />
+                        <text x="0" y="20" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0F172A">
+                          {isAr ? 'قارب وزن' : 'Boat'}
+                        </text>
+                      </g>
+                    )}
+
+                    {/* Filled Boat Dump Handle (ready once salt weighed & shield closed or in Realistic) */}
+                    {lab.boatOnPan && !lab.saltDumpedToCup && lab.saltAddedGrams >= 1.5 && (
+                      <g
+                        data-testid="thermo-boat-dump-tool"
+                        transform={`translate(${
+                          activeTool === 'boat-dump' && dragPos ? dragPos.x : layout.boatRest.x
+                        }, ${
+                          activeTool === 'boat-dump' && dragPos ? dragPos.y : layout.boatRest.y
+                        })`}
+                        onPointerDown={(e) => startToolDrag('boat-dump', e)}
+                        onPointerMove={handleToolPointerMove}
+                        onPointerUp={endToolDrag}
+                        style={{ touchAction: 'none', userSelect: 'none' }}
+                        className="cursor-grab active:cursor-grabbing"
+                      >
+                        <rect x="-42" y="-24" width="84" height="48" fill="transparent" />
+                        <path d="M -30,-4 L 30,-4 L 22,7 L -22,7 Z" fill="#FFFFFF" stroke="#0EA5E9" strokeWidth="2.2" />
+                        <path d="M -18,-4 Q 0,-18 18,-4 Z" fill="#E2E8F0" stroke="#94A3B8" />
+                        <text x="0" y="21" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0369A1">
+                          {isAr ? 'اسحب للمسعر' : 'Dump in Cup'}
+                        </text>
+                      </g>
+                    )}
+
+                    {/* Spatula */}
+                    {!lab.saltDumpedToCup && (
+                      <g
+                        data-testid="thermo-spatula-tool"
+                        transform={`translate(${
+                          activeTool === 'spatula' && dragPos ? dragPos.x : layout.spatulaRest.x
+                        }, ${
+                          activeTool === 'spatula' && dragPos ? dragPos.y : layout.spatulaRest.y
+                        })`}
+                        onPointerDown={(e) => startToolDrag('spatula', e)}
+                        onPointerMove={handleToolPointerMove}
+                        onPointerUp={endToolDrag}
+                        style={{ touchAction: 'none', userSelect: 'none' }}
+                        className="cursor-grab active:cursor-grabbing"
+                      >
+                        <rect x="-40" y="-24" width="80" height="48" fill="transparent" />
+                        <path d="M -30,-3 L -10,-4 L 32,-3 L 32,3 L -10,4 L -30,3 Z" fill="#94A3B8" stroke="#475569" strokeWidth="1.2" />
+                        <rect x="6" y="-5" width="28" height="10" rx="4" fill="#1E293B" />
+                        {spatulaLoaded && <path d="M -29,-3 Q -21,-11 -13,-3 Z" fill="#F8FAFC" stroke="#94A3B8" />}
+                        <text x="0" y="19" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#0F172A">
+                          {isAr ? 'ملعقة سكب' : 'Spatula'}
+                        </text>
+                      </g>
+                    )}
+
+                    {/* Calorimeter pre-filled with 100.0 mL distilled water */}
+                    <CoffeeCupCalorimeterSVG
+                      x={layout.cupS3.x}
+                      y={layout.cupS3.y}
+                      scale={layout.cupS3.scale}
+                      lang={lang}
+                      secondCupNested={lab.secondCupNested}
+                      volumeMl={lab.dissWaterMl}
+                      temperatureC={dissCurrentTempC}
+                      lidClosed={lab.dissLidClosed}
+                      probePlacement={lab.dissProbe}
+                      stirPct={lab.dissStirPct}
+                      stirOffsetY={stirOffsetY}
+                      liquidTint="salt"
+                      showUndissolvedCrystals={lab.saltDumpedToCup}
+                      highlightRim={mode === 'guided' && !lab.saltDumpedToCup && lab.saltAddedGrams >= 7.8}
+                      highlightLidPort={mode === 'guided' && lab.dissLidClosed && lab.dissProbe === 'out'}
+                      highlightStirrer={
+                        mode === 'guided' &&
+                        lab.saltDumpedToCup &&
+                        lab.dissProbe !== 'out' &&
+                        lab.dissStirPct < 70
+                      }
+                      onStirPointerDown={(e) => startToolDrag('stirrer', e)}
+                      onStirPointerMove={handleToolPointerMove}
+                      onStirPointerUp={endToolDrag}
+                      onLidToggle={() => setLab((prev) => ({ ...prev, dissLidClosed: !prev.dissLidClosed }))}
+                    />
+
+                    {!lab.dissLidClosed && (
+                      <LidToolSVG
+                        x={activeTool === 'lid' && dragPos ? dragPos.x : layout.lidRestS3.x}
+                        y={activeTool === 'lid' && dragPos ? dragPos.y : layout.lidRestS3.y}
+                        lang={lang}
+                        onPointerDown={(e) => startToolDrag('lid', e)}
+                        onPointerMove={handleToolPointerMove}
+                        onPointerUp={endToolDrag}
+                      />
+                    )}
+
+                    <DigitalThermometerSVG
+                      x={activeTool === 'probe' && dragPos ? dragPos.x : layout.probeRestS3.x}
+                      y={activeTool === 'probe' && dragPos ? dragPos.y : layout.probeRestS3.y}
+                      lang={lang}
+                      temperatureC={dissCurrentTempC}
+                      trend={activeTrend}
+                      probePlacement={lab.dissProbe}
+                      highlight={mode === 'guided' && lab.dissLidClosed && lab.dissProbe === 'out'}
+                      onPointerDown={(e) => startToolDrag('probe', e)}
+                      onPointerMove={handleToolPointerMove}
+                      onPointerUp={endToolDrag}
+                    />
+                  </g>
+                )}
+              </svg>
+            </div>
+
+            {/* Side Live Temperature vs. Time Chart & Calibration Check */}
+            <aside className="lg:col-span-4 space-y-3">
+              {lab.scene === 'scene1' && (
+                <>
+                  <LiveTempTimePlotSVG
+                    testId="cal-live-plot"
+                    title={{ ar: 'منحنى المعايرة الحرارية T(t)', en: 'Calibration Curve T(t)' }}
+                    points={lab.calPoints}
+                    currentTimeSec={lab.calSimTimeSec}
+                    yMinC={20}
+                    yMaxC={45}
+                    accentColor="#EA580C"
+                    lang={lang}
+                  />
+                  <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2.5">
+                    <div className="text-xs font-extrabold text-slate-900">
+                      {isAr ? (
+                        <>
+                          حساب ثابت المسعر{' '}
+                          <span dir="ltr" className="inline-block font-lab-mono">
+                            C_cal (J/°C)
+                          </span>
+                        </>
+                      ) : (
+                        'Calorimeter Constant C_cal (J/°C)'
+                      )}
+                    </div>
+                    <p
+                      dir={lab.calRunDone ? 'ltr' : undefined}
+                      className="text-[11px] font-lab-mono font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
+                    >
+                      {lab.calRunDone
+                        ? `T_f = ${calFit.tExtrapC.toFixed(2)} °C · C_cal ≈ ${experimentalCcal.toFixed(1)} J/°C`
+                        : isAr
+                          ? 'أكمل خلط الماء البارد والساخن لتسجيل T_f'
+                          : 'Complete cold + warm water run to record T_f'}
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        data-testid="thermo-ccal-input"
+                        placeholder={isAr ? 'مثال: 28.0' : 'e.g. 28.0'}
+                        value={lab.calUserCcalStr}
+                        onChange={(e) => setLab((prev) => ({ ...prev, calUserCcalStr: e.target.value }))}
+                        className="flex-1 h-9 px-3 rounded-xl border border-slate-300 bg-white text-xs font-lab-mono font-bold text-slate-900"
+                        dir="ltr"
+                      />
+                      <button
+                        type="button"
+                        data-testid="thermo-confirm-ccal-btn"
+                        disabled={!lab.calRunDone && mode === 'guided'}
+                        onClick={() => {
+                          labAudio.playSuccess();
+                          setLab((prev) => ({
+                            ...prev,
+                            calCcalConfirmed: true,
+                            calSkipped: false,
+                            calUserCcalStr:
+                              prev.calUserCcalStr.trim() || experimentalCcal.toFixed(1),
+                          }));
+                        }}
+                        className={`h-9 px-3 rounded-xl text-xs font-extrabold cursor-pointer ${
+                          lab.calRunDone || mode === 'realistic'
+                            ? 'bg-sky-600 hover:bg-sky-700 text-white'
+                            : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                        }`}
+                      >
+                        {isAr ? 'تأكيد' : 'Confirm'}
+                      </button>
+                    </div>
+                    {mode === 'realistic' && !lab.calCcalConfirmed && (
+                      <button
+                        type="button"
+                        data-testid="thermo-skip-cal-btn"
+                        onClick={() => {
+                          setLab((prev) => ({
+                            ...prev,
+                            calSkipped: true,
+                            calUserCcalStr: '0',
+                          }));
+                          advanceToScene('scene2');
+                        }}
+                        className="w-full h-8 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-extrabold cursor-pointer"
+                      >
+                        {isAr ? 'تخطي المعايرة (C_cal = 0)' : 'Skip Calibration (Assume C_cal = 0)'}
+                      </button>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {lab.scene === 'scene2' && (
+                <>
+                  <LiveTempTimePlotSVG
+                    testId="neut-live-plot"
+                    title={{ ar: 'التعادل الطارد (HCl + NaOH)', en: 'Exothermic Neutralization T(t)' }}
+                    points={lab.neutPoints}
+                    currentTimeSec={lab.neutSimTimeSec}
+                    yMinC={20}
+                    yMaxC={31}
+                    accentColor="#EA580C"
+                    lang={lang}
+                  />
+                  <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs font-bold text-slate-700 space-y-1">
+                    <div className="flex justify-between">
+                      <span>{isAr ? 'الحرارة الحالية' : 'Live Temp'}</span>
+                      <span dir="ltr" className="font-lab-mono text-orange-700 font-extrabold">
+                        {neutCurrentTempC.toFixed(2)} °C
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>{isAr ? 'الزمن المحاكى' : 'Simulated Time'}</span>
+                      <span dir="ltr" className="font-lab-mono text-slate-900">
+                        {Math.round(lab.neutSimTimeSec)} / {RUN_DURATION_SEC} s
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {lab.scene === 'scene3' && (
+                <>
+                  <LiveTempTimePlotSVG
+                    testId="diss-live-plot"
+                    title={{ ar: 'الذوبان الماص (NH₄NO₃)', en: 'Endothermic Dissolution T(t)' }}
+                    points={lab.dissPoints}
+                    currentTimeSec={lab.dissSimTimeSec}
+                    yMinC={14}
+                    yMaxC={24}
+                    accentColor="#0284C7"
+                    lang={lang}
+                  />
+                  <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs font-bold text-slate-700 space-y-1">
+                    <div className="flex justify-between">
+                      <span>{isAr ? 'الهدف (NH₄NO₃)' : 'Target NH₄NO₃'}</span>
+                      <span dir="ltr" className="font-lab-mono text-slate-900">
+                        {DISS_TARGET_MASS_G.toFixed(4)} g (0.1000 mol)
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>{isAr ? 'الحرارة الحالية' : 'Live Temp'}</span>
+                      <span dir="ltr" className="font-lab-mono text-sky-700 font-extrabold">
+                        {dissCurrentTempC.toFixed(2)} °C
+                      </span>
+                    </div>
+                  </div>
+                </>
+              )}
+            </aside>
+          </section>
+        )}
+
+        {/* SCENE 4: INTERACTIVE BACK-EXTRAPOLATION & ΔH SIGN CHECK */}
+        {lab.scene === 'scene4' && !lab.submitted && (
+          <section data-testid="thermo-scene4-panel" className="space-y-4">
+            {(() => {
+              const neutPlotPoints =
+                lab.neutPoints.length >= 30
+                  ? lab.neutPoints
+                  : buildNeutralizationCurve({
+                      ...lab,
+                      secondCupNested: true,
+                      neutLidClosed: true,
+                      neutProbe: 'mid',
+                    }).points;
+              const dissPlotPoints =
+                lab.dissPoints.length >= 30
+                  ? lab.dissPoints
+                  : buildDissolutionCurve({
+                      ...lab,
+                      secondCupNested: true,
+                      dissLidClosed: true,
+                      dissProbe: 'mid',
+                      saltAddedGrams: DISS_TARGET_MASS_G,
+                      isTared: true,
+                    }).points;
+              const neutDisplayFit = computeBackExtrapolation(
+                neutPlotPoints,
+                lab.neutT1Sec,
+                lab.neutT2Sec,
+                MIXING_T0_SEC
+              );
+              const dissDisplayFit = computeBackExtrapolation(
+                dissPlotPoints,
+                lab.dissT1Sec,
+                lab.dissT2Sec,
+                MIXING_T0_SEC
+              );
+              return (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
+                    <LiveTempTimePlotSVG
+                      testId="scene4-neut-plot"
+                      title={{
+                        ar: 'استقراء منحنى التعادل (اسحب النقطتين)',
+                        en: 'Neutralization Back-Extrapolation (Drag Anchors)',
+                      }}
+                      points={neutPlotPoints}
+                      yMinC={20}
+                      yMaxC={31}
+                      accentColor="#EA580C"
+                      interactiveExtrapolation
+                      t1Sec={lab.neutT1Sec}
+                      t2Sec={lab.neutT2Sec}
+                      onChangeTailAnchors={(t1, t2) =>
+                        setLab((prev) => ({ ...prev, neutT1Sec: t1, neutT2Sec: t2 }))
+                      }
+                      lang={lang}
+                    />
+                    <div className="flex flex-wrap items-center justify-between text-[11px] font-bold text-slate-600 px-1">
+                      <span>{isAr ? 'التفاعل الطارد: HCl + NaOH' : 'Exothermic: HCl + NaOH'}</span>
+                      <span dir="ltr" className="font-lab-mono text-orange-700">
+                        ΔT = {neutDisplayFit.deltaTC >= 0 ? '+' : ''}
+                        {neutDisplayFit.deltaTC.toFixed(2)} °C
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
+                    <LiveTempTimePlotSVG
+                      testId="scene4-diss-plot"
+                      title={{
+                        ar: 'استقراء منحنى الذوبان (اسحب النقطتين)',
+                        en: 'Dissolution Back-Extrapolation (Drag Anchors)',
+                      }}
+                      points={dissPlotPoints}
+                      yMinC={14}
+                      yMaxC={24}
+                      accentColor="#0284C7"
+                      interactiveExtrapolation
+                      t1Sec={lab.dissT1Sec}
+                      t2Sec={lab.dissT2Sec}
+                      onChangeTailAnchors={(t1, t2) =>
+                        setLab((prev) => ({ ...prev, dissT1Sec: t1, dissT2Sec: t2 }))
+                      }
+                      lang={lang}
+                    />
+                    <div className="flex flex-wrap items-center justify-between text-[11px] font-bold text-slate-600 px-1">
+                      <span>{isAr ? 'الذوبان الماص: NH₄NO₃' : 'Endothermic: NH₄NO₃'}</span>
+                      <span dir="ltr" className="font-lab-mono text-sky-700">
+                        ΔT = {dissDisplayFit.deltaTC >= 0 ? '+' : ''}
+                        {dissDisplayFit.deltaTC.toFixed(2)} °C
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
+            {/* Enthalpy Calculation Card */}
+            <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+              <button
+                type="button"
+                onClick={() => setFormulaOpen((v) => !v)}
+                className="w-full flex items-center justify-between gap-2 text-start cursor-pointer"
+              >
+                <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-slate-900">
+                  <Calculator className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
+                  <span>
+                    {isAr
+                      ? 'حساب الإنثالبي القياسي ΔH (تذكّر الإشارة السالبة والموجبة!)'
+                      : 'Calculate Standard Enthalpy ΔH (Include Explicit + / − Sign!)'}
+                  </span>
+                </div>
+                {formulaOpen ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
+              </button>
+
+              {formulaOpen && (
+                <div
+                  dir="ltr"
+                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 font-lab-mono text-[11px] font-bold text-slate-700 space-y-1"
+                >
+                  <div>q_rxn = -(m · c · ΔT + C_cal · ΔT) , ΔH = q_rxn / n</div>
+                  <div>
+                    Neut: m = {NEUT_SOLUTION_MASS_G.toFixed(1)} g · c = {WATER_SPECIFIC_HEAT} · C_cal ={' '}
+                    {evaluation.usedCcal.toFixed(1)} · n = {NEUT_MOLES.toFixed(4)} mol ⇒ ΔH ≈{' '}
+                    {evaluation.computedDeltaHNeutKj.toFixed(2)} kJ/mol
+                  </div>
+                  <div>
+                    Diss: m = {DISS_SOLUTION_MASS_G.toFixed(1)} g · c = {WATER_SPECIFIC_HEAT} · C_cal ={' '}
+                    {evaluation.usedCcal.toFixed(1)} · n = 0.1000 mol ⇒ ΔH ≈ +
+                    {Math.abs(evaluation.computedDeltaHSolKj).toFixed(2)} kJ/mol
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <label className="space-y-1 block">
+                  <span className="text-xs font-extrabold text-slate-800">
+                    {isAr ? (
+                      <>
+                        ΔH للتعادل (طارد للحرارة ·{' '}
+                        <span dir="ltr" className="inline-block font-lab-mono">
+                          kJ/mol
+                        </span>
+                        )
+                      </>
+                    ) : (
+                      'ΔH_neut Exothermic (kJ/mol, use −)'
+                    )}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    data-testid="thermo-input-neut"
+                    dir="ltr"
+                    placeholder="-57.30"
+                    value={lab.deltaHNeutInputStr}
+                    onChange={(e) => setLab((prev) => ({ ...prev, deltaHNeutInputStr: e.target.value }))}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white font-lab-mono text-sm font-bold text-slate-900"
+                  />
+                </label>
+
+                <label className="space-y-1 block">
+                  <span className="text-xs font-extrabold text-slate-800">
+                    {isAr ? (
+                      <>
+                        ΔH للذوبان (ماص للحرارة ·{' '}
+                        <span dir="ltr" className="inline-block font-lab-mono">
+                          kJ/mol
+                        </span>
+                        )
+                      </>
+                    ) : (
+                      'ΔH_sol Endothermic (kJ/mol, use +)'
+                    )}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    data-testid="thermo-input-sol"
+                    dir="ltr"
+                    placeholder="+25.70"
+                    value={lab.deltaHSolInputStr}
+                    onChange={(e) => setLab((prev) => ({ ...prev, deltaHSolInputStr: e.target.value }))}
+                    className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white font-lab-mono text-sm font-bold text-slate-900"
+                  />
+                </label>
+              </div>
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  data-testid="thermo-submit-qc-btn"
+                  onClick={handleSubmitFinal}
+                  className="h-10 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer shadow-xs"
+                >
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {isAr
+                      ? 'اعتماد قيم ΔH وتقرير الجودة النهائي'
+                      : 'Submit ΔH Values & QC Autopsy'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* FINAL DEBRIEF & POST-LAB AUTOPSY */}
+        {lab.submitted && (
+          <section
+            data-testid="thermo-final-results-panel"
+            className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 space-y-4 shadow-xs"
+          >
+            <div
+              className={`rounded-2xl border p-4 flex flex-wrap items-center justify-between gap-3 ${
+                evaluation.passed
+                  ? 'border-emerald-300 bg-emerald-50'
+                  : 'border-rose-300 bg-rose-50'
+              }`}
+            >
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span
+                    data-testid="thermo-verdict-badge"
+                    className={`px-2.5 py-0.5 rounded-lg text-xs font-extrabold ${
+                      evaluation.passed ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'
+                    }`}
+                  >
+                    {evaluation.passed
+                      ? isAr
+                        ? 'مطابق للمواصفة · PASS'
+                        : 'QC PASS'
+                      : isAr
+                        ? 'خارج المواصفة · FAIL'
+                        : 'QC FAIL'}
+                  </span>
+                  <span className="text-xs font-bold text-slate-600">
+                    {isAr ? (
+                      <>
+                        حدود القبول:{' '}
+                        <span dir="ltr" className="inline-block font-lab-mono">
+                          ±{THERMO_QC_TOLERANCE_PCT.toFixed(1)}%
+                        </span>
+                      </>
+                    ) : (
+                      `Acceptance Tolerance: ±${THERMO_QC_TOLERANCE_PCT.toFixed(1)}%`
+                    )}
+                  </span>
+                </div>
+                <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
+                  {evaluation.passed
+                    ? isAr
+                      ? 'نجاح المعايرة الحرارية وحساب ΔH بدقة'
+                      : 'Calorimetry Calibration & ΔH Determination Passed'
+                    : isAr
+                      ? 'انحراف حراري أو خطأ إجرائي — راجع التشريح المخبري'
+                      : 'Thermal Loss or Calculation Deviation — Review Autopsy'}
+                </h2>
+              </div>
+
+              <div className="text-center rounded-xl bg-white/90 border border-slate-200 px-4 py-2">
+                <div className="text-[10px] font-bold text-slate-500">
+                  {isAr ? 'الدرجة' : 'Score'}
+                </div>
+                <div
+                  dir="ltr"
+                  data-testid="thermo-final-score"
+                  className="font-lab-mono text-2xl font-black text-slate-900"
+                >
+                  {evaluation.score}%
+                </div>
+              </div>
+            </div>
+
+            <ChemPostLabAutopsy
+              evaluation={{ passed: evaluation.passed, findings: evaluation.findings }}
+              mode={mode}
+              lang={lang}
+              comparisonCards={autopsyCards}
+              flawlessTitle={{
+                ar: 'تجربة مسعرية مثالية',
+                en: 'Flawless Calorimetry Execution',
+              }}
+              flawlessDescription={{
+                ar: 'نفّذت العزل المزدوج ومعايرة C_cal والاستقراء الخطي العكسي وحساب الإشارات الحرارية بدقة ضمن ±3.0%.',
+                en: 'Double-cup insulation, C_cal calibration, back-extrapolation, and ΔH signs passed within ±3.0% QC limits.',
+              }}
+            />
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                data-testid="thermo-retry-btn"
+                onClick={handleReset}
+                className="h-10 px-4 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                <span>{isAr ? 'إعادة التجربة' : 'Retry Lab'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={onExit}
+                className="h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs cursor-pointer"
+              >
+                {isAr ? 'العودة إلى المكتبة' : 'Back to Library'}
+              </button>
+            </div>
+          </section>
+        )}
+
+        {/* Reality Bridge Card */}
+        <ThermoRealityBridgeCard lang={lang} mode={mode} submitted={lab.submitted} />
+      </main>
+
+      <UnifiedLabPadModal
+        open={labPadOpen}
+        labId="calorimetry-thermochemistry"
+        onClose={() => setLabPadOpen(false)}
+        mode={mode}
+        testId="thermo-labpad-modal"
+      />
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* Local Bench Tool SVGs                                                      */
+/* -------------------------------------------------------------------------- */
+
+const CylinderToolSVG: React.FC<{
+  testId: string;
+  x: number;
+  y: number;
+  label: string;
+  subLabel: string;
+  liquidColor: string;
+  pouring: boolean;
+  onPointerDown: (e: React.PointerEvent<SVGGElement>) => void;
+  onPointerMove: (e: React.PointerEvent<SVGGElement>) => void;
+  onPointerUp: (e: React.PointerEvent<SVGGElement>) => void;
+}> = ({
+  testId,
+  x,
+  y,
+  label,
+  subLabel,
+  liquidColor,
+  pouring,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+}) => (
+  <g
+    data-testid={testId}
+    transform={`translate(${x}, ${y}) rotate(${pouring ? 42 : 0})`}
+    onPointerDown={onPointerDown}
+    onPointerMove={onPointerMove}
+    onPointerUp={onPointerUp}
+    style={{ touchAction: 'none', userSelect: 'none' }}
+    className="cursor-grab active:cursor-grabbing"
+  >
+    <rect x="-28" y="-56" width="56" height="112" fill="transparent" />
+    {/* Graduated glass body */}
+    <rect x="-12" y="-44" width="24" height="78" rx="3" fill="rgba(248,250,252,0.9)" stroke="#475569" strokeWidth="1.6" />
+    <rect x="-10" y="-12" width="20" height="44" rx="2" fill={liquidColor} fillOpacity="0.65" />
+    {/* Base */}
+    <rect x="-20" y="34" width="40" height="6" rx="2" fill="#64748B" />
+    {pouring && <path d="M 10,-42 Q 26,-32 32,-10" fill="none" stroke={liquidColor} strokeWidth="3" strokeLinecap="round" />}
+    <text x="0" y="52" textAnchor="middle" fontSize="9.2" fontWeight="800" fill="#0F172A" direction="ltr">
+      {label}
+    </text>
+    <text x="0" y="63" textAnchor="middle" fontSize="8" fontWeight="700" fill="#475569" direction="ltr">
+      {subLabel}
+    </text>
+  </g>
+);
+
+const WarmBeakerToolSVG: React.FC<{
+  x: number;
+  y: number;
+  lang: 'ar' | 'en';
+  tempC: number;
+  pouring: boolean;
+  onPointerDown: (e: React.PointerEvent<SVGGElement>) => void;
+  onPointerMove: (e: React.PointerEvent<SVGGElement>) => void;
+  onPointerUp: (e: React.PointerEvent<SVGGElement>) => void;
+}> = ({ x, y, lang, tempC, pouring, onPointerDown, onPointerMove, onPointerUp }) => (
+  <g
+    data-testid="thermo-warm-beaker-tool"
+    transform={`translate(${x}, ${y}) rotate(${pouring ? -42 : 0})`}
+    onPointerDown={onPointerDown}
+    onPointerMove={onPointerMove}
+    onPointerUp={onPointerUp}
+    style={{ touchAction: 'none', userSelect: 'none' }}
+    className="cursor-grab active:cursor-grabbing"
+  >
+    <rect x="-34" y="-44" width="68" height="92" fill="transparent" />
+    {/* Hotplate base indicator */}
+    <rect x="-30" y="28" width="60" height="10" rx="3" fill="#334155" />
+    <line x1="-18" y1="28" x2="18" y2="28" stroke="#EA580C" strokeWidth="3" strokeLinecap="round" />
+    {/* Glass beaker */}
+    <path d="M -22,-28 L 22,-28 L 21,22 Q 21,26 16,26 L -16,26 Q -21,26 -21,22 Z" fill="rgba(254,215,170,0.45)" stroke="#64748B" strokeWidth="1.8" />
+    <rect x="-19" y="-2" width="38" height="26" rx="2" fill="rgba(251,146,60,0.42)" />
+    {/* Heat steam curls */}
+    <path d="M -8,-34 Q -11,-42 -6,-48" fill="none" stroke="#EA580C" strokeWidth="1.5" strokeLinecap="round" />
+    <path d="M 6,-34 Q 10,-42 5,-48" fill="none" stroke="#F97316" strokeWidth="1.5" strokeLinecap="round" />
+    <text x="0" y="14" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#9A3412" direction="ltr">
+      {tempC.toFixed(1)}°C
+    </text>
+    <text x="0" y="50" textAnchor="middle" fontSize="9.2" fontWeight="800" fill="#0F172A">
+      {lang === 'ar' ? 'ماء ساخن' : 'Warm Water'}
+    </text>
+  </g>
+);
+
+const LidToolSVG: React.FC<{
+  x: number;
+  y: number;
+  lang: 'ar' | 'en';
+  onPointerDown: (e: React.PointerEvent<SVGGElement>) => void;
+  onPointerMove: (e: React.PointerEvent<SVGGElement>) => void;
+  onPointerUp: (e: React.PointerEvent<SVGGElement>) => void;
+}> = ({ x, y, lang, onPointerDown, onPointerMove, onPointerUp }) => (
+  <g
+    data-testid="thermo-lid-tool"
+    transform={`translate(${x}, ${y})`}
+    onPointerDown={onPointerDown}
+    onPointerMove={onPointerMove}
+    onPointerUp={onPointerUp}
+    style={{ touchAction: 'none', userSelect: 'none' }}
+    className="cursor-grab active:cursor-grabbing"
+  >
+    <rect x="-54" y="-20" width="108" height="48" fill="transparent" />
+    <path d="M -46,6 L 46,6 L 42,-8 Q 0,-12 -42,-8 Z" fill="#334155" stroke="#0F172A" strokeWidth="1.6" />
+    <ellipse cx="-18" cy="-4" rx="5.5" ry="2.2" fill="#0F172A" stroke="#94A3B8" strokeWidth="1" />
+    <ellipse cx="18" cy="-4" rx="5.5" ry="2.2" fill="#0F172A" stroke="#94A3B8" strokeWidth="1" />
+    <text x="0" y="21" textAnchor="middle" fontSize="9" fontWeight="800" fill="#0F172A">
+      {lang === 'ar' ? 'غطاء عازل' : 'Insulated Lid'}
+    </text>
+  </g>
+);

@@ -466,9 +466,10 @@ export function SurfaceHygieneScene1Swab({
                 fill="#e2e8f0"
                 fontSize="11"
                 fontWeight="700"
-                direction="ltr"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="isolate"
               >
-                {industry.alloyGrade} · CIP VERIFY
+                {isAr ? `${industry.alloyGrade} · فحص CIP` : `${industry.alloyGrade} · CIP VERIFY`}
               </text>
             </g>
 

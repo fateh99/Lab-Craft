@@ -677,7 +677,7 @@ export function KirbyScene3Measurement({
                           labAudio.playClick();
                           onLogMeasurement(spec.id, (logged ?? 15) - 1);
                         }}
-                        aria-label="Decrease 1 mm"
+                        aria-label={isAr ? 'إنقاص 1 مم' : 'Decrease 1 mm'}
                         className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center cursor-pointer"
                       >
                         <Minus className="w-4 h-4" />
@@ -690,7 +690,7 @@ export function KirbyScene3Measurement({
                           max={45}
                           step={1}
                           data-testid={`kirby-mm-input-${spec.id}`}
-                          aria-label={`${spec.code} zone diameter in mm`}
+                          aria-label={isAr ? `قطر هالة ${spec.code} بالمليمتر` : `${spec.code} zone diameter in mm`}
                           value={logged ?? ''}
                           onChange={(e) => {
                             const val = parseInt(e.target.value, 10);
@@ -712,7 +712,7 @@ export function KirbyScene3Measurement({
                           labAudio.playClick();
                           onLogMeasurement(spec.id, (logged ?? 15) + 1);
                         }}
-                        aria-label="Increase 1 mm"
+                        aria-label={isAr ? 'زيادة 1 مم' : 'Increase 1 mm'}
                         className="w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center cursor-pointer"
                       >
                         <Plus className="w-4 h-4" />

@@ -173,8 +173,10 @@ export function DissolutionQuantifyScene({
                     fontSize="8.5"
                     fontFamily="JetBrains Mono, monospace"
                     fontWeight="800"
+                    direction={lang === 'ar' ? 'rtl' : 'ltr'}
+                    unicodeBidi="embed"
                   >
-                    UV SPECTRAL OVERLAP!
+                    {lang === 'ar' ? 'تداخل طيفي UV!' : 'UV SPECTRAL OVERLAP!'}
                   </text>
                 </svg>
               </div>

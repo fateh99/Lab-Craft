@@ -1,4 +1,5 @@
 import React from 'react';
+import type { Language } from '../../types/lab';
 import {
   BENCH_KINGDOMS,
   CHALLENGE_TIMEPOINTS,
@@ -29,6 +30,7 @@ export function CosmeticContainerSvg({
   tiltDeg = 0,
   highlighted = false,
   compact = false,
+  lang = 'en',
 }: {
   matrixId: CosmeticMatrixId;
   kingdom: ChallengeKingdomId;
@@ -40,7 +42,9 @@ export function CosmeticContainerSvg({
   tiltDeg?: number;
   highlighted?: boolean;
   compact?: boolean;
+  lang?: Language;
 }) {
+  const isAr = lang === 'ar';
   const kc = KINGDOM_COLORS[kingdom];
   const shortCode = kingdom === 'bacteria' ? 'P. aerug.' : kingdom === 'yeast' ? 'C. alb.' : 'A. bras.';
   const scale = compact ? 0.82 : 1;
@@ -214,18 +218,27 @@ export function CosmeticContainerSvg({
           x="0"
           y="30.5"
           textAnchor="middle"
-          fontSize="6.6"
+          fontSize={isAr ? '6.8' : '6.6'}
           fontWeight="700"
           fill={homogenized ? '#059669' : inoculated ? '#0284C7' : '#64748B'}
-          direction="ltr"
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="embed"
         >
           {homogenized
-            ? '100% MIXED ✓'
+            ? isAr
+              ? 'مزج 100% ✓'
+              : '100% MIXED ✓'
             : inoculated
-              ? `MIX ${Math.round(homogenizePct)}%`
+              ? isAr
+                ? `مزج ${Math.round(homogenizePct)}%`
+                : `MIX ${Math.round(homogenizePct)}%`
               : lidOpen
-                ? 'OPEN · 200µL'
-                : 'TWIST LID'}
+                ? isAr
+                  ? 'مفتوح · 200µL'
+                  : 'OPEN · 200µL'
+                : isAr
+                  ? 'افتح الغطاء'
+                  : 'TWIST LID'}
         </text>
 
         {/* Progress arc when stirring */}
@@ -360,8 +373,17 @@ export function CosmeticContainerSvg({
       <text x="0" y="11" textAnchor="middle" fontSize="6.4" fontWeight="800" fill="#FFFFFF" direction="ltr">
         {shortCode}
       </text>
-      <text x="0" y="22.5" textAnchor="middle" fontSize="7.4" fontWeight="800" fill="#0F172A" direction="ltr">
-        20 mL GEL
+      <text
+        x="0"
+        y="22.5"
+        textAnchor="middle"
+        fontSize="7.4"
+        fontWeight="800"
+        fill="#0F172A"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="embed"
+      >
+        {isAr ? '20 mL جل' : '20 mL GEL'}
       </text>
       <text
         x="0"
@@ -370,17 +392,28 @@ export function CosmeticContainerSvg({
         fontSize="6.2"
         fontWeight="700"
         fill={homogenized ? '#059669' : foamLevel >= 60 ? '#DC2626' : '#0284C7'}
-        direction="ltr"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="embed"
       >
         {homogenized
-          ? 'MIXED ✓'
+          ? isAr
+            ? 'ممزوج ✓'
+            : 'MIXED ✓'
           : foamLevel >= 60
-            ? 'FOAM!'
+            ? isAr
+              ? 'رغوة!'
+              : 'FOAM!'
             : inoculated
-              ? `TILT ${Math.round(homogenizePct)}%`
+              ? isAr
+                ? `إمالة ${Math.round(homogenizePct)}%`
+                : `TILT ${Math.round(homogenizePct)}%`
               : lidOpen
-                ? 'OPEN'
-                : 'OPEN CAP'}
+                ? isAr
+                  ? 'مفتوح'
+                  : 'OPEN'
+                : isAr
+                  ? 'افتح الغطاء'
+                  : 'OPEN CAP'}
       </text>
 
       {inoculated && homogenizePct > 0 && homogenizePct < 100 && (
@@ -556,7 +589,8 @@ export function SterileSpatulaSvg({
 /**
  * Sterile Pipette Tip Box + Biohazard Tip Eject Waste Bin
  */
-export function TipBoxSvg({ highlighted = false }: { highlighted?: boolean }) {
+export function TipBoxSvg({ highlighted = false, lang = 'en' }: { highlighted?: boolean; lang?: Language }) {
+  const isAr = lang === 'ar';
   return (
     <g>
       {highlighted && (
@@ -587,14 +621,24 @@ export function TipBoxSvg({ highlighted = false }: { highlighted?: boolean }) {
           />
         ))
       )}
-      <text x="0" y="17.5" textAnchor="middle" fontSize="6.5" fontWeight="800" fill="#0369A1">
-        STERILE TIPS
+      <text
+        x="0"
+        y="17.5"
+        textAnchor="middle"
+        fontSize={isAr ? '6.8' : '6.5'}
+        fontWeight="800"
+        fill="#0369A1"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="embed"
+      >
+        {isAr ? 'أطراف معقمة' : 'STERILE TIPS'}
       </text>
     </g>
   );
 }
 
-export function WasteBinSvg({ highlighted = false }: { highlighted?: boolean }) {
+export function WasteBinSvg({ highlighted = false, lang = 'en' }: { highlighted?: boolean; lang?: Language }) {
+  const isAr = lang === 'ar';
   return (
     <g>
       {highlighted && (
@@ -617,11 +661,29 @@ export function WasteBinSvg({ highlighted = false }: { highlighted?: boolean }) 
         strokeWidth="1.8"
       />
       <rect x="-23" y="-22" width="46" height="7" rx="3" fill="#E11D48" />
-      <text x="0" y="4" textAnchor="middle" fontSize="7" fontWeight="900" fill="#BE123C">
-        TIP WASTE
+      <text
+        x="0"
+        y="4"
+        textAnchor="middle"
+        fontSize="7"
+        fontWeight="900"
+        fill="#BE123C"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="embed"
+      >
+        {isAr ? 'نفاية الأطراف' : 'TIP WASTE'}
       </text>
-      <text x="0" y="14" textAnchor="middle" fontSize="6" fontWeight="700" fill="#9F1239">
-        EJECT
+      <text
+        x="0"
+        y="14"
+        textAnchor="middle"
+        fontSize="6"
+        fontWeight="700"
+        fill="#9F1239"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="embed"
+      >
+        {isAr ? 'طرد' : 'EJECT'}
       </text>
     </g>
   );
@@ -636,13 +698,16 @@ export function EugonNeutralizerTubeSvg({
   neutralized,
   shakeOffsetX = 0,
   highlighted = false,
+  lang = 'en',
 }: {
   hasSample: boolean;
   shakePct: number;
   neutralized: boolean;
   shakeOffsetX?: number;
   highlighted?: boolean;
+  lang?: Language;
 }) {
+  const isAr = lang === 'ar';
   const beadJitter = shakeOffsetX * 0.45;
   const emulsionDisperse = Math.min(1, shakePct / 100);
   return (
@@ -725,8 +790,17 @@ export function EugonNeutralizerTubeSvg({
       <text x="0" y="-26.5" textAnchor="middle" fontSize="6.2" fontWeight="900" fill="#92400E" direction="ltr">
         EUGON LT 100
       </text>
-      <text x="0" y="-18" textAnchor="middle" fontSize="5.4" fontWeight="700" fill="#64748B" direction="ltr">
-        9 mL + Beads
+      <text
+        x="0"
+        y="-18"
+        textAnchor="middle"
+        fontSize="5.4"
+        fontWeight="700"
+        fill="#64748B"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="embed"
+      >
+        {isAr ? '9 mL + خرز' : '9 mL + Beads'}
       </text>
 
       {/* Shake progress bar */}
@@ -757,6 +831,7 @@ export function CosmeticsAgarPlateSvg({
   colonyCountVisual = 14,
   highlighted = false,
   compact = false,
+  lang = 'en',
 }: {
   hasAliquot: boolean;
   spreadPct: number;
@@ -764,7 +839,9 @@ export function CosmeticsAgarPlateSvg({
   colonyCountVisual?: number;
   highlighted?: boolean;
   compact?: boolean;
+  lang?: Language;
 }) {
+  const isAr = lang === 'ar';
   const r = compact ? 42 : 50;
   const spreadRadius = Math.max(8, (spreadPct / 100) * (r - 8));
   const seedPoints = [
@@ -830,8 +907,25 @@ export function CosmeticsAgarPlateSvg({
         opacity="0.72"
       />
 
-      <text x="0" y={r + 16} textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#334155">
-        {logged ? 'TSA / SDA ✓' : hasAliquot ? `SPREAD ${Math.round(spreadPct)}%` : 'TSA / SDA AGAR'}
+      <text
+        x="0"
+        y={r + 16}
+        textAnchor="middle"
+        fontSize="8.5"
+        fontWeight="800"
+        fill="#334155"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="embed"
+      >
+        {logged
+          ? 'TSA / SDA ✓'
+          : hasAliquot
+            ? isAr
+              ? `فرد ${Math.round(spreadPct)}%`
+              : `SPREAD ${Math.round(spreadPct)}%`
+            : isAr
+              ? 'آغار TSA / SDA'
+              : 'TSA / SDA AGAR'}
       </text>
     </g>
   );

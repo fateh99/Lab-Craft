@@ -114,7 +114,7 @@ export function AnalyticalBalanceSvg({
   isAr: boolean;
 }) {
   const displayValue = `${grams.toFixed(2)} g`;
-  const tareLabel = 'TARE';
+  const tareLabel = isAr ? 'تصفير' : 'TARE';
   const panLabel = isAr ? 'كفّة الميزان 0.01 g' : 'Balance Pan 0.01 g';
 
   return (
@@ -183,11 +183,11 @@ export function AnalyticalBalanceSvg({
           textAnchor="start"
           fontSize="6.5"
           fontWeight="800"
-          fontFamily="monospace"
+          fontFamily={isAr ? undefined : 'monospace'}
           fill="#34D399"
-          direction="ltr"
+          direction={isAr ? 'rtl' : 'ltr'}
         >
-          NET
+          {isAr ? 'صافي' : 'NET'}
         </text>
       )}
 
@@ -217,7 +217,7 @@ export function AnalyticalBalanceSvg({
           fontSize="10"
           fontWeight="900"
           fill="#FFFFFF"
-          direction="ltr"
+          direction={svgTextDir(tareLabel)}
         >
           {tareLabel}
         </text>
@@ -296,9 +296,15 @@ export function CosmeticJarSvg({
         fontSize="8.5"
         fontWeight="900"
         fill={accent}
-        direction="ltr"
+        direction={isAr ? 'rtl' : 'ltr'}
       >
-        {categoryId === 'category-1' ? 'CAT 1 · 1.0 g' : 'CAT 2 · 1.0 g'}
+        {isAr
+          ? categoryId === 'category-1'
+            ? 'فئة 1 · 1.0 g'
+            : 'فئة 2 · 1.0 g'
+          : categoryId === 'category-1'
+            ? 'CAT 1 · 1.0 g'
+            : 'CAT 2 · 1.0 g'}
       </text>
 
       {/* Open rim & silky cream emulsion swirl */}
@@ -790,9 +796,9 @@ export function TipWasteBinSvg({
         fontSize="8"
         fontWeight="900"
         fill="#B91C1C"
-        direction="ltr"
+        direction={isAr ? 'rtl' : 'ltr'}
       >
-        EJECT
+        {isAr ? 'طرد' : 'EJECT'}
       </text>
       <text
         x="0"

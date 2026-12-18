@@ -45,6 +45,8 @@ import {
   isLabCraftHistoryState,
 } from '../../engine/navHistoryEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
@@ -57,6 +59,7 @@ import { FoodCountLabPadModal } from './FoodCountLabPadModal';
 import { FoodHomogenizationScene } from './FoodHomogenizationScene';
 import { FoodSerialDilutionScene } from './FoodSerialDilutionScene';
 import { FoodPlateCountScene } from './FoodPlateCountScene';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 
 export interface FoodPlateCountWorkbenchProps {
   muted: boolean;
@@ -65,11 +68,7 @@ export interface FoodPlateCountWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 /**
  * Dedicated Hands-On Food Homogenization, Serial Dilution & Plate Count Studio
@@ -84,6 +83,9 @@ export function FoodPlateCountWorkbench({
 }: FoodPlateCountWorkbenchProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<FoodPlateCountState>(() =>
     createInitialFoodPlateCountState()
@@ -100,8 +102,8 @@ export function FoodPlateCountWorkbench({
   const narratedIncubDoneRef = useRef(false);
 
   const showToast = useCallback(
-    (tone: ToastState['tone'], text: string) => {
-      setToast({ id: Date.now(), tone, text });
+    (tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
     },
     []
   );
@@ -200,9 +202,7 @@ export function FoodPlateCountWorkbench({
       }
       showToast(
         'success',
-        isAr
-          ? 'اكتملت مجانسة 60 ثانية — المعلّق الابتدائي 10⁻¹ جاهز للتخفيفات العشرية!'
-          : '60s paddle homogenization complete — primary 10⁻¹ suspension ready!'
+        { ar: 'اكتملت مجانسة 60 ثانية — المعلّق الابتدائي 10⁻¹ جاهز للتخفيفات العشرية!', en: '60s paddle homogenization complete — primary 10⁻¹ suspension ready!' }
       );
     }
   }, [state.homogenizationDone, isAr, lang, muted, showToast]);
@@ -226,16 +226,27 @@ export function FoodPlateCountWorkbench({
       }
       showToast(
         'success',
-        isAr
-          ? 'انتهى حضن 72 ساعة عند 30 °C — انتقل لاختيار الطبق الصالح وعدّ المستعمرات!'
-          : '72-hour incubation at 30 °C complete — proceed to colony counting!'
+        { ar: 'انتهى حضن 72 ساعة عند 30 °C — انتقل لاختيار الطبق الصالح وعدّ المستعمرات!', en: '72-hour incubation at 30 °C complete — proceed to colony counting!' }
       );
     }
   }, [state.incubationDone, isAr, lang, muted, showToast]);
 
+  useEffect(() => {
+    if (state.homogenizationDone) {
+      markStepDone?.('weigh-and-homogenize');
+    }
+    if (state.incubationDone) {
+      markStepDone?.('serial-dilute-and-pour');
+    }
+    if (state.submitted) {
+      markStepDone?.('count-25-250-verdict');
+    }
+  }, [state.homogenizationDone, state.incubationDone, state.submitted, markStepDone]);
+
   const handleReset = useCallback(() => {
     stopNarration();
     labAudio.stopAllLoops();
+    diagnostics?.resetDiagnostics();
     narratedBlendDoneRef.current = false;
     narratedIncubDoneRef.current = false;
     setState(createInitialFoodPlateCountState());
@@ -244,20 +255,16 @@ export function FoodPlateCountWorkbench({
     setToast(null);
     showToast(
       'info',
-      isAr
-        ? 'تم تحميل عينة غذائية عشوائية جديدة على المنضدة'
-        : 'New randomized food batch loaded on the bench'
+      { ar: 'تم تحميل عينة غذائية عشوائية جديدة على المنضدة', en: 'New randomized food batch loaded on the bench' }
     );
-  }, [isAr, showToast]);
+  }, [diagnostics, showToast]);
 
   const handleSwitchScene = (scene: FoodCountScene) => {
     if (scene === 2 && !state.homogenizationDone) {
       labAudio.playError();
       showToast(
         'warning',
-        isAr
-          ? 'أكمل تحضير ومجانسة المعلّق الابتدائي 10⁻¹ أولاً'
-          : 'Complete the 10⁻¹ primary homogenate in Scene 1 first'
+        { ar: 'أكمل تحضير ومجانسة المعلّق الابتدائي 10⁻¹ أولاً', en: 'Complete the 10⁻¹ primary homogenate in Scene 1 first' }
       );
       return;
     }
@@ -265,9 +272,7 @@ export function FoodPlateCountWorkbench({
       labAudio.playError();
       showToast(
         'warning',
-        isAr
-          ? 'أكمل التخفيفات العشرية وحضن 72 ساعة أولاً'
-          : 'Complete serial dilutions and 72h incubation in Scene 2 first'
+        { ar: 'أكمل التخفيفات العشرية وحضن 72 ساعة أولاً', en: 'Complete serial dilutions and 72h incubation in Scene 2 first' }
       );
       return;
     }
@@ -287,7 +292,7 @@ export function FoodPlateCountWorkbench({
     setState((prev) => tareBalance(prev));
     showToast(
       'info',
-      isAr ? 'تم تصفير الميزان التحليلي (0.0 g)' : 'Analytical balance tared to 0.0 g'
+      { ar: 'تم تصفير الميزان التحليلي (0.0 g)', en: 'Analytical balance tared to 0.0 g' }
     );
   };
 
@@ -295,20 +300,21 @@ export function FoodPlateCountWorkbench({
     const skipped = !state.balanceTared;
     setState((prev) => addFoodSample25g(prev));
     if (skipped) {
-      labAudio.playError();
-      showToast(
-        'warning',
-        isAr
-          ? 'تنبيه SOP: لم تصفر الميزان (TARE) قبل التوزين — وزن الكيس دخل في القراءة (−15%)'
-          : 'SOP Warning: Balance was not tared — empty bag mass included in reading (−15%)'
-      );
+      logMistakeByCode?.('unzeroed-balance-or-wrong-weight', { stepNumber: 1 });
+      if (shouldShowAlert) {
+        labAudio.playError();
+        showToast(
+          'warning',
+          { ar: 'تنبيه SOP: لم تصفر الميزان (TARE) قبل التوزين — وزن الكيس دخل في القراءة (−15%)', en: 'SOP Warning: Balance was not tared — empty bag mass included in reading (−15%)' }
+        );
+      } else {
+        labAudio.playBalanceBeep(false);
+      }
     } else {
       labAudio.playBalanceBeep(false);
       showToast(
         'info',
-        isAr
-          ? 'تم توزين 25.0 g بدقة — أضف الآن 225 mL من BPW'
-          : '25.0 g sample weighed accurately — add 225 mL BPW next'
+        { ar: 'تم توزين 25.0 g بدقة — أضف الآن 225 mL من BPW', en: '25.0 g sample weighed accurately — add 225 mL BPW next' }
       );
     }
   };
@@ -318,9 +324,7 @@ export function FoodPlateCountWorkbench({
     setState((prev) => pourBpw225ml(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم سكب 225 mL BPW بنسبة 1:10 (10⁻¹) — انقل الكيس للمجانس المجدافي'
-        : '225 mL BPW added (1:10 ratio) — load bag into the Paddle Blender'
+      { ar: 'تم سكب 225 mL BPW بنسبة 1:10 (10⁻¹) — انقل الكيس للمجانس المجدافي', en: '225 mL BPW added (1:10 ratio) — load bag into the Paddle Blender' }
     );
   };
 
@@ -341,9 +345,7 @@ export function FoodPlateCountWorkbench({
       labAudio.playError();
       showToast(
         'warning',
-        isAr
-          ? 'قفل الأمان: أغلق باب المجانس المجدافي قبل التشغيل!'
-          : 'Safety Interlock: Close and latch the Paddle Blender door first!'
+        { ar: 'قفل الأمان: أغلق باب المجانس المجدافي قبل التشغيل!', en: 'Safety Interlock: Close and latch the Paddle Blender door first!' }
       );
     } else {
       labAudio.playClick();
@@ -367,7 +369,7 @@ export function FoodPlateCountWorkbench({
       labAudio.playError();
       showToast(
         'warning',
-        isAr ? 'ركّب طرف ماصة عقيم أولاً' : 'Mount a fresh sterile tip first'
+        { ar: 'ركّب طرف ماصة عقيم أولاً', en: 'Mount a fresh sterile tip first' }
       );
       return;
     }
@@ -375,9 +377,7 @@ export function FoodPlateCountWorkbench({
       labAudio.playError();
       showToast(
         'warning',
-        isAr
-          ? 'امزج الأنبوب السابق على الـ Vortex قبل الانتقال للتخفيف التالي'
-          : 'Vortex the previous dilution tube before transferring to the next'
+        { ar: 'امزج الأنبوب السابق على الـ Vortex قبل الانتقال للتخفيف التالي', en: 'Vortex the previous dilution tube before transferring to the next' }
       );
       return;
     }
@@ -387,13 +387,16 @@ export function FoodPlateCountWorkbench({
     }
     setState(res.next);
     if (res.reusedContaminatedTip) {
-      labAudio.playError();
-      showToast(
-        'warning',
-        isAr
-          ? 'تلوث مرحّل! أعدت استخدام طرف ملوّث دون طرده — احرص على تبديل الطرف لكل تخفيف'
-          : 'Carryover warning! You reused a contaminated tip — eject and mount a fresh tip each step'
-      );
+      logMistakeByCode?.('reused-contaminated-tip', { stepNumber: 2 });
+      if (shouldShowAlert) {
+        labAudio.playError();
+        showToast(
+          'warning',
+          { ar: 'تلوث مرحّل! أعدت استخدام طرف ملوّث دون طرده — احرص على تبديل الطرف لكل تخفيف', en: 'Carryover warning! You reused a contaminated tip — eject and mount a fresh tip each step' }
+        );
+      } else {
+        labAudio.playLiquidDrop();
+      }
     } else {
       labAudio.playLiquidDrop();
     }
@@ -410,7 +413,7 @@ export function FoodPlateCountWorkbench({
       labAudio.playError();
       showToast(
         'warning',
-        isAr ? 'ركّب طرفاً عقيماً قبل التلقيح' : 'Mount a sterile tip before inoculating'
+        { ar: 'ركّب طرفاً عقيماً قبل التلقيح', en: 'Mount a sterile tip before inoculating' }
       );
       return;
     }
@@ -424,9 +427,7 @@ export function FoodPlateCountWorkbench({
     setState((prev) => pourMoltenPcaAllPlates(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم صب وسط PCA (45 °C) — دوّر الأطباق بشكل 8 قبل التصلّب'
-        : 'Molten 45 °C PCA poured — perform a gentle figure-8 swirl to mix evenly'
+      { ar: 'تم صب وسط PCA (45 °C) — دوّر الأطباق بشكل 8 قبل التصلّب', en: 'Molten 45 °C PCA poured — perform a gentle figure-8 swirl to mix evenly' }
     );
   };
 
@@ -479,6 +480,9 @@ export function FoodPlateCountWorkbench({
 
   const handleSubmitVerdict = () => {
     const result = evaluateFoodPlateCountRun(state);
+    if (!result.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     setState((prev) => ({ ...prev, submitted: true }));
     setEvaluation(result);
     pushOverlayHistory();
@@ -755,7 +759,7 @@ export function FoodPlateCountWorkbench({
               ) : (
                 <Info className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
               )}
-              <span className="truncate">{toast.text}</span>
+              <span className="truncate">{toast.message[lang]}</span>
             </div>
           )}
         </section>
@@ -771,6 +775,7 @@ export function FoodPlateCountWorkbench({
       {/* Standardized Debrief Result Modal + Compendial Reference Box */}
       <StudioResultModal
         open={resultModalOpen && Boolean(evaluation)}
+        labId="food-plate-count"
         testId="food-result-modal"
         passed={Boolean(evaluation?.passed)}
         title={

@@ -613,9 +613,9 @@ export function RapidBiochemCoagulaseStage({
                     fontSize="12.5"
                     fontWeight="800"
                     fill="#475569"
-                    fontFamily="JetBrains Mono, monospace"
+                    fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
                   >
-                    COAGULASE
+                    {isAr ? 'كوأغيولاز' : 'COAGULASE'}
                   </text>
                   <circle
                     cx={slideWellCenter.x}
@@ -648,7 +648,7 @@ export function RapidBiochemCoagulaseStage({
                     transform="rotate(-90 235 143)"
                     className="fill-slate-600 font-lab-mono font-bold text-[8px]"
                   >
-                    COAGULASE
+                    {isAr ? 'كوأغيولاز' : 'COAGULASE'}
                   </text>
                   <circle
                     cx={slideWellCenter.x}
@@ -936,23 +936,25 @@ export function RapidBiochemCoagulaseStage({
               x="508"
               y="136"
               textAnchor="middle"
+              direction={isAr ? 'rtl' : 'ltr'}
               fontSize={isPortrait ? '9.5' : '8'}
               fontWeight="800"
               fill="#115E59"
-              fontFamily="JetBrains Mono, monospace"
+              fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
             >
-              RABBIT
+              {isAr ? 'بلازما' : 'RABBIT'}
             </text>
             <text
               x="508"
               y="150"
               textAnchor="middle"
+              direction={isAr ? 'rtl' : 'ltr'}
               fontSize={isPortrait ? '10' : '8.5'}
               fontWeight="800"
               fill="#0F172A"
-              fontFamily="JetBrains Mono, monospace"
+              fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
             >
-              PLASMA
+              {isAr ? 'الأرنب' : 'PLASMA'}
             </text>
             <text
               x="508"

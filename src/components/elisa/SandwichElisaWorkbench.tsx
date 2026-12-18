@@ -42,6 +42,8 @@ import {
   isLabCraftHistoryState,
 } from '../../engine/navHistoryEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
@@ -54,6 +56,7 @@ import { SandwichElisaLabPadModal } from './SandwichElisaLabPadModal';
 import { SandwichElisaScene1 } from './SandwichElisaScene1';
 import { SandwichElisaScene2 } from './SandwichElisaScene2';
 import { SandwichElisaScene3 } from './SandwichElisaScene3';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 
 export interface SandwichElisaWorkbenchProps {
   muted: boolean;
@@ -62,11 +65,7 @@ export interface SandwichElisaWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 /**
  * Hands-on 3-Scene Clinical & Biopharma Immunoassay Simulation:
@@ -81,6 +80,9 @@ export function SandwichElisaWorkbench({
 }: SandwichElisaWorkbenchProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<SandwichElisaState>(() =>
     createInitialElisaState()
@@ -100,8 +102,8 @@ export function SandwichElisaWorkbench({
   const hasNarratedStoppedRef = useRef(false);
 
   const showToast = useCallback(
-    (tone: ToastState['tone'], text: string) => {
-      setToast({ id: Date.now(), tone, text });
+    (tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
     },
     []
   );
@@ -185,9 +187,7 @@ export function SandwichElisaWorkbench({
         labAudio.playSterileChime();
         showToast(
           'success',
-          isAr
-            ? 'اكتمل الحضن عند 37 °C! نفّذ الآن 3 دورات غسيل بمحلول Wash Buffer'
-            : '37 °C incubation complete! Perform 3 plate wash cycles now'
+          { ar: 'اكتمل الحضن عند 37 °C! نفّذ الآن 3 دورات غسيل بمحلول Wash Buffer', en: '37 °C incubation complete! Perform 3 plate wash cycles now' }
         );
       }
       return;
@@ -209,9 +209,7 @@ export function SandwichElisaWorkbench({
       labAudio.playSuccess();
       showToast(
         'success',
-        isAr
-          ? 'اكتملت 3 دورات غسيل نظيفة! انتقل الآن إلى ركيزة TMB اللونية'
-          : '3 clean wash cycles complete! Proceed to TMB chromogenic substrate'
+        { ar: 'اكتملت 3 دورات غسيل نظيفة! انتقل الآن إلى ركيزة TMB اللونية', en: '3 clean wash cycles complete! Proceed to TMB chromogenic substrate' }
       );
       if (!muted) {
         void narrateCue('step_elisa_washed', lang);
@@ -227,9 +225,7 @@ export function SandwichElisaWorkbench({
         labAudio.playSterileChime();
         showToast(
           'success',
-          isAr
-            ? 'اكتمل تطوّر اللون الأزرق! أضف الآن 50 µL من 1M H₂SO₄ لإيقاف التفاعل'
-            : 'Blue chromophore developed! Dispense 50 µL of 1M H₂SO₄ Stop Solution into all 4 wells'
+          { ar: 'اكتمل تطوّر اللون الأزرق! أضف الآن 50 µL من 1M H₂SO₄ لإيقاف التفاعل', en: 'Blue chromophore developed! Dispense 50 µL of 1M H₂SO₄ Stop Solution into all 4 wells' }
         );
       }
       return;
@@ -244,14 +240,50 @@ export function SandwichElisaWorkbench({
   // Scene 2: Voiceover cue once all 4 wells receive Stop Solution (Blue -> Yellow)
   const stopAllDone = isStopDispensedAll(state);
   useEffect(() => {
+    if (
+      (state.wells.nc.sampleAdded &&
+        state.wells.pc.sampleAdded &&
+        state.wells.sample.sampleAdded) ||
+      state.scene !== 'pipetting'
+    ) {
+      markStepDone?.('dispense-controls-sample');
+    }
+    if (
+      (state.wells.nc.hrpAdded &&
+        state.wells.pc.hrpAdded &&
+        state.wells.sample.hrpAdded &&
+        state.washCycles >= ELISA_REQUIRED_WASH_CYCLES) ||
+      state.scene !== 'pipetting'
+    ) {
+      markStepDone?.('hrp-and-3x-wash');
+    }
+    if (stopAllDone || state.scene === 'reader') {
+      markStepDone?.('tmb-and-stop');
+    }
+    if (evaluation !== null) {
+      markStepDone?.('read-450-verdict');
+    }
+  }, [
+    state.wells.nc.sampleAdded,
+    state.wells.pc.sampleAdded,
+    state.wells.sample.sampleAdded,
+    state.wells.nc.hrpAdded,
+    state.wells.pc.hrpAdded,
+    state.wells.sample.hrpAdded,
+    state.washCycles,
+    state.scene,
+    stopAllDone,
+    evaluation,
+    markStepDone,
+  ]);
+
+  useEffect(() => {
     if (stopAllDone && !hasNarratedStoppedRef.current) {
       hasNarratedStoppedRef.current = true;
       labAudio.playSuccess();
       showToast(
         'success',
-        isAr
-          ? 'تحوّل فوري إلى الأصفر الساطع! أدخل الشريط الآن في قارئ الإليزا عند 450 nm'
-          : 'Instant shift to bright yellow! Proceed to the 450 nm Microplate Reader'
+        { ar: 'تحوّل فوري إلى الأصفر الساطع! أدخل الشريط الآن في قارئ الإليزا عند 450 nm', en: 'Instant shift to bright yellow! Proceed to the 450 nm Microplate Reader' }
       );
       if (!muted) {
         void narrateCue('step_elisa_stopped', lang);
@@ -268,9 +300,7 @@ export function SandwichElisaWorkbench({
       labAudio.playSterileChime();
       showToast(
         'success',
-        isAr
-          ? 'اكتملت قراءة OD 450 nm — قارن العينة بالعتبة (Cut-Off) وأصدر الحكم السريري'
-          : '450 nm OD scan complete — compare Sample S against Cut-Off and submit your verdict'
+        { ar: 'اكتملت قراءة OD 450 nm — قارن العينة بالعتبة (Cut-Off) وأصدر الحكم السريري', en: '450 nm OD scan complete — compare Sample S against Cut-Off and submit your verdict' }
       );
     }, 850);
     return () => window.clearTimeout(timer);
@@ -279,6 +309,7 @@ export function SandwichElisaWorkbench({
   const handleReset = useCallback(() => {
     labAudio.stopAllLoops();
     stopNarration();
+    diagnostics?.resetDiagnostics();
     hasNarratedWashedRef.current = false;
     hasNarratedStoppedRef.current = false;
     setIncubating37(false);
@@ -289,11 +320,9 @@ export function SandwichElisaWorkbench({
     setState(createInitialElisaState());
     showToast(
       'info',
-      isAr
-        ? 'تم تجهيز عينة مريض جديدة وشريط إليزا معقّم'
-        : 'New randomized patient specimen and fresh ELISA strip initialized'
+      { ar: 'تم تجهيز عينة مريض جديدة وشريط إليزا معقّم', en: 'New randomized patient specimen and fresh ELISA strip initialized' }
     );
-  }, [isAr, showToast]);
+  }, [diagnostics, showToast]);
 
   // ==================== SCENE 1 HANDLERS ====================
   const handleAttachFreshTip = useCallback(() => {
@@ -315,44 +344,46 @@ export function SandwichElisaWorkbench({
           if (res.warning === 'need-pipette' || res.warning === 'need-tip') {
             showToast(
               'warning',
-              isAr
-                ? 'ركّب طرف ماصة معقّم جديد أولاً من الشريط السفلي'
-                : 'Mount a fresh sterile pipette tip first from the bottom dock'
+              { ar: 'ركّب طرف ماصة معقّم جديد أولاً من الشريط السفلي', en: 'Mount a fresh sterile pipette tip first from the bottom dock' }
             );
           } else if (res.warning === 'need-samples-first') {
             showToast(
               'warning',
-              isAr
-                ? 'وزّع NC و PC وعينة المريض (S) أولاً قبل سحب إنزيم HRP'
-                : 'Dispense NC, PC, and Patient Sample (S) first before aspirating HRP'
+              { ar: 'وزّع NC و PC وعينة المريض (S) أولاً قبل سحب إنزيم HRP', en: 'Dispense NC, PC, and Patient Sample (S) first before aspirating HRP' }
             );
           }
           return res.nextState;
         }
 
         if (res.warning === 'tip-cross-contamination') {
-          labAudio.playOverpressureAlarm();
-          showToast(
-            'error',
-            isAr
-              ? 'تحذير تلوث متبادل! استخدام نفس الطرف بعد العينة الموجبة لوّث الشاهد السالب (NC) وسيبطل الفحص!'
-              : 'Cross-contamination alert! Reusing a positive tip contaminated NC and will invalidate the assay!'
-          );
+          logMistakeByCode?.('elisa-carryover-or-wash', { stepNumber: 1 });
+          if (shouldShowAlert) {
+            labAudio.playOverpressureAlarm();
+            showToast(
+              'error',
+              { ar: 'تحذير تلوث متبادل! استخدام نفس الطرف بعد العينة الموجبة لوّث الشاهد السالب (NC) وسيبطل الفحص!', en: 'Cross-contamination alert! Reusing a positive tip contaminated NC and will invalidate the assay!' }
+            );
+          } else {
+            labAudio.playLiquidDrop();
+          }
         } else if (res.warning === 'tip-reused') {
-          labAudio.playFailureTone();
-          showToast(
-            'warning',
-            isAr
-              ? 'تنبيه SOP: أعدت استخدام طرف مستعمل لكاشف مختلف — اطرد الطرف دائماً بين الكواشف!'
-              : 'SOP Warning: Reused a contaminated tip across reagents — always eject tips between reagents!'
-          );
+          logMistakeByCode?.('elisa-carryover-or-wash', { stepNumber: 1 });
+          if (shouldShowAlert) {
+            labAudio.playFailureTone();
+            showToast(
+              'warning',
+              { ar: 'تنبيه SOP: أعدت استخدام طرف مستعمل لكاشف مختلف — اطرد الطرف دائماً بين الكواشف!', en: 'SOP Warning: Reused a contaminated tip across reagents — always eject tips between reagents!' }
+            );
+          } else {
+            labAudio.playLiquidDrop();
+          }
         } else {
           labAudio.playLiquidDrop();
         }
         return res.nextState;
       });
     },
-    [isAr, showToast]
+    [showToast, logMistakeByCode, shouldShowAlert]
   );
 
   const handleDispenseWell = useCallback(
@@ -364,50 +395,45 @@ export function SandwichElisaWorkbench({
           if (res.warning === 'need-pipette' || res.warning === 'need-tip') {
             showToast(
               'warning',
-              isAr
-                ? 'ركّب طرفاً معقّماً واسحب الكاشف أولاً'
-                : 'Attach a fresh sterile tip and aspirate a reagent first'
+              { ar: 'ركّب طرفاً معقّماً واسحب الكاشف أولاً', en: 'Attach a fresh sterile tip and aspirate a reagent first' }
             );
           } else if (res.warning === 'need-reagent') {
             showToast(
               'warning',
-              isAr
-                ? 'انقر على أحد أنابيب الكواشف (NC أو PC أو S أو HRP) للسحب أولاً'
-                : 'Tap a reagent tube (NC, PC, S, or HRP) to aspirate first'
+              { ar: 'انقر على أحد أنابيب الكواشف (NC أو PC أو S أو HRP) للسحب أولاً', en: 'Tap a reagent tube (NC, PC, S, or HRP) to aspirate first' }
             );
           } else if (res.warning === 'blank-no-sample') {
             showToast(
               'info',
-              isAr
-                ? 'البئر Blank يبقى فارغاً حتى مرحلة ركيزة TMB ومحلول الإيقاف'
-                : 'Blank well stays empty until TMB substrate and Stop Solution'
+              { ar: 'البئر Blank يبقى فارغاً حتى مرحلة ركيزة TMB ومحلول الإيقاف', en: 'Blank well stays empty until TMB substrate and Stop Solution' }
             );
           } else if (res.warning === 'wrong-well') {
             showToast(
               'warning',
-              isAr
-                ? 'هذا الكاشف مخصّص لبئر آخر — طابق اسم الكاشف مع البئر'
-                : 'Mismatch: dispense each reagent into its matching well'
+              { ar: 'هذا الكاشف مخصّص لبئر آخر — طابق اسم الكاشف مع البئر', en: 'Mismatch: dispense each reagent into its matching well' }
             );
           }
           return res.nextState;
         }
 
         if (res.warning === 'tip-cross-contamination') {
-          labAudio.playOverpressureAlarm();
-          showToast(
-            'error',
-            isAr
-              ? 'تلوّث الشاهد السالب (NC) بمستضد موجب! سيظهر إيجابياً كاذباً في قارئ 450 nm'
-              : 'Negative Control (NC) cross-contaminated! Expect an INVALID high NC readout at 450 nm'
-          );
+          logMistakeByCode?.('elisa-carryover-or-wash', { stepNumber: 1 });
+          if (shouldShowAlert) {
+            labAudio.playOverpressureAlarm();
+            showToast(
+              'error',
+              { ar: 'تلوّث الشاهد السالب (NC) بمستضد موجب! سيظهر إيجابياً كاذباً في قارئ 450 nm', en: 'Negative Control (NC) cross-contaminated! Expect an INVALID high NC readout at 450 nm' }
+            );
+          } else {
+            labAudio.playLiquidDrop();
+          }
         } else {
           labAudio.playLiquidDrop();
         }
         return res.nextState;
       });
     },
-    [isAr, showToast]
+    [showToast, logMistakeByCode, shouldShowAlert]
   );
 
   const handleStartIncubation37 = useCallback(() => {
@@ -420,9 +446,7 @@ export function SandwichElisaWorkbench({
     setState((prev) => selectElisaTool(prev, 'washer'));
     showToast(
       'info',
-      isAr
-        ? 'تم تجهيز زجاجة الغسيل — انقر «تنفيذ دورة غسيل» أو انقر على الصفيحة 3 مرات'
-        : 'Plate Washer armed — tap Run Wash Cycle (or tap the strip) 3 times'
+      { ar: 'تم تجهيز زجاجة الغسيل — انقر «تنفيذ دورة غسيل» أو انقر على الصفيحة 3 مرات', en: 'Plate Washer armed — tap Run Wash Cycle (or tap the strip) 3 times' }
     );
   }, [isAr, showToast]);
 
@@ -446,19 +470,22 @@ export function SandwichElisaWorkbench({
         return res.nextState;
       }
       if (res.warning === 'incomplete-wash-warning') {
-        labAudio.playOverpressureAlarm();
-        showToast(
-          'error',
-          isAr
-            ? 'تحذير غسيل غير مكتمل! بقاء إنزيم HRP الحر سيسبب تلوّناً خلفياً وإيجابية كاذبة في NC!'
-            : 'Incomplete wash warning! Unbound HRP left in wells will cause false-positive NC background!'
-        );
+        logMistakeByCode?.('elisa-carryover-or-wash', { stepNumber: 2 });
+        if (shouldShowAlert) {
+          labAudio.playOverpressureAlarm();
+          showToast(
+            'error',
+            { ar: 'تحذير غسيل غير مكتمل! بقاء إنزيم HRP الحر سيسبب تلوّناً خلفياً وإيجابية كاذبة في NC!', en: 'Incomplete wash warning! Unbound HRP left in wells will cause false-positive NC background!' }
+          );
+        } else {
+          labAudio.playClick();
+        }
       } else {
         labAudio.playClick();
       }
       return res.nextState;
     });
-  }, [isAr, showToast]);
+  }, [showToast, logMistakeByCode, shouldShowAlert]);
 
   // ==================== SCENE 2 HANDLERS ====================
   const handleSelectColorReagent = useCallback((reagent: 'tmb' | 'stop') => {
@@ -475,9 +502,7 @@ export function SandwichElisaWorkbench({
           if (res.warning === 'need-dark-incubation') {
             showToast(
               'warning',
-              isAr
-                ? 'نفّذ الحضن المظلم (15 دقيقة) أولاً قبل إضافة محلول الإيقاف H₂SO₄'
-                : 'Complete the 15-min Dark Incubation first before adding Stop Solution'
+              { ar: 'نفّذ الحضن المظلم (15 دقيقة) أولاً قبل إضافة محلول الإيقاف H₂SO₄', en: 'Complete the 15-min Dark Incubation first before adding Stop Solution' }
             );
           }
           return res.nextState;
@@ -516,6 +541,14 @@ export function SandwichElisaWorkbench({
   const handleSubmitVerdict = useCallback(
     (verdict: ElisaVerdictId) => {
       const result = evaluateSandwichElisaRun(state, verdict);
+      if (!result.passed) {
+        logMistakeByCode?.(
+          !result.tipHygieneOk || !result.washCompleteOk
+            ? 'elisa-carryover-or-wash'
+            : 'wrong-submission-verdict',
+          { stepNumber: 4 }
+        );
+      }
       setState((prev) => ({ ...prev, submittedVerdict: verdict }));
       setEvaluation(result);
       setResultModalOpen(true);
@@ -534,7 +567,7 @@ export function SandwichElisaWorkbench({
         }
       }
     },
-    [state, pushOverlayHistory, onCompleted, muted, lang]
+    [state, pushOverlayHistory, onCompleted, muted, lang, logMistakeByCode]
   );
 
   // ==================== RESULT MODAL TABLE & DIAGNOSIS ====================
@@ -784,7 +817,7 @@ export function SandwichElisaWorkbench({
             ) : (
               <Info className="w-4 h-4 shrink-0" aria-hidden="true" />
             )}
-            <span>{toast.text}</span>
+            <span>{toast.message[lang]}</span>
           </div>
         </div>
       )}
@@ -836,6 +869,7 @@ export function SandwichElisaWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="sandwich-elisa"
           testId="elisa-result-modal"
           passed={evaluation.passed}
           title={

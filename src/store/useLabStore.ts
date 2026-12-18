@@ -6,7 +6,7 @@ import {
   setNarrationMuted,
 } from '../utils/voiceNarrator';
 
-export type LabPadTab = 'mission' | 'theory' | 'quiz';
+export type LabPadTab = 'overview' | 'mission' | 'theory' | 'quiz';
 
 export interface BenchActionEntry {
   id: string;

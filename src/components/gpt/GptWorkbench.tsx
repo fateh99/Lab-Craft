@@ -43,6 +43,8 @@ import {
   isLabCraftHistoryState,
 } from '../../engine/navHistoryEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
@@ -55,6 +57,7 @@ import { GptLabPadModal } from './GptLabPadModal';
 import { GptScene1Inoculation } from './GptScene1Inoculation';
 import { GptScene2Counting } from './GptScene2Counting';
 import { GptScene3Verdict } from './GptScene3Verdict';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 
 export interface GptWorkbenchProps {
   muted: boolean;
@@ -63,11 +66,7 @@ export interface GptWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function resolveGptQueryParams() {
   if (typeof window === 'undefined') {
@@ -94,6 +93,9 @@ export function GptWorkbench({
   const { lang, isRtl } = useI18n();
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<GptState>(() => {
     const q = resolveGptQueryParams();
@@ -113,8 +115,8 @@ export function GptWorkbench({
 
   const profile = GPT_TRACKS[state.trackId];
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
   }, []);
 
   useEffect(() => {
@@ -208,18 +210,33 @@ export function GptWorkbench({
       labAudio.playSuccess();
       void narrateCue('step_gpt_counted', lang);
     }
+    if (
+      state.activeScene === 2 ||
+      state.activeScene === 3 ||
+      (state.plates.test.spreadPct >= 100 &&
+        state.plates.control.spreadPct >= 100)
+    ) {
+      markStepDone?.('verify-inoculum-dose');
+    }
+    if (state.incubated || state.activeScene === 2 || state.activeScene === 3) {
+      markStepDone?.('incubate-strains');
+    }
+    if (state.submitted) {
+      markStepDone?.('compute-recovery-ratio');
+    }
     prevIncubatedRef.current = state.incubated;
     prevCountedRef.current = s2Done;
-  }, [state, lang]);
+  }, [state, lang, markStepDone]);
 
   // ==================== TRACK SELECT ====================
   const handleSelectTrack = useCallback((trackId: GptTrackId) => {
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     const q = resolveGptQueryParams();
     setState(selectGptTrack(trackId, q.scenario));
     setEvaluation(null);
     setResultModalOpen(false);
-  }, []);
+  }, [diagnostics]);
 
   // ==================== SCENE 1 HANDLERS ====================
   const handleAttachTip = useCallback(() => {
@@ -229,9 +246,7 @@ export function GptWorkbench({
         labAudio.playPipetteSnap();
         showToast(
           'info',
-          isAr
-            ? 'تم تركيب قمع معقّم (100 µL) ✓ — اسحب 0.1 mL من قارورة اللقاح.'
-            : 'Sterile 100 µL tip attached ✓ — aspirate 0.1 mL from ATCC vial.'
+          { ar: 'تم تركيب قمع معقّم (100 µL) ✓ — اسحب 0.1 mL من قارورة اللقاح.', en: 'Sterile 100 µL tip attached ✓ — aspirate 0.1 mL from ATCC vial.' }
         );
       }
       return res.state;
@@ -245,22 +260,23 @@ export function GptWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'success',
-          isAr
-            ? 'تم سحب 0.1 mL (≤ 100 CFU) ✓ — قطّر في مركز الدفعة الجديدة أو المرجعية.'
-            : 'Aspirated 0.1 mL (≤ 100 CFU) ✓ — dispense onto Test or Control plate.'
+          { ar: 'تم سحب 0.1 mL (≤ 100 CFU) ✓ — قطّر في مركز الدفعة الجديدة أو المرجعية.', en: 'Aspirated 0.1 mL (≤ 100 CFU) ✓ — dispense onto Test or Control plate.' }
         );
       } else if (res.event === 'tip-reused') {
-        labAudio.playError();
-        showToast(
-          'warning',
-          isAr
-            ? 'تحذير SOP: أعدت استخدام قمع مستعمل! تخلّص دائماً من القمع وركّب قمعاً جديداً.'
-            : 'SOP warning: Reused a used tip! Always eject used tips and attach a fresh tip.'
-        );
+        logMistakeByCode?.('reused-contaminated-tip', { stepNumber: 1 });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'warning',
+            { ar: 'تحذير SOP: أعدت استخدام قمع مستعمل! تخلّص دائماً من القمع وركّب قمعاً جديداً.', en: 'SOP warning: Reused a used tip! Always eject used tips and attach a fresh tip.' }
+          );
+        } else {
+          labAudio.playLiquidDrop();
+        }
       }
       return res.state;
     });
-  }, [isAr, showToast]);
+  }, [showToast, logMistakeByCode, shouldShowAlert]);
 
   const handleDispensePlate = useCallback(
     (plateId: GptPlateId) => {
@@ -270,23 +286,39 @@ export function GptWorkbench({
           labAudio.playLiquidDrop();
           showToast(
             'success',
-            isAr
-              ? `تم تقطير 0.1 mL على ${plateId === 'test' ? 'الدفعة الجديدة' : 'الدفعة المرجعية'} ✓ — تخلّص من القمع الآن.`
-              : `Dispensed 0.1 mL onto ${plateId === 'test' ? 'Test Batch' : 'Control Batch'} ✓ — eject used tip.`
+            { ar: `تم تقطير 0.1 mL على ${plateId === 'test' ? 'الدفعة الجديدة' : 'الدفعة المرجعية'} ✓ — تخلّص من القمع الآن.`, en: `Dispensed 0.1 mL onto ${plateId === 'test' ? 'Test Batch' : 'Control Batch'} ✓ — eject used tip.` }
           );
         } else if (res.event === 'neg-control-error') {
-          labAudio.playError();
-          showToast(
-            'error',
-            isAr
-              ? 'خطأ بروتوكول! لا يجوز تلقيح الشاهد السالب (Negative Control) أبداً!'
-              : 'Protocol Error! Never inoculate the Negative Control plate!'
-          );
+          logMistakeByCode?.('gpt-neg-control-inoculated', {
+            severity: 'critical',
+            stepNumber: 1,
+            whatWentWrong: {
+              ar: 'تم تلقيح طبق الشاهد السالب (Negative Control) بلقاح التحدي البكتيري/الفطري.',
+              en: 'The uninoculated Negative Control plate was dosed with challenge inoculum.',
+            },
+            whyThisHappened: {
+              ar: 'الشاهد السالب يثبت عقامة دفعة الوسط الجديدة؛ تلويثه يُبطل الاختبار ويرفض التشغيلة.',
+              en: 'The Negative Control verifies baseline agar sterility; inoculating it produces false contamination and invalidates GPT.',
+            },
+            whatIsCorrect: {
+              ar: 'لقّح فقط طبقي الدفعة الجديدة (Test) والدفعة المرجعية (Control) واترك الشاهد السالب معقماً.',
+              en: 'Dispense inoculum strictly onto Test Batch and Reference Control plates, leaving Negative Control untouched.',
+            },
+          });
+          if (shouldShowAlert) {
+            labAudio.playError();
+            showToast(
+              'error',
+              { ar: 'خطأ بروتوكول! لا يجوز تلقيح الشاهد السالب (Negative Control) أبداً!', en: 'Protocol Error! Never inoculate the Negative Control plate!' }
+            );
+          } else {
+            labAudio.playLiquidDrop();
+          }
         }
         return res.state;
       });
     },
-    [isAr, showToast]
+    [showToast, logMistakeByCode, shouldShowAlert]
   );
 
   const handleEjectTip = useCallback(() => {
@@ -296,7 +328,7 @@ export function GptWorkbench({
         labAudio.playClick();
         showToast(
           'info',
-          isAr ? 'تم التخلص من القمع المستعمل ✓' : 'Ejected used tip cleanly ✓'
+          { ar: 'تم التخلص من القمع المستعمل ✓', en: 'Ejected used tip cleanly ✓' }
         );
       }
       return res.state;
@@ -308,7 +340,7 @@ export function GptWorkbench({
     setState((prev) => grabFreshGptSpreader(prev));
     showToast(
       'success',
-      isAr ? 'تم أخذ ناشر L معقّم جديد ✓' : 'Fresh sterile L-spreader ready ✓'
+      { ar: 'تم أخذ ناشر L معقّم جديد ✓', en: 'Fresh sterile L-spreader ready ✓' }
     );
   }, [isAr, showToast]);
 
@@ -320,31 +352,60 @@ export function GptWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? `اكتمل النشر المتجانس على ${plateId === 'test' ? 'الدفعة الجديدة' : 'الدفعة المرجعية'} (100%) ✓`
-              : `Uniform spreading complete on ${plateId === 'test' ? 'Test Batch' : 'Control Batch'} (100%) ✓`
+            { ar: `اكتمل النشر المتجانس على ${plateId === 'test' ? 'الدفعة الجديدة' : 'الدفعة المرجعية'} (100%) ✓`, en: `Uniform spreading complete on ${plateId === 'test' ? 'Test Batch' : 'Control Batch'} (100%) ✓` }
           );
         } else if (res.event === 'neg-control-error') {
-          labAudio.playError();
-          showToast(
-            'error',
-            isAr
-              ? 'لا تلمس الشاهد السالب بالناشر — يجب أن يبقى معقماً!'
-              : 'Do not touch the Negative Control with the spreader!'
-          );
+          logMistakeByCode?.('gpt-neg-control-inoculated', {
+            severity: 'critical',
+            stepNumber: 1,
+            whatWentWrong: {
+              ar: 'تمت ملامسة الشاهد السالب بناشر L الملوث باللقاح.',
+              en: 'The Negative Control plate was touched with an inoculum-bearing L-spreader.',
+            },
+            whyThisHappened: {
+              ar: 'نقل الخلايا إلى الشاهد السالب يفشل شرط 0 CFU ويُبطل صلاحية اختبار GPT.',
+              en: 'Transferring cells onto the Negative Control violates the 0 CFU sterility check.',
+            },
+            whatIsCorrect: {
+              ar: 'أبقِ الشاهد السالب مغلقاً ومعقماً تماماً واستخدم ناشراً معقماً لكل طبق مُلقّح.',
+              en: 'Keep the Negative Control completely untouched and use a fresh spreader per inoculated plate.',
+            },
+          });
+          if (shouldShowAlert) {
+            labAudio.playError();
+            showToast(
+              'error',
+              { ar: 'لا تلمس الشاهد السالب بالناشر — يجب أن يبقى معقماً!', en: 'Do not touch the Negative Control with the spreader!' }
+            );
+          }
         } else if (res.event === 'spreader-reused') {
-          labAudio.playError();
-          showToast(
-            'warning',
-            isAr
-              ? 'ملاحظة: استخدم ناشراً معقماً جديداً لكل طبق لتفادي النقل المتبادل.'
-              : 'Note: Grab a fresh sterile L-spreader for each plate.'
-          );
+          logMistakeByCode?.('reused-contaminated-tip', {
+            stepNumber: 1,
+            whatWentWrong: {
+              ar: 'أُعيد استخدام نفس ناشر L بين طبق الدفعة الجديدة وطبق الدفعة المرجعية.',
+              en: 'The same L-spreader was reused across Test and Reference Control plates.',
+            },
+            whyThisHappened: {
+              ar: 'إعادة استخدام الناشر تنقل اللقاح من طبق إلى آخر وتشوّه عدّ المستعمرات الفعلي في كل دفعة.',
+              en: 'Reusing a spreader transfers inoculum between batches and distorts true recovery ratios.',
+            },
+            whatIsCorrect: {
+              ar: 'استخدم ناشر L معقماً جديداً لكل طبق من أطباق الاختبار.',
+              en: 'Grab a fresh sterile L-spreader for every individual plate.',
+            },
+          });
+          if (shouldShowAlert) {
+            labAudio.playError();
+            showToast(
+              'warning',
+              { ar: 'ملاحظة: استخدم ناشراً معقماً جديداً لكل طبق لتفادي النقل المتبادل.', en: 'Note: Grab a fresh sterile L-spreader for each plate.' }
+            );
+          }
         }
         return res.state;
       });
     },
-    [isAr, showToast]
+    [showToast, logMistakeByCode, shouldShowAlert]
   );
 
   const handleLoadPlateIncubator = useCallback(
@@ -357,9 +418,7 @@ export function GptWorkbench({
           labAudio.playSuccess();
           showToast(
             'info',
-            isAr
-              ? `بدأ حضن الأطباق الثلاثة عند ${GPT_TRACKS[prev.trackId].incubationTempLabel}...`
-              : `Incubating all 3 plates at ${GPT_TRACKS[prev.trackId].incubationTempLabel}...`
+            { ar: `بدأ حضن الأطباق الثلاثة عند ${GPT_TRACKS[prev.trackId].incubationTempLabel}...`, en: `Incubating all 3 plates at ${GPT_TRACKS[prev.trackId].incubationTempLabel}...` }
           );
         }
         return res.state;
@@ -420,6 +479,9 @@ export function GptWorkbench({
   const handleSubmitVerdict = useCallback(() => {
     if (!isGptReadyToSubmit(state)) return;
     const res = evaluateGptRun(state);
+    if (!res.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     setState((prev) => ({ ...prev, submitted: true }));
     setEvaluation(res);
     setResultModalOpen(true);
@@ -432,17 +494,18 @@ export function GptWorkbench({
       void narrateCue('verdict_gpt_fail', lang);
     }
     onCompleted(res.accuracyScore, res.passed);
-  }, [state, pushOverlayHistory, lang, onCompleted]);
+  }, [state, pushOverlayHistory, lang, onCompleted, logMistakeByCode]);
 
   const handleReset = useCallback(() => {
     stopNarration();
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     const q = resolveGptQueryParams();
     setState(createInitialGptState(state.trackId, 'track-select', q.scenario));
     setEvaluation(null);
     setResultModalOpen(false);
     setToast(null);
-  }, [state.trackId]);
+  }, [state.trackId, diagnostics]);
 
   const goalText = useMemo(() => {
     if (state.activeScene === 'track-select') {
@@ -590,7 +653,7 @@ export function GptWorkbench({
               : 'bg-slate-900 border-slate-700 text-white'
           }`}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -742,6 +805,7 @@ export function GptWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="growth-promotion-test"
           testId="gpt-result-modal"
           passed={evaluation.passed}
           accuracyScore={evaluation.accuracyScore}

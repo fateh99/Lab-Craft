@@ -22,6 +22,7 @@ import {
   isPointInRect,
 } from '../../utils/kineticPointer';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 export interface Usp81Scene2PipettingProps {
   state: Usp81State;
@@ -31,7 +32,7 @@ export interface Usp81Scene2PipettingProps {
   onDispenseWell: (wellId: Usp81WellId) => 'dispensed' | 'empty-pipette' | 'already-filled' | 'wrong-well';
   onLoadPlateIntoIncubator: () => void;
   onProceedToScene3: () => void;
-  onWarn: (msg: string) => void;
+  onWarn: (msg: BilingualMessage) => void;
 }
 
 type ActiveDrag =
@@ -193,16 +194,12 @@ export function Usp81Scene2Pipetting({
             if (status === 'no-tip') {
               labAudio.playFailureTone();
               onWarn(
-                isAr
-                  ? 'ثبّت طرفاً معقماً جديداً من علبة الأطراف أولاً قبل السحب من القارورة.'
-                  : 'Attach a fresh sterile tip from the Tip Box before aspirating from a vial.'
+                { ar: 'ثبّت طرفاً معقماً جديداً من علبة الأطراف أولاً قبل السحب من القارورة.', en: 'Attach a fresh sterile tip from the Tip Box before aspirating from a vial.' }
               );
             } else if (status === 'cross-contamination') {
               labAudio.playFailureTone();
               onWarn(
-                isAr
-                  ? `تحذير تلوث متقاطع! أعدت استخدام نفس الطرف في ${spec.id} — تخلّص من الطرف في السلة وبدّله قبل كل تركيز!`
-                  : `Cross-Contamination SOP Penalty! You reused a tip in ${spec.id} — eject and attach a fresh tip for every vial!`
+                { ar: `تحذير تلوث متقاطع! أعدت استخدام نفس الطرف في ${spec.id} — تخلّص من الطرف في السلة وبدّله قبل كل تركيز!`, en: `Cross-Contamination SOP Penalty! You reused a tip in ${spec.id} — eject and attach a fresh tip for every vial!` }
               );
             } else if (status === 'aspirated') {
               labAudio.playLiquidPour();
@@ -224,9 +221,7 @@ export function Usp81Scene2Pipetting({
             } else if (status === 'wrong-well') {
               labAudio.playFailureTone();
               onWarn(
-                isAr
-                  ? `بئر خاطئ! الماصة تحتوي على ${state.loadedVial} — فرّغها في البئر ${state.loadedVial} المطابق.`
-                  : `Wrong well! Pipette holds ${state.loadedVial} — dispense into matching well ${state.loadedVial}.`
+                { ar: `بئر خاطئ! الماصة تحتوي على ${state.loadedVial} — فرّغها في البئر ${state.loadedVial} المطابق.`, en: `Wrong well! Pipette holds ${state.loadedVial} — dispense into matching well ${state.loadedVial}.` }
               );
             }
             return;

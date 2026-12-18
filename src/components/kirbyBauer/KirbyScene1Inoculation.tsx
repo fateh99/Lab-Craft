@@ -15,6 +15,7 @@ import {
   isPointInRect,
 } from '../../utils/kineticPointer';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 export interface KirbyScene1InoculationProps {
   state: KirbyBauerState;
@@ -23,7 +24,7 @@ export interface KirbyScene1InoculationProps {
   onAdvanceLawnStreak: (passPct: number) => void;
   onCompleteRotation60: () => void;
   onProceedToScene2: () => void;
-  onWarn: (msg: string) => void;
+  onWarn: (msg: BilingualMessage) => void;
 }
 
 type ActiveDrag =
@@ -189,9 +190,7 @@ export function KirbyScene1Inoculation({
             lastRubTickRef.current = now;
             labAudio.playFailureTone();
             onWarn(
-              isAr
-                ? 'اغمس المسحة في أنبوب 0.5 McFarland أولاً ثم اعصرها على الجدار الداخلي.'
-                : 'Dip the sterile swab into the 0.5 McFarland tube first, then press against the inner wall.'
+              { ar: 'اغمس المسحة في أنبوب 0.5 McFarland أولاً ثم اعصرها على الجدار الداخلي.', en: 'Dip the sterile swab into the 0.5 McFarland tube first, then press against the inner wall.' }
             );
           }
         } else if (state.awaitingRotation) {
@@ -200,9 +199,7 @@ export function KirbyScene1Inoculation({
             lastRubTickRef.current = now;
             labAudio.playClick();
             onWarn(
-              isAr
-                ? 'أدِر حافة طبق MHA بزاوية 60° قبل التخطيط التالي لتغطية السطح بالكامل!'
-                : 'Grab and rotate the MHA plate rim by 60° before starting the next pass!'
+              { ar: 'أدِر حافة طبق MHA بزاوية 60° قبل التخطيط التالي لتغطية السطح بالكامل!', en: 'Grab and rotate the MHA plate rim by 60° before starting the next pass!' }
             );
           }
         } else if (state.lawnCoveragePct < 100) {

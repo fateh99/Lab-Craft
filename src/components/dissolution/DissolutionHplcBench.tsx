@@ -508,8 +508,10 @@ export function DissolutionHplcBench({
                         fontSize="9"
                         fontFamily="JetBrains Mono, monospace"
                         fontWeight="700"
+                        direction={lang === 'ar' ? 'rtl' : 'ltr'}
+                        unicodeBidi="embed"
                       >
-                        IN SLOT A1
+                        {lang === 'ar' ? 'في الخانة A1' : 'IN SLOT A1'}
                       </text>
                     )}
                   </svg>

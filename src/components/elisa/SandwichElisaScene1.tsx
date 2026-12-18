@@ -550,14 +550,14 @@ export function SandwichElisaScene1({
               x="0"
               y="22"
               textAnchor="middle"
-              direction="ltr"
+              direction={isAr ? 'rtl' : 'ltr'}
               unicodeBidi="isolate"
               fill="#0369A1"
               fontSize={isPortrait ? 14 : 10.5}
-              fontFamily="JetBrains Mono, monospace"
+              fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
               fontWeight="800"
             >
-              WASH
+              {isAr ? 'غسيل' : 'WASH'}
             </text>
             <text
               x="0"

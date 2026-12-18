@@ -681,14 +681,16 @@ export function SterilityScene3Incubation({
                     x={isPortrait ? 210 : 440}
                     y={isPortrait ? 392 : 196}
                     textAnchor="middle"
-                    direction="ltr"
+                    direction={isAr ? 'rtl' : 'ltr'}
                     unicodeBidi="isolate"
                     fill="#38BDF8"
                     fontSize={isPortrait ? 32 : 26}
                     fontFamily="JetBrains Mono, monospace"
                     fontWeight="800"
                   >
-                    DAY {Math.round(state.incubationDay)} / 14
+                    {isAr
+                      ? `يوم ${Math.round(state.incubationDay)} / 14`
+                      : `DAY ${Math.round(state.incubationDay)} / 14`}
                   </text>
                   <rect
                     x={isPortrait ? 76 : 348}

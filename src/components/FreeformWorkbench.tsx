@@ -45,6 +45,7 @@ import {
   getDefaultCompendialOrganismForMission,
 } from '../data/compendialOrganisms';
 import { useI18n } from '../i18n/I18nContext';
+import type { TranslationKey, TranslationVars } from '../i18n/translations';
 import { narrateCue } from '../utils/voiceNarrator';
 import {
   computeQuadrantBacterialLoad,
@@ -74,7 +75,9 @@ import {
   shouldHeatLoopInFlame,
 } from '../engine/microLiftMechanics';
 import { useLabStore } from '../store/useLabStore';
+import { useLabDiagnosticsOptional } from '../context/LabDiagnosticsContext';
 import { useLabHints } from '../hooks/useLabHints';
+import { useLabToastAndDiagnostics } from '../hooks/useLabToastAndDiagnostics';
 import { useTactileBenchGesture } from '../hooks/useTactileBenchGesture';
 import { PetriDishCanvas } from './PetriDishCanvas';
 import { BriefingModal } from './BriefingModal';
@@ -116,7 +119,8 @@ type AlertTone = 'info' | 'success' | 'warning' | 'danger';
 interface FloatingAlert {
   id: number;
   tone: AlertTone;
-  text: string;
+  key: TranslationKey;
+  vars?: TranslationVars;
 }
 
 const PHYSICS_TICK_MS = 40;
@@ -134,7 +138,10 @@ export function FreeformWorkbench({
   onMissionEvaluated,
 }: FreeformWorkbenchProps) {
   const { lang, t, loc } = useI18n();
-  const isExam = mode === 'exam';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { isRealistic, shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
+  const isExam = mode === 'exam' || isRealistic;
 
   // Modals (Labster-style: launch straight onto interactive bench without blocking entry dialog)
   const [briefingOpen, setBriefingOpen] = useState(false);
@@ -187,10 +194,11 @@ export function FreeformWorkbench({
 
   useEffect(() => {
     initSession(mission.id);
+    diagnostics?.resetDiagnostics();
     setActiveProtocolMedium(mission.expectedMedium ?? 'tsa');
     setSelectedCompendialId(getDefaultCompendialOrganismForMission(mission).id);
     setMicroscopeOpen(false);
-  }, [mission, initSession]);
+  }, [mission, initSession, diagnostics?.resetDiagnostics]);
 
   // Workbench physical plate & source state
   const [placedMedium, setPlacedMedium] = useState<CultureMediumId | null>(null);
@@ -360,10 +368,19 @@ export function FreeformWorkbench({
   }, [isExam]);
 
   const showFloatingAlert = useCallback(
-    (tone: AlertTone, text: string, forceShow = false) => {
+    (
+      tone: AlertTone,
+      key: TranslationKey,
+      varsOrForce?: TranslationVars | boolean,
+      forceShowArg = false
+    ) => {
+      const vars =
+        typeof varsOrForce === 'object' ? varsOrForce : undefined;
+      const forceShow =
+        typeof varsOrForce === 'boolean' ? varsOrForce : forceShowArg;
       // Practical Exam mode suppresses live coaching hints, except mechanical preconditions
       if (isExamRef.current && !forceShow) return;
-      setAlert({ id: Date.now(), tone, text });
+      setAlert({ id: Date.now(), tone, key, vars });
       if (alertTimerRef.current) window.clearTimeout(alertTimerRef.current);
       alertTimerRef.current = window.setTimeout(() => {
         setAlert(null);
@@ -375,8 +392,50 @@ export function FreeformWorkbench({
   const appendWorkflowEvent = useCallback(
     (type: WorkflowEventType, detail?: string) => {
       setWorkflowLog((prev) => [...prev, { type, t: Date.now(), detail }]);
+      if (
+        type === 'unsterileDip' ||
+        type === 'sizzleTSB' ||
+        type === 'sizzleSlant' ||
+        type === 'sizzleMasterPlate' ||
+        type === 'scorchedAgar'
+      ) {
+        logMistakeByCode?.('unsterile-loop-or-sizzle');
+      } else if (type === 'masterLidOnBench') {
+        logMistakeByCode?.('master-lid-on-bench', {
+          severity: 'critical',
+          whatWentWrong: {
+            ar: 'وُضع غطاء طبق المصدر (Master Plate) مقلوباً على سطح الطاولة.',
+            en: 'Master plate lid was set down onto the bench surface.',
+          },
+          whyThisHappened: {
+            ar: 'ملامسة السطح الداخلي المعقّم للغطاء بالطاولة تنقل جراثيم وهوائيات الغرفة إلى الطبق الأصلي وتلوّث المزرعة الأم.',
+            en: 'Setting a Petri lid on the bench contaminates the inner sterile rim with airborne and surface flora.',
+          },
+          whatIsCorrect: {
+            ar: 'ارفع الغطاء بيدٍ واحدة فقط أثناء أخذ اللقاح وأعِده فوراً على الطبق دون تركه على المنضدة.',
+            en: 'Keep the master plate lid lifted only briefly over the dish and never rest it on the bench.',
+          },
+        });
+      } else if (type === 'incubatedUpright') {
+        logMistakeByCode?.('incubated-upright', {
+          severity: 'major',
+          stepNumber: 5,
+          whatWentWrong: {
+            ar: 'أُدخل طبق الآغار إلى الحاضنة في وضع معتدل (غير مقلوب).',
+            en: 'Agar plate was placed into the incubator upright rather than inverted.',
+          },
+          whyThisHappened: {
+            ar: 'يتكثف بخار الماء على الغطاء العلوي عند 35–37 °C ويسقط على سطح الآغار، مما يغرق المستعمرات ويسبب تداخلها.',
+            en: 'Condensation collects on the top lid during 35–37 °C incubation and drips onto the agar, smearing isolated colonies.',
+          },
+          whatIsCorrect: {
+            ar: 'اقلب الطبق بعد إغلاق الغطاء بحيث يكون الآغار للأعلى (قلب الطبق) قبل وضعه في الحاضنة.',
+            en: 'Always invert the closed Petri dish (agar side up) prior to incubation.',
+          },
+        });
+      }
     },
-    []
+    [logMistakeByCode]
   );
 
   const spawnParticles = useCallback(
@@ -405,10 +464,10 @@ export function FreeformWorkbench({
       const next = !prev;
       if (next) {
         appendWorkflowEvent('uncappedTube', 'tsb-broth');
-        showFloatingAlert('info', t('freeform.tubeDragToFlameHint'));
+        showFloatingAlert('info', 'freeform.tubeDragToFlameHint');
       } else {
         appendWorkflowEvent('recappedTube', 'tsb-broth');
-        showFloatingAlert('success', t('freeform.tubeRecapped'));
+        showFloatingAlert('success', 'freeform.tubeRecapped');
       }
       return next;
     });
@@ -420,10 +479,10 @@ export function FreeformWorkbench({
       const next = !prev;
       if (next) {
         appendWorkflowEvent('uncappedTube', 'slant-agar');
-        showFloatingAlert('info', t('freeform.tubeDragToFlameHint'));
+        showFloatingAlert('info', 'freeform.tubeDragToFlameHint');
       } else {
         appendWorkflowEvent('recappedTube', 'slant-agar');
-        showFloatingAlert('success', t('freeform.tubeRecapped'));
+        showFloatingAlert('success', 'freeform.tubeRecapped');
       }
       return next;
     });
@@ -435,7 +494,7 @@ export function FreeformWorkbench({
       const next = !prev;
       if (next) {
         appendWorkflowEvent('openedMasterLid');
-        showFloatingAlert('info', t('freeform.masterLidOpened'));
+        showFloatingAlert('info', 'freeform.masterLidOpened');
       } else {
         appendWorkflowEvent('closedMasterLid');
       }
@@ -467,7 +526,7 @@ export function FreeformWorkbench({
           appendWorkflowEvent('closedTargetLid');
         }
         appendWorkflowEvent('invertedPlate');
-        showFloatingAlert('success', t('freeform.plateInvertedAlert'));
+        showFloatingAlert('success', 'freeform.plateInvertedAlert');
       }
       return next;
     });
@@ -486,7 +545,7 @@ export function FreeformWorkbench({
         8
       );
     }
-    showFloatingAlert('success', t('exam.benchDisinfectedAlert'));
+    showFloatingAlert('success', 'exam.benchDisinfectedAlert');
   };
 
   const commitStroke = useCallback(
@@ -565,15 +624,15 @@ export function FreeformWorkbench({
 
       if (gouged) {
         labAudio.playSizzle();
-        showFloatingAlert('warning', t('alerts.agarGouged'));
+        showFloatingAlert('warning', 'alerts.agarGouged');
       } else {
         labAudio.playSoftPop();
         if (tool === 'swab') {
-          showFloatingAlert('info', t('freeform.dragSwabHint'));
+          showFloatingAlert('info', 'freeform.dragSwabHint');
         }
       }
     },
-    [appendWorkflowEvent, showFloatingAlert, t]
+    [appendWorkflowEvent, showFloatingAlert]
   );
 
   const toggleBurner = () => {
@@ -599,9 +658,9 @@ export function FreeformWorkbench({
     if (flamedAfterStreakingRef.current && !loopParkedSterile) {
       setLoopParkedSterile(true);
       appendWorkflowEvent('loopParkedSterile');
-      showFloatingAlert('success', t('freeform.loopParkedSterile'));
+      showFloatingAlert('success', 'freeform.loopParkedSterile');
     }
-  }, [appendWorkflowEvent, loopParkedSterile, showFloatingAlert, t]);
+  }, [appendWorkflowEvent, loopParkedSterile, showFloatingAlert]);
 
   const handleStartHoldFlame = useCallback(
     (clientX: number, clientY: number) => {
@@ -631,7 +690,7 @@ export function FreeformWorkbench({
         sourceId === 'tsb-broth' ? tsbUncappedRef.current : slantUncappedRef.current;
       if (!isOpen) {
         labAudio.playClick();
-        showFloatingAlert('warning', t('freeform.tubeCappedHint'));
+        showFloatingAlert('warning', 'freeform.tubeCappedHint');
         return;
       }
       if (!burnerLitRef.current) {
@@ -648,21 +707,21 @@ export function FreeformWorkbench({
         if (sourceId === 'tsb-broth') setTsbNeckFlamedBefore(true);
         else setSlantNeckFlamedBefore(true);
         appendWorkflowEvent('flamedTubeNeckBefore', sourceId);
-        showFloatingAlert('success', t('freeform.tubeNeckFlamedBefore'));
+        showFloatingAlert('success', 'freeform.tubeNeckFlamedBefore');
       } else {
         if (sourceId === 'tsb-broth') setTsbNeckFlamedAfter(true);
         else setSlantNeckFlamedAfter(true);
         appendWorkflowEvent('flamedTubeNeckAfter', sourceId);
-        showFloatingAlert('success', t('freeform.tubeNeckFlamedAfter'));
+        showFloatingAlert('success', 'freeform.tubeNeckFlamedAfter');
       }
     },
-    [appendWorkflowEvent, showFloatingAlert, t]
+    [appendWorkflowEvent, showFloatingAlert]
   );
 
   const handleTapCoolOnEdge = useCallback(() => {
     if (!masterLidOpenRef.current) {
       labAudio.playClick();
-      showFloatingAlert('warning', t('freeform.masterLidClosedHint'));
+      showFloatingAlert('warning', 'freeform.masterLidClosedHint');
       return;
     }
     setEquippedTool('loop');
@@ -670,8 +729,8 @@ export function FreeformWorkbench({
     setLoopTempC(AMBIENT_TEMP_C);
     labAudio.playSoftPop();
     appendWorkflowEvent('cooledOnEdge');
-    showFloatingAlert('success', t('freeform.loopCoolReady'));
-  }, [appendWorkflowEvent, showFloatingAlert, t]);
+    showFloatingAlert('success', 'freeform.loopCoolReady');
+  }, [appendWorkflowEvent, showFloatingAlert]);
 
   const handleTapDipSource = useCallback(
     (sourceId: InoculumSourceId) => {
@@ -697,26 +756,26 @@ export function FreeformWorkbench({
           labAudio.playClick();
           setEquippedTool('swab');
           setInferredSource('clinical-swab');
-          showFloatingAlert('info', t('studio.swabDrawHint'));
+          showFloatingAlert('info', 'studio.swabDrawHint');
           break;
         case 'swab_disposed':
           labAudio.playClick();
-          showFloatingAlert('warning', t('workbench.swabDisposed'));
+          showFloatingAlert('warning', 'workbench.swabDisposed');
           break;
         case 'need_uncap':
           labAudio.playClick();
-          showFloatingAlert('warning', t('freeform.tubeCappedHint'));
+          showFloatingAlert('warning', 'freeform.tubeCappedHint');
           break;
         case 'need_open_lid':
           labAudio.playClick();
-          showFloatingAlert('warning', t('freeform.masterLidClosedHint'));
+          showFloatingAlert('warning', 'freeform.masterLidClosedHint');
           break;
         case 'sizzle_hot':
           labAudio.playSizzle();
           if (sourceId === 'tsb-broth') appendWorkflowEvent('sizzleTSB');
           else if (sourceId === 'slant-agar') appendWorkflowEvent('sizzleSlant');
           else appendWorkflowEvent('sizzleMasterPlate');
-          showFloatingAlert('danger', t('freeform.sizzleBacteriaKilled'));
+          showFloatingAlert('danger', 'freeform.sizzleBacteriaKilled');
           break;
         case 'dip_tsb':
           if (!loopSterileRef.current) appendWorkflowEvent('unsterileDip', 'tsb');
@@ -728,7 +787,7 @@ export function FreeformWorkbench({
           setInferredSource('tsb-broth');
           labAudio.playLiquidDrop();
           appendWorkflowEvent('dippedTSB');
-          showFloatingAlert('success', t('freeform.loopLoaded'));
+          showFloatingAlert('success', 'freeform.loopLoaded');
           break;
         case 'dip_slant':
           if (!loopSterileRef.current) {
@@ -742,7 +801,7 @@ export function FreeformWorkbench({
           setInferredSource('slant-agar');
           labAudio.playSoftPop();
           appendWorkflowEvent('pickedSlantGrowth');
-          showFloatingAlert('success', t('freeform.loopLoaded'));
+          showFloatingAlert('success', 'freeform.loopLoaded');
           break;
         case 'pick_colony':
           if (!loopSterileRef.current) {
@@ -755,13 +814,13 @@ export function FreeformWorkbench({
           setInferredSource('master-plate');
           labAudio.playSoftPop();
           appendWorkflowEvent('pickedColony');
-          showFloatingAlert('success', t('freeform.loopLoaded'));
+          showFloatingAlert('success', 'freeform.loopLoaded');
           break;
         default:
           break;
       }
     },
-    [appendWorkflowEvent, showFloatingAlert, t]
+    [appendWorkflowEvent, showFloatingAlert]
   );
 
   const handleQuickBiohazardTap = useCallback(() => {
@@ -770,7 +829,7 @@ export function FreeformWorkbench({
       setEquippedTool('loop');
       labAudio.playSoftPop();
       appendWorkflowEvent('disposedSwab');
-      showFloatingAlert('success', t('workbench.swabDisposed'));
+      showFloatingAlert('success', 'workbench.swabDisposed');
       return;
     }
     if (placedMediumRef.current) {
@@ -783,9 +842,9 @@ export function FreeformWorkbench({
       lastStreakedQuadrantRef.current = null;
       labAudio.playSoftPop();
       appendWorkflowEvent('discardedPlate');
-      showFloatingAlert('info', t('freeform.plateDiscarded'));
+      showFloatingAlert('info', 'freeform.plateDiscarded');
     }
-  }, [appendWorkflowEvent, showFloatingAlert, t]);
+  }, [appendWorkflowEvent, showFloatingAlert]);
 
   const getActiveFlameRect = (): DOMRect | undefined => {
     const desktopRect = flameZoneRef.current?.getBoundingClientRect();
@@ -889,10 +948,10 @@ export function FreeformWorkbench({
           if (strokesRef.current.length > 0) {
             flamedAfterStreakingRef.current = true;
             appendWorkflowEvent('finalFlamedLoop');
-            showFloatingAlert('success', t('freeform.finalLoopSterilized'));
+            showFloatingAlert('success', 'freeform.finalLoopSterilized');
           } else {
             appendWorkflowEvent('flamedLoop');
-            showFloatingAlert('warning', t('freeform.loopSterileHot'));
+            showFloatingAlert('warning', 'freeform.loopSterileHot');
           }
         }
       } else {
@@ -900,13 +959,13 @@ export function FreeformWorkbench({
         if (prevTemp > SAFE_COOL_TEMP_C && nextTemp <= SAFE_COOL_TEMP_C) {
           labAudio.playSoftPop();
           appendWorkflowEvent('cooledLoop');
-          showFloatingAlert('success', t('freeform.loopCoolReady'));
+          showFloatingAlert('success', 'freeform.loopCoolReady');
         }
       }
     }, PHYSICS_TICK_MS);
 
     return () => window.clearInterval(timer);
-  }, [appendWorkflowEvent, showFloatingAlert, spawnParticles, t]);
+  }, [appendWorkflowEvent, showFloatingAlert, spawnParticles]);
 
   // Evaluate interactions while dragging pointer across the bench
   const handlePointerMoveGlobal = useCallback(
@@ -1003,12 +1062,12 @@ export function FreeformWorkbench({
               if (drag.sourceId === 'tsb-broth') setTsbNeckFlamedBefore(true);
               else setSlantNeckFlamedBefore(true);
               appendWorkflowEvent('flamedTubeNeckBefore', drag.sourceId);
-              showFloatingAlert('success', t('freeform.tubeNeckFlamedBefore'));
+              showFloatingAlert('success', 'freeform.tubeNeckFlamedBefore');
             } else {
               if (drag.sourceId === 'tsb-broth') setTsbNeckFlamedAfter(true);
               else setSlantNeckFlamedAfter(true);
               appendWorkflowEvent('flamedTubeNeckAfter', drag.sourceId);
-              showFloatingAlert('success', t('freeform.tubeNeckFlamedAfter'));
+              showFloatingAlert('success', 'freeform.tubeNeckFlamedAfter');
             }
           }
         } else {
@@ -1089,7 +1148,7 @@ export function FreeformWorkbench({
                 if (now - lastSourceTouchTimeRef.current > 850) {
                   lastSourceTouchTimeRef.current = now;
                   labAudio.playClick();
-                  showFloatingAlert('warning', t('freeform.tubeCappedHint'), true);
+                  showFloatingAlert('warning', 'freeform.tubeCappedHint', true);
                 }
                 return;
               }
@@ -1104,7 +1163,7 @@ export function FreeformWorkbench({
                 if (now - lastSourceTouchTimeRef.current > 850) {
                   lastSourceTouchTimeRef.current = now;
                   labAudio.playClick();
-                  showFloatingAlert('warning', t('freeform.tubeCappedHint'), true);
+                  showFloatingAlert('warning', 'freeform.tubeCappedHint', true);
                 }
                 return;
               }
@@ -1119,7 +1178,7 @@ export function FreeformWorkbench({
                 if (now - lastSourceTouchTimeRef.current > 850) {
                   lastSourceTouchTimeRef.current = now;
                   labAudio.playClick();
-                  showFloatingAlert('warning', t('freeform.masterLidClosedHint'), true);
+                  showFloatingAlert('warning', 'freeform.masterLidClosedHint', true);
                 }
                 return;
               }
@@ -1138,7 +1197,7 @@ export function FreeformWorkbench({
                     ? 'sizzleSlant'
                     : 'sizzleMasterPlate'
               );
-              showFloatingAlert('danger', t('freeform.sizzleBacteriaKilled'), true);
+              showFloatingAlert('danger', 'freeform.sizzleBacteriaKilled', true);
             }
             return;
           }
@@ -1168,10 +1227,12 @@ export function FreeformWorkbench({
             }
 
             if (!wasSterile) {
-              labAudio.playClick();
-              showFloatingAlert('warning', t('freeform.unsterileDipWarning'), true);
+              if (shouldShowAlert) {
+                labAudio.playClick();
+                showFloatingAlert('warning', 'freeform.unsterileDipWarning');
+              }
             } else {
-              showFloatingAlert('success', t('freeform.loopLoaded'));
+              showFloatingAlert('success', 'freeform.loopLoaded');
             }
           }
         };
@@ -1204,7 +1265,7 @@ export function FreeformWorkbench({
             if (now - lastSourceTouchTimeRef.current > 850) {
               lastSourceTouchTimeRef.current = now;
               labAudio.playClick();
-              showFloatingAlert('warning', t('freeform.masterLidClosedHint'), true);
+              showFloatingAlert('warning', 'freeform.masterLidClosedHint', true);
             }
           } else {
             if (
@@ -1218,7 +1279,7 @@ export function FreeformWorkbench({
               spawnParticles(tipX, tipY - 8, 'steam', 3);
               labAudio.playSoftPop();
               appendWorkflowEvent('cooledOnEdge');
-              showFloatingAlert('success', t('freeform.loopCoolReady'));
+              showFloatingAlert('success', 'freeform.loopCoolReady');
             }
 
             if (overMasterColony) {
@@ -1233,7 +1294,7 @@ export function FreeformWorkbench({
             if (now - lastSourceTouchTimeRef.current > 850) {
               lastSourceTouchTimeRef.current = now;
               labAudio.playClick();
-              showFloatingAlert('warning', t('freeform.targetLidClosedAlert'), true);
+              showFloatingAlert('warning', 'freeform.targetLidClosedAlert', true);
             }
           } else if (isTooHot) {
             if (now - lastHazardTimeRef.current > 700) {
@@ -1250,7 +1311,7 @@ export function FreeformWorkbench({
               labAudio.playSizzle();
               spawnParticles(tipX, tipY - 8, 'steam', 6);
               appendWorkflowEvent('scorchedAgar');
-              showFloatingAlert('danger', t('freeform.sizzleAgarMelted'), true);
+              showFloatingAlert('danger', 'freeform.sizzleAgarMelted', true);
             }
           } else {
             const pt: StrokePoint = {
@@ -1279,18 +1340,18 @@ export function FreeformWorkbench({
         }
       }
     },
-    [appendWorkflowEvent, commitStroke, showFloatingAlert, spawnParticles, t]
+    [appendWorkflowEvent, commitStroke, showFloatingAlert, spawnParticles]
   );
 
   const handleOpenIncubator = useCallback(() => {
     if (!placedMediumRef.current) {
       labAudio.playClick();
-      showFloatingAlert('warning', t('freeform.incubatorNeedPlate'), true);
+      showFloatingAlert('warning', 'freeform.incubatorNeedPlate', true);
       return;
     }
     if (strokesRef.current.length === 0) {
       labAudio.playClick();
-      showFloatingAlert('warning', t('freeform.incubatorNeedStreaks'), true);
+      showFloatingAlert('warning', 'freeform.incubatorNeedStreaks', true);
       return;
     }
 
@@ -1300,12 +1361,12 @@ export function FreeformWorkbench({
 
     if (!plateInvertedRef.current) {
       appendWorkflowEvent('incubatedUpright');
-      showFloatingAlert('warning', t('freeform.incubateUprightHint'));
+      showFloatingAlert('warning', 'freeform.incubateUprightHint');
     }
     appendWorkflowEvent('incubatedPlate');
     setEvaluation(null);
     setIncubatorOpen(true);
-  }, [appendWorkflowEvent, showFloatingAlert, t]);
+  }, [appendWorkflowEvent, showFloatingAlert]);
 
   const handlePointerUpGlobal = useCallback(
     (e: PointerEvent) => {
@@ -1345,7 +1406,7 @@ export function FreeformWorkbench({
           setInspectedItem((cur) =>
             cur === drag.mediumId ? null : drag.mediumId
           );
-          showFloatingAlert('info', t('freeform.dropDishHere'));
+          showFloatingAlert('info', 'freeform.dropDishHere');
         } else if (isLiftedTipInRect(x, y, dishDropRect, 18)) {
           const spec = getMediumSpec(drag.mediumId);
           setPlacedMedium(drag.mediumId);
@@ -1363,10 +1424,9 @@ export function FreeformWorkbench({
           labAudio.playGlassClink();
           appendWorkflowEvent('placedPlate', drag.mediumId);
           appendWorkflowEvent('openedTargetLid');
-          showFloatingAlert(
-            'success',
-            t('freeform.platePlaced', { medium: spec.code })
-          );
+          showFloatingAlert('success', 'freeform.platePlaced', {
+            medium: spec.code,
+          });
         }
       } else if (drag.kind === 'swab') {
         if (!moved) {
@@ -1380,7 +1440,7 @@ export function FreeformWorkbench({
           setSwabDisposed(true);
           labAudio.playSoftPop();
           appendWorkflowEvent('disposedSwab');
-          showFloatingAlert('success', t('workbench.swabDisposed'));
+          showFloatingAlert('success', 'workbench.swabDisposed');
         }
       } else if (drag.kind === 'master-lid') {
         if (!moved) {
@@ -1391,7 +1451,7 @@ export function FreeformWorkbench({
           setMasterLidContaminated(true);
           labAudio.playSizzle();
           appendWorkflowEvent('masterLidOnBench');
-          showFloatingAlert('danger', t('freeform.masterLidBenchError'));
+          showFloatingAlert('danger', 'freeform.masterLidBenchError');
         }
       } else if (drag.kind === 'loop') {
         setEquippedTool('loop');
@@ -1403,7 +1463,7 @@ export function FreeformWorkbench({
           setLoopParkedSterile(true);
           appendWorkflowEvent('loopParkedSterile');
           labAudio.playSoftPop();
-          showFloatingAlert('success', t('freeform.loopParkedSterile'));
+          showFloatingAlert('success', 'freeform.loopParkedSterile');
         } else if (!moved) {
           labAudio.playClick();
         }
@@ -1423,7 +1483,7 @@ export function FreeformWorkbench({
           lastStreakedQuadrantRef.current = null;
           labAudio.playSoftPop();
           appendWorkflowEvent('discardedPlate');
-          showFloatingAlert('info', t('freeform.plateDiscarded'));
+          showFloatingAlert('info', 'freeform.plateDiscarded');
         } else if (!moved || isLiftedTipInRect(x, y, incRect, 18)) {
           handleOpenIncubator();
         }
@@ -1436,7 +1496,7 @@ export function FreeformWorkbench({
       setActiveDrag(null);
       setHoverZone(null);
     },
-    [appendWorkflowEvent, commitStroke, handleOpenIncubator, showFloatingAlert, t]
+    [appendWorkflowEvent, commitStroke, handleOpenIncubator, showFloatingAlert]
   );
 
   useEffect(() => {
@@ -1475,15 +1535,16 @@ export function FreeformWorkbench({
       setEvaluation(null);
       showFloatingAlert(
         'info',
-        t('compendial.organismSwitchedAlert', {
+        'compendial.organismSwitchedAlert',
+        {
           name: org.shortName,
           temp: org.incubation.tempLabel,
           medium: getMediumSpec(org.expectedMedium).code,
-        }),
+        },
         true
       );
     },
-    [showFloatingAlert, t]
+    [showFloatingAlert]
   );
 
   const handleSwitchProtocolMedium = useCallback(
@@ -1514,14 +1575,15 @@ export function FreeformWorkbench({
       }
       showFloatingAlert(
         'info',
-        t('freeform.protocolSwitchedAlert', {
+        'freeform.protocolSwitchedAlert',
+        {
           medium: getMediumSpec(mediumId).code,
           organism: org.shortName,
-        }),
+        },
         true
       );
     },
-    [appendWorkflowEvent, showFloatingAlert, t]
+    [appendWorkflowEvent, showFloatingAlert]
   );
 
   const handleEvaluateIncubation = (params: IncubationParams) => {
@@ -1562,7 +1624,36 @@ export function FreeformWorkbench({
       progressPct: checklistSummary.progressPct,
       liveScore: checklistSummary.liveScore,
     });
-  }, [checklistSummary, syncFromWorkbench]);
+    if (placedMedium) markStepDone?.('select-medium');
+    if (burnerLit || loopSterile || workflowLog.some((e) => e.type === 'flamedLoop')) {
+      markStepDone?.('ignite-and-flame');
+    }
+    if (
+      loopHasInoculum ||
+      workflowLog.some((e) =>
+        e.type === 'dippedTSB' || e.type === 'pickedSlantGrowth' || e.type === 'pickedColony' || e.type === 'swabbedQ1'
+      )
+    ) {
+      markStepDone?.('aseptic-pickup');
+    }
+    if (new Set(strokes.map((s) => s.quadrant)).size >= 4) {
+      markStepDone?.('streak-q1-q4');
+    }
+    if (evaluation) {
+      markStepDone?.('incubate-inverted');
+    }
+  }, [
+    checklistSummary,
+    syncFromWorkbench,
+    placedMedium,
+    burnerLit,
+    loopSterile,
+    loopHasInoculum,
+    workflowLog,
+    strokes,
+    evaluation,
+    markStepDone,
+  ]);
 
   // GSAP tactile settle animation when Petri dish lands on the working mat
   useEffect(() => {
@@ -1837,7 +1928,7 @@ export function FreeformWorkbench({
                     : 'bg-sky-500 border-sky-700 text-white'
             }`}
           >
-            {alert.text}
+            {t(alert.key, alert.vars)}
           </div>
         )}
 
@@ -2199,12 +2290,12 @@ export function FreeformWorkbench({
                             if (drawPermission.reason === 'lid_closed') {
                               showFloatingAlert(
                                 'warning',
-                                t('freeform.targetLidClosedAlert')
+                                'freeform.targetLidClosedAlert'
                               );
                             } else if (drawPermission.reason === 'swab_disposed') {
                               showFloatingAlert(
                                 'warning',
-                                t('workbench.swabDisposed')
+                                'workbench.swabDisposed'
                               );
                             }
                           }}
@@ -2227,7 +2318,7 @@ export function FreeformWorkbench({
                             appendWorkflowEvent('scorchedAgar');
                             showFloatingAlert(
                               'danger',
-                              t('freeform.sizzleAgarMelted')
+                              'freeform.sizzleAgarMelted'
                             );
                           }}
                           className="w-full h-full drop-shadow-xl"

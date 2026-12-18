@@ -56,6 +56,9 @@ import { MpnLabPadModal } from './MpnLabPadModal';
 import { MpnScene1Presumptive } from './MpnScene1Presumptive';
 import { MpnScene2Confirmation } from './MpnScene2Confirmation';
 import { MpnScene3Verdict } from './MpnScene3Verdict';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 
 export interface MpnWorkbenchProps {
   muted: boolean;
@@ -64,11 +67,7 @@ export interface MpnWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function resolveMpnQueryParams() {
   if (typeof window === 'undefined') {
@@ -97,6 +96,9 @@ export function MpnWorkbench({
   const { lang, isRtl } = useI18n();
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<MpnState>(() => {
     const q = resolveMpnQueryParams();
@@ -117,8 +119,8 @@ export function MpnWorkbench({
 
   const track = MPN_TRACKS[state.trackId];
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
   }, []);
 
   useEffect(() => {
@@ -191,17 +193,16 @@ export function MpnWorkbench({
   const handleSelectTrack = useCallback(
     (trackId: MpnTrackId) => {
       labAudio.playClick();
+      diagnostics?.resetDiagnostics();
       const q = resolveMpnQueryParams();
       setState(selectMpnTrack(trackId, q.scenario));
       showToast(
         'info',
-        isAr
-          ? `تم اختيار مسار ${MPN_TRACKS[trackId].title.ar}`
-          : `Selected ${MPN_TRACKS[trackId].title.en}`
+        { ar: `تم اختيار مسار ${MPN_TRACKS[trackId].title.ar}`, en: `Selected ${MPN_TRACKS[trackId].title.en}` }
       );
       void narrateCue('mpn_scene1_start', lang);
     },
-    [isAr, lang, showToast]
+    [lang, showToast, diagnostics]
   );
 
   // ============================================================================
@@ -216,9 +217,7 @@ export function MpnWorkbench({
           labAudio.playSoftPop();
           showToast(
             'success',
-            isAr
-              ? 'تم طرد فقاعة الهواء المسبقة من أنبوب درهام ✓ — الأنبوب جاهز للتلقيح'
-              : 'Pre-existing Durham air bubble expelled ✓ — tube cleared for inoculation'
+            { ar: 'تم طرد فقاعة الهواء المسبقة من أنبوب درهام ✓ — الأنبوب جاهز للتلقيح', en: 'Pre-existing Durham air bubble expelled ✓ — tube cleared for inoculation' }
           );
         }
         return res.next;
@@ -234,17 +233,13 @@ export function MpnWorkbench({
       setState(res.next);
       showToast(
         'info',
-        isAr
-          ? 'تم تركيب قمع معقّم ✓ — اسحب الماصة إلى عينة التخفيف المطلوبة'
-          : 'Sterile pipette tip snapped on ✓ — move pipette to target dilution source'
+        { ar: 'تم تركيب قمع معقّم ✓ — اسحب الماصة إلى عينة التخفيف المطلوبة', en: 'Sterile pipette tip snapped on ✓ — move pipette to target dilution source' }
       );
     } else if (res.reason === 'eject_first') {
       labAudio.playBeep(440, 0.08);
       showToast(
         'warning',
-        isAr
-          ? 'تخلّص من القمع المستعمل في سلة الأقماع أولاً لمنع الترحيل!'
-          : 'Eject the used tip into the Eject Bin first to prevent carryover!'
+        { ar: 'تخلّص من القمع المستعمل في سلة الأقماع أولاً لمنع الترحيل!', en: 'Eject the used tip into the Eject Bin first to prevent carryover!' }
       );
     }
   }, [state, isAr, showToast]);
@@ -258,35 +253,35 @@ export function MpnWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'success',
-          isAr
-            ? `تم سحب ${spec.shortLabel} ✓ — ثبّت الماصة فوق أنابيب المجموعة ${setIndex + 1} (${spec.brothLabel}) للتفريغ`
-            : `Aspirated ${spec.shortLabel} ✓ — hold pipette over Set ${setIndex + 1} (${spec.brothLabel}) tubes to dispense`
+          { ar: `تم سحب ${spec.shortLabel} ✓ — ثبّت الماصة فوق أنابيب المجموعة ${setIndex + 1} (${spec.brothLabel}) للتفريغ`, en: `Aspirated ${spec.shortLabel} ✓ — hold pipette over Set ${setIndex + 1} (${spec.brothLabel}) tubes to dispense` }
         );
       } else if (res.status === 'no_tip') {
-        labAudio.playBeep(440, 0.08);
-        showToast(
-          'warning',
-          isAr ? 'ركّب قمعاً معقّماً من صندوق الأقماع أولاً!' : 'Attach a sterile tip from the Tip Box first!'
-        );
+        logMistakeByCode?.('no-sterile-tip', { stepNumber: 1 });
+        if (shouldShowAlert) {
+          labAudio.playBeep(440, 0.08);
+          showToast(
+            'warning',
+            { ar: 'ركّب قمعاً معقّماً من صندوق الأقماع أولاً!', en: 'Attach a sterile tip from the Tip Box first!' }
+          );
+        }
       } else if (res.status === 'reused_tip_violation') {
-        labAudio.playError();
-        showToast(
-          'error',
-          isAr
-            ? 'تحذير ترحيل! ممنوع إعادة استخدام القمع بين مستويات التخفيف — أفرغه في السلة أولاً'
-            : 'Carryover Violation! Never reuse a pipette tip across dilution sets — eject it first'
-        );
+        logMistakeByCode?.('reused-contaminated-tip', { stepNumber: 1 });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'error',
+            { ar: 'تحذير ترحيل! ممنوع إعادة استخدام القمع بين مستويات التخفيف — أفرغه في السلة أولاً', en: 'Carryover Violation! Never reuse a pipette tip across dilution sets — eject it first' }
+          );
+        }
       } else if (res.status === 'set_already_done') {
         labAudio.playBeep(520, 0.06);
         showToast(
           'info',
-          isAr
-            ? `اكتمل تلقيح المجموعة ${setIndex + 1} مسبقاً ✓`
-            : `Set ${setIndex + 1} is already fully inoculated ✓`
+          { ar: `اكتمل تلقيح المجموعة ${setIndex + 1} مسبقاً ✓`, en: `Set ${setIndex + 1} is already fully inoculated ✓` }
         );
       }
     },
-    [state, track, isAr, showToast]
+    [state, track, showToast, shouldShowAlert, logMistakeByCode]
   );
 
   const handleS1DispenseTube = useCallback(
@@ -297,50 +292,80 @@ export function MpnWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'info',
-          isAr ? 'تم تفريغ العينة في أنبوب LST ✓' : 'Dispensed into LST tube ✓'
+          { ar: 'تم تفريغ العينة في أنبوب LST ✓', en: 'Dispensed into LST tube ✓' }
         );
       } else if (res.status === 'set_complete') {
         labAudio.playSuccess();
         showToast(
           'success',
-          isAr
-            ? 'اكتملت الأنابيب الـ 3 لهذه المجموعة ✓ — أفرغ القمع في السلة قبل المجموعة التالية'
-            : 'All 3 replicate tubes inoculated ✓ — eject tip before starting the next set'
+          { ar: 'اكتملت الأنابيب الـ 3 لهذه المجموعة ✓ — أفرغ القمع في السلة قبل المجموعة التالية', en: 'All 3 replicate tubes inoculated ✓ — eject tip before starting the next set' }
         );
       } else if (res.status === 'dispensed_with_bubble_warning') {
-        labAudio.playError();
-        showToast(
-          'warning',
-          isAr
-            ? 'تحذير SOP: لقّحت أنبوباً به فقاعة هواء مسبقة داخل درهام (تسبب نتيجة موجبة كاذبة)!'
-            : 'SOP Warning: Inoculated tube still had a trapped pre-existing Durham air bubble!'
-        );
-        void narrateCue('mpn_bubble_warning', lang);
-      } else if (res.status === 'wrong_strength_1x') {
-        labAudio.playError();
-        showToast(
-          'error',
-          isAr
-            ? 'خطأ في تركيز الوسط! عينة 10 mL يجب تفريغها في مرق مضاعف القوة (2× LST) فقط!'
-            : 'Broth Strength Error! 10 mL aliquots must be dispensed into 2× Double-Strength LST!'
-        );
-      } else if (res.status === 'wrong_dilution_set') {
-        labAudio.playError();
-        showToast(
-          'error',
-          isAr
-            ? 'مجموعة تخفيف خاطئة! فرّغ العينة في أنابيب المجموعة المطابقة فقط'
-            : 'Wrong dilution set! Dispense into the matching labeled tube set only'
-        );
+        logMistakeByCode?.('mpn-durham-bubble-error', {
+          severity: 'critical',
+          stepNumber: 1,
+          whatWentWrong: {
+            ar: 'تم تلقيح أنبوب LST مع بقاء فقاعة هواء مسبقة محتجزة داخل أنبوب درهام المقلوب.',
+            en: 'An LST tube was inoculated while a pre-existing air bubble remained inside the inverted Durham vial.',
+          },
+          whyThisHappened: {
+            ar: 'وجود فقاعة هواء مسبقة قبل التحضين يُقرأ خطأً كغاز تخمّر لاكتوز بعد 48 ساعة، مما يُنتج نتيجة موجبة كاذبة.',
+            en: 'A pre-existing headspace bubble cannot be distinguished from fermentation gas after 48 h, creating a false-positive coliform reading.',
+          },
+          whatIsCorrect: {
+            ar: 'اقلب الأنبوب برفق لطرد أي فقاعة هواء داخل أنبوب درهام 100% قبل بدء التلقيح.',
+            en: 'Tilt/tap the tube to expel 100% of trapped air from the inverted Durham vial prior to inoculation.',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'warning',
+            { ar: 'تحذير SOP: لقّحت أنبوباً به فقاعة هواء مسبقة داخل درهام (تسبب نتيجة موجبة كاذبة)!', en: 'SOP Warning: Inoculated tube still had a trapped pre-existing Durham air bubble!' }
+          );
+          void narrateCue('mpn_bubble_warning', lang);
+        }
+      } else if (res.status === 'wrong_strength_1x' || res.status === 'wrong_dilution_set') {
+        logMistakeByCode?.('mpn-wrong-broth-strength', {
+          severity: 'critical',
+          stepNumber: 1,
+          whatWentWrong: {
+            ar: res.status === 'wrong_strength_1x'
+              ? 'تمت محاولة تفريغ حجم 10 mL في مرق أحادي القوة (1× LST) بدلاً من مضاعف القوة (2× LST).'
+              : 'تم تفريغ التخفيف في مجموعة أنابيب غير مطابقة.',
+            en: res.status === 'wrong_strength_1x'
+              ? 'Attempted to dispense a 10 mL sample into Single-Strength (1× LST) instead of Double-Strength (2× LST).'
+              : 'Sample aliquot was targeted to a mismatched MPN dilution tube set.',
+          },
+          whyThisHappened: {
+            ar: 'إضافة 10 mL ماء إلى 10 mL مرق 1× يخفف الوسط للنصف ويفقد القولونيات المغذيات الكافية؛ كما يفسد خلط التخفيفات جدول MPN الثلاثي.',
+            en: 'Adding 10 mL water into 10 mL of 1× broth halves nutrient concentration; mis-routing sets breaks the 3×3 MPN matrix.',
+          },
+          whatIsCorrect: {
+            ar: 'وزّع حجم 10 mL حصراً في المجموعة 1 (2× LST)، وأحجام 1.0 mL و 0.1 mL في مجموعتي 1× LST بالترتيب.',
+            en: 'Dispense 10 mL strictly into Set 1 (2× LST), and 1.0 mL / 0.1 mL into Sets 2 & 3 (1× LST).',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'error',
+            res.status === 'wrong_strength_1x'
+              ? { ar: 'خطأ في تركيز الوسط! عينة 10 mL يجب تفريغها في مرق مضاعف القوة (2× LST) فقط!', en: 'Broth Strength Error! 10 mL aliquots must be dispensed into 2× Double-Strength LST!' }
+              : { ar: 'مجموعة تخفيف خاطئة! فرّغ العينة في أنابيب المجموعة المطابقة فقط', en: 'Wrong dilution set! Dispense into the matching labeled tube set only' }
+          );
+        }
       } else if (res.status === 'not_loaded') {
-        labAudio.playBeep(440, 0.08);
-        showToast(
-          'warning',
-          isAr ? 'اسحب العينة أولاً من قارورة التخفيف بالماصة' : 'Aspirate from a dilution source first'
-        );
+        if (shouldShowAlert) {
+          labAudio.playBeep(440, 0.08);
+          showToast(
+            'warning',
+            { ar: 'اسحب العينة أولاً من قارورة التخفيف بالماصة', en: 'Aspirate from a dilution source first' }
+          );
+        }
       }
     },
-    [state, isAr, lang, showToast]
+    [state, lang, showToast, shouldShowAlert, logMistakeByCode]
   );
 
   const handleS1EjectTip = useCallback(() => {
@@ -350,10 +375,10 @@ export function MpnWorkbench({
       setState(res.next);
       showToast(
         'info',
-        isAr ? 'تم التخلص من القمع المستعمل في السلة ✓' : 'Used tip ejected into biohazard bin ✓'
+        { ar: 'تم التخلص من القمع المستعمل في السلة ✓', en: 'Used tip ejected into biohazard bin ✓' }
       );
     }
-  }, [state, isAr, showToast]);
+  }, [state, showToast]);
 
   const handleS1IncubateRack = useCallback(() => {
     const res = incubateLstRack(state);
@@ -363,18 +388,18 @@ export function MpnWorkbench({
       setState(res.next);
       showToast(
         'success',
-        isAr
-          ? 'اكتمل تحضين أنابيب LST عند 35 °C لمدة 48 ساعة ✓ — انتقل لفحص غاز درهام وتأكيد BGLB'
-          : '35 °C / 48 h LST incubation complete ✓ — proceed to Durham inspection & BGLB confirmation'
+        { ar: 'اكتمل تحضين أنابيب LST عند 35 °C لمدة 48 ساعة ✓ — انتقل لفحص غاز درهام وتأكيد BGLB', en: '35 °C / 48 h LST incubation complete ✓ — proceed to Durham inspection & BGLB confirmation' }
       );
     } else if (res.status === 'eject_tip_first') {
-      labAudio.playBeep(440, 0.08);
-      showToast(
-        'warning',
-        isAr ? 'أفرغ القمع المستعمل قبل نقل الحامل إلى الحاضنة!' : 'Eject the used tip before incubating the rack!'
-      );
+      if (shouldShowAlert) {
+        labAudio.playBeep(440, 0.08);
+        showToast(
+          'warning',
+          { ar: 'أفرغ القمع المستعمل قبل نقل الحامل إلى الحاضنة!', en: 'Eject the used tip before incubating the rack!' }
+        );
+      }
     }
-  }, [state, isAr, showToast]);
+  }, [state, showToast, shouldShowAlert]);
 
   const handleAdvanceToScene2 = useCallback(() => {
     labAudio.playClick();
@@ -397,27 +422,47 @@ export function MpnWorkbench({
       setState(res.next);
       if (res.flagged) {
         if (res.isActualGasPositive) {
-          labAudio.playSuccess();
-          showToast(
-            'success',
-            isAr
-              ? `تم تمييز ${tubeId.toUpperCase()} كموجب احتمالي (عكارة + غاز ≥ 10%) ✓`
-              : `Flagged ${tubeId.toUpperCase()} as Presumptive + (Turbidity + Gas ≥ 10%) ✓`
-          );
+          if (shouldShowAlert) {
+            labAudio.playSuccess();
+            showToast(
+              'success',
+              { ar: `تم تمييز ${tubeId.toUpperCase()} كموجب احتمالي (عكارة + غاز ≥ 10%) ✓`, en: `Flagged ${tubeId.toUpperCase()} as Presumptive + (Turbidity + Gas ≥ 10%) ✓` }
+            );
+          } else {
+            labAudio.playClick();
+          }
         } else {
-          labAudio.playBeep(360, 0.12);
-          showToast(
-            'warning',
-            isAr
-              ? 'انتبه! لا يوجد غاز محتجز ≥ 10% داخل أنبوب درهام — العكارة وحدها لا تكفي!'
-              : 'Look closely! No gas pocket ≥ 10% inside the Durham tube — turbidity alone is Negative!'
-          );
+          logMistakeByCode?.('mpn-false-presumptive-flag', {
+            severity: 'major',
+            stepNumber: 2,
+            whatWentWrong: {
+              ar: `تم تمييز الأنبوب ${tubeId.toUpperCase()} كموجب احتمالي رغم عدم وجود غاز ≥ 10% داخل أنبوب درهام.`,
+              en: `Tube ${tubeId.toUpperCase()} was flagged Presumptive + despite lacking ≥ 10% gas inside the Durham tube.`,
+            },
+            whyThisHappened: {
+              ar: 'العكارة وحدها دون إنتاج غاز مخمّر للاكتوز لا تُعد إيجابية للقولونيات وفق APHA 9221 و ISO 4831.',
+              en: 'Turbidity alone without lactose fermentation gas (≥ 10% displacement) does not qualify as Presumptive Positive per APHA 9221 / ISO 4831.',
+            },
+            whatIsCorrect: {
+              ar: 'ميّز فقط الأنابيب التي تجمع بين العكارة ووجود جيب غازي واضح ≥ 10% في أنبوب درهام المقلوب.',
+              en: 'Flag only tubes exhibiting both broth turbidity and a clear ≥ 10% gas pocket in the inverted Durham vial.',
+            },
+          });
+          if (shouldShowAlert) {
+            labAudio.playBeep(360, 0.12);
+            showToast(
+              'warning',
+              { ar: 'انتبه! لا يوجد غاز محتجز ≥ 10% داخل أنبوب درهام — العكارة وحدها لا تكفي!', en: 'Look closely! No gas pocket ≥ 10% inside the Durham tube — turbidity alone is Negative!' }
+            );
+          } else {
+            labAudio.playClick();
+          }
         }
       } else {
         labAudio.playClick();
       }
     },
-    [state, isAr, showToast]
+    [state, showToast, shouldShowAlert, logMistakeByCode]
   );
 
   const handleS2EnterBglbPhase = useCallback(() => {
@@ -427,9 +472,7 @@ export function MpnWorkbench({
       setState(res.next);
       showToast(
         'success',
-        isAr
-          ? 'تم فرز الأنابيب الاحتمالية ✓ — لهّب العروة في موقد بنزن حتى الاحمرار ثم انقلها إلى BGLB 2%'
-          : 'Presumptive + tubes verified ✓ — flame loop in Bunsen burner until red-hot, cool & transfer to BGLB 2%'
+        { ar: 'تم فرز الأنابيب الاحتمالية ✓ — لهّب العروة في موقد بنزن حتى الاحمرار ثم انقلها إلى BGLB 2%', en: 'Presumptive + tubes verified ✓ — flame loop in Bunsen burner until red-hot, cool & transfer to BGLB 2%' }
       );
     }
   }, [state, isAr, showToast]);
@@ -455,9 +498,7 @@ export function MpnWorkbench({
       labAudio.playSoftPop();
       showToast(
         'info',
-        isAr
-          ? 'بردت العروة المعقّمة ✓ — اغمسها في أنبوب LST الموجب ثم انقلها إلى أنبوب BGLB الأخضر'
-          : 'Sterile loop cooled ✓ — dip into a Presumptive + LST tube then transfer to matching BGLB 2%'
+        { ar: 'بردت العروة المعقّمة ✓ — اغمسها في أنبوب LST الموجب ثم انقلها إلى أنبوب BGLB الأخضر', en: 'Sterile loop cooled ✓ — dip into a Presumptive + LST tube then transfer to matching BGLB 2%' }
       );
       return coolMpnLoop(prev);
     });
@@ -471,29 +512,29 @@ export function MpnWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'success',
-          isAr
-            ? `تم سحب عروة من ${tubeId.toUpperCase()} ✓ — اغمسها الآن في أنبوب BGLB 2% المطابق`
-            : `Loopful collected from ${tubeId.toUpperCase()} ✓ — transfer into matching emerald BGLB 2% tube`
+          { ar: `تم سحب عروة من ${tubeId.toUpperCase()} ✓ — اغمسها الآن في أنبوب BGLB 2% المطابق`, en: `Loopful collected from ${tubeId.toUpperCase()} ✓ — transfer into matching emerald BGLB 2% tube` }
         );
       } else if (res.status === 'loop_too_hot') {
-        labAudio.playSizzle();
-        showToast(
-          'error',
-          isAr
-            ? 'العروة ساخنة جداً! انتظر لحظة لتبريدها بعد اللهب حتى لا تقتل البكتيريا'
-            : 'Loop is red-hot! Pull away from flame and let it cool briefly so cells survive'
-        );
+        logMistakeByCode?.('unsterile-loop-or-sizzle', { stepNumber: 2 });
+        if (shouldShowAlert) {
+          labAudio.playSizzle();
+          showToast(
+            'error',
+            { ar: 'العروة ساخنة جداً! انتظر لحظة لتبريدها بعد اللهب حتى لا تقتل البكتيريا', en: 'Loop is red-hot! Pull away from flame and let it cool briefly so cells survive' }
+          );
+        }
       } else if (res.status === 'loop_unsterile') {
-        labAudio.playError();
-        showToast(
-          'error',
-          isAr
-            ? 'العروة غير معقّمة! ثبّت العروة داخل لهب بنزن الأزرق حتى 100% أولاً'
-            : 'Loop is unsterile! Flame the inoculating loop in the Bunsen burner to 100% first'
-        );
+        logMistakeByCode?.('unsterile-loop-or-sizzle', { stepNumber: 2 });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'error',
+            { ar: 'العروة غير معقّمة! ثبّت العروة داخل لهب بنزن الأزرق حتى 100% أولاً', en: 'Loop is unsterile! Flame the inoculating loop in the Bunsen burner to 100% first' }
+          );
+        }
       }
     },
-    [state, isAr, showToast]
+    [state, showToast, shouldShowAlert, logMistakeByCode]
   );
 
   const handleS2TransferBglbTube = useCallback(
@@ -504,21 +545,35 @@ export function MpnWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'success',
-          isAr
-            ? `تم تلقيح أنبوب BGLB 2% (${tubeId.toUpperCase()}) ✓ — أعد تلهيب العروة للأنبوب التالي`
-            : `Transferred into BGLB 2% (${tubeId.toUpperCase()}) ✓ — re-flame loop before next tube`
+          { ar: `تم تلقيح أنبوب BGLB 2% (${tubeId.toUpperCase()}) ✓ — أعد تلهيب العروة للأنبوب التالي`, en: `Transferred into BGLB 2% (${tubeId.toUpperCase()}) ✓ — re-flame loop before next tube` }
         );
       } else if (res.status === 'wrong_bglb_tube') {
-        labAudio.playError();
-        showToast(
-          'error',
-          isAr
-            ? 'أنبوب BGLB غير مطابق! انقل العروة إلى الأنبوب الذي يحمل نفس الرمز فقط'
-            : 'Mismatched BGLB tube! Transfer into the matching labeled BGLB tube only'
-        );
+        logMistakeByCode?.('mpn-wrong-bglb-tube', {
+          severity: 'major',
+          stepNumber: 2,
+          whatWentWrong: {
+            ar: `تم نقل اللقاح إلى أنبوب BGLB (${tubeId.toUpperCase()}) غير مطابق للرمز المأخوذ من LST.`,
+            en: `Loopful was transferred into a mismatched BGLB 2% tube (${tubeId.toUpperCase()}).`,
+          },
+          whyThisHappened: {
+            ar: 'نقل عينة إلى رمز مختلف يبدّل عدد الأنابيب المؤكدة بين مستويات التخفيف الثلاثة ويشوّه رمز MPN.',
+            en: 'Cross-transferring between replicate positions corrupts the 3-digit positive pattern used to read the MPN table.',
+          },
+          whatIsCorrect: {
+            ar: 'انقل كل أنبوب LST موجب احتمالي إلى أنبوب BGLB 2% الذي يحمل نفس الرمز والتخفيف تماماً.',
+            en: 'Transfer each Presumptive + LST tube strictly into its identically labeled BGLB 2% replicate tube.',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'error',
+            { ar: 'أنبوب BGLB غير مطابق! انقل العروة إلى الأنبوب الذي يحمل نفس الرمز فقط', en: 'Mismatched BGLB tube! Transfer into the matching labeled BGLB tube only' }
+          );
+        }
       }
     },
-    [state, isAr, showToast]
+    [state, showToast, shouldShowAlert, logMistakeByCode]
   );
 
   const handleS2IncubateBglb = useCallback(() => {
@@ -529,9 +584,7 @@ export function MpnWorkbench({
       setState(res.next);
       showToast(
         'success',
-        isAr
-          ? 'اكتمل تحضين BGLB 2% عند 35 °C ✓ — لاحظ تثبيط الأنبوب الكاذب، ثم انتقل لجدول MPN'
-          : '35 °C BGLB 2% incubation complete ✓ — note the suppressed false-positive, then open MPN table'
+        { ar: 'اكتمل تحضين BGLB 2% عند 35 °C ✓ — لاحظ تثبيط الأنبوب الكاذب، ثم انتقل لجدول MPN', en: '35 °C BGLB 2% incubation complete ✓ — note the suppressed false-positive, then open MPN table' }
       );
     }
   }, [state, isAr, showToast]);
@@ -563,6 +616,9 @@ export function MpnWorkbench({
 
   const handleSubmitVerdict = useCallback(() => {
     const res = evaluateMpnRun(state);
+    if (!res.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     setEvaluation(res);
     setResultModalOpen(true);
     pushOverlayHistory();
@@ -574,17 +630,30 @@ export function MpnWorkbench({
       void narrateCue('verdict_mpn_fail', lang);
     }
     onCompleted(res.accuracyScore, res.passed);
-  }, [state, pushOverlayHistory, lang, onCompleted]);
+  }, [state, pushOverlayHistory, lang, onCompleted, logMistakeByCode]);
 
   const handleReset = useCallback(() => {
     stopNarration();
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     const q = resolveMpnQueryParams();
     setState(createInitialMpnState(state.trackId, 'track-select', q.scenario));
     setEvaluation(null);
     setResultModalOpen(false);
     setToast(null);
-  }, [state.trackId]);
+  }, [state.trackId, diagnostics]);
+
+  useEffect(() => {
+    if (typeof state.activeScene === 'number' && state.activeScene >= 2) {
+      markStepDone?.('inoculate-3x3-durham');
+    }
+    if (state.bglbIncubated || state.activeScene === 3) {
+      markStepDone?.('incubate-confirm-bglb');
+    }
+    if (evaluation !== null) {
+      markStepDone?.('read-mpn-code');
+    }
+  }, [state.activeScene, state.bglbIncubated, evaluation, markStepDone]);
 
   const goalText = useMemo(() => {
     if (state.activeScene === 'track-select') {
@@ -737,7 +806,7 @@ export function MpnWorkbench({
               : 'bg-slate-900 border-slate-700 text-white'
           }`}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -919,6 +988,7 @@ export function MpnWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="mpn-coliform-detection"
           testId="mpn-result-modal"
           passed={evaluation.passed}
           accuracyScore={evaluation.accuracyScore}

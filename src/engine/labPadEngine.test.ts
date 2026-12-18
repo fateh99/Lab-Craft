@@ -233,6 +233,8 @@ test('filterSimulations separates Lab Tests and Instruments categories cleanly w
       'cleanroom-em-usp1116',
       'cosmetics-iso21149-enumeration',
       'bod5-water-demand',
+      'disinfectant-efficacy-en1276',
+      'legionella-iso11731',
     ]
   );
   // Sandwich ELISA is dual-tagged under both Industrial/Clinical and Academic Biochemistry
@@ -448,7 +450,7 @@ test('dynamic level-adaptive sub-categories expose exact bilingual labels, hide 
   });
   assert.deepEqual(
     proWater.map((m) => m.id),
-    ['water-membrane-filtration', 'mpn-coliform-detection', 'bod5-water-demand']
+    ['water-membrane-filtration', 'mpn-coliform-detection', 'bod5-water-demand', 'legionella-iso11731']
   );
 
   // Verify All-Levels cross-level roll-up includes beginner, university, and professional labs

@@ -26,13 +26,14 @@ import {
   mapLocalPointToRoot,
   mapLocalRectToRoot,
 } from '../../utils/responsiveSvgLayout';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 export interface SterilityScene2InoculationProps {
   state: SterilityState;
   onAdvanceCut: (progress01: number) => void;
   onTransferHalf: (half: 'half-1-ftm' | 'half-2-tsb') => void;
   onProceedToIncubation: () => void;
-  onWarn: (msg: string) => void;
+  onWarn: (msg: BilingualMessage) => void;
 }
 
 type ToolKind = 'scissors' | 'forceps';
@@ -124,18 +125,14 @@ export function SterilityScene2Inoculation({
 
     if (tool === 'scissors' && state.membraneSliced) {
       onWarn(
-        isAr
-          ? 'تم قص الغشاء لنصفين بنجاح — استخدم الملقط المعقّم لنقلهما.'
-          : 'Membrane is already bisected — grab Sterile Forceps to transfer halves.'
+        { ar: 'تم قص الغشاء لنصفين بنجاح — استخدم الملقط المعقّم لنقلهما.', en: 'Membrane is already bisected — grab Sterile Forceps to transfer halves.' }
       );
       return;
     }
 
     if (tool === 'forceps' && !state.membraneSliced) {
       onWarn(
-        isAr
-          ? 'استخدم المقص المعقّم أولاً لقص الغشاء من المنتصف إلى نصفين.'
-          : 'Use Sterile Scissors first to bisect the membrane across the center line.'
+        { ar: 'استخدم المقص المعقّم أولاً لقص الغشاء من المنتصف إلى نصفين.', en: 'Use Sterile Scissors first to bisect the membrane across the center line.' }
       );
       return;
     }

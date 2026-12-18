@@ -12,6 +12,7 @@ import {
   releaseBottleSiphon,
 } from '../../engine/bod5Engine';
 import { Language } from '../../types/lab';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { clientToSvgPoint, isPointInCircle, Point2D } from '../../utils/kineticPointer';
 import { labAudio } from '../../utils/audio';
 import {
@@ -49,10 +50,17 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
   onComplete,
 }) => {
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const isRealistic = diagnostics?.mode === 'realistic';
   const matrix = BOD5_MATRICES[matrixId];
   const isIndustrial = matrixId === 'industrial-wastewater';
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const completedRef = useRef(false);
+  const hasScheduledScene2Ref = useRef(false);
+  const scene2TimerRef = useRef<number | null>(null);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const onStepFeedbackRef = useRef(onStepFeedback);
+  onStepFeedbackRef.current = onStepFeedback;
 
   const [isMobile, setIsMobile] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
@@ -155,37 +163,76 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
     return () => cancelAnimationFrame(rafId);
   }, [activeTool, matrixId, onChangeState, onStepFeedback]);
 
-  // Trigger scene completion automatically once both 300 mL bottles are filled bubble-free & stoppered
+  const scene1Ready = isScene1Complete(state, isRealistic);
+
   useEffect(() => {
-    if (!completedRef.current && isScene1Complete(state)) {
-      completedRef.current = true;
-      labAudio.playSuccessFanfare();
-      onStepFeedback(
-        'اكتمل تحضير القارورتين دون أي فقاعة هواء! جارٍ الانتقال لقياس DO₁ والختم المائي...',
-        'Both 300 mL BOD bottles filled bubble-free and stoppered! Advancing to DO₁ & Water Seal...'
-      );
-      const timer = window.setTimeout(() => {
-        onComplete();
-      }, 950);
-      return () => window.clearTimeout(timer);
+    if (state.phNeutralized) {
+      diagnostics?.markStepDone('check-neutralize-ph');
     }
-  }, [state, onComplete, onStepFeedback]);
+    if (scene1Ready) {
+      diagnostics?.markStepDone('bubble-free-siphon');
+    }
+  }, [state.phNeutralized, scene1Ready, diagnostics]);
+
+  const handleAdvanceNow = () => {
+    if (scene2TimerRef.current !== null) {
+      window.clearTimeout(scene2TimerRef.current);
+      scene2TimerRef.current = null;
+    }
+    onCompleteRef.current();
+  };
+
+  // Trigger scene completion automatically once both 300 mL bottles are filled bubble-free & stoppered
+  // Depends ONLY on boolean scene1Ready so unrelated toast/pointer re-renders never cancel the 1200ms timeout.
+  useEffect(() => {
+    if (!scene1Ready) {
+      hasScheduledScene2Ref.current = false;
+      return;
+    }
+    if (hasScheduledScene2Ref.current) return;
+    hasScheduledScene2Ref.current = true;
+    labAudio.playSuccessFanfare();
+    onStepFeedbackRef.current(
+      'تم إغلاق القارورتين بإحكام دون فقاعات هواء — جارٍ الانتقال لقياس DO₁ والختم المائي...',
+      'Both 300 mL BOD bottles filled bubble-free and stoppered! Advancing to DO₁ & Water Seal...'
+    );
+    scene2TimerRef.current = window.setTimeout(() => {
+      scene2TimerRef.current = null;
+      onCompleteRef.current();
+    }, 1200);
+  }, [scene1Ready]);
+
+  useEffect(() => {
+    return () => {
+      if (scene2TimerRef.current !== null) {
+        window.clearTimeout(scene2TimerRef.current);
+        scene2TimerRef.current = null;
+      }
+    };
+  }, []);
 
   // Determine next guided step for subtle dashed highlight cues
   const currentCue: 'ph-probe' | 'dropper' | 'pipette' | 'siphon-sample' | 'siphon-blank' | 'done' =
-    !state.phChecked
-      ? 'ph-probe'
-      : !state.phNeutralized
-        ? 'dropper'
-        : !state.sampleDispensed
-          ? 'pipette'
-          : !state.sampleStoppered || state.sampleHasAirBubble
-            ? 'siphon-sample'
-            : !state.blankStoppered || state.blankHasAirBubble
-              ? 'siphon-blank'
-              : 'done';
+    scene1Ready
+      ? 'done'
+      : !state.phChecked
+        ? 'ph-probe'
+        : !state.phNeutralized
+          ? 'dropper'
+          : !state.sampleDispensed
+            ? 'pipette'
+            : !state.sampleStoppered || state.sampleHasAirBubble
+              ? 'siphon-sample'
+              : !state.blankStoppered || state.blankHasAirBubble
+                ? 'siphon-blank'
+                : 'done';
 
   const cueText = (() => {
+    if (isRealistic && !scene1Ready) {
+      return isAr
+        ? 'اختبار واقعي — المشهد 1: جهّز العينة واملأ قارورتي BOD (Sample و Blank) وفق البروتوكول'
+        : 'Realistic Mode — Scene 1: Prepare the sample and fill both 300 mL BOD bottles per SOP';
+    }
     switch (currentCue) {
       case 'ph-probe':
         return isAr
@@ -217,8 +264,8 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
             : '5. Now press-hold the aerated siphon on the Blank bottle until 100% bubble-free';
       default:
         return isAr
-          ? 'تم إغلاق القارورتين بإحكام دون فقاعات هواء'
-          : 'Both 300 mL BOD bottles stoppered bubble-free';
+          ? 'تم إغلاق القارورتين — جاري الانتقال لقياس DO₁... (اضغط هنا للمتابعة فوراً)'
+          : 'Both bottles stoppered — advancing to DO₁... (Tap here to continue now)';
     }
   })();
 
@@ -283,7 +330,7 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
     if (tool === 'pipette') {
       const tip = { x: pos.x, y: pos.y + 62 };
       if (isPointInCircle(tip, blankNeck.x, blankNeck.y, 62)) {
-        labAudio.playError();
+        if (!isRealistic) labAudio.playError();
         onChangeState((prev) => dispenseSampleToBottle(prev, 'blank').nextState);
         onMistakeAlert('sample-in-blank');
         return;
@@ -292,7 +339,7 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
         const res = dispenseSampleToBottle(stateRef.current, 'sample');
         onChangeState(() => res.nextState);
         if (res.alert) {
-          labAudio.playError();
+          if (!isRealistic) labAudio.playError();
           onMistakeAlert(res.alert);
         } else {
           labAudio.playLiquidDrop();
@@ -303,10 +350,10 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
         }
       }
     } else if (tool === 'siphon' && currentSiphonTarget) {
-      const res = releaseBottleSiphon(stateRef.current, currentSiphonTarget);
+      const res = releaseBottleSiphon(stateRef.current, currentSiphonTarget, isRealistic);
       onChangeState(() => res.nextState);
       if (res.airBubbleAlert) {
-        labAudio.playError();
+        if (!isRealistic) labAudio.playError();
         onMistakeAlert('air-bubble-trapped');
       } else if (
         (currentSiphonTarget === 'sample' && res.nextState.sampleStoppered) ||
@@ -334,9 +381,24 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
       data-spotlight="bod5-scene1-bench"
       className="flex flex-col flex-1 min-h-0 w-full bg-slate-50 select-none touch-none overflow-hidden"
     >
-      {/* Compact live cue bar */}
-      <div className="shrink-0 px-3 py-1.5 bg-white border-b border-slate-200 flex items-center justify-between gap-2">
-        <p className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">{cueText}</p>
+      {/* Compact live cue bar (becomes tappable pulsing fallback cue when Scene 1 hits 100%) */}
+      <div
+        className={`shrink-0 px-3 py-1.5 border-b flex items-center justify-between gap-2 transition-colors ${
+          scene1Ready ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-200'
+        }`}
+      >
+        {scene1Ready ? (
+          <button
+            type="button"
+            data-testid="bod5-scene1-advance-btn"
+            onClick={handleAdvanceNow}
+            className="text-start text-xs sm:text-sm font-extrabold text-emerald-900 leading-snug underline decoration-emerald-500/60 underline-offset-2 animate-pulse cursor-pointer"
+          >
+            {cueText}
+          </button>
+        ) : (
+          <p className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">{cueText}</p>
+        )}
         <span
           dir="ltr"
           className="shrink-0 text-[11px] font-mono font-bold text-sky-700 bg-sky-50 border border-sky-200 rounded-md px-2 py-0.5"
@@ -385,6 +447,7 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
             x={layout.phMeter.x}
             y={layout.phMeter.y}
             scale={layout.phMeter.scale}
+            lang={lang}
             currentPh={state.currentPh}
             phChecked={state.phChecked}
             phNeutralized={state.phNeutralized}
@@ -408,7 +471,8 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
             x={layout.sampleBottle.x}
             y={layout.sampleBottle.y}
             scale={layout.sampleBottle.scale}
-            label="Sample"
+            lang={lang}
+            label={isAr ? 'العينة' : 'Sample'}
             subLabel={
               state.sampleStoppered
                 ? isAr
@@ -437,7 +501,8 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
             x={layout.blankBottle.x}
             y={layout.blankBottle.y}
             scale={layout.blankBottle.scale}
-            label="Blank"
+            lang={lang}
+            label={isAr ? 'الشاهد' : 'Blank'}
             subLabel={
               state.blankStoppered
                 ? isAr
@@ -465,6 +530,7 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
             x={layout.carboy.x}
             y={layout.carboy.y}
             scale={layout.carboy.scale}
+            lang={lang}
             label={isAr ? 'ماء تخفيف مُهوّى' : 'Dilution Carboy'}
             highlight={currentCue === 'siphon-sample' || currentCue === 'siphon-blank'}
           />

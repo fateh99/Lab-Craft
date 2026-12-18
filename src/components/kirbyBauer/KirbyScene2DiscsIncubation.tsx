@@ -26,6 +26,7 @@ import {
   isPointInRect,
 } from '../../utils/kineticPointer';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 export interface KirbyScene2DiscsIncubationProps {
   state: KirbyBauerState;
@@ -33,7 +34,7 @@ export interface KirbyScene2DiscsIncubationProps {
   onPressDisc: (discId: AntibioticDiscId) => void;
   onLoadPlateIntoIncubator: () => void;
   onProceedToScene3: () => void;
-  onWarn: (msg: string) => void;
+  onWarn: (msg: BilingualMessage) => void;
 }
 
 type ActiveDrag =
@@ -294,13 +295,11 @@ export function KirbyScene2DiscsIncubation({
                 : validation.rimClearanceMm,
           });
           onWarn(
-            validation.reason === 'too-close-disc'
-              ? isAr
+            { ar: validation.reason === 'too-close-disc'
                 ? `المسافة قريبة جداً (${validation.minNeighborDistMm} مم < ${KIRBY_MIN_DISC_SPACING_MM} مم) — خطر تداخل الهالات!`
-                : `Too close (${validation.minNeighborDistMm} mm < ${KIRBY_MIN_DISC_SPACING_MM} mm) — Zone overlap risk!`
-              : isAr
-                ? `قريب جداً من الحافة (${validation.rimClearanceMm} مم < ${KIRBY_MIN_RIM_CLEARANCE_MM} مم) — ضعه أعمق داخل الطبق!`
-                : `Too close to rim (${validation.rimClearanceMm} mm < ${KIRBY_MIN_RIM_CLEARANCE_MM} mm) — move inward!`
+                : `قريب جداً من الحافة (${validation.rimClearanceMm} مم < ${KIRBY_MIN_RIM_CLEARANCE_MM} مم) — ضعه أعمق داخل الطبق!`, en: validation.reason === 'too-close-disc'
+                ? `Too close (${validation.minNeighborDistMm} mm < ${KIRBY_MIN_DISC_SPACING_MM} mm) — Zone overlap risk!`
+                : `Too close to rim (${validation.rimClearanceMm} mm < ${KIRBY_MIN_RIM_CLEARANCE_MM} mm) — move inward!` }
           );
         } else {
           labAudio.playGlassClink();

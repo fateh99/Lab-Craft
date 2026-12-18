@@ -488,9 +488,14 @@ export const MpnScene2Confirmation: React.FC<MpnScene2ConfirmationProps> = ({
                       fontSize={12}
                       fontWeight={800}
                       fill={tube.flaggedPresumptive ? '#059669' : '#475569'}
-                      direction="ltr"
+                      direction={tube.flaggedPresumptive && isAr ? 'rtl' : 'ltr'}
+                      unicodeBidi="embed"
                     >
-                      {tube.flaggedPresumptive ? 'Pres +' : `T${tube.repIndex + 1}`}
+                      {tube.flaggedPresumptive
+                        ? isAr
+                          ? 'مفترض +'
+                          : 'Pres +'
+                        : `T${tube.repIndex + 1}`}
                     </text>
                   </g>
                 );

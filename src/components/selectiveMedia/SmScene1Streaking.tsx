@@ -14,6 +14,7 @@ import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
 import { clientToSvgPoint } from '../../utils/kineticPointer';
 import { SmPlateVisual } from './SmPlateVisual';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 interface SmScene1StreakingProps {
   lang: Language;
@@ -27,7 +28,7 @@ interface SmScene1StreakingProps {
   onStreakPlate: (plateId: SmPlateId, deltaPct: number) => void;
   onIncubatePlates: () => void;
   onAdvanceToScene2: () => void;
-  onToast: (msg: string, tone?: 'info' | 'success' | 'warning') => void;
+  onToast: (msg: BilingualMessage, tone?: 'info' | 'success' | 'warning') => void;
 }
 
 type DragItem = 'loop' | 'stack' | null;
@@ -148,9 +149,7 @@ export const SmScene1Streaking: React.FC<SmScene1StreakingProps> = ({
       if (isLoopTipInFlame(pt) && !state.burnerOn && now - warnCooldownRef.current > 1800) {
         warnCooldownRef.current = now;
         onToast(
-          isAr
-            ? 'اضغط على صمام موقد بنزن لإشعال اللهب أولاً!'
-            : 'Tap the Bunsen burner valve to ignite the flame first!',
+          { ar: 'اضغط على صمام موقد بنزن لإشعال اللهب أولاً!', en: 'Tap the Bunsen burner valve to ignite the flame first!' },
           'warning'
         );
       }

@@ -66,6 +66,9 @@ import { Usp81Scene2Dilution } from './Usp81Scene2Dilution';
 import { Usp81Scene1Punching } from './Usp81Scene1Punching';
 import { Usp81Scene2Pipetting } from './Usp81Scene2Pipetting';
 import { Usp81Scene3Potency } from './Usp81Scene3Potency';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 
 export interface Usp81WorkbenchProps {
   muted: boolean;
@@ -74,11 +77,7 @@ export interface Usp81WorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 /**
  * Complete End-to-End 4-Scene Pharmacopoeial QC Simulation:
@@ -101,6 +100,9 @@ export function Usp81Workbench({
   const { lang, isRtl } = useI18n();
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<Usp81State>(() =>
     createInitialUsp81State('antibacterial', 'mode-select')
@@ -115,8 +117,8 @@ export function Usp81Workbench({
 
   const profile = getUsp81Profile(state.mode);
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
   }, []);
 
   useEffect(() => {
@@ -231,23 +233,51 @@ export function Usp81Workbench({
     prevIncubatedDoneRef.current = state.incubationComplete;
   }, [state, lang]);
 
+  const allPunched = areAllWellsPunchedAndCleared(state);
+  const allFilled = areAllWellsFilled(state);
+
+  useEffect(() => {
+    if (
+      allFilled ||
+      state.incubationStarted ||
+      state.scene === 'potency'
+    ) {
+      markStepDone?.('dose-2plus2-wells');
+    }
+    if (state.incubationComplete || state.scene === 'potency') {
+      markStepDone?.('incubate-zones');
+    }
+    if (state.submitted) {
+      markStepDone?.('measure-compute-potency');
+    }
+  }, [
+    allFilled,
+    markStepDone,
+    state.incubationStarted,
+    state.incubationComplete,
+    state.scene,
+    state.submitted,
+  ]);
+
   // ==================== HANDLERS ====================
-  const handleChooseMode = useCallback((mode: Usp81AssayMode) => {
-    labAudio.playClick();
-    setState(selectUsp81AssayMode(mode));
-    setEvaluation(null);
-    setResultModalOpen(false);
-    setToast(null);
-  }, []);
+  const handleChooseMode = useCallback(
+    (mode: Usp81AssayMode) => {
+      labAudio.playClick();
+      diagnostics?.resetDiagnostics();
+      setState(selectUsp81AssayMode(mode));
+      setEvaluation(null);
+      setResultModalOpen(false);
+      setToast(null);
+    },
+    [diagnostics]
+  );
 
   // --- Scene 1: Analytical Weighing & Stock Solution ---
   const handlePlaceBoat = useCallback(() => {
     setState((prev) => placeBoatOnBalance(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم وضع قارب الوزن على الكفة — اضغط زر TARE على الميزان لتصفير القراءة (0.0000 g).'
-        : 'Weighing boat placed on pan — press the hardware TARE key to zero (0.0000 g).'
+      { ar: 'تم وضع قارب الوزن على الكفة — اضغط زر TARE على الميزان لتصفير القراءة (0.0000 g).', en: 'Weighing boat placed on pan — press the hardware TARE key to zero (0.0000 g).' }
     );
   }, [isAr, showToast]);
 
@@ -255,9 +285,7 @@ export function Usp81Workbench({
     setState((prev) => tareAnalyticalBalance(prev));
     showToast(
       'success',
-      isAr
-        ? 'تم التصفير (0.0000 g) ✓ — اغرف المعيار المرجعي بالملوق وزن 40.0 mg (±0.5 mg).'
-        : 'Balance tared to 0.0000 g ✓ — scoop Reference Standard with spatula to weigh 40.0 mg (±0.5 mg).'
+      { ar: 'تم التصفير (0.0000 g) ✓ — اغرف المعيار المرجعي بالملوق وزن 40.0 mg (±0.5 mg).', en: 'Balance tared to 0.0000 g ✓ — scoop Reference Standard with spatula to weigh 40.0 mg (±0.5 mg).' }
     );
   }, [isAr, showToast]);
 
@@ -281,9 +309,7 @@ export function Usp81Workbench({
     if (out.status === 'transferred') {
       showToast(
         'success',
-        isAr
-          ? `تم نقل المعيار الموزون إلى الدورق الحجمي 100 mL ✓ — أضف ${profile.diluentBottleShortAr} حتى العلامة.`
-          : `Weighed Reference Standard transferred to 100 mL flask ✓ — bring to volume with ${profile.diluentBottleShortEn}.`
+        { ar: `تم نقل المعيار الموزون إلى الدورق الحجمي 100 mL ✓ — أضف ${profile.diluentBottleShortAr} حتى العلامة.`, en: `Weighed Reference Standard transferred to 100 mL flask ✓ — bring to volume with ${profile.diluentBottleShortEn}.` }
       );
     }
     return out.status;
@@ -300,9 +326,7 @@ export function Usp81Workbench({
       if (out.status === 'filled') {
         showToast(
           'info',
-          isAr
-            ? 'وصل السائل إلى علامة 100 mL ✓ — اسحب الدورق يميناً ويساراً بلطف لإذابة المحلول الأم.'
-            : 'Meniscus reached 100 mL calibration mark ✓ — swirl flask gently to dissolve Stock Solution.'
+          { ar: 'وصل السائل إلى علامة 100 mL ✓ — اسحب الدورق يميناً ويساراً بلطف لإذابة المحلول الأم.', en: 'Meniscus reached 100 mL calibration mark ✓ — swirl flask gently to dissolve Stock Solution.' }
         );
       }
       return out.status;
@@ -323,9 +347,7 @@ export function Usp81Workbench({
     setState((prev) => attachDilutionTip(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم تثبيت طرف معقم جديد — اسحب من المحلول المصدر لتنفيذ التخفيف.'
-        : 'Fresh sterile tip attached — aspirate from the source solution.'
+      { ar: 'تم تثبيت طرف معقم جديد — اسحب من المحلول المصدر لتنفيذ التخفيف.', en: 'Fresh sterile tip attached — aspirate from the source solution.' }
     );
   }, [isAr, showToast]);
 
@@ -333,9 +355,7 @@ export function Usp81Workbench({
     setState((prev) => ejectDilutionTip(prev));
     showToast(
       'success',
-      isAr
-        ? 'تم التخلص من الطرف المستعمل ✓ — التقط طرفاً جديداً للتخفيف التالي.'
-        : 'Used tip ejected ✓ — attach a fresh sterile tip for the next dilution.'
+      { ar: 'تم التخلص من الطرف المستعمل ✓ — التقط طرفاً جديداً للتخفيف التالي.', en: 'Used tip ejected ✓ — attach a fresh sterile tip for the next dilution.' }
     );
   }, [isAr, showToast]);
 
@@ -351,14 +371,33 @@ export function Usp81Workbench({
         const nextTube = source === 'STOCK' ? 'S3 (40 µg/mL)' : source === 'S3' ? 'S2 (20 µg/mL)' : 'S1 (10 µg/mL)';
         showToast(
           'info',
-          isAr
-            ? `تم السحب من ${source} — فرّغ الآن في الأنبوب ${nextTube}.`
-            : `Aspirated from ${source} — dispense into tube ${nextTube}.`
+          { ar: `تم السحب من ${source} — فرّغ الآن في الأنبوب ${nextTube}.`, en: `Aspirated from ${source} — dispense into tube ${nextTube}.` }
         );
+      } else if (out.status === 'no-tip') {
+        logMistakeByCode?.('no-sterile-tip', { stepNumber: 1 });
+      } else if (out.status === 'carryover-contamination') {
+        logMistakeByCode?.('reused-contaminated-tip', { stepNumber: 1 });
+      } else if (out.status === 'source-not-ready') {
+        logMistakeByCode?.('usp81-dilution-order', {
+          stepNumber: 1,
+          severity: 'major',
+          whatWentWrong: {
+            ar: `تمت محاولة السحب من المحلول ${source} قبل إكمال تحضير التركيز الأعلى السابق له.`,
+            en: `Attempted to aspirate from ${source} before completing the preceding serial dilution.`,
+          },
+          whyThisHappened: {
+            ar: 'السلسلة القياسية 1:2 (400 → 40 → 20 → 10 µg/mL) تعتمد تراكمياً على تحضير كل أنبوب بالترتيب.',
+            en: 'A 1:2 serial standard curve (400 → 40 → 20 → 10 µg/mL) depends sequentially on each upstream tube.',
+          },
+          whatIsCorrect: {
+            ar: 'اتبع الترتيب: المحلول الأم 400 ← S3 (40) ← S2 (20) ← S1 (10 µg/mL) مع تبديل الطرف.',
+            en: 'Follow strict serial order: Stock 400 → S3 (40) → S2 (20) → S1 (10 µg/mL) with fresh tips.',
+          },
+        });
       }
       return out.status;
     },
-    [state, isAr, showToast]
+    [state, logMistakeByCode, showToast]
   );
 
   const handleDispenseDilutionTarget = useCallback(
@@ -372,14 +411,29 @@ export function Usp81Workbench({
       if (out.status === 'dispensed') {
         showToast(
           'success',
-          isAr
-            ? `تم تحضير المعيار ${target} بنجاح ✓ — ألقِ الطرف في السلة لمنع التلوث الانتقالي.`
-            : `Standard ${target} diluted cleanly ✓ — eject tip into bin to prevent carryover.`
+          { ar: `تم تحضير المعيار ${target} بنجاح ✓ — ألقِ الطرف في السلة لمنع التلوث الانتقالي.`, en: `Standard ${target} diluted cleanly ✓ — eject tip into bin to prevent carryover.` }
         );
+      } else if (out.status === 'wrong-tube') {
+        logMistakeByCode?.('usp81-dilution-order', {
+          stepNumber: 1,
+          severity: 'major',
+          whatWentWrong: {
+            ar: `تم التفريغ في الأنبوب غير المطابق (${target}) أثناء سلسلة التخفيف 1:2.`,
+            en: `Dispensed into the wrong dilution tube (${target}) during the 1:2 standard series.`,
+          },
+          whyThisHappened: {
+            ar: 'تفريغ تركيز خاطئ في أنبوب معياري يخلّ بنسبة اللوغاريتم 1:2 ويفسد ميل المنحنى القياسي.',
+            en: 'Dispensing into the wrong tube breaks the 1:2 log-concentration spacing and skews standard-curve slope.',
+          },
+          whatIsCorrect: {
+            ar: 'فرّغ من Stock → S3، ومن S3 → S2، ومن S2 → S1 بالترتيب.',
+            en: 'Dispense sequentially: Stock → S3, S3 → S2, and S2 → S1.',
+          },
+        });
       }
       return out.status;
     },
-    [state, isAr, showToast]
+    [state, logMistakeByCode, showToast]
   );
 
   const handleProceedToPlateAssay = useCallback(() => {
@@ -398,10 +452,25 @@ export function Usp81Workbench({
       if (out.punchedId) {
         showToast(
           'info',
-          isAr
-            ? `تم قطع البئر ${out.punchedId} (Ø 8 مم) — اسحب ثاقب الفلين لإلقاء سدادة الآغار في طبق النفايات.`
-            : `Well ${out.punchedId} cut (Ø 8 mm) — drop the agar plug into the Biohazard Plug Dish.`
+          { ar: `تم قطع البئر ${out.punchedId} (Ø 8 مم) — اسحب ثاقب الفلين لإلقاء سدادة الآغار في طبق النفايات.`, en: `Well ${out.punchedId} cut (Ø 8 mm) — drop the agar plug into the Biohazard Plug Dish.` }
         );
+      } else if (!out.validation.valid && !out.blockedByPlug) {
+        logMistakeByCode?.('usp81-well-spacing-violation', {
+          stepNumber: 1,
+          severity: 'major',
+          whatWentWrong: {
+            ar: 'تم ثقب بئر آغار قريب جداً من حافة الطبق (< 14 مم) أو من بئر مجاور (< 22 مم).',
+            en: 'Agar well was punched too close to the plate rim (< 14 mm) or an adjacent well (< 22 mm).',
+          },
+          whyThisHappened: {
+            ar: 'تقارب الآبار يسبب تداخل هالات التثبيط وتشوه القطر عند حافة الطبق.',
+            en: 'Insufficient spacing causes overlapping inhibition halos and distorted zone edges against the dish wall.',
+          },
+          whatIsCorrect: {
+            ar: 'احفر الآبار الأربعة بمسافة ≥ 22 مم بين المراكز و ≥ 14 مم عن الحافة.',
+            en: 'Punch all 4 wells ≥ 22 mm center-to-center and ≥ 14 mm from the plate rim.',
+          },
+        });
       }
       return {
         validation: out.validation,
@@ -409,16 +478,14 @@ export function Usp81Workbench({
         blockedByPlug: out.blockedByPlug,
       };
     },
-    [state, isAr, showToast]
+    [state, logMistakeByCode, showToast]
   );
 
   const handleDiscardPlug = useCallback(() => {
     setState((prev) => discardAgarPlug(prev));
     showToast(
       'success',
-      isAr
-        ? 'تم التخلص من سدادة الآغار ✓ — ثاقب الفلين جاهز للبئر التالي.'
-        : 'Agar plug discarded cleanly ✓ — cork borer ready for next well.'
+      { ar: 'تم التخلص من سدادة الآغار ✓ — ثاقب الفلين جاهز للبئر التالي.', en: 'Agar plug discarded cleanly ✓ — cork borer ready for next well.' }
     );
   }, [isAr, showToast]);
 
@@ -430,9 +497,7 @@ export function Usp81Workbench({
     setState((prev) => attachSterileTip(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم تثبيت طرف معقّم جديد (100 µL) — اسحب الماصة إلى الأنبوب المطلوب.'
-        : 'Fresh sterile 100 µL tip attached — dip into target standard or sample tube.'
+      { ar: 'تم تثبيت طرف معقّم جديد (100 µL) — اسحب الماصة إلى الأنبوب المطلوب.', en: 'Fresh sterile 100 µL tip attached — dip into target standard or sample tube.' }
     );
   }, [isAr, showToast]);
 
@@ -440,9 +505,7 @@ export function Usp81Workbench({
     setState((prev) => ejectPipetteTip(prev));
     showToast(
       'success',
-      isAr
-        ? 'تم إلقاء الطرف المستعمل في السلة ✓ — التقط طرفاً معقماً جديداً للتركيز التالي.'
-        : 'Used tip ejected cleanly ✓ — attach a fresh sterile tip for the next concentration.'
+      { ar: 'تم إلقاء الطرف المستعمل في السلة ✓ — التقط طرفاً معقماً جديداً للتركيز التالي.', en: 'Used tip ejected cleanly ✓ — attach a fresh sterile tip for the next concentration.' }
     );
   }, [isAr, showToast]);
 
@@ -457,14 +520,16 @@ export function Usp81Workbench({
       if (out.status === 'aspirated') {
         showToast(
           'info',
-          isAr
-            ? `تم سحب 100 µL من ${vialId} — فرّغها الآن في البئر ${vialId} المطابق.`
-            : `Aspirated 100 µL of ${vialId} — dispense into matching agar well ${vialId}.`
+          { ar: `تم سحب 100 µL من ${vialId} — فرّغها الآن في البئر ${vialId} المطابق.`, en: `Aspirated 100 µL of ${vialId} — dispense into matching agar well ${vialId}.` }
         );
+      } else if (out.status === 'no-tip') {
+        logMistakeByCode?.('no-sterile-tip', { stepNumber: 1 });
+      } else if (out.status === 'cross-contamination') {
+        logMistakeByCode?.('reused-contaminated-tip', { stepNumber: 1 });
       }
       return out.status;
     },
-    [state, isAr, showToast]
+    [state, logMistakeByCode, showToast]
   );
 
   const handleDispenseWell = useCallback(
@@ -478,23 +543,36 @@ export function Usp81Workbench({
       if (out.status === 'dispensed') {
         showToast(
           'success',
-          isAr
-            ? `تم ملء البئر ${wellId} بـ 100 µL ✓ — تخلّص من الطرف في السلة.`
-            : `Well ${wellId} filled with 100 µL ✓ — eject tip into bin.`
+          { ar: `تم ملء البئر ${wellId} بـ 100 µL ✓ — تخلّص من الطرف في السلة.`, en: `Well ${wellId} filled with 100 µL ✓ — eject tip into bin.` }
         );
+      } else if (out.status === 'wrong-well') {
+        logMistakeByCode?.('usp81-wrong-well-dosing', {
+          stepNumber: 1,
+          severity: 'critical',
+          whatWentWrong: {
+            ar: `تم تفريغ المحلول المسحوب في البئر غير المطابق (${wellId}).`,
+            en: `Loaded antibiotic solution was dispensed into the mismatched agar well (${wellId}).`,
+          },
+          whyThisHappened: {
+            ar: 'وضع تركيز في غير بئره المرمّز (S1/S2/S3/U) يبدّل أقطار الهالات ويُفسد حساب الانحدار والفعالية.',
+            en: 'Swapping wells misassigns zone diameters to wrong concentrations, invalidating the semi-log regression and % potency.',
+          },
+          whatIsCorrect: {
+            ar: 'فرّغ كل محلول داخل البئر المطابق لرمزه بالضبط ثم اطرد الطرف قبل الأنبوب التالي.',
+            en: 'Dispense each vial strictly into its matching well ID and eject the tip before the next concentration.',
+          },
+        });
       }
       return out.status;
     },
-    [state, isAr, showToast]
+    [state, logMistakeByCode, showToast]
   );
 
   const handleLoadPlateIntoIncubator = useCallback(() => {
     setState((prev) => startUsp81Incubation(prev));
     showToast(
       'info',
-      isAr
-        ? `بدأ حضن ${profile.atccStrain} عند ${profile.incubationTempC} °C لمدة ${profile.incubationHours} ساعة.`
-        : `Incubating ${profile.atccStrain} at ${profile.incubationTempC} °C for ${profile.incubationHours} hours.`
+      { ar: `بدأ حضن ${profile.atccStrain} عند ${profile.incubationTempC} °C لمدة ${profile.incubationHours} ساعة.`, en: `Incubating ${profile.atccStrain} at ${profile.incubationTempC} °C for ${profile.incubationHours} hours.` }
     );
   }, [isAr, profile.atccStrain, profile.incubationTempC, profile.incubationHours, showToast]);
 
@@ -518,6 +596,12 @@ export function Usp81Workbench({
   const handleSubmitVerdict = useCallback(() => {
     if (!isReadyToSubmitUsp81(state)) return;
     const res = evaluateUsp81Run(state);
+    if (!res.weighingOk) {
+      logMistakeByCode?.('unzeroed-balance-or-wrong-weight', { stepNumber: 1 });
+    }
+    if (!res.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     setState((prev) => ({ ...prev, submitted: true }));
     setEvaluation(res);
     setResultModalOpen(true);
@@ -530,21 +614,20 @@ export function Usp81Workbench({
       void narrateCue('verdict_usp81_fail', lang);
     }
     onCompleted(res.accuracyScore, res.passed);
-  }, [state, pushOverlayHistory, lang, onCompleted]);
+  }, [state, logMistakeByCode, pushOverlayHistory, lang, onCompleted]);
 
   const handleReset = useCallback(() => {
     stopNarration();
     labAudio.stopAllLoops();
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     setState(createInitialUsp81State('antibacterial', 'mode-select'));
     setEvaluation(null);
     setResultModalOpen(false);
     setToast(null);
-  }, []);
+  }, [diagnostics]);
 
   // ==================== LIVE GOAL TEXT ====================
-  const allPunched = areAllWellsPunchedAndCleared(state);
-  const allFilled = areAllWellsFilled(state);
 
   const goalText = useMemo(() => {
     if (state.scene === 'mode-select') {
@@ -887,7 +970,7 @@ export function Usp81Workbench({
                   : 'bg-slate-900 border-slate-700 text-white'
           }`}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -1034,7 +1117,9 @@ export function Usp81Workbench({
             onPourDiluent={handlePourDiluent}
             onSwirlFlask={handleSwirlFlask}
             onProceedToDilution={handleProceedToDilution}
-            onWarn={(msg) => showToast('warning', msg)}
+            onWarn={(msg) => {
+              if (shouldShowAlert) showToast('warning', msg);
+            }}
           />
         )}
 
@@ -1047,7 +1132,9 @@ export function Usp81Workbench({
             onAspirateSource={handleAspirateDilutionSource}
             onDispenseTarget={handleDispenseDilutionTarget}
             onProceedToPlateAssay={handleProceedToPlateAssay}
-            onWarn={(msg) => showToast('error', msg)}
+            onWarn={(msg) => {
+              if (shouldShowAlert) showToast('error', msg);
+            }}
           />
         )}
 
@@ -1058,7 +1145,9 @@ export function Usp81Workbench({
             onPunchWell={handlePunchWell}
             onDiscardPlug={handleDiscardPlug}
             onProceedToScene2={handleProceedToPipetting}
-            onWarn={(msg) => showToast('warning', msg)}
+            onWarn={(msg) => {
+              if (shouldShowAlert) showToast('warning', msg);
+            }}
           />
         )}
 
@@ -1072,7 +1161,9 @@ export function Usp81Workbench({
             onDispenseWell={handleDispenseWell}
             onLoadPlateIntoIncubator={handleLoadPlateIntoIncubator}
             onProceedToScene3={handleProceedToPotency}
-            onWarn={(msg) => showToast('error', msg)}
+            onWarn={(msg) => {
+              if (shouldShowAlert) showToast('error', msg);
+            }}
           />
         )}
 
@@ -1099,6 +1190,7 @@ export function Usp81Workbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="usp81-well-diffusion"
           testId="usp81-result-modal"
           passed={evaluation.passed}
           accuracyScore={evaluation.accuracyScore}

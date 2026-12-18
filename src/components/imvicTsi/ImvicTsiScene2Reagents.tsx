@@ -14,6 +14,7 @@ import { labAudio } from '../../utils/audio';
 import { clientToSvgPoint } from '../../utils/kineticPointer';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
 import { ImvicTubeVisual } from './ImvicTubeVisual';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 export interface ImvicTsiScene2ReagentsProps {
   state: ImvicTsiState;
@@ -23,7 +24,7 @@ export interface ImvicTsiScene2ReagentsProps {
   ) => 'drop-added' | 'reagent-complete' | 'order-error' | 'wrong-tube' | 'already-full';
   onAerateVp: (deltaProgress: number) => 'aerating' | 'aerated' | 'need-reagents' | 'already-done';
   onProceedToReading: () => void;
-  onWarn: (msg: string) => void;
+  onWarn: (msg: BilingualMessage) => void;
 }
 
 interface DropperMeta {
@@ -221,9 +222,7 @@ export function ImvicTsiScene2Reagents({
           lastWarnKeyRef.current = key;
           labAudio.playError();
           onWarn(
-            isAr
-              ? "مخالفة ترتيب كواشف VP: أضف كاشف Barritt's A (ألفا-نافثول) أولاً قبل Barritt's B (40% KOH)!"
-              : "VP Reagent Order Error: Add Barritt's A (α-naphthol) FIRST before Barritt's B (40% KOH)!"
+            { ar: "مخالفة ترتيب كواشف VP: أضف كاشف Barritt's A (ألفا-نافثول) أولاً قبل Barritt's B (40% KOH)!", en: "VP Reagent Order Error: Add Barritt's A (α-naphthol) FIRST before Barritt's B (40% KOH)!" }
           );
         }
       } else if (res === 'wrong-tube') {
@@ -232,9 +231,7 @@ export function ImvicTsiScene2Reagents({
           lastWarnKeyRef.current = key;
           labAudio.playError();
           onWarn(
-            isAr
-              ? 'أنبوب غير مطابق لهذا الكاشف! وجّه القطّارة إلى الأنبوب المخصص لها.'
-              : 'Wrong tube for this reagent! Move the dropper over its designated tube.'
+            { ar: 'أنبوب غير مطابق لهذا الكاشف! وجّه القطّارة إلى الأنبوب المخصص لها.', en: 'Wrong tube for this reagent! Move the dropper over its designated tube.' }
           );
         }
       }
@@ -287,9 +284,7 @@ export function ImvicTsiScene2Reagents({
     if (!vpReadyToShake) {
       if (!state.vpAerated) {
         onWarn(
-          isAr
-            ? "أضف 5 قطرات من Barritt's A ثم 5 قطرات من Barritt's B إلى أنبوب VP أولاً قبل الرجّ للتهوية."
-            : "Add 5 drops of Barritt's A then 5 drops of Barritt's B to the VP tube before shaking to aerate."
+          { ar: "أضف 5 قطرات من Barritt's A ثم 5 قطرات من Barritt's B إلى أنبوب VP أولاً قبل الرجّ للتهوية.", en: "Add 5 drops of Barritt's A then 5 drops of Barritt's B to the VP tube before shaking to aerate." }
         );
       }
       return;

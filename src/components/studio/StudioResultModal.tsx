@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -14,8 +14,13 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { getLabPadContentSafe } from '../../data/labPadRegistry';
+import { mergePostLabAutopsy } from '../../engine/labDiagnosticsEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import type { LabId, LabMistakeEntry } from '../../types/labDiagnostics';
 import { labAudio } from '../../utils/audio';
+import { PostLabAutopsyCard } from '../PostLabAutopsyCard';
 
 export interface StudioComparisonRow {
   id: string;
@@ -60,6 +65,10 @@ export interface StudioResultModalProps {
   diagnoses: StudioDiagnosisItem[];
   /** Optional Pharmacopoeia & Industry Reference Card (Compendial Reference Box) */
   compendialReference?: CompendialReferenceInfo;
+  /** Optional explicit 3-part autopsy entries merged with LabDiagnosticsContext */
+  autopsyEntries?: LabMistakeEntry[];
+  /** Optional LabId override for standard citation */
+  labId?: LabId;
   /** Optional extra section beneath diagnoses (e.g., Subculturing Guide) */
   extraBodySlot?: React.ReactNode;
   onClose: () => void;
@@ -94,6 +103,8 @@ export function StudioResultModal({
   rows,
   diagnoses,
   compendialReference,
+  autopsyEntries,
+  labId,
   extraBodySlot,
   onClose,
   onRetry,
@@ -108,6 +119,30 @@ export function StudioResultModal({
   backTestId = 'studio-result-back-btn',
 }: StudioResultModalProps) {
   const { lang, isRtl, t } = useI18n();
+  const diagnostics = useLabDiagnosticsOptional();
+  const resolvedLabId = labId ?? diagnostics?.labId ?? undefined;
+  const resolvedStandardCode =
+    compendialReference?.standardCode ??
+    getLabPadContentSafe(resolvedLabId)?.standardCode;
+  const mergedAutopsy = useMemo(
+    () =>
+      mergePostLabAutopsy({
+        loggedMistakes: diagnostics?.mistakeLog,
+        explicitEntries: autopsyEntries,
+        rows,
+        diagnoses,
+        passed,
+        standardCode: resolvedStandardCode,
+      }),
+    [
+      diagnostics?.mistakeLog,
+      autopsyEntries,
+      rows,
+      diagnoses,
+      passed,
+      resolvedStandardCode,
+    ]
+  );
   const [compendialOpen, setCompendialOpen] = useState(true);
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
 
@@ -330,6 +365,13 @@ export function StudioResultModal({
                       ))}
                     </ul>
                   </div>
+
+                  {/* Standardized 3-Part Post-Lab Diagnostic Autopsy Report */}
+                  <PostLabAutopsyCard
+                    entries={mergedAutopsy}
+                    passed={passed}
+                    mode={diagnostics?.mode ?? 'guided'}
+                  />
 
                   {compendialReference && (
                     <section

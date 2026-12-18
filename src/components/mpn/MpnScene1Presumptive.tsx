@@ -759,9 +759,10 @@ export const MpnScene1Presumptive: React.FC<MpnScene1PresumptiveProps> = ({
                       fontSize={11}
                       fontWeight={900}
                       fill="#b45309"
-                      direction="ltr"
+                      direction={isAr ? 'rtl' : 'ltr'}
+                      unicodeBidi="embed"
                     >
-                      Gas +
+                      {isAr ? 'غاز +' : 'Gas +'}
                     </text>
                   )}
                 </g>
@@ -986,8 +987,17 @@ export const MpnScene1Presumptive: React.FC<MpnScene1PresumptiveProps> = ({
               strokeWidth={state.pipetteState.startsWith('used_') ? 2.5 : 1.6}
             />
             <rect x={-26} y={-25} width={52} height={7} rx={3} fill="#f59e0b" stroke="#b45309" strokeWidth={1.1} />
-            <text x={0} y={4} textAnchor="middle" fontSize={10.5} fontWeight={900} fill="#92400e" direction="ltr">
-              EJECT
+            <text
+              x={0}
+              y={4}
+              textAnchor="middle"
+              fontSize={10.5}
+              fontWeight={900}
+              fill="#92400e"
+              direction={isAr ? 'rtl' : 'ltr'}
+              unicodeBidi="embed"
+            >
+              {isAr ? 'طرد' : 'EJECT'}
             </text>
             <text
               x={0}

@@ -43,6 +43,8 @@ import {
   isLabCraftHistoryState,
 } from '../../engine/navHistoryEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { labAudio } from '../../utils/audio';
 import { StudioTopBar } from '../studio/StudioTopBar';
@@ -82,6 +84,8 @@ export function DissolutionWorkbench({
   onCompleted,
 }: DissolutionWorkbenchProps) {
   const { lang, t, dir } = useI18n();
+  const diagnostics = useLabDiagnosticsOptional();
+  const { logMistakeByCode, markStepDone } = useLabToastAndDiagnostics();
 
   const [state, setState] = useState<DissolutionState>(() =>
     createInitialDissolutionState({ startAtUvVisBench })
@@ -329,6 +333,36 @@ export function DissolutionWorkbench({
 
   // ================= RESULT OVERLAY & RESET =================
   const handleOpenResult = useCallback(() => {
+    if (evaluation.faults.includes('uv_not_wiped')) {
+      logMistakeByCode?.('dirty-cuvette-fingerprints');
+    }
+    if (evaluation.faults.includes('uv_not_zeroed')) {
+      logMistakeByCode?.('missed-blank-zero');
+    }
+    if (
+      evaluation.faults.includes('not_degassed') ||
+      evaluation.faults.includes('temp_low') ||
+      evaluation.faults.includes('temp_high') ||
+      evaluation.faults.includes('rpm_low') ||
+      evaluation.faults.includes('rpm_high')
+    ) {
+      logMistakeByCode?.('dissolution-hydrodynamic-deviation', {
+        severity: 'critical',
+        stepNumber: 1,
+        whatWentWrong: {
+          ar: 'انحراف في شروط الوسط أو الهيدروديناميكية (نقص التفريغ/حرارة 37 °C/سرعة RPM).',
+          en: 'Media degassing, 37.0 °C bath temperature, or paddle RPM deviated from USP <711> specification.',
+        },
+        whyThisHappened: {
+          ar: 'فقاعات الغاز المذاب أو اختلال الحرارة/السرعة يغيّر طبقة الانتشار المحيطة بالقرص ويشوّه منحنى التحرر الدوائي.',
+          en: 'Dissolved gas bubbles or off-spec bath temperature/RPM alter the diffusion boundary layer around the tablet.',
+        },
+        whatIsCorrect: {
+          ar: 'فرّغ الوسط 100%، ثبّت الحمام عند 37.0 ± 0.5 °C واضبط سرعة الدوران المطلوبة وفق الدستور.',
+          en: 'Degas media 100%, stabilize bath at 37.0 ± 0.5 °C, and set exact compendial RPM.',
+        },
+      });
+    }
     setShowResult(true);
     window.history.pushState(
       createHistoryState(5, 'dissolution_overlay', { overlay: 'result' }),
@@ -352,17 +386,34 @@ export function DissolutionWorkbench({
       labAudio.playFailureTone();
       void narrateCue('verdict_dissolution_fail', lang);
     }
-  }, [evaluation, lang, onCompleted]);
+  }, [evaluation, lang, logMistakeByCode, onCompleted]);
 
   const handleReset = useCallback(() => {
     stopNarration();
     stopTimers();
+    diagnostics?.resetDiagnostics();
     setState(createInitialDissolutionState({ startAtUvVisBench }));
     setActiveScene(startAtUvVisBench ? 'quantify' : 'media');
     setViewedProfile(false);
     setShowResult(false);
     setLabPadOpen(false);
-  }, [stopTimers, startAtUvVisBench]);
+  }, [stopTimers, startAtUvVisBench, diagnostics]);
+
+  useEffect(() => {
+    if (
+      isMediaVolumeInSpec(state.mediaVolumeMl) &&
+      state.degassed &&
+      isBathTempInSpec(state.bathTempC)
+    ) {
+      markStepDone?.('equilibrate-medium');
+    }
+    if (state.runStatus === 'complete' && state.sampleWithdrawn) {
+      markStepDone?.('drop-tablet-run-paddle');
+    }
+    if (isQuantificationComplete(state)) {
+      markStepDone?.('uv-quantify-release');
+    }
+  }, [state, markStepDone]);
 
   const apparatusName =
     state.apparatus === 'basket'
@@ -792,6 +843,7 @@ export function DissolutionWorkbench({
       {/* STANDARDIZED BLURRED RESULT OVERLAY WITH DISSOLUTION PROFILE VISUAL */}
       <StudioResultModal
         open={showResult}
+        labId="usp-dissolution-paddle"
         testId="diss-result-modal"
         passed={evaluation.passed}
         title={

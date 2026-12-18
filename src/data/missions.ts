@@ -1756,6 +1756,210 @@ export const MISSIONS: MissionDefinition[] = [
       },
     ],
   },
+  {
+    id: 'disinfectant-efficacy-en1276',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: ['pharma-qc', 'microbiology'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'disinfectant-efficacy-en1276',
+    techniques: [
+      {
+        ar: 'اختبار التعليق EN 1276 & أسطح 316L',
+        en: 'EN 1276 Suspension & 316L Carrier',
+      },
+      {
+        ar: 'المعادلة الكيميائية D/E & حساب Log₁₀ R',
+        en: 'D/E Neutralization & Log₁₀ Reduction',
+      },
+    ],
+    order: 36,
+    title: {
+      ar: 'كفاءة المطهّرات والمعقّمات (EN 1276 & EN 13697 / USP <1072>)',
+      en: 'Disinfectant Efficacy Testing (EN 1276 & EN 13697 / USP <1072>)',
+    },
+    subtitle: {
+      ar: 'تحدي البكتيريا بتلوث BSA، التلامس 5 دقائق، المعادلة الإلزامية في D/E، والخفض اللوغاريتمي',
+      en: 'BSA soil challenge, 5-min contact window, mandatory D/E neutralization & Log₁₀ reduction QC',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 660,
+    estimatedMinutes: 14,
+    scientificBrief: {
+      ar: 'محاكاة مخبرية لمسية متكاملة لاختبار فعالية المطهّرات في المختبرات الدوائية والصناعية وفق EN 1276 (≥ 5.0 Log₁₀) و EN 13697 / USP <1072> على أقراص الفولاذ المقاوم للصدأ 316L (≥ 4.0 / ≥ 3.0 Log₁₀) تحت ظروف نظيفة (0.3 g/L BSA) وملوثة (3.0 g/L BSA) مع التحقق من سمّية مرق التعادل D/E.',
+      en: 'Hands-on tactile simulation for qualifying disinfectants per EN 1276 (≥ 5.0 Log₁₀) and EN 13697 / USP <1072> on 316L stainless-steel coupons (≥ 4.0 / ≥ 3.0 Log₁₀) under clean (0.3 g/L BSA) & dirty (3.0 g/L BSA) loads with D/E neutralizer toxicity validation.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تطبيق المادة المتداخلة BSA (0.3 g/L Clean أو 3.0 g/L Dirty) وتلقيح سلالات ATCC المرجعية مع الحفاظ على شاهد الماء الصلب دون مطهّر',
+        en: 'Apply Clean (0.3 g/L) vs. Dirty (3.0 g/L) BSA interfering soil and ATCC challenge inoculum while keeping the Hard Water Control strictly untreated',
+      },
+      {
+        ar: 'إتقان نافذة التلامس الدقيقة 5:00 min وتنفيذ المعادلة الكيميائية الإلزامية في مرق D/E والخرز الزجاجي لمنع ترحيل بقايا المطهّر إلى TSA',
+        en: 'Control the exact 5:00 min contact window and execute mandatory D/E Broth chemical neutralization + glass-bead shaking to prevent carryover killing on TSA',
+      },
+      {
+        ar: 'عدّ مستعمرات N₀ و Nₐ بالمكبّر (1×/2×)، تدقيق شاهد سمّية المعادل (≥ 50%)، وحساب Log₁₀ R = Log₁₀(N₀) − Log₁₀(Nₐ)',
+        en: 'Inspect magnified 1×/2× plates for N₀ & Nₐ, audit Neutralizer Toxicity Control (≥ 50%), and calculate Log₁₀ R = Log₁₀(N₀) − Log₁₀(Nₐ)',
+      },
+    ],
+  },
+  {
+    id: 'legionella-iso11731',
+    category: 'tests',
+    track: 'food-safety',
+    discipline: 'industrial',
+    secondaryDisciplines: ['microbiology'],
+    subCategories: ['water-environment', 'microbiology', 'water-food'],
+    level: 'professional',
+    secondaryLevels: ['university'],
+    thumbnailKey: 'legionella-iso11731',
+    techniques: [
+      { ar: 'ISO 11731 (0.2 µm)', en: 'ISO 11731 (0.2 µm)' },
+      { ar: 'Heat 50 °C / Acid pH 2.2', en: 'Heat 50 °C / Acid pH 2.2' },
+      { ar: 'BCYE vs BCYE-Cys', en: 'BCYE vs BCYE-Cys' },
+      { ar: 'GVPC & Oblique Light', en: 'GVPC & Oblique Light' },
+    ],
+    order: 37,
+    title: {
+      ar: 'الكشف والعدّ الكمي لبكتيريا الليجيونيلا (ISO 11731) — الترشيح الغشائي وتأكيد BCYE / GVPC',
+      en: 'Legionella Detection & Enumeration (ISO 11731) — Membrane Filtration, Heat/Acid & BCYE / GVPC Confirmation',
+    },
+    subtitle: {
+      ar: 'ترشيح 100–1000 mL عبر غشاء 0.2 µm، الإذابة في 10 mL Page’s Saline، المعالجة الحرارية (50 °C) والحمضية (pH 2.2)، الإضاءة المائلة وتأكيد L-Cysteine وحساب CFU/L',
+      en: '0.2 µm membrane concentration into 10 mL Page’s Saline, 50 °C heat & pH 2.2 acid pretreatment on BCYE/GVPC, oblique ground-glass inspection, L-cysteine split confirmation & CFU/L risk action',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 680,
+    estimatedMinutes: 14,
+    storyCase: {
+      ar: 'وصلت عينات من حلقة المياه الساخنة في جناح العناية المركزة بمستشفى (Matrix B) وحوض برج تبريد صناعي (Matrix C) للتحري عن بكتيريا الليجيونيلا المسببة لداء الفيالقة. نفّذ الفحص المخبري كاملاً وفق ISO 11731 وأصدر قرار الصحة العامة.',
+      en: 'Environmental QC received samples from a Hospital ICU Hot Water Loop (Matrix B) and an Industrial Cooling Tower Basin (Matrix C) to screen for Legionella pneumophila. Execute the full ISO 11731 workflow and issue the public health action verdict.',
+    },
+    scientificBrief: {
+      ar: 'رشّح 1000 mL أو 100 mL عبر غشاء 0.2 µm وأذب الخلايا في 10 mL محلول Page’s Saline بالرجّ الميكانيكي. وزّع المستخلص على 3 أنابيب: دون معالجة، معالجة حرارية 50 °C لمدة 30 دقيقة، وصدمة حمضية HCl–KCl (pH 2.2) لمدة 5 دقائق، ثم ازرع 0.1 mL على BCYE و GVPC الفحمية السوداء واحضن في صندوق رطب 36 °C. اختبر اعتمادية L-Cysteine على الطبق المقسوم BCYE (+Cys / −Cys) واحسب CFU/L.',
+      en: 'Filter 1000 mL or 100 mL through a 0.2 µm membrane and elute into 10 mL Page’s Saline. Run parallel Untreated, 50 °C Heat (30 min), and HCl–KCl pH 2.2 Acid (5 min) pretreatments plated onto jet-black BCYE & GVPC charcoal agar in a humidified 36 °C chamber. Confirm ground-glass colonies via BCYE (+Cys vs. −Cys) split plating and calculate confirmed CFU/L.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تنفيذ الترشيح الغشائي عبر 0.2 µm بضغط التفريغ وإعادة تعليق البكتيريا في 10 mL محلول Page’s Saline وتطبيق معاملات الحجم لمصفوفتي Matrix B و Matrix C',
+        en: 'Execute 0.2 µm vacuum membrane concentration into 10 mL Page’s Saline and apply Matrix B (1000 mL) vs. Matrix C (100 mL) concentration factors',
+      },
+      {
+        ar: 'تثبيط الفلورا المرافقة السريعة عبر الصدمة الحرارية (50 °C / 30 min) والحمضية (HCl–KCl pH 2.2 / 5 min) مع تجنب قتل الليجيونيلا نفسها',
+        en: 'Suppress interfering non-Legionella flora via controlled 50 °C heat and pH 2.2 acid pretreatments without thermal or acid over-exposure',
+      },
+      {
+        ar: 'تمييز مظهر الزجاج المصنفر بالإضاءة المائلة وإثبات اعتمادية L-Cysteine الإلزامية على BCYE (+Cys / −Cys) وإصدار قرار التدخل وفق ISO 11731',
+        en: 'Identify ground-glass colonies under oblique illumination, prove mandatory L-cysteine dependency on BCYE(+Cys/-Cys), and issue ISO 11731 remediation verdicts',
+      },
+    ],
+  },
+  {
+    id: 'standard-solution-dilution',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['analytical-chemistry', 'pharma-qc'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'standard-solution-dilution',
+    techniques: [
+      { ar: 'الميزان التحليلي 0.1 mg & TARE', en: '4-Decimal Balance & TARE' },
+      { ar: 'ضبط التقعّر وزاوية المنظر', en: 'Meniscus Loupe & Parallax' },
+      { ar: 'التخفيف الكمي C₁V₁ = C₂V₂', en: 'C₁V₁ = C₂V₂ Quantitative Dilution' },
+    ],
+    order: 38,
+    title: {
+      ar: 'تحضير المحاليل القياسية والتخفيف الكمي (CuSO₄·5H₂O)',
+      en: 'Standard Solutions Preparation & Quantitative Dilution',
+    },
+    subtitle: {
+      ar: 'وزن 6.2420 g لتحضير 0.1000 M، الشطف الكمي 2×، قراءة التقعّر بالعدسة، والتخفيف إلى 0.0200 M',
+      en: 'Weigh 6.2420 g for 0.1000 M stock, 2× quantitative rinse, meniscus loupe leveling & 0.0200 M dilution',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 540,
+    estimatedMinutes: 10,
+    storyCase: {
+      ar: 'يطلب مختبر التحليل الآلي تحضير محلول مرجعي أولي من كبريتات النحاس بتركيز 0.1000 M وتخفيفه إلى 0.0200 M لمعايرة مطياف الامتصاص. نفّذ الخطوات بدقة وزنية وحجمية ضمن ±1.5%.',
+      en: 'The analytical QC bench needs a 0.1000 M CuSO₄·5H₂O primary stock and an exact 0.0200 M working dilution for Beer-Lambert calibration within ±1.5% tolerance.',
+    },
+    scientificBrief: {
+      ar: 'تجربة تفاعلية متكاملة عبر 4 مراحل: الحساب المولي وتصفير الميزان التحليلي (0.0000 g)، الإذابة والشطف الكمي المزدوج (2×)، ضبط قاع السطح المقعر بالعدسة المكبرة ومزلق زاوية العين (0°)، ثم التخفيف بالماصة الحجمية 20.00 mL وفق C₁V₁ = C₂V₂ ومقارنة شدة اللون.',
+      en: 'Four-scene tactile analytical chemistry lab: calculate & weigh 6.2420 g on a 4-decimal draft-shielded balance, dissolve & 2× rinse into a 250 mL Class-A flask, level the concave meniscus under a 3.5× parallax loupe & invert 10×, then execute a 20.00 mL C₁V₁ = C₂V₂ dilution into 100.0 mL.',
+    },
+    learningObjectives: [
+      {
+        ar: 'إتقان حساب الكتلة القياسية (m = C × V × M) وتصفير قارب الوزن وإغلاق حاجز الهواء الزجاجي قبل تثبيت الكتلة',
+        en: 'Compute gravimetric primary standard mass (m = C·V·M), tare the weighing boat, and shut draft shields before recording mass',
+      },
+      {
+        ar: 'تنفيذ النقل الكمي والشطف المزدوج (2×) وتجنب خطأ اختلاف المنظر (Parallax) وتجاوز العلامة المعايرة',
+        en: 'Perform 2× quantitative beaker/funnel rinsing and avoid meniscus parallax bias or calibration mark overshoot',
+      },
+      {
+        ar: 'تطبيق معادلة التخفيف C₁V₁ = C₂V₂ والمجانسة 10× وقراءة التشريح الكمي للأخطاء بنسبة % Error',
+        en: 'Execute C₁V₁ = C₂V₂ volumetric pipetting, 10× flask inversions, and analyze % Error stoichiometry impact',
+      },
+    ],
+  },
+  {
+    id: 'calorimetry-thermochemistry',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['analytical-chemistry', 'pharma-qc'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'calorimetry-thermochemistry',
+    techniques: [
+      { ar: 'معايرة المسعر C_cal', en: 'Calorimeter Calibration (C_cal)' },
+      { ar: 'التفاعل الطارد والماص للحرارة', en: 'Exo / Endo Enthalpy (ΔH)' },
+      { ar: 'الاستيفاء العكسي لتبريد نيوتن', en: 'Newtonian Back-Extrapolation' },
+    ],
+    order: 39,
+    title: {
+      ar: 'المسعرات والكيمياء الحرارية (ΔH)',
+      en: 'Calorimetry & Thermochemistry (ΔH)',
+    },
+    subtitle: {
+      ar: 'معايرة السعة الحرارية C_cal، تعادل HCl/NaOH الطارد (-57.30 kJ/mol)، إذابة NH₄NO₃ الماصة (+25.70 kJ/mol)، والاستيفاء العكسي',
+      en: 'Calibrate C_cal, measure HCl/NaOH neutralization (-57.30 kJ/mol), NH₄NO₃ dissolution (+25.70 kJ/mol) & back-extrapolate ΔT',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 560,
+    estimatedMinutes: 12,
+    storyCase: {
+      ar: 'يطلب قسم الكيمياء التحليلية تحديد حرارة التعادل القياسية وإذابة نترات الأمونيوم باستخدام مسعر الأكواب المزدوجة مع تصحيح السعة الحرارية وفقدان الحرارة النيوتوني ضمن دقة ±3.0%.',
+      en: 'The analytical chemistry bench requires standard enthalpies for strong acid-base neutralization and NH₄NO₃ dissolution using a calibrated double-cup calorimeter within ±3.0% accuracy.',
+    },
+    scientificBrief: {
+      ar: 'تجربة تفاعلية عبر 4 مراحل: تجميع الأكواب المزدوجة ومعايرة C_cal بخلط الماء البارد والساخن (22.00 °C و62.00 °C)، تعادل HCl/NaOH الطارد مع رصد التوهج الحراري، إذابة 8.0040 g من NH₄NO₃ الماص مع التكاثف البارد، ثم الاستيفاء العكسي لتبريد نيوتن وإدخال قيم ΔH بإشاراتها.',
+      en: 'Four-scene tactile thermochemistry lab: nest double polystyrene cups to calibrate C_cal with 22.00 °C & 62.00 °C water, track exothermic HCl/NaOH neutralization, weigh & dissolve 8.0040 g NH₄NO₃ endothermically, and drag tail anchors to back-extrapolate ΔT₀ and signed ΔH.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تحديد السعة الحرارية للمسعر C_cal وتطبيق قانون حفظ الطاقة q_rxn = -(m·c + C_cal)·ΔT',
+        en: 'Calibrate calorimeter heat capacity C_cal and apply q_rxn = -(m·c + C_cal)·ΔT energy balance',
+      },
+      {
+        ar: 'التمييز العملي بين التفاعل الطارد للحرارة (ΔH < 0) والماص للحرارة (ΔH > 0) وتأثير العزل والغطاء',
+        en: 'Distinguish exothermic (ΔH < 0) from endothermic (ΔH > 0) enthalpy changes and lid/cup insulation loss',
+      },
+      {
+        ar: 'استخدام الاستيفاء العكسي لتبريد نيوتن عند لحظة الخلط t₀ وتشخيص أخطاء TARE وC_cal وملامسة الجدار',
+        en: 'Perform Newtonian cooling back-extrapolation at t₀ and diagnose TARE, C_cal, and probe-wall bias errors',
+      },
+    ],
+  },
 ];
 
 /**

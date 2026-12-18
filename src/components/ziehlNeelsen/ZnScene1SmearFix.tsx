@@ -6,6 +6,7 @@ import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
 import { clientToSvgPoint } from '../../utils/kineticPointer';
 import { ZnSlideVisual } from './ZnSlideVisual';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 interface ZnScene1SmearFixProps {
   lang: Language;
@@ -16,7 +17,7 @@ interface ZnScene1SmearFixProps {
   onHeatFixPass: () => void;
   onFlameDwell: (dtMs: number, stationaryInFlame: boolean) => void;
   onAdvanceToScene2: () => void;
-  onToast: (msg: string, tone?: 'info' | 'success' | 'warning') => void;
+  onToast: (msg: BilingualMessage, tone?: 'info' | 'success' | 'warning') => void;
 }
 
 type DragTarget = 'loop' | 'slide' | null;
@@ -107,9 +108,7 @@ export const ZnScene1SmearFix: React.FC<ZnScene1SmearFixProps> = ({
     e.stopPropagation();
     if (target === 'slide' && !state.smearDone) {
       onToast(
-        isAr
-          ? 'افرد مسحة العينة بالحلقة العقيمة على الشريحة أولاً قبل التثبيت باللهب.'
-          : 'Spread the oval smear with the sterile loop first before heat-fixing.',
+        { ar: 'افرد مسحة العينة بالحلقة العقيمة على الشريحة أولاً قبل التثبيت باللهب.', en: 'Spread the oval smear with the sterile loop first before heat-fixing.' },
         'warning'
       );
       return;
@@ -154,9 +153,7 @@ export const ZnScene1SmearFix: React.FC<ZnScene1SmearFixProps> = ({
           if (now - lastFlameWarnRef.current > 1800) {
             lastFlameWarnRef.current = now;
             onToast(
-              isAr
-                ? 'اغمس الحلقة العقيمة في عبوة العينة أولاً لالتقاط البلغم.'
-                : 'Dip the sterile loop into the specimen vial first to collect sample.',
+              { ar: 'اغمس الحلقة العقيمة في عبوة العينة أولاً لالتقاط البلغم.', en: 'Dip the sterile loop into the specimen vial first to collect sample.' },
               'warning'
             );
           }
@@ -177,9 +174,7 @@ export const ZnScene1SmearFix: React.FC<ZnScene1SmearFixProps> = ({
           if (now - lastFlameWarnRef.current > 1800) {
             lastFlameWarnRef.current = now;
             onToast(
-              isAr
-                ? 'اضغط على صمام موقد بنزن لإشعال اللهب قبل تمرير الشريحة.'
-                : 'Tap the Bunsen burner valve to ignite the flame before passing the slide.',
+              { ar: 'اضغط على صمام موقد بنزن لإشعال اللهب قبل تمرير الشريحة.', en: 'Tap the Bunsen burner valve to ignite the flame before passing the slide.' },
               'warning'
             );
           }

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
+import { LabModeToggle } from '../LabModeToggle';
 import { useTestGuide } from './TestGuideContext';
 import { VoiceNarratorIndicator } from './VoiceNarratorIndicator';
 
@@ -110,8 +111,11 @@ export function StudioTopBar({
           <span className="truncate">{goalText}</span>
         </div>
 
-        {/* End: Optional Extra + Quick Start Guide + Mute + AR/EN */}
+        {/* End: Mode Toggle + Optional Extra + Quick Start Guide + Mute + AR/EN */}
         <div className="flex items-center gap-1.5 shrink-0">
+          <div className="hidden sm:inline-flex">
+            <LabModeToggle compact />
+          </div>
           {extraRightSlot}
 
           {canOpenGuide && (
@@ -164,12 +168,13 @@ export function StudioTopBar({
         </div>
       </header>
 
-      {/* Mobile Compact Objective Pill (Zero header overlap on 390px viewports) */}
-      <div className="sm:hidden shrink-0 px-2.5 pt-1.5 flex justify-center z-20">
+      {/* Mobile Compact Objective Pill & Mode Toggle (Zero header overlap on 390px viewports) */}
+      <div className="sm:hidden shrink-0 px-2.5 pt-1.5 flex items-center justify-center gap-1.5 flex-wrap z-20">
         <div className="px-3 py-1 rounded-full bg-slate-900 text-white text-[10.5px] font-bold tracking-tight shadow-xs inline-flex items-center gap-1.5 max-w-full">
           {goalIcon}
           <span className="truncate">{goalText}</span>
         </div>
+        <LabModeToggle compact testIdPrefix="mobile-lab-mode-toggle" />
       </div>
     </>
   );

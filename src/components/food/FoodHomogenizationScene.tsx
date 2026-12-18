@@ -364,7 +364,7 @@ export function FoodHomogenizationScene({
                 fontWeight="800"
                 fill="#38BDF8"
               >
-                TARE
+                {isAr ? 'تصفير' : 'TARE'}
               </text>
             )}
 
@@ -391,7 +391,7 @@ export function FoodHomogenizationScene({
                 fontWeight="800"
                 fill={canTare ? '#FFFFFF' : '#475569'}
               >
-                TARE
+                {isAr ? 'تصفير' : 'TARE'}
               </text>
             </g>
 

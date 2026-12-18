@@ -1,0 +1,1245 @@
+import type { LabPadContent } from '../../types/labDiagnostics';
+
+export const PHARMA_CHEM_LAB_PAD = {
+  'chem-hplc-paracetamol-assay': {
+    labId: 'chem-hplc-paracetamol-assay',
+    title: {
+      ar: 'معايرة الباراسيتامول بجهاز HPLC-UV (USP <621>)',
+      en: 'HPLC-UV Paracetamol Tablet Assay (USP <621>)',
+    },
+    trackLabel: { ar: 'ضبط الجودة الدوائية', en: 'Pharma QC Chemistry' },
+    standardCode: 'USP <621> Chromatography / BP Paracetamol Assay',
+    overview: {
+      objective: {
+        ar: 'تحضير المحلول القياسي ومستخلص الأقراص المطحونة والترشيح عبر 0.45 µm ثم حقنها في عمود C18 وحساب النسبة المئوية للتركيز الدوائي (% Assay) ومطابقة USP <621>.',
+        en: 'Prepare working standard and filtered 0.45 µm tablet extract, inject onto a reversed-phase C18 column, verify System Suitability (RSD ≤ 2.0%), and compute % Assay potency.',
+      },
+      importance: {
+        ar: 'اختبار التحقق الكمي الرسمي لضمان أن كل قرص دوائي يحتوي بدقة 90.0%–110.0% من الجرعة المعلنة قبل الإفراج عن التشغيلة الدوائية.',
+        en: 'Core compendial potency assay confirming every pharmaceutical tablet batch contains 90.0%–110.0% of label claim prior to QA release.',
+      },
+      specimenContext: {
+        ar: 'أقراص باراسيتامول 500 mg مسحوقة ومذابة في الطور المتحرك المائي الميثانولي.',
+        en: 'Comminuted 500 mg Paracetamol tablets extracted in aqueous methanol mobile phase.',
+      },
+      keyEquipment: [
+        { ar: 'ميزان تحليلي بدقة 0.1 mg ودورق حجمي 100 mL وحمام سونيكيتور', en: 'Analytical balance (0.1 mg), 100 mL volumetric flasks & ultrasonic bath' },
+        { ar: 'مرشح حقنة 0.45 µm وفيال حقن ونظام HPLC-UV بعمود C18 عند 243 nm', en: '0.45 µm syringe filter, autosampler vial & C18 HPLC-UV detector at 243 nm' },
+      ],
+    },
+    missions: [
+      {
+        id: 'weigh-and-dilute',
+        order: 1,
+        guidedTitle: {
+          ar: 'صفّر الميزان (Tare)، زن عينة الأقراص المطحونة بدقة وأذبها بالسونيكيتور حتى الحجم 100 mL.',
+          en: 'Tare analytical balance, weigh tablet powder accurately, sonicate, and dilute to 100 mL mark.',
+        },
+        realisticTitle: {
+          ar: 'حضّر المحلول القياسي ومستخلص العينة وزنهما وأكمل الحجم المعاير.',
+          en: 'Prepare volumetric standard and sample solutions to specified gravimetric mass.',
+        },
+        guidedHint: {
+          ar: 'أغلق أبواب حاجز الهواء قبل تسجيل الوزن لتفادي تذبذب الميزان.',
+          en: 'Close balance draft shields before recording final mass.',
+        },
+      },
+      {
+        id: 'filter-sample-vial',
+        order: 2,
+        guidedTitle: {
+          ar: 'رشّح مستخلص العينة عبر مرشح حقنة 0.45 µm داخل فيال الحقن لحماية عمود C18.',
+          en: 'Filter tablet extract through a 0.45 µm syringe filter into the autosampler vial.',
+        },
+        realisticTitle: {
+          ar: 'أزِل الشوائب غير الذائبة من مستخلص العينة قبل نقلها لفيال الحقن.',
+          en: 'Clarify sample extract into the autosampler vial prior to chromatographic injection.',
+        },
+        guidedHint: {
+          ar: 'الحقن المباشر دون ترشيح يسد فريت العمود ويرفع الضغط.',
+          en: 'Injecting unfiltered excipient particles plugs the C18 frit.',
+        },
+      },
+      {
+        id: 'inject-and-calculate',
+        order: 3,
+        guidedTitle: {
+          ar: 'شغّل ملاءمة النظام (System Suitability)، احقن العينة، ثم احسب % Assay.',
+          en: 'Run System Suitability check, inject sample, and calculate % Assay from peak areas.',
+        },
+        realisticTitle: {
+          ar: 'نفّذ التحليل الكروماتوغرافي للقياسي والعينة وأصدر نتيجة المطابقة الدستورية.',
+          en: 'Acquire standard and sample chromatograms and report quantitative % Assay.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'تعتمد الكروماتوغرافيا السائلة معكوسة الطور (RP-HPLC) على توزيع المادة الفعالة غير القطبية نسبياً بين طور ثابت محب للدهون (C18) وطور متحرك قطبي (ماء/ميثانول) مع قياس الامتصاص عند 243 nm.',
+        en: 'Reversed-Phase HPLC separates analytes by hydrophobic partitioning between a non-polar C18 stationary phase and polar aqueous-organic mobile phase, quantifying UV absorbance at 243 nm.',
+      },
+      mechanism: {
+        ar: 'تتناسب مساحة القمة (Peak Area) خطياً مع تركيز الباراسيتامول؛ وبمقارنة نسبة مساحتي العينة والقياسي نحدد النسبة المئوية الفعلية للدواء.',
+        en: 'Detector peak area scales linearly with concentration; ratioing sample peak area against external reference standard determines exact % Assay.',
+      },
+      equations: [
+        {
+          formula: '% Assay = (A_spl / A_std) × (W_std / W_spl) × (V_spl / V_std) × P_std',
+          description: {
+            ar: 'معادلة حساب الفعالية الدوائية بنسبة المساحة والوزن والنقاوة القياسية.',
+            en: 'External-standard % Assay potency formula corrected for weight and standard purity.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        {
+          parameter: { ar: 'ملاءمة النظام (%RSD لمساحة 5 حقن قياسية)', en: 'System Suitability Area %RSD' },
+          limit: '≤ 2.0%',
+        },
+        {
+          parameter: { ar: 'عامل التماثل (Tailing Factor T)', en: 'USP Tailing Factor (T)' },
+          limit: '≤ 2.0',
+        },
+        {
+          parameter: { ar: 'حدود القبول للدواء (% Assay)', en: 'Paracetamol Potency Range' },
+          limit: '90.0% – 110.0%',
+        },
+      ],
+      pitfalls: [
+        {
+          ar: 'حقن عينة دون ترشيح 0.45 µm يتلف عمود الفصل C18 ويرفع الضغط فوق 300 bar.',
+          en: 'Skipping 0.45 µm filtration fouls the C18 guard/analytical column and triggers overpressure.',
+        },
+        {
+          ar: 'نسيان موازنة خط الأساس أو وجود فقاعات هواء في المضخة يسبّب انجراف القمم وتشوّه %RSD.',
+          en: 'Air bubbles in pump heads cause erratic retention shifts and failing %RSD (> 2.0%).',
+        },
+      ],
+    },
+  },
+
+  'pharma-hplc-assay': {
+    labId: 'pharma-hplc-assay',
+    title: {
+      ar: 'مقايسة الفعالية الدوائية لقرص باراسيتامول عبر HPLC',
+      en: 'Pharma QC Potency Assay via RP-HPLC',
+    },
+    trackLabel: { ar: 'ضبط الجودة الدوائية', en: 'Pharma QC Chemistry' },
+    standardCode: 'USP <621> / ICH Q2(R2) Pharmaceutical Assay',
+    overview: {
+      objective: {
+        ar: 'تحديد تركيز المادة الفعالة في تشغيلة إنتاجية والتحقق من استيفاء معايير ملاءمة النظام (عدد الصفائح النظرية N، معامل التماثل T، التكرارية RSD%).',
+        en: 'Quantify active pharmaceutical ingredient potency in a production batch while verifying System Suitability (N, T, %RSD).',
+      },
+      importance: {
+        ar: 'يمنع طرح أي تشغيلة دوائية ناقصة الجرعة أو زائدة التركيز عبر مقارنة دقيقة مقابل المعيار المرجعي الأولي.',
+        en: 'Prevents releasing sub-potent or super-potent batches by calibrating detector response against USP primary reference standards.',
+      },
+      specimenContext: {
+        ar: 'تشغيلة أقراص دوائية قيد الإفراج النوعي مع محلول مرجعي قياسي معلوم النقاوة.',
+        en: 'Finished pharmaceutical tablet composite paired with certified USP reference standard.',
+      },
+      keyEquipment: [
+        { ar: 'مضخة ثنائية التدرج، حاقن آلي، عمود C18، وكاشف UV-Vis PDA', en: 'Binary HPLC pump, autosampler, C18 column & PDA UV-Vis detector' },
+        { ar: 'مرشح حقنة 0.45 µm، دورق حجمي معايَر، وميزان تحليلي', en: '0.45 µm syringe filter, Class-A volumetric flasks & analytical balance' },
+      ],
+    },
+    missions: [
+      {
+        id: 'weigh-and-dilute',
+        order: 1,
+        guidedTitle: {
+          ar: 'حضّر المحلول القياسي ومستخلص التشغيلة وزنهما وأكمل الحجم بالطور المتحرك.',
+          en: 'Weigh reference standard and tablet powder, extract cleanly, and make to volume.',
+        },
+        realisticTitle: {
+          ar: 'أكمل التحضير الوزني والحجمي للمحاليل القياسية ومحاليل الاختبار.',
+          en: 'Complete gravimetric and volumetric preparation of standard and batch samples.',
+        },
+      },
+      {
+        id: 'filter-sample-vial',
+        order: 2,
+        guidedTitle: {
+          ar: 'رشّح العينة عبر مرشح 0.45 µm داخل قارورة الحقن وتأكد من خلوها من الفقاعات.',
+          en: 'Filter sample extract through 0.45 µm into an HPLC vial free of trapped bubbles.',
+        },
+        realisticTitle: {
+          ar: 'صفِّ العينة في قارورة الحقن الآلي وتفحّص جاهزية القارورة.',
+          en: 'Transfer clarified sample into the autosampler vial and inspect headspace.',
+        },
+      },
+      {
+        id: 'inject-and-calculate',
+        order: 3,
+        guidedTitle: {
+          ar: 'قيّم كروماتوغرام القياسي والعينة وتحقق من N ≥ 2000 و %RSD ≤ 2.0% واحسب % Assay.',
+          en: 'Acquire chromatograms, confirm N ≥ 2000 and %RSD ≤ 2.0%, and compute % Assay.',
+        },
+        realisticTitle: {
+          ar: 'قم بتشغيل تسلسل الحقن واحسب النتيجة الكمية وحدد قرار الإفراج عن التشغيلة.',
+          en: 'Run chromatographic sequence, compute potency, and issue batch release decision.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'تضمن معايير ملاءمة النظام في USP <621> ثبات كفاءة العمود وتماثل القمة قبل قبول أي بيانات كمية في ضبط الجودة الدوائية.',
+        en: 'USP <621> System Suitability validates column plate count, peak symmetry, and injection precision prior to batch potency acceptance.',
+      },
+      mechanism: {
+        ar: 'يعبّر عدد الصفائح النظرية N = 16(tR / W)² عن حدة الفصل، بينما يكشف عامل التماثل T عن تفاعلات السيلانول المتبقية في العمود.',
+        en: 'Theoretical plates N = 16(tR / W)² reflect column efficiency, whereas USP tailing factor T monitors secondary silanol interactions.',
+      },
+      equations: [
+        {
+          formula: 'N = 16 × (t_R / W)²   |   T = W₀.₀₅ / (2f)',
+          description: {
+            ar: 'حساب كفاءة العمود الكروماتوغرافي ومعامل التماثل الدستوري.',
+            en: 'Compendial column efficiency (N) and USP peak tailing factor (T).',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        {
+          parameter: { ar: 'الصفائح النظرية (N)', en: 'Theoretical Plates (N)' },
+          limit: '≥ 2,000',
+        },
+        {
+          parameter: { ar: 'دقة الحقن المتكرر (%RSD)', en: 'Replicate Precision (%RSD)' },
+          limit: '≤ 2.0%',
+        },
+        {
+          parameter: { ar: 'مواصفة القوة الدوائية', en: 'Potency Specification' },
+          limit: '90.0% – 110.0%',
+        },
+      ],
+      pitfalls: [
+        {
+          ar: 'قراءة مساحة قمة غير متماثلة (T > 2.0) تؤدي لتقدير خاطئ للفعالية.',
+          en: 'Integrating severely tailed peaks (T > 2.0) distorts baseline area integration.',
+        },
+      ],
+    },
+  },
+
+  'troubleshoot-hplc-gc': {
+    labId: 'troubleshoot-hplc-gc',
+    title: {
+      ar: 'استكشاف وإصلاح أعطال جهاز HPLC-UV',
+      en: 'HPLC-UV Diagnostic Troubleshooting Bench',
+    },
+    trackLabel: { ar: 'الأجهزة والتحليل الآلي', en: 'Instrumentation & Troubleshooting' },
+    standardCode: 'USP <621> / Analytical Instrument Qualification',
+    overview: {
+      objective: {
+        ar: 'تشخيص أعطال الضغط المرتفع، انجراف خط الأساس، وفقاعات الهواء أو القمم المتشظية وإعادة تأهيل أداء الجهاز.',
+        en: 'Diagnose overpressure, air-pocket baseline spikes, tailing peaks, or frit blockages and restore HPLC chromatographic suitability.',
+      },
+      importance: {
+        ar: 'مهارة أساسية لمهندس ضبط الجودة ومحلل المختبرات لتقليل توقف الأجهزة ومنع إصدار كروماتوغرامات مشوهة.',
+        en: 'Essential analytical skill to minimize instrument downtime and prevent reporting corrupted chromatographic data.',
+      },
+      specimenContext: {
+        ar: 'نظام HPLC يعاني من شذوذ في منحنى الضغط أو شكل القمة القياسية.',
+        en: 'Active HPLC flow path exhibiting pressure oscillation or peak distortion symptoms.',
+      },
+      keyEquipment: [
+        { ar: 'صمام التصريف Purge، مضخة المذيب، عمود الحماية والعمود C18', en: 'Pump purge valve, solvent reservoir degasser, guard cartridge & C18 column' },
+        { ar: 'مقاييس الضغط ومرشح السحب وخط المسار الشعري', en: 'Inline pressure transducer, solvent inlet frit & capillary tubing' },
+      ],
+    },
+    missions: [
+      {
+        id: 'diagnose-symptom',
+        order: 1,
+        guidedTitle: {
+          ar: 'افحص الكروماتوغرام وقراءة الضغط لتحديد سبب العطل (فقاعات هواء، انسداد فريت، أو خلل مذيب).',
+          en: 'Inspect pressure trace and chromatogram morphology to pinpoint the root fault.',
+        },
+        realisticTitle: {
+          ar: 'حلّل مؤشرات الجهاز ومنحنى الضغط لتحديد الخلل الفني.',
+          en: 'Analyze detector trace and pressure profile to identify the instrument malfunction.',
+        },
+      },
+      {
+        id: 'remediate-hardware',
+        order: 2,
+        guidedTitle: {
+          ar: 'نفّذ الإجراء التصحيحي المناسب يدوياً (فتح صمام Purge / غسل أو استبدال المرشح / ضبط المذيب).',
+          en: 'Perform the physical remediation (purge trapped gas, flush/swap frit, or correct mobile phase).',
+        },
+        realisticTitle: {
+          ar: 'نفّذ الصيانة التصحيحية الملائمة على وحدات الجهاز.',
+          en: 'Execute the corrective hardware maintenance step on the flow path.',
+        },
+      },
+      {
+        id: 'verify-recovery',
+        order: 3,
+        guidedTitle: {
+          ar: 'أعد الحقن المرجعي وتأكد من استقرار الضغط واستيفاء %RSD وتماثل القمة.',
+          en: 'Re-inject reference standard and confirm stable backpressure, %RSD ≤ 2.0%, and clean peak symmetry.',
+        },
+        realisticTitle: {
+          ar: 'أجرِ حقنة التحقق للتأكد من عودة ملاءمة النظام للوضع الطبيعي.',
+          en: 'Run verification injection to confirm full chromatographic recovery.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'يعكس منحنى الضغط وشكل القمة الحالة الميكانيكية لمسار التدفق؛ فالتذبذب يدل على هواء في صمام الفحص، بينما القفز المتصاعد يدل على انسداد الفريت أو العمود.',
+        en: 'Pressure profiles and peak shape directly map fluidic health: rhythmic ripple points to check-valve air bubbles, while monotonic pressure climbing signals particulate plugging.',
+      },
+      mechanism: {
+        ar: 'تفريغ صمام Purge يطرد الفقاعات بمسار منخفض المقاومة، وغسل العمود أو تبديل فلتر الحماية يستعيد التدفق الصفحي المنتظم.',
+        en: 'Opening the purge valve vents compressible gas pockets at near-zero backpressure, while replacing clogged frits restores laminar flow.',
+      },
+      equations: [
+        {
+          formula: 'ΔP = (η · L · u) / (B · d_p²)',
+          description: {
+            ar: 'معادلة دارسي لضغط العمود تبعاً للزوجة η وطول العمود وحجم الحبيبات d_p.',
+            en: 'Darcy column backpressure dependence on viscosity (η), column length, and particle diameter.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        {
+          parameter: { ar: 'تذبذب الضغط', en: 'Pressure Ripple' },
+          limit: '≤ 2 bar',
+        },
+        {
+          parameter: { ar: 'التكرارية بعد الإصلاح', en: 'Post-Fix %RSD' },
+          limit: '≤ 2.0%',
+        },
+      ],
+      pitfalls: [
+        {
+          ar: 'ضخ مذيب غير منزوع الغاز (Undegassed) يعيد تكوّن فقاعات الهواء داخل خلايا الكشف.',
+          en: 'Running undegassed mobile phase re-introduces micro-bubbles inside the UV flow cell.',
+        },
+      ],
+    },
+  },
+
+  'chem-mobile-phase-prep': {
+    labId: 'chem-mobile-phase-prep',
+    title: {
+      ar: 'تحضير الطور المتحرك وضبط الـ pH (التحريك والترشيح بالتفريغ)',
+      en: 'HPLC Mobile Phase Preparation & pH Calibration',
+    },
+    trackLabel: { ar: 'الكيمياء التحليلية', en: 'Analytical Chemistry' },
+    standardCode: 'USP <621> / Buffer & Solvent Degassing SOP',
+    overview: {
+      objective: {
+        ar: 'وزن ملح الفوسفات المنظم، إذابته بالمحرك المغناطيسي، معايرة مقياس الـ pH وضبط الحموضة بالضبط ثم الترشيح عبر غشاء 0.45 µm مع التفريغ.',
+        en: 'Weigh phosphate buffer salt, dissolve on the magnetic stirrer, calibrate pH probe, titrate to exact target pH, and vacuum-filter through 0.45 µm with degassing.',
+      },
+      importance: {
+        ar: 'أكثر من 60% من مشاكل انجراف القمم في HPLC ناتجة عن خطأ في ضبط pH المحلول المنظم أو عدم ترشيحه وتفريغ الغازات منه.',
+        en: 'Over 60% of HPLC retention drift stems from miscalibrated buffer pH or un-degassed, unfiltered mobile phase.',
+      },
+      specimenContext: {
+        ar: 'محلول منظم فوسفات 50 mM ممتزج مع المذيب العضوي (الأسيتونتريل أو الميثانول).',
+        en: '50 mM phosphate aqueous buffer blended with organic modifier (Acetonitrile / Methanol).',
+      },
+      keyEquipment: [
+        { ar: 'محرك مغناطيسي (Magnetic Stirrer) وقضيب تحريك PTFE', en: 'Magnetic stirrer plate & PTFE stir bar' },
+        { ar: 'مقياس pH معاير بنقطتين (pH 4.0 / 7.0) ووحدة ترشيح بالتفريغ 0.45 µm', en: 'Two-point calibrated pH meter & 0.45 µm vacuum filtration unit' },
+      ],
+    },
+    missions: [
+      {
+        id: 'weigh-and-dissolve',
+        order: 1,
+        guidedTitle: {
+          ar: 'أضف الملح المنظم والماء النقي وحرّك على المحرك المغناطيسي حتى الذوبان التام.',
+          en: 'Combine buffer salt with ultrapure water and spin on the magnetic stirrer until fully dissolved.',
+        },
+        realisticTitle: {
+          ar: 'حضّر المحلول المنظم وأذبه تجانسياً بالكامل.',
+          en: 'Dissolve weighed buffer salt completely into aqueous solvent.',
+        },
+      },
+      {
+        id: 'adjust-target-ph',
+        order: 2,
+        guidedTitle: {
+          ar: 'اغمس قطب الـ pH واضبط الرقم الهيدروجيني بدقة باستخدام حمض الفوسفوريك أو NaOH قبل خلط العضوي.',
+          en: 'Immerse calibrated pH electrode and adjust accurately before adding organic solvent.',
+        },
+        realisticTitle: {
+          ar: 'قِس واضبط الرقم الهيدروجيني للمحلول المائي وفق المواصفة.',
+          en: 'Measure and titrate aqueous buffer pH to compendial specification.',
+        },
+        guidedHint: {
+          ar: 'يُضبط الـ pH دائماً في الطور المائي قبل إضافة الميثانول أو الأسيتونتريل.',
+          en: 'Always adjust aqueous buffer pH prior to adding organic solvent.',
+        },
+      },
+      {
+        id: 'filter-and-degas',
+        order: 3,
+        guidedTitle: {
+          ar: 'رشّح الطور المتحرك عبر غشاء 0.45 µm بالتفريغ وأتمم إزالة الغازات الذائبة.',
+          en: 'Vacuum-filter mobile phase across a 0.45 µm membrane and degas thoroughly.',
+        },
+        realisticTitle: {
+          ar: 'رشّح المحلول النهائي بالتفريغ وتخلّص من الغازات المذابة.',
+          en: 'Filter and degas the final blended mobile phase.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'تحدّد درجة حموضة الطور المتحرك حالة التأيّن للمركبات الحمضية والقاعدية، فتمنع القمم المزدوجة وتحافظ على ثبات زمن الاحتجاز t_R.',
+        en: 'Buffer pH governs analyte ionization equilibrium per Henderson-Hasselbalch, stabilizing retention time t_R and suppressing peak splitting.',
+      },
+      mechanism: {
+        ar: 'الترشيح عبر غشاء 0.45 µm يزيل أي دقائق غير ذائبة قبل دخولها لمضخة HPLC، بينما يطرد التفريغ الغازات المذابة لمنع التكهف (Cavitation).',
+        en: '0.45 µm vacuum filtration captures sub-micron particulates and concurrently strips dissolved oxygen/nitrogen to prevent pump cavitation.',
+      },
+      equations: [
+        {
+          formula: 'pH = pKₐ + log₁₀([A⁻] / [HA])',
+          description: {
+            ar: 'معادلة هندرسون-هاسلبالخ لحساب سعة المحلول المنظم وتأين الدواء.',
+            en: 'Henderson-Hasselbalch buffer equation controlling analyte ionization state.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        {
+          parameter: { ar: 'سماحية ضبط الـ pH', en: 'Target pH Tolerance' },
+          limit: '± 0.05 pH units',
+        },
+        {
+          parameter: { ar: 'مقاس مسام الترشيح', en: 'Filtration Pore Rating' },
+          limit: '0.45 µm',
+        },
+      ],
+      pitfalls: [
+        {
+          ar: 'ترك القارورة الزجاجية دون سونيكيشن أو ترشيح يسبب فقاعات متقطعة وتذبذب خط الأساس.',
+          en: 'Skipping filtration and degassing triggers baseline spikes inside the UV cell.',
+        },
+      ],
+    },
+  },
+
+  'usp-dissolution-paddle': {
+    labId: 'usp-dissolution-paddle',
+    title: {
+      ar: 'اختبار التحلل الدوائي USP <711> (الجهاز II — المجداف)',
+      en: 'Tablet Dissolution Testing USP <711> (Apparatus II)',
+    },
+    trackLabel: { ar: 'ضبط الجودة الدوائية', en: 'Pharma QC Release' },
+    standardCode: 'USP <711> Dissolution — Apparatus II (Paddle)',
+    overview: {
+      objective: {
+        ar: 'إعداد وسط التحلل 900 mL عند حرارة فسيولوجية 37.0 ± 0.5 °C، إنزال المجداف عند 50 RPM، إسقاط القرص الدوائي دون فقاعات، سحب العينات عند نقاط الزمن وتقدير % التحرر.',
+        en: 'Equilibrate 900 mL dissolution medium at 37.0 ± 0.5 °C, run Paddle Apparatus II at 50 RPM, drop tablet cleanly, sample at intervals, and quantify % drug released.',
+      },
+      importance: {
+        ar: 'الاختبار الحيوي الصناعي الأهم الذي يحاكي تحرر الدواء في المعدة لضمان التوافر الحيوي واتساق كل تشغيلة.',
+        en: 'Primary compendial performance test modeling in vivo gastric drug release to ensure batch-to-batch bioavailability.',
+      },
+      specimenContext: {
+        ar: 'أقراص فموية فورية التحرر في 900 mL وسط فوسفات منظم pH 6.8 (أو 0.1N HCl).',
+        en: 'Immediate-release oral tablets tested in 900 mL deaerated dissolution medium at 37.0 °C.',
+      },
+      keyEquipment: [
+        { ar: 'حوض تحلل سداسي الأوعية ومجداف فولاذي قياسي وسحب عينة بمرشح 0.45 µm', en: '37.0 °C water bath vessels, USP II paddles & 0.45 µm sampling cannula' },
+        { ar: 'مطياف UV-Vis أو كروماتوغرافيا لتحديد % التحرر عند Q+5%', en: 'UV-Vis spectrophotometer for % dissolved quantification' },
+      ],
+    },
+    missions: [
+      {
+        id: 'equilibrate-medium',
+        order: 1,
+        guidedTitle: {
+          ar: 'املأ الوعاء بـ 900 mL من الوسط المنزوع الغاز واضبط الحرارة إلى 37.0 ± 0.5 °C.',
+          en: 'Fill vessel with 900 mL deaerated medium and equilibrate bath temperature to 37.0 ± 0.5 °C.',
+        },
+        realisticTitle: {
+          ar: 'جهّز وسط التحلل الحجمي واضبط الشرط الحراري للوعاء.',
+          en: 'Prepare dissolution vessel volume and verify thermal equilibration.',
+        },
+      },
+      {
+        id: 'drop-tablet-run-paddle',
+        order: 2,
+        guidedTitle: {
+          ar: 'ثبّت سرعة المجداف (50 RPM)، أسقط القرص برفق وراقب عدم التصاق الفقاعات ثم اسحب عينات السحب الزمني.',
+          en: 'Set paddle to 50 RPM, drop tablet cleanly without surface air bubbles, and pull timed aliquots.',
+        },
+        realisticTitle: {
+          ar: 'ابدأ الدوران القياسي وأدخل القرص الدوائي واسحب عينات التحليل الدورية.',
+          en: 'Initiate paddle rotation, introduce tablet dosage unit, and collect timed samples.',
+        },
+      },
+      {
+        id: 'uv-quantify-release',
+        order: 3,
+        guidedTitle: {
+          ar: 'امسح الكيوفيت، صفّر الجهاز بالوسط الفارغ (Blank)، قِس امتصاص العينة وحدد % Q.',
+          en: 'Wipe cuvettes, zero spectrophotometer on Blank medium, measure sample UV absorbance, and judge Q.',
+        },
+        realisticTitle: {
+          ar: 'أكمل القياس الطيفي للعينات المسحوبة وحدد مطابقة التحلل للحد الدوائي.',
+          en: 'Complete UV quantification of drawn aliquots and issue USP <711> pass/fail verdict.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'يحكم قانون نويز-ويتني سرعة ذوبان الدواء اعتماداً على مساحة السطح ومعامل الانتشار وديناميكا التدفق حول القرص.',
+        en: 'Drug dissolution rate follows Noyes-Whitney diffusion kinetics governed by hydrodynamics, surface area, and sink conditions.',
+      },
+      mechanism: {
+        ar: 'أي فقاعات غاز مذاب تلتصق بالقرص تعيق تبلله بالوسط وتبطئ التحرر كاذباً، بينما يؤدي انحراف الحرارة عن 37 °C لتغيير معامل الانتشار.',
+        en: 'Adhered gas bubbles block wetting and falsely slow release; off-spec temperatures distort drug solubility and diffusion rates.',
+      },
+      equations: [
+        {
+          formula: 'dM/dt = (D · A / h) × (C_s − C)',
+          description: {
+            ar: 'معادلة نويز-ويتني لمعدل التحلل الدوائي.',
+            en: 'Noyes-Whitney mass dissolution rate equation.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        {
+          parameter: { ar: 'درجة حرارة الوسط', en: 'Bath Temperature' },
+          limit: '37.0 ± 0.5 °C',
+        },
+        {
+          parameter: { ar: 'حد القبول المرحلي USP S1', en: 'USP Stage 1 (S1) Criterion' },
+          limit: 'Each unit ≥ Q + 5%',
+        },
+      ],
+      pitfalls: [
+        {
+          ar: 'القياس الطيفي قبل مسح الكيوفيت أو قبل التصفير بالوسط يضخم نسبة التحرر كاذباً.',
+          en: 'Measuring UV absorbance without blank zeroing or wiping cuvettes overestimates % dissolved.',
+        },
+      ],
+    },
+  },
+
+  'acid-base-titration': {
+    labId: 'acid-base-titration',
+    title: {
+      ar: 'المعايرة الحجمية حمض–قاعدة (السحاحة والانقلاب اللوني)',
+      en: 'Analytical Acid-Base Volumetric Titration',
+    },
+    trackLabel: { ar: 'الكيمياء التحليلية', en: 'Analytical Chemistry' },
+    standardCode: 'USP <541> Titrimetry / ISO Volumetric Standard',
+    overview: {
+      objective: {
+        ar: 'شطف وملء السحاحة بالمحلول القياسي، إضافة قطرات الكاشف اللوني في الدورق المخروطي، التقطير والتحريك اللطيف حتى ثبات اللون عند نقطة التكافؤ وحساب العيارية بدقة.',
+        en: 'Fill and zero the Class-A burette, add indicator drops to the Erlenmeyer flask, titrate dropwise with gentle swirling to a persistent 30-second endpoint color, and calculate molarity.',
+      },
+      importance: {
+        ar: 'ركيزة الكيمياء الكمية المعيارية لمعايرة الأحماض والقواعد الصيدلانية وتحديد تركيزات المحاليل القياسية الأولية.',
+        en: 'Foundational gravimetric-volumetric technique for standardizing pharmacopoeial reagents and assaying pharmaceutical acids/bases.',
+      },
+      specimenContext: {
+        ar: 'حجم معلوم 25.0 mL من العينة المجهولة داخل دورق مخروطي فوق بلاطة بيضاء للتباين.',
+        en: '25.0 mL aliquot of unknown acid/base in an Erlenmeyer flask over a high-contrast white porcelain base.',
+      },
+      keyEquipment: [
+        { ar: 'سحاحة زجاجية مدرجة 50 mL بصنبور تحكم دقيق وقمع ملء', en: '50 mL Class-A graduated glass burette with PTFE stopcock' },
+        { ar: 'دورق مخروطي 250 mL وكواشف لونية (فينول فتالئين / أزرق البروموثيمول / ميثيل برتقالي)', en: '250 mL Erlenmeyer flask & pH indicators (Phenolphthalein / BTB / Methyl Orange)' },
+      ],
+    },
+    missions: [
+      {
+        id: 'add-indicator',
+        order: 1,
+        guidedTitle: {
+          ar: 'اختر الكاشف اللوني الصحيح وأضف 2–3 قطرات بالقطارة إلى الدورق المخروطي.',
+          en: 'Select the matching pH indicator and dispense 2–3 drops into the Erlenmeyer flask.',
+        },
+        realisticTitle: {
+          ar: 'أضف الكاشف المناسب لنوع تفاعل المعايرة داخل الدورق المخروطي.',
+          en: 'Introduce the appropriate colorimetric indicator into the analyte flask.',
+        },
+        guidedHint: {
+          ar: 'قراءة المعايرة بدون كاشف لوني مستحيلة لأن نقطة النهاية ستفوت دون تغير مرئي.',
+          en: 'Titrating without indicator misses the stoichiometric equivalence endpoint.',
+        },
+      },
+      {
+        id: 'titrate-to-endpoint',
+        order: 2,
+        guidedTitle: {
+          ar: 'افتح الصنبور وحرّك الدورق ثم انتقل للتنقيط المفرد قرب التحوّل اللوني دون تجاوز نقطة النهاية.',
+          en: 'Open stopcock with swirling, switch to single-drop flow near color change, and stop cleanly at equivalence.',
+        },
+        realisticTitle: {
+          ar: 'نفّذ المعايرة التدريجية مع التحريك حتى بلوغ أول تغير لوني مستقر لـ 30 ثانية.',
+          en: 'Perform titration with swirling until a persistent 30-second endpoint tint appears.',
+        },
+      },
+      {
+        id: 'read-meniscus-compute',
+        order: 3,
+        guidedTitle: {
+          ar: 'اقرأ أسفل الهلال السائل على مستوى العين (V_eq) واحسب تركيز العينة المجهولة.',
+          en: 'Read bottom meniscus at eye level (V_eq) and compute unknown analyte molarity.',
+        },
+        realisticTitle: {
+          ar: 'اقرأ الحجم المستهلك بدقة 0.05 mL واحسب التركيز النهائي.',
+          en: 'Record consumed burette volume to 0.05 mL and report calculated molarity.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'عند نقطة التكافؤ تتساوى مكافئات الحمض والقاعدة (n_a M_a V_a = n_b M_b V_b)، ويقفز الرقم الهيدروجيني فجأة عبر مدى تغيّر لون الكاشف.',
+        en: 'At equivalence, acid and base equivalents match (n₁M₁V₁ = n₂M₂V₂), producing a steep pH inflection spanning the indicator transition range.',
+      },
+      mechanism: {
+        ar: 'التحريك اللطيف للدورق يبدّد التركيز الموضعي للقطرة؛ واستمرار اللون الباهت 30 ثانية يعلن الوصول الدقيق لنقطة النهاية دون Overshoot.',
+        en: 'Swirling homogenizes local excess; stopping at the faintest persistent color tint for 30 s minimizes indicator overshoot error.',
+      },
+      equations: [
+        {
+          formula: 'M_a · V_a · n_a = M_b · V_b · n_b',
+          description: {
+            ar: 'قانون التكافؤ الحجمي لحساب التركيز المولي المجهول.',
+            en: 'Volumetric stoichiometric equivalence relation.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        {
+          parameter: { ar: 'دقة حجم نقطة النهاية', en: 'Endpoint Volume Tolerance' },
+          limit: '± 0.15 mL',
+        },
+        {
+          parameter: { ar: 'سماحية حساب المولارية', en: 'Calculated Molarity Tolerance' },
+          limit: '± 2.0%',
+        },
+      ],
+      pitfalls: [
+        {
+          ar: 'بقاء السحاحة مفتوحة على التدفق السريع قرب نقطة التكافؤ يسبب تجاوزاً حاداً (Dark Magenta Overshoot).',
+          en: 'Leaving fast flow open near equivalence causes deep overshoot and biased concentration.',
+        },
+      ],
+    },
+  },
+
+  'uv-vis-calibration-curve': {
+    labId: 'uv-vis-calibration-curve',
+    title: {
+      ar: 'المعايرة الطيفية UV-Vis ومنحنى بير-لامبرت',
+      en: 'UV-Vis Spectrophotometry & Beer-Lambert Calibration',
+    },
+    trackLabel: { ar: 'الكيمياء التحليلية', en: 'Analytical Chemistry' },
+    standardCode: 'USP <857> Ultraviolet-Visible Spectroscopy',
+    overview: {
+      objective: {
+        ar: 'مسح أوجه كيوفيت الكوارتز، ضبط الطول الموجي λmax، تصفير الجهاز بالكيوفيت المرجعي Blank، قياس سلسلة المعايير لرسم المنحنى الخطي (R² ≥ 0.999) وتقدير العينة المجهولة.',
+        en: 'Wipe quartz cuvettes, set λmax, zero instrument with Blank, measure standard dilution series to build a linear calibration curve (R² ≥ 0.999), and interpolate unknown concentration.',
+      },
+      importance: {
+        ar: 'أساس القياس الكمي السريع للمحاليل الدوائية والصبغات والبروتينات والمركبات العطرية في كافة مختبرات الرقابة.',
+        en: 'Workhorse quantitative optical method across pharma QC, biochemistry, and water quality laboratories.',
+      },
+      specimenContext: {
+        ar: 'سلسلة 5 محاليل قياسية متدرجة وعينة مجهولة التركيز في كيوفيت كوارتز 1.0 cm.',
+        en: '5 serial working standards plus an unknown solution measured in 1.0 cm pathlength quartz cuvettes.',
+      },
+      keyEquipment: [
+        { ar: 'مطياف UV-Vis ثنائي الحزمة وكيوفيتات كوارتز بمسار ضوئي 1.0 cm', en: 'Double-beam UV-Vis spectrophotometer & 1.0 cm pathlength quartz cuvettes' },
+        { ar: 'مناديل تنظيف عدسات خالية من الوبر ومحاليل قياسية متدرجة', en: 'Lint-free optical lens tissues & calibrated serial standards' },
+      ],
+    },
+    missions: [
+      {
+        id: 'set-lambda-and-blank',
+        order: 1,
+        guidedTitle: {
+          ar: 'اضبط الطول الموجي λmax، امسح كيوفيت Blank من البصمات وصفّر الامتصاص (0.000 Abs).',
+          en: 'Select analyte λmax, wipe Blank cuvette optical faces, insert, and zero baseline (0.000 Abs).',
+        },
+        realisticTitle: {
+          ar: 'جهّز الإعداد الطيفي للجهاز وأجرِ معايرة خط الأساس بالمرجع.',
+          en: 'Configure spectrometer optics and establish reference baseline.',
+        },
+      },
+      {
+        id: 'measure-standards-series',
+        order: 2,
+        guidedTitle: {
+          ar: 'امسح وقِس المعايير القياسية من التركيز الأقل إلى الأعلى لبناء منحنى بير-لامبرت.',
+          en: 'Wipe and read standards from lowest to highest concentration to construct the calibration line.',
+        },
+        realisticTitle: {
+          ar: 'قِس سلسلة المحاليل القياسية بالترتيب الصحيح لبناء منحنى المعايرة.',
+          en: 'Measure serial calibration standards cleanly in sequence.',
+        },
+      },
+      {
+        id: 'measure-unknown-and-solve',
+        order: 3,
+        guidedTitle: {
+          ar: 'قِس امتصاص العينة المجهولة وتحقق من R² ≥ 0.999 واحسب التركيز عبر ميل الخط المستقيم.',
+          en: 'Measure unknown sample absorbance, confirm R² ≥ 0.999, and compute C_x = A / (ε·b).',
+        },
+        realisticTitle: {
+          ar: 'أكمل قياس العينة المجهولة واستخرج التركيز بالاستكمال الخطي.',
+          en: 'Measure unknown specimen and calculate exact concentration from linear regression.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'ينص قانون بير-لامبرت على أن الامتصاصية الضوئية تتناسب طردياً مع التركيز (c) وطول المسار الضوئي (b) ومعامل الامتصاص المولي (ε).',
+        en: 'Beer-Lambert Law states monochromatic absorbance is directly proportional to molar absorptivity ε, pathlength b, and concentration c.',
+      },
+      mechanism: {
+        ar: 'التصفير بالمرجع يطرح امتصاص المذيب والكيوفيت نفسه؛ بينما المسح بورق العدسات يمنع تشتت الأشعة بسبب البصمات الدهنية.',
+        en: 'Blank zeroing cancels solvent and cuvette wall losses; lens wiping eliminates scattering from skin oils.',
+      },
+      equations: [
+        {
+          formula: 'A = log₁₀(I₀ / I) = ε · b · c   |   C_unk = (A_unk − intercept) / slope',
+          description: {
+            ar: 'قانون بير-لامبرت ومعادلة الاستكمال الخطي لحساب التركيز المجهول.',
+            en: 'Beer-Lambert linear absorbance relation and regression interpolation.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        {
+          parameter: { ar: 'معامل التحديد الخطي R²', en: 'Linearity Coefficient (R²)' },
+          limit: '≥ 0.999',
+        },
+        {
+          parameter: { ar: 'مجال الامتصاصية الخطية', en: 'Optimal Absorbance Window' },
+          limit: '0.10 – 1.00 Abs',
+        },
+      ],
+      pitfalls: [
+        {
+          ar: 'إدخال الكيوفيت من الوجه المضلع في مسار الشعاع أو تجاهل المسح يفسد قراءة الامتصاصية.',
+          en: 'Inserting frosted walls into the light beam or leaving smudges ruins R².',
+        },
+      ],
+    },
+  },
+
+  'physics-uv-vis-optics': {
+    labId: 'physics-uv-vis-optics',
+    title: {
+      ar: 'فيزياء البصريات الطيفية وقانون بير-لامبرت',
+      en: 'UV-Vis Optical Spectrometry & Beer-Lambert Physics',
+    },
+    trackLabel: { ar: 'البصريات والفيزياء التطبيقية', en: 'Applied Optics & Spectroscopy' },
+    standardCode: 'USP <857> / Optical Monochromator Verification',
+    overview: {
+      objective: {
+        ar: 'استكشاف مسار الحزمة الضوئية عبر المصباح والموحد اللوني والشق البصري والكيوفيت والكاشف، وتعيين قمة الامتصاص λmax وقياس التراكيز الكمية.',
+        en: 'Trace optical light path through lamp, diffraction grating monochromator, slit, sample cuvette, and photodiode detector to pinpoint λmax and quantify unknowns.',
+      },
+      importance: {
+        ar: 'فهم الميكانيكا البصرية يفسر أسباب الانحراف عن خطية بير-لامبرت مثل الضوء الشارد واتساع عرض الحزمة الطيفية.',
+        en: 'Understanding monochromator optics explains deviations from Beer-Lambert linearity such as stray light and spectral bandwidth broadening.',
+      },
+      specimenContext: {
+        ar: 'أطوال موجية متغيرة في الطيف المرئي وفوق البنفسجي عبر كيوفيت بمسار 10 mm.',
+        en: 'Tunable UV-Vis spectrum across a 10 mm optical cuvette cell.',
+      },
+      keyEquipment: [
+        { ar: 'مصباح ديوتيريوم وتنغستن، محزوز حيود، وحجرة كيوفيتات معزولة', en: 'Deuterium/Tungsten lamp, diffraction grating & baffled cuvette chamber' },
+      ],
+    },
+    missions: [
+      {
+        id: 'scan-lambda-max',
+        order: 1,
+        guidedTitle: {
+          ar: 'حرّك موحد اللون (Monochromator) لاكتشاف الطول الموجي ذي أعلى امتصاص λmax.',
+          en: 'Sweep the optical monochromator wavelength to locate peak absorbance λmax.',
+        },
+        realisticTitle: {
+          ar: 'عيّن الطول الموجي الأمثل للقياس الطيفي عبر مسح الطيف.',
+          en: 'Determine optimal measurement wavelength by scanning the optical spectrum.',
+        },
+      },
+      {
+        id: 'zero-blank-optical',
+        order: 2,
+        guidedTitle: {
+          ar: 'امسح الكيوفيت وضع المرجع Blank لتصفير الخط الأساسي قبل وضع المعايير.',
+          en: 'Wipe optical faces and insert the Blank reference cuvette to zero the baseline.',
+        },
+        realisticTitle: {
+          ar: 'صفّر الخط المرجعي للجهاز باستخدام خلية المذيب الفارغ.',
+          en: 'Zero instrument baseline with the solvent reference cell.',
+        },
+      },
+      {
+        id: 'compute-absorptivity',
+        order: 3,
+        guidedTitle: {
+          ar: 'قِس المعايير والعينة وحلّ تركيز المجهول مع التحقق من معامل الامتصاص المولي ε.',
+          en: 'Measure calibration standards and unknown sample to verify linearity and solve concentration.',
+        },
+        realisticTitle: {
+          ar: 'أكمل القياسات واحسب التركيز المجهول من البيانات الضوئية.',
+          en: 'Acquire optical readings and compute unknown concentration from linearity fit.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'تحديد λmax يضمن أقل تغير في الامتصاصية عند الانحرافات الموجية الدقيقة ويحقق أعلى حساسية قياس.',
+        en: 'Measuring at λmax ensures peak molar absorptivity ε while minimizing error from slight slit/wavelength shifts.',
+      },
+      mechanism: {
+        ar: 'تمتص الإلكترونات في الجزيئات الفوتونات المطابقة لفجوة الطاقة ΔE = hν فتنخفض شدة الشعاع الخارج I مقارنة بالشعاع الداخل I₀.',
+        en: 'Electronic π→π* / n→π* transitions absorb resonant photons ΔE = hν, attenuating transmitted beam intensity I relative to I₀.',
+      },
+      equations: [
+        {
+          formula: 'T = I / I₀   |   A = −log₁₀(T) = ε · b · c',
+          description: {
+            ar: 'العلاقة اللوغاريتمية بين النفاذية T والامتصاصية A.',
+            en: 'Logarithmic relation between optical transmittance T and absorbance A.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        {
+          parameter: { ar: 'انطباق λmax', en: 'Wavelength Accuracy' },
+          limit: '± 2 nm',
+        },
+        {
+          parameter: { ar: 'خطية بير-لامبرت', en: 'Calibration Linearity R²' },
+          limit: '≥ 0.999',
+        },
+      ],
+      pitfalls: [
+        {
+          ar: 'استخدام كيوفيت بلاستيكي في النطاق UV (< 320 nm) يمتص الأشعة قبل وصولها للعينة.',
+          en: 'Using polystyrene cuvettes below 320 nm absorbs UV photons and corrupts readings.',
+        },
+      ],
+    },
+  },
+
+  'lal-gel-clot': {
+    labId: 'lal-gel-clot',
+    title: {
+      ar: 'اختبار السموم الداخلية البكتيرية LAL Gel-Clot (USP <85>)',
+      en: 'Bacterial Endotoxins Test — LAL Gel-Clot (USP <85>)',
+    },
+    trackLabel: { ar: 'ضبط الجودة الدوائية', en: 'Sterile Injectables QC' },
+    standardCode: 'USP <85> / EP 2.6.14 Bacterial Endotoxins',
+    overview: {
+      objective: {
+        ar: 'تحضير تخفيفات المنتج ضمن حد التخفيف الأقصى المسموح (MVD)، خلط العينة مع كاشف LAL (الذي حساسيته λ = 0.125 EU/mL) دون فقاعات، حضنها عند 37 °C لمدة 60 دقيقة ثم قلب الأنبوب 180° برفق.',
+        en: 'Dilute product within MVD, mix cleanly with LAL lysate (λ = 0.125 EU/mL), incubate at 37 ± 1 °C undisturbed for 60 min, and perform the 180° tube inversion read.',
+      },
+      importance: {
+        ar: 'اختبار إلزامي لكل الحقن الوريدية والمحاليل المعقمة لمنع صدمة الحمى القاتلة (Pyrogenic Shock) التي يسببها ليبوبولي سكاريد (LPS) البكتيريا السالبة لغرام.',
+        en: 'Mandatory release assay for every parenteral injectable and medical device to prevent fatal pyrogenic reactions triggered by Gram-negative LPS.',
+      },
+      specimenContext: {
+        ar: 'محلول حقني معقم (مثل WFI أو دواء وريدي) مع شواهد سلبية (LRW) وإيجابية (PPC / 2λ).',
+        en: 'Parenteral injectable lot alongside Negative Water Control (LRW) and Positive Product Control (PPC at 2λ).',
+      },
+      keyEquipment: [
+        { ar: 'أنابيب زجاجية خالية من البيروجين، كاشف LAL، وماء خالٍ من السموم LRW', en: 'Depyrogenated borosilicate tubes, LAL reagent & LAL Reagent Water (LRW)' },
+        { ar: 'حاضنة جافة ثابتة عند 37.0 ± 1.0 °C دون أي اهتزاز ميكانيكي', en: 'Vibration-free dry heating block calibrated at 37.0 ± 1.0 °C' },
+      ],
+    },
+    missions: [
+      {
+        id: 'prepare-tubes-ppc',
+        order: 1,
+        guidedTitle: {
+          ar: 'اخلط العينة والـ LRW ومرجع السموم (2λ) مع كاشف LAL في الأنابيب الخالية من البيروجين.',
+          en: 'Dispense Sample, LRW Negative Control, and Positive Control (2λ) with LAL lysate in depyrogenated tubes.',
+        },
+        realisticTitle: {
+          ar: 'وزّع الشواهد والعينة والكاشف داخل أنابيب الاختبار الخالية من السموم.',
+          en: 'Prepare test, negative control, and positive control reaction tubes.',
+        },
+      },
+      {
+        id: 'incubate-37c-undisturbed',
+        order: 2,
+        guidedTitle: {
+          ar: 'احضن الأنابيب تماماً لمدة 60 دقيقة عند 37 °C دون هزّ أو اصطدام يكسر الجل.',
+          en: 'Incubate tubes at 37 °C for 60 min with zero mechanical vibration.',
+        },
+        realisticTitle: {
+          ar: 'نفّذ الحضن الحراري التام لمدة 60 دقيقة دون إخلال بالأنابيب.',
+          en: 'Maintain undisturbed 60-minute thermal incubation.',
+        },
+        guidedHint: {
+          ar: 'الاهتزاز أثناء تكون الخثرة الهلامية يفككها ويحول النتيجة الإيجابية إلى سلبية كاذبة.',
+          en: 'Any vibration during gel polymerization fractures the clot into a false negative.',
+        },
+      },
+      {
+        id: 'invert-180-read',
+        order: 3,
+        guidedTitle: {
+          ar: 'اقلب كل أنبوب 180° بحركة واحدة؛ بقاء الجل متماسكاً = إيجابي (+), انزلاق السائل = سلبي (−).',
+          en: 'Invert each tube smoothly 180°: intact firm clot = Positive (+), flowing liquid = Negative (−).',
+        },
+        realisticTitle: {
+          ar: 'اقلب الأنابيب 180° وقيم تماسك الجل وصلاحية الشواهد لإصدار القرار.',
+          en: 'Perform 180° inversion readings, validate controls, and report batch compliance.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'يحفز السم الداخلي LPS سلسلة إنزيمية في مستخلص الأميبوسيت تؤدي لتخثر الكواغيلوجين إلى خثرة هلامية صلبة تقاوم الجاذبية عند قلب الأنبوب 180°.',
+        en: 'Bacterial endotoxin (LPS) triggers a serine protease cascade in horseshoe crab amebocyte lysate, cleaving coagulogen into an insoluble clot.',
+      },
+      mechanism: {
+        ar: 'لا تُقبل نتيجة العينة السلبية إلا إذا كان الشاهد الإيجابي PPC متخثراً (يثبت غياب التثبيط الدوائي) والشاهد السالب LRW سائلاً.',
+        en: 'A negative test lot is valid ONLY if the Negative Control stays liquid and the Positive Product Control (2λ) forms a solid clot.',
+      },
+      equations: [
+        {
+          formula: 'MVD = (Endotoxin Limit × Product Concentration) / λ',
+          description: {
+            ar: 'معادلة أقصى تخفيف مسموح (MVD) قبل فقدان حساسية الكاشف λ.',
+            en: 'Maximum Valid Dilution (MVD) ceiling before diluting below lysate sensitivity λ.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        {
+          parameter: { ar: 'الشاهد السالب (LRW)', en: 'Negative Control (LRW)' },
+          limit: 'No Clot (−)',
+        },
+        {
+          parameter: { ar: 'شاهد المنتج الإيجابي (PPC 2λ)', en: 'Positive Product Control (2λ)' },
+          limit: 'Firm Intact Clot (+)',
+        },
+        {
+          parameter: { ar: 'زمن وحرارة الحضن', en: 'Incubation Spec' },
+          limit: '60 ± 2 min @ 37 ± 1 °C',
+        },
+      ],
+      pitfalls: [
+        {
+          ar: 'إسقاط أو رج الأنابيب عند إخراجها من الحاضنة يدمّر الخثرة الهلامية الهشة.',
+          en: 'Jarring or shaking tubes while transferring from the heating block breaks fragile gel clots.',
+        },
+      ],
+    },
+  },
+  'standard-solution-dilution': {
+    labId: 'standard-solution-dilution',
+    title: {
+      ar: 'تحضير المحاليل القياسية والتخفيف الكمي (CuSO₄·5H₂O)',
+      en: 'Standard Solutions Preparation & Quantitative Dilution',
+    },
+    trackLabel: { ar: 'الكيمياء التحليلية', en: 'Analytical Chemistry' },
+    standardCode: 'Analytical Gravimetry & Volumetric Dilution (Class A)',
+    overview: {
+      objective: {
+        ar: 'حساب وتوزين كبريتات النحاس خماسية الهيدرات (6.2420 g)، إذابتها وشطفها كمياً 2× إلى دورق حجمي 250 mL، ضبط التقعّر عند زاوية 0° لتحضير 0.1000 M، ثم تخفيف 20.00 mL إلى 100.0 mL بتركيز 0.0200 M.',
+        en: 'Weigh primary-grade CuSO₄·5H₂O (6.2420 g), dissolve and 2× quantitatively rinse into a 250 mL Class-A flask, level the meniscus at 0° eye-level for 0.1000 M stock, and dilute 20.00 mL to 100.0 mL (0.0200 M).',
+      },
+      importance: {
+        ar: 'أساس المعايرات الحجمية والتحليل الطيفي (Beer-Lambert)؛ أي خطأ في التصفير أو الشطف أو قراءة التقعّر ينعكس فوراً كنسبة خطأ في التركيز النهائي.',
+        en: 'Foundational skill for titrimetry and Beer-Lambert spectrophotometry; gravimetric tare, rinse, parallax, or homogenization errors directly skew final molarity.',
+      },
+      specimenContext: {
+        ar: 'بلورات CuSO₄·5H₂O القياسية (249.68 g/mol) وماء مقطر منزوع الأيونات.',
+        en: 'Primary-grade copper(II) sulfate pentahydrate (249.68 g/mol) and deionized distilled water.',
+      },
+      keyEquipment: [
+        { ar: 'ميزان تحليلي بدقة 0.0001 g وحاجز هواء زجاجي وقارب وزن (1.4500 g)', en: '4-decimal analytical balance (0.1 mg) with glass draft shield and weighing boat' },
+        { ar: 'دوارق حجمية Class A سعة 250 mL و 100 mL وماصة حجمية 20.00 mL وقطارة باستور', en: 'Class-A 250 mL & 100 mL volumetric flasks, 20.00 mL volumetric pipette, and Pasteur dropper' },
+      ],
+    },
+    missions: [
+      {
+        id: 'weigh-primary-standard',
+        order: 1,
+        guidedTitle: {
+          ar: 'احسب الكتلة (6.2420 g)، صفّر قارب الوزن (TARE)، زن البلورات، ثم أغلق حاجز الهواء.',
+          en: 'Compute target mass (6.2420 g), tare weighing boat, scoop crystals, and close draft shield.',
+        },
+        realisticTitle: {
+          ar: 'احسب الكتلة المطلوبة لـ 250 mL بتركيز 0.1000 M وزِنها في الميزان التحليلي.',
+          en: 'Determine and gravimetrically weigh the CuSO₄·5H₂O mass for 250.0 mL of 0.1000 M stock.',
+        },
+        guidedHint: {
+          ar: 'إهمال زر TARE يترك 1.4500 g من وزن القارب ضمن القراءة ويخفض التركيز الفعلي -23.2%.',
+          en: 'Skipping TARE leaves the 1.4500 g boat mass in the reading, cutting real solute by 23.2%.',
+        },
+      },
+      {
+        id: 'dissolve-quantitative-transfer',
+        order: 2,
+        guidedTitle: {
+          ar: 'أذب البلورات بالكامل في البيكر، اسكب عبر القمع إلى الدورق 250 mL، واشطف الجدران مرتين (2×).',
+          en: 'Dissolve crystals completely, pour via funnel into 250 mL flask, and perform 2× quantitative rinses.',
+        },
+        realisticTitle: {
+          ar: 'أذب العينة وانقل المحلول كميّاً إلى الدورق الحجمي 250 mL.',
+          en: 'Dissolve weighed crystals and transfer quantitatively into the 250 mL volumetric flask.',
+        },
+        guidedHint: {
+          ar: 'تجاهل شطف البيكر يترك قطرات زرقاء عالقة تُفقد المحلول ~4.5% من المذاب.',
+          en: 'Skipping beaker/funnel rinses leaves blue droplets behind (~4.5% solute loss).',
+        },
+      },
+      {
+        id: 'meniscus-stock-homogenize',
+        order: 3,
+        guidedTitle: {
+          ar: 'اضبط زاوية النظر على 0°، أكمل للعلامة 250.0 mL بالقطارة دون تجاوز، واقلب الدورق 10 مرات.',
+          en: 'Align eye-level to 0°, level concave meniscus to 250.0 mL via dropper, and invert 10 times.',
+        },
+        realisticTitle: {
+          ar: 'أكمل الحجم حتى خط المعايرة وأحكم السدادة لمجانسة المحلول الأم.',
+          en: 'Make up to the 250.0 mL mark, stopper, and homogenize the stock flask.',
+        },
+        guidedHint: {
+          ar: 'أقل من 10 قلبات يترك تدرجاً طبقياً يضعف العينة المسحوبة للتخفيف.',
+          en: 'Fewer than 10 inversions leaves concentrated solute pooled at the bottom.',
+        },
+      },
+      {
+        id: 'dilute-c1v1-qc',
+        order: 4,
+        guidedTitle: {
+          ar: 'احسب V₁ (20.00 mL)، انقلها بالماصة الحجمية 20 mL إلى دورق 100 mL، اضبط التقعّر واقلب 10×.',
+          en: 'Solve V₁ = 20.00 mL, transfer with 20 mL pipette into 100 mL flask, level at 0°, and mix 10×.',
+        },
+        realisticTitle: {
+          ar: 'نفّذ التخفيف الكمي وفق C₁V₁ = C₂V₂ ثم اعتمد تقرير ضبط الجودة.',
+          en: 'Execute quantitative C₁V₁ = C₂V₂ dilution and submit your final QC result.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'يُحضَّر المحلول القياسي الأولي بوزن مادة نقية مستقرة ذات كتلة مولية عالية (CuSO₄·5H₂O) وإذابتها ونقلها كميّاً مع الشطف المزدوج لضبط الحجم النهائي داخل دورق معاير (TC) عند 20 °C.',
+        en: 'Primary standard solutions are prepared by weighing a pure, non-hygroscopic, high-molar-mass reagent, dissolving quantitatively with repeated washings, and leveling to the Class-A calibration mark at 20 °C.',
+      },
+      mechanism: {
+        ar: 'عند التخفيف الكمي يظل عدد المولات المنقول ثابتاً (n₁ = n₂)، كما يتناسب امتصاص الضوء وشدة اللون الأزرق خطياً مع التركيز وفق قانون بير-لامبرت (A = εbc).',
+        en: 'During quantitative dilution moles of solute stay conserved (C₁V₁ = C₂V₂), while blue Cu²⁺ color intensity scales linearly with concentration per Beer-Lambert Law (A = εbc).',
+      },
+      equations: [
+        {
+          formula: 'm = C · V · M = 0.1000 mol/L × 0.250 L × 249.68 g/mol = 6.2420 g',
+          description: {
+            ar: 'معادلة حساب الكتلة الوزنية لتحضير محلول عياري أولي 0.1000 M.',
+            en: 'Gravimetric target mass calculation for 250.0 mL of 0.1000 M stock.',
+          },
+        },
+        {
+          formula: 'C₁V₁ = C₂V₂  ⇒  V₁ = (0.0200 × 100.0) / 0.1000 = 20.00 mL',
+          description: {
+            ar: 'معادلة التخفيف الكمي لحساب حجم السحب القياسي بالماصة الحجمية.',
+            en: 'Dilution conservation equation for volumetric pipette aliquot.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        {
+          parameter: { ar: 'نسبة الخطأ في المحلول الأم (0.1000 M)', en: 'Stock Molarity Error' },
+          limit: '≤ ±1.5%',
+        },
+        {
+          parameter: { ar: 'نسبة الخطأ في المحلول المخفف (0.0200 M)', en: 'Diluted Molarity Error' },
+          limit: '≤ ±1.5%',
+        },
+        {
+          parameter: { ar: 'شطف النقل والمجانسة', en: 'Quantitative Rinses & Mixing' },
+          limit: '≥ 2× Rinses & 10× Inversions',
+        },
+      ],
+      pitfalls: [
+        {
+          ar: 'تجاوز خط المعايرة بالقطارة يخفف المحلول ولا يمكن تصحيحه بسحب الماء.',
+          en: 'Overshooting the etched mark permanently dilutes the solution and cannot be fixed by pipetting water out.',
+        },
+        {
+          ar: 'قراءة التقعّر بزاوية غير 0° تسبّب خطأ اختلاف المنظر (Parallax Error).',
+          en: 'Reading the meniscus above or below eye-level (0°) introduces systematic parallax volume bias.',
+        },
+      ],
+    },
+  },
+  'calorimetry-thermochemistry': {
+    labId: 'calorimetry-thermochemistry',
+    title: {
+      ar: 'المسعرات والكيمياء الحرارية (ΔH)',
+      en: 'Calorimetry & Thermochemistry (ΔH)',
+    },
+    trackLabel: { ar: 'الكيمياء التحليلية', en: 'Analytical Chemistry' },
+    standardCode: 'Constant-Pressure Coffee-Cup Calorimetry (First Law)',
+    overview: {
+      objective: {
+        ar: 'معايرة السعة الحرارية للمسعر C_cal (28.0 J/°C)، وقياس المحتوى الحراري لتعادل حمض قوي مع قاعدة قوية (-57.30 kJ/mol) وإذابة نترات الأمونيوم (+25.70 kJ/mol) باستخدام الاستيفاء العكسي لتبريد نيوتن.',
+        en: 'Calibrate calorimeter heat capacity C_cal (28.0 J/°C), quantify strong acid-base neutralization enthalpy (-57.30 kJ/mol) and NH₄NO₃ dissolution enthalpy (+25.70 kJ/mol) via Newtonian back-extrapolation.',
+      },
+      importance: {
+        ar: 'يربط المسعر مباشرة بين قياس تغير درجة الحرارة ΔT وحساب الطاقة المنطلقة أو الممتصة في التفاعلات الكيميائية والصيدلانية بدقة ±3.0%.',
+        en: 'Connects measured temperature shift ΔT directly to reaction heat flow and molar enthalpy ΔH in chemical and pharmaceutical quality control within ±3.0%.',
+      },
+      specimenContext: {
+        ar: 'محاليل HCl وNaOH بتركيز 1.000 M، وملح نترات الأمونيوم النقي NH₄NO₃ (80.04 g/mol)، وماء مقطر.',
+        en: '1.000 M HCl and NaOH solutions, analytical-grade NH₄NO₃ salt (80.04 g/mol), and deionized distilled water.',
+      },
+      keyEquipment: [
+        { ar: 'مسعر أكواب بوليسترين مزدوجة مع غطاء عازل بمنفذين ومحرّك سلكي', en: 'Nested double polystyrene cup calorimeter with dual-port insulating lid & wire loop stirrer' },
+        { ar: 'ميزان حراري رقمي بدقة 0.01 °C وميزان تحليلي بدقة 0.0001 g', en: 'Digital thermometer probe (0.01 °C resolution) & 4-decimal analytical balance (0.1 mg)' },
+      ],
+    },
+    missions: [
+      {
+        id: 'calibrate-ccal',
+        order: 1,
+        guidedTitle: {
+          ar: 'ركّب الكوب المزدوج، اخلط 50.0 mL ماء بارد (22.00 °C) مع 50.0 mL ماء ساخن (62.00 °C)، وأغلق الغطاء لتحديد C_cal.',
+          en: 'Nest double cups, mix 50.0 mL cold (22.00 °C) & 50.0 mL warm (62.00 °C) water, cap lid, and calibrate C_cal.',
+        },
+        realisticTitle: {
+          ar: 'حضّر المسعر العازل ونفّذ تجربة المعايرة الحرارية لتقدير C_cal.',
+          en: 'Assemble the insulated calorimeter and perform thermal calibration to estimate C_cal.',
+        },
+        guidedHint: {
+          ar: 'تجاهل معايرة C_cal يفرض استخدام 0 J/°C ويسبّب خطأ منهجياً يقارب ~6.3% في قيم ΔH.',
+          en: 'Skipping C_cal sets calorimeter capacity to 0 J/°C, producing ~6.3% systematic enthalpy error.',
+        },
+      },
+      {
+        id: 'exothermic-neutralization',
+        order: 2,
+        guidedTitle: {
+          ar: 'اسكب 50.0 mL من HCl ثم 50.0 mL من NaOH (1.000 M)، أغلق الغطاء وحرّك السلك لرصد ΔT = +6.42 °C.',
+          en: 'Pour 50.0 mL HCl then 50.0 mL NaOH (1.000 M), close the lid, and stir to capture ΔT = +6.42 °C.',
+        },
+        realisticTitle: {
+          ar: 'نفّذ تفاعل التعادل الطارد للحرارة وسجّل المنحنى الحراري.',
+          en: 'Run the exothermic neutralization reaction and log the temperature curve.',
+        },
+        guidedHint: {
+          ar: 'لأن التفاعل يطلق الحرارة إلى المحلول، تكون إشارة ΔH سالبة دائماً (-57.30 kJ/mol).',
+          en: 'Because heat exits the reaction into the solution, ΔH is always negative (-57.30 kJ/mol).',
+        },
+      },
+      {
+        id: 'endothermic-dissolution',
+        order: 3,
+        guidedTitle: {
+          ar: 'صفّر قارب الوزن (TARE)، زن 8.0040 g من NH₄NO₃، أذبها في 100.0 mL ماء لقياس ΔT = -5.36 °C.',
+          en: 'TARE the boat, weigh 8.0040 g NH₄NO₃, and dissolve in 100.0 mL water to observe ΔT = -5.36 °C.',
+        },
+        realisticTitle: {
+          ar: 'زن نترات الأمونيوم بدقة ونفّذ تجربة الإذابة الماصة للحرارة.',
+          en: 'Weigh NH₄NO₃ gravimetrically and record the endothermic dissolution curve.',
+        },
+        guidedHint: {
+          ar: 'نسيان زر TARE يطرح وزن القارب (1.4500 g) من الملح ويخفض |ΔT| بنسبة -18.1%.',
+          en: 'Skipping TARE leaves 1.4500 g boat mass counted as salt, cutting |ΔT| by -18.1%.',
+        },
+      },
+      {
+        id: 'back-extrapolation-qc',
+        order: 4,
+        guidedTitle: {
+          ar: 'اسحب نقطتي الاستيفاء العكسي لتبريد نيوتن عند t₀ = 20 s، وأدخل ΔH بإشارته (-57.30 و+25.70 kJ/mol).',
+          en: 'Drag tail anchor dots to extrapolate back to t₀ = 20 s, then submit signed ΔH (-57.30 & +25.70 kJ/mol).',
+        },
+        realisticTitle: {
+          ar: 'طبّق الاستيفاء العكسي لتصحيح الفقد الحراري واعتمد تقرير ضبط الجودة.',
+          en: 'Back-extrapolate both cooling curves to t₀ and submit your signed enthalpy QC report.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'عند الضغط الجوي الثابت، تساوي الحرارة المنبعثة أو الممتصة التغير في المحتوى الحراري (q_p = ΔH). وبما أن المسعر معزول جزئياً، تتوزع الطاقة بين المحلول وجدران الكوب والمجس وفق قانون حفظ الطاقة.',
+        en: 'At constant atmospheric pressure, reaction heat equals enthalpy change (q_p = ΔH). By the First Law, thermal energy balances between the reaction, aqueous solution, and calorimeter hardware.',
+      },
+      mechanism: {
+        ar: 'تتعادل شوارد H⁺ وOH⁻ طاردةً للحرارة لتكوين الماء، بينما يمتص تفكك الشبكة البلورية لنترات الأمونيوم طاقة من المحلول فتنخفض درجة حرارته ويظهر تكاثف رطوبة خارج الكوب.',
+        en: 'H⁺ + OH⁻ neutralization releases heat into water (warming > 26 °C shimmer), whereas NH₄NO₃ lattice dissociation absorbs heat from water (cooling < 18 °C condensation).',
+      },
+      equations: [
+        {
+          formula: 'q_rxn = -(m_sol · c + C_cal) · ΔT',
+          description: {
+            ar: 'معادلة حفظ الطاقة مع تصحيح السعة الحرارية للمسعر (c = 4.184 J/g·°C).',
+            en: 'First Law heat balance including calibrated calorimeter capacity C_cal.',
+          },
+        },
+        {
+          formula: 'C_cal = -[m_hot·c·(T_f - T_hot) + m_cold·c·(T_f - T_cold)] / (T_f - T_cold)',
+          description: {
+            ar: 'حساب السعة الحرارية للمسعر من تجربة خلط الماء البارد والساخن.',
+            en: 'Calorimeter constant derived from mixing cold and warm water masses.',
+          },
+        },
+        {
+          formula: 'ΔH = q_rxn / n   (Exo: ΔH < 0,  Endo: ΔH > 0)',
+          description: {
+            ar: 'المحتوى الحراري المولي بالكيلوجول لكل مول مع الحفاظ الصارم على الإشارة.',
+            en: 'Molar enthalpy in kJ/mol with explicit exothermic (-) or endothermic (+) sign.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        {
+          parameter: { ar: 'حرارة التعادل ΔH_neut', en: 'Neutralization ΔH_neut' },
+          limit: '-57.30 kJ/mol (±3.0%)',
+        },
+        {
+          parameter: { ar: 'حرارة الإذابة ΔH_sol', en: 'Dissolution ΔH_sol' },
+          limit: '+25.70 kJ/mol (±3.0%)',
+        },
+        {
+          parameter: { ar: 'السعة الحرارية C_cal', en: 'Calorimeter Constant C_cal' },
+          limit: '28.0 J/°C',
+        },
+      ],
+      pitfalls: [
+        {
+          ar: 'استخدام كوب واحد فقط أو ترك الغطاء مفتوحاً يسرّع التبريد النيوتوني (k يرتفع من 0.0018 إلى 0.0150 s⁻¹).',
+          en: 'Single cup or open lid amplifies Newtonian cooling loss (k jumps from 0.0018 to 0.0150 s⁻¹).',
+        },
+        {
+          ar: 'ملامسة مجس الحرارة لقاع الكوب أو جداره تُدخل انحيازاً ثابتاً بمقدار ±0.35 °C.',
+          en: 'Resting the thermometer probe against the bottom wall injects ±0.35 °C bias.',
+        },
+      ],
+    },
+  },
+} satisfies Record<
+  | 'chem-hplc-paracetamol-assay'
+  | 'pharma-hplc-assay'
+  | 'troubleshoot-hplc-gc'
+  | 'chem-mobile-phase-prep'
+  | 'usp-dissolution-paddle'
+  | 'acid-base-titration'
+  | 'uv-vis-calibration-curve'
+  | 'physics-uv-vis-optics'
+  | 'lal-gel-clot'
+  | 'standard-solution-dilution'
+  | 'calorimetry-thermochemistry',
+  LabPadContent
+>;

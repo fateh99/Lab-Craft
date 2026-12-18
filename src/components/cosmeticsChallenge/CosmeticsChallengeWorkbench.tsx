@@ -61,6 +61,10 @@ import { CosmeticsLabPadModal } from './CosmeticsLabPadModal';
 import { CosmeticsScene1Inoculate } from './CosmeticsScene1Inoculate';
 import { CosmeticsScene2Neutralize } from './CosmeticsScene2Neutralize';
 import { CosmeticsScene3Verdict } from './CosmeticsScene3Verdict';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { LabModeToggle } from '../LabModeToggle';
 
 export interface CosmeticsChallengeWorkbenchProps {
   muted: boolean;
@@ -70,11 +74,7 @@ export interface CosmeticsChallengeWorkbenchProps {
   onRequestTour?: () => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function pickRandomScenario(): CosmeticsScenarioId {
   return SCENARIO_IDS[Math.floor(Math.random() * SCENARIO_IDS.length)];
@@ -140,9 +140,13 @@ export function CosmeticsChallengeWorkbench({
   const overlayPushedRef = useRef(false);
   const ignoringPopRef = useRef(false);
   const lastWarningAtRef = useRef<number>(0);
+  const diagnostics = useLabDiagnosticsOptional();
+  const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
+    useLabToastAndDiagnostics();
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+    if ((tone === 'warning' || tone === 'error') && !shouldShowAlert) return;
+    setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
@@ -150,7 +154,7 @@ export function CosmeticsChallengeWorkbench({
       setToast(null);
       toastTimerRef.current = null;
     }, 3800);
-  }, []);
+  }, [shouldShowAlert]);
 
   useEffect(() => {
     return () => {
@@ -210,8 +214,21 @@ export function CosmeticsChallengeWorkbench({
     return () => window.removeEventListener('popstate', onPop);
   }, [labPadOpen, resultModalOpen, onExit]);
 
+  useEffect(() => {
+    if (scene1.completed) {
+      markStepDone?.('challenge-cosmetic-lot');
+    }
+    if (scene2.completed) {
+      markStepDone?.('neutralize-at-d7-d14-d28');
+    }
+    if (debrief !== null) {
+      markStepDone?.('evaluate-criterion-a-b');
+    }
+  }, [markStepDone, scene1.completed, scene2.completed, debrief]);
+
   const handleStartChallenge = useCallback(() => {
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     setScene1(createInitialScene1State());
     setScene2(createInitialScene2State());
     setSelectedLogReduction(null);
@@ -220,7 +237,7 @@ export function CosmeticsChallengeWorkbench({
     setResultModalOpen(false);
     setScene('inoculate');
     void narrateCue('cosmetics_scene1_inoculate', lang);
-  }, [lang]);
+  }, [diagnostics, lang]);
 
   // ============================================================================
   // SCENE 1 HANDLERS
@@ -249,17 +266,13 @@ export function CosmeticsChallengeWorkbench({
           labAudio.playError();
           showToast(
             'warning',
-            isAr
-              ? 'ثبّت طرفاً معقماً من علبة الأطراف أولاً قبل سحب السلالة!'
-              : 'Attach a sterile pipette tip from the Tip Box before aspirating!'
+            { ar: 'ثبّت طرفاً معقماً من علبة الأطراف أولاً قبل سحب السلالة!', en: 'Attach a sterile pipette tip from the Tip Box before aspirating!' }
           );
         } else if (res.alert === 'cross-contamination') {
           labAudio.playError();
           showToast(
             'error',
-            isAr
-              ? 'تنبيه تلوث متبادل! تخلّص من الطرف المستعمل في سلة النفايات قبل سحب سلالة أخرى.'
-              : 'Cross-Contamination SOP Alert! Eject the used tip in the Waste Bin before switching strains.'
+            { ar: 'تنبيه تلوث متبادل! تخلّص من الطرف المستعمل في سلة النفايات قبل سحب سلالة أخرى.', en: 'Cross-Contamination SOP Alert! Eject the used tip in the Waste Bin before switching strains.' }
           );
         } else {
           labAudio.playLiquidDrop();
@@ -278,29 +291,25 @@ export function CosmeticsChallengeWorkbench({
           labAudio.playError();
           showToast(
             'warning',
-            isAr ? 'افتح غطاء العبوة أولاً بسحبه للأعلى!' : 'Twist/swipe the container lid open first!'
+            { ar: 'افتح غطاء العبوة أولاً بسحبه للأعلى!', en: 'Twist/swipe the container lid open first!' }
           );
         } else if (res.alert === 'wrong-strain') {
           labAudio.playError();
           showToast(
             'error',
-            isAr
-              ? 'سلالة غير مطابقة! أضف اللقاح في العبوة التي تحمل نفس رمز السلالة.'
-              : 'Strain mismatch! Dispense inoculum into the container matching the loaded strain.'
+            { ar: 'سلالة غير مطابقة! أضف اللقاح في العبوة التي تحمل نفس رمز السلالة.', en: 'Strain mismatch! Dispense inoculum into the container matching the loaded strain.' }
           );
         } else if (res.alert === 'cross-contamination') {
           labAudio.playError();
           showToast(
             'error',
-            isAr ? 'تنبيه تلوث متبادل! استخدم طرفاً معقماً جديداً لكل عبوة.' : 'Cross-contamination alert! Use a fresh sterile tip per container.'
+            { ar: 'تنبيه تلوث متبادل! استخدم طرفاً معقماً جديداً لكل عبوة.', en: 'Cross-contamination alert! Use a fresh sterile tip per container.' }
           );
         } else if (res.alert === 'ok') {
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'تمت إضافة 200 µL (≤ ١٪) ✓ — تخلّص من الطرف في السلة ثم جانس العينة.'
-              : '200 µL (≤ 1%) inoculated ✓ — eject tip to waste and homogenize thoroughly.'
+            { ar: 'تمت إضافة 200 µL (≤ ١٪) ✓ — تخلّص من الطرف في السلة ثم جانس العينة.', en: '200 µL (≤ 1%) inoculated ✓ — eject tip to waste and homogenize thoroughly.' }
           );
         }
         return res.state;
@@ -314,7 +323,7 @@ export function CosmeticsChallengeWorkbench({
     setScene1((prev) => grabFreshSpatula(prev));
     showToast(
       'info',
-      isAr ? 'تم اختيار ملوق معقّم جديد ✓' : 'Fresh sterile stainless spatula selected ✓'
+      { ar: 'تم اختيار ملوق معقّم جديد ✓', en: 'Fresh sterile stainless spatula selected ✓' }
     );
   }, [isAr, showToast]);
 
@@ -325,12 +334,28 @@ export function CosmeticsChallengeWorkbench({
         const now = performance.now();
         if (res.alert === 'cross-contamination' && now - lastWarningAtRef.current > 1500) {
           lastWarningAtRef.current = now;
-          labAudio.playError();
+          if (!isRealistic) labAudio.playError();
+          logMistake?.({
+            id: 'mistake-cosmetics-spatula-contamination',
+            code: 'cosmetics-spatula-contamination',
+            severity: 'major',
+            stepNumber: 1,
+            whatWentWrong: {
+              ar: 'أُعيد استخدام نفس الملوق بين عبوتي تحدٍ مختلفتين دون استبداله بملوق معقم.',
+              en: 'Same stainless spatula was reused across distinct challenge jars without swapping for a clean sterile one.',
+            },
+            whyThisHappened: {
+              ar: 'التلوث المتبادل يخلط الفطريات بالبكتيريا داخل نفس العبوة فيفسد عدّ T0–T28.',
+              en: 'Cross-transferring strains mixes bacteria and fungi across jars, invalidating T0–T28 counts.',
+            },
+            whatIsCorrect: {
+              ar: 'بدّل الملوق بملوق معقّم جديد من الحامل عند الانتقال بين كل عبوة تجميلية.',
+              en: 'Grab a fresh sterile spatula from the rack before homogenizing each separate jar.',
+            },
+          });
           showToast(
             'error',
-            isAr
-              ? 'تلوث متبادل بالملوق! أعد الملوق للحامل المعقّم لتبديله قبل تقليب عبوة أخرى.'
-              : 'Spatula cross-contamination! Return to sterile rack to swap for a clean spatula between jars.'
+            { ar: 'تلوث متبادل بالملوق! أعد الملوق للحامل المعقّم لتبديله قبل تقليب عبوة أخرى.', en: 'Spatula cross-contamination! Return to sterile rack to swap for a clean spatula between jars.' }
           );
         } else if (res.alert === 'done') {
           labAudio.playSuccess();
@@ -341,7 +366,7 @@ export function CosmeticsChallengeWorkbench({
         return res.state;
       });
     },
-    [isAr, lang, showToast]
+    [isRealistic, lang, logMistake, showToast]
   );
 
   const handleSwirlShampoo = useCallback(
@@ -351,12 +376,28 @@ export function CosmeticsChallengeWorkbench({
         const now = performance.now();
         if (res.alert === 'excessive-foam' && now - lastWarningAtRef.current > 1600) {
           lastWarningAtRef.current = now;
-          labAudio.playError();
+          if (!isRealistic) labAudio.playError();
+          logMistake?.({
+            id: 'mistake-cosmetics-excessive-foam',
+            code: 'cosmetics-excessive-foam',
+            severity: 'minor',
+            stepNumber: 1,
+            whatWentWrong: {
+              ar: 'تم رجّ قارورة الشامبو بعنف شديد مما ولّد رغوة كثيفة حجزت الخلايا الميكروبية.',
+              en: 'Botanical shampoo bottle was shaken too aggressively, generating surfactant foam that traps cells.',
+            },
+            whyThisHappened: {
+              ar: 'الرغوة الكثيفة تمنع التوزيع المنتظم وتقلّل دقة السحب الحجمي عند T0 و T7.',
+              en: 'Dense foam entraps challenge cells and skews volumetric pipetting accuracy.',
+            },
+            whatIsCorrect: {
+              ar: 'حرّك القارورة بتدوير لطيف ثابت دون إحداث رغوة.',
+              en: 'Gently tilt and swirl the surfactant bottle smoothly without foaming.',
+            },
+          });
           showToast(
             'warning',
-            isAr
-              ? 'تحذير إرغاء مفرط! أمل القارورة بلطف وثبات — الرجّ العنيف يولّد رغوة تعيق دقة التحدي.'
-              : 'Excessive Foaming Warning! Tilt & swirl gently — aggressive shaking traps cells in surfactant foam.'
+            { ar: 'تحذير إرغاء مفرط! أمل القارورة بلطف وثبات — الرجّ العنيف يولّد رغوة تعيق دقة التحدي.', en: 'Excessive Foaming Warning! Tilt & swirl gently — aggressive shaking traps cells in surfactant foam.' }
           );
         } else if (res.alert === 'done') {
           labAudio.playSuccess();
@@ -367,7 +408,7 @@ export function CosmeticsChallengeWorkbench({
         return res.state;
       });
     },
-    [isAr, lang, showToast]
+    [isRealistic, lang, logMistake, showToast]
   );
 
   const handleAdvanceToScene2 = useCallback(() => {
@@ -397,7 +438,7 @@ export function CosmeticsChallengeWorkbench({
         labAudio.playError();
         showToast(
           'warning',
-          isAr ? 'ثبّت طرفاً معقماً أولاً قبل سحب عينة المستحضر!' : 'Attach a sterile tip before sampling!'
+          { ar: 'ثبّت طرفاً معقماً أولاً قبل سحب عينة المستحضر!', en: 'Attach a sterile tip before sampling!' }
         );
       } else if (res.alert === 'ok') {
         labAudio.playLiquidDrop();
@@ -413,9 +454,7 @@ export function CosmeticsChallengeWorkbench({
         labAudio.playSuccess();
         showToast(
           'info',
-          isAr
-            ? 'أمسك أنبوب Eugon LT 100 ورجّه يميناً ويساراً لتفعيل الخرز الزجاجي وتحييد الحافظ.'
-            : 'Grip the Eugon LT 100 tube and shake side-to-side so glass beads break the emulsion & neutralize preservatives.'
+          { ar: 'أمسك أنبوب Eugon LT 100 ورجّه يميناً ويساراً لتفعيل الخرز الزجاجي وتحييد الحافظ.', en: 'Grip the Eugon LT 100 tube and shake side-to-side so glass beads break the emulsion & neutralize preservatives.' }
         );
       }
       return res.state;
@@ -430,9 +469,7 @@ export function CosmeticsChallengeWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'تم التحييد في Eugon LT 100 (1:10) ✓ — اسحب 100 µL بالماصّة إلى طبق TSA/SDA.'
-              : 'Neutralized in Eugon LT 100 (1:10) ✓ — transfer 100 µL onto TSA/SDA agar plate.'
+            { ar: 'تم التحييد في Eugon LT 100 (1:10) ✓ — اسحب 100 µL بالماصّة إلى طبق TSA/SDA.', en: 'Neutralized in Eugon LT 100 (1:10) ✓ — transfer 100 µL onto TSA/SDA agar plate.' }
           );
         }
         return res.state;
@@ -455,19 +492,35 @@ export function CosmeticsChallengeWorkbench({
     setScene2((prev) => {
       const res = dispenseOntoAgarPlateScene2(prev);
       if (res.alert === 'direct-plating-sop-violation') {
-        labAudio.playError();
+        if (!isRealistic) labAudio.playError();
+        logMistake?.({
+          id: 'mistake-cosmetics-direct-plating',
+          code: 'cosmetics-direct-plating',
+          severity: 'critical',
+          stepNumber: 2,
+          whatWentWrong: {
+            ar: 'تمت محاولة زرع المستحضر مباشرة على الآغار قبل تحييد المادة الحافظة في مرق Eugon LT 100.',
+            en: 'Raw cosmetic sample was plated directly onto agar before neutralizing preservatives in Eugon LT 100.',
+          },
+          whyThisHappened: {
+            ar: 'انتقال المادة الحافظة إلى الطبق يكبت نمو الميكروبات الحيّة ويعطي نتيجة ناجحة كاذبة (False Pass).',
+            en: 'Residual preservatives cause bacteriostasis on the agar plate, producing false-negative recovery.',
+          },
+          whatIsCorrect: {
+            ar: 'انقل العينة أولاً إلى أنبوب Eugon LT 100 (1:10) ورجّه بالخرز الزجاجي قبل الزرع.',
+            en: 'Neutralize the sample in Eugon LT 100 (1:10) with glass-bead agitation before agar plating.',
+          },
+        });
         showToast(
           'error',
-          isAr
-            ? 'مخالفة SOP: لا تزرع المستحضر مباشرة على الأجار! حيّده أولاً في Eugon LT 100 لمنع التثبيط الكاذب.'
-            : 'SOP Violation: Never plate raw cosmetic directly onto agar! Neutralize in Eugon LT 100 first to prevent false-negative bacteriostasis.'
+          { ar: 'مخالفة SOP: لا تزرع المستحضر مباشرة على الأجار! حيّده أولاً في Eugon LT 100 لمنع التثبيط الكاذب.', en: 'SOP Violation: Never plate raw cosmetic directly onto agar! Neutralize in Eugon LT 100 first to prevent false-negative bacteriostasis.' }
         );
       } else if (res.alert === 'ok') {
         labAudio.playSoftPop();
       }
       return res.state;
     });
-  }, [isAr, showToast]);
+  }, [isRealistic, logMistake, showToast]);
 
   const handleS2SpreadAgar = useCallback(
     (deltaPct: number) => {
@@ -480,9 +533,7 @@ export function CosmeticsChallengeWorkbench({
           } else {
             showToast(
               'success',
-              isAr
-                ? `تم تسجيل العدّ لـ ${res.state.activeTimepoint} ✓ — أدر قرص حاضنة 22.5 °C للمرحلة التالية.`
-                : `${res.state.activeTimepoint} CFU/g logged ✓ — turn the 22.5 °C Incubator Dial clockwise to advance.`
+              { ar: `تم تسجيل العدّ لـ ${res.state.activeTimepoint} ✓ — أدر قرص حاضنة 22.5 °C للمرحلة التالية.`, en: `${res.state.activeTimepoint} CFU/g logged ✓ — turn the 22.5 °C Incubator Dial clockwise to advance.` }
             );
           }
         }
@@ -500,9 +551,7 @@ export function CosmeticsChallengeWorkbench({
           labAudio.playCapTwist();
           showToast(
             'info',
-            isAr
-              ? `تم تدوير قرص الحاضنة (22.5 °C) إلى ${targetTp} ✓ — كرّر التحييد والزرع.`
-              : `22.5 °C Incubator Dial rotated to ${targetTp} ✓ — neutralize and plate the ${targetTp} sample.`
+            { ar: `تم تدوير قرص الحاضنة (22.5 °C) إلى ${targetTp} ✓ — كرّر التحييد والزرع.`, en: `22.5 °C Incubator Dial rotated to ${targetTp} ✓ — neutralize and plate the ${targetTp} sample.` }
           );
         }
         return res.state;
@@ -529,6 +578,43 @@ export function CosmeticsChallengeWorkbench({
       selectedLogReduction,
       selectedVerdict,
     });
+    for (const d of res.deductions) {
+      logMistake?.({
+        id: `mistake-cosmetics-${d.code}`,
+        code: d.code,
+        severity: d.penalty >= 15 ? 'critical' : 'major',
+        pointsLost: d.penalty,
+        whatWentWrong: d.label,
+        whyThisHappened: {
+          ar: 'أي تلوث متبادل أو قصور في التحييد بـ Eugon LT 100 يشوّه حساب التخفيض اللوغاريتمي ويهدد سلامة المستحضر.',
+          en: 'Cross-contamination, foaming, or incomplete Eugon LT 100 neutralization invalidates log₁₀ reduction data.',
+        },
+        whatIsCorrect: {
+          ar: 'بدّل الأطراف والملاعق بين السلالات، حيّد دائماً في Eugon LT 100، وطابق حدود المعيار A/B.',
+          en: 'Use fresh sterile tips/spatulas per strain, neutralize in Eugon LT 100, and apply ISO 11930 Criteria A/B accurately.',
+        },
+      });
+    }
+    if (!res.mathCorrect || !res.verdictCorrect) {
+      logMistake?.({
+        id: 'mistake-cosmetics-verdict',
+        code: 'wrong-submission-verdict',
+        severity: 'critical',
+        stepNumber: 3,
+        whatWentWrong: {
+          ar: 'لم يطابق التخفيض اللوغاريتمي المحسوب أو قرار ISO 11930 (المعيار A/B/Fail) بيانات التحدي.',
+          en: 'Submitted log₁₀ reduction calculation or ISO 11930 verdict (Criterion A/B/Fail) did not match challenge data.',
+        },
+        whyThisHappened: {
+          ar: 'إهمال فرق الأسس العشرية في ΔLog₁₀ = Log₁₀(N₀) − Log₁₀(Nₓ) أو الخلط بين حدود A و B يعطي قراراً خاطئاً.',
+          en: 'Miscomputing ΔLog₁₀ = Log₁₀(N₀) − Log₁₀(Nₓ) or Criterion A vs B timepoint thresholds risks releasing unsafe formulations.',
+        },
+        whatIsCorrect: {
+          ar: 'احسب ΔLog₁₀ من T0 إلى يوم القياس وطابق البكتيريا والخميرة والعفن مع جدول ISO 11930.',
+          en: 'Compute ΔLog₁₀ relative to T0 and verify bacteria, yeast, and mold limits against ISO 11930 Criteria A and B.',
+        },
+      });
+    }
     setDebrief(res);
     pushOverlayHistory();
     setResultModalOpen(true);
@@ -541,10 +627,11 @@ export function CosmeticsChallengeWorkbench({
       void narrateCue('verdict_cosmetics_fail', lang);
     }
     onCompleted(res.score, res.passed);
-  }, [scenarioId, scene1, scene2, selectedLogReduction, selectedVerdict, pushOverlayHistory, lang, onCompleted]);
+  }, [scenarioId, scene1, scene2, selectedLogReduction, selectedVerdict, logMistake, pushOverlayHistory, lang, onCompleted]);
 
   const handleRetryNewBatch = useCallback(() => {
     closeOverlayCleanly(() => setResultModalOpen(false));
+    diagnostics?.resetDiagnostics();
     setDebrief(null);
     setScenarioId(pickRandomScenario());
     setScene1(createInitialScene1State());
@@ -552,7 +639,7 @@ export function CosmeticsChallengeWorkbench({
     setSelectedLogReduction(null);
     setSelectedVerdict(null);
     setScene('setup');
-  }, [closeOverlayCleanly]);
+  }, [closeOverlayCleanly, diagnostics]);
 
   const verdictLabel = (v: Iso11930Verdict | null) => {
     if (v === 'criterion-a') return isAr ? 'مطابق — المعيار A' : 'PASS — Criterion A';
@@ -684,6 +771,10 @@ export function CosmeticsChallengeWorkbench({
 
         {/* Right Utility Controls */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="hidden md:block">
+            <LabModeToggle compact testIdPrefix="cosmetics-header-mode" />
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -787,7 +878,7 @@ export function CosmeticsChallengeWorkbench({
                     : '#115e59',
           }}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -813,6 +904,12 @@ export function CosmeticsChallengeWorkbench({
                   ? 'ستختبر المستحضر بالممالك الثلاث الممثّلة لمعيار ISO 11930 (بكتيريا P. aeruginosa وخميرة C. albicans وعفن A. brasiliensis) عبر أيام T0 و T7 و T14 و T28 مع تحييد إلزامي في Eugon LT 100 وتقييم المعيار A مقابل المعيار B.'
                   : 'Challenge your cosmetic formulation against the 3-kingdom ISO 11930 representative panel (P. aeruginosa, C. albicans, A. brasiliensis) across T0, T7, T14 & T28 with mandatory Eugon LT 100 neutralization and Criterion A vs. Criterion B grading.'}
               </p>
+              <div className="mt-2 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-600">
+                  {isAr ? 'اختر وضع التشغيل:' : 'Select Execution Mode:'}
+                </span>
+                <LabModeToggle testIdPrefix="cosmetics-setup-mode" />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -960,6 +1057,7 @@ export function CosmeticsChallengeWorkbench({
       {debrief && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="cosmetics-iso11930-challenge"
           passed={debrief.passed}
           accuracyScore={debrief.score}
           xpBadge={debrief.passed ? '+620 XP' : undefined}

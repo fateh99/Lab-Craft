@@ -35,6 +35,8 @@ import {
   isLabCraftHistoryState,
 } from '../../engine/navHistoryEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { labAudio } from '../../utils/audio';
 import { StudioTopBar } from '../studio/StudioTopBar';
 import { StudioLabPadFab } from '../studio/StudioLabPadFab';
@@ -64,6 +66,13 @@ export function PcrGelWorkbench({
   onCompleted,
 }: PcrGelWorkbenchProps) {
   const { t, dir } = useI18n();
+  const diagnostics = useLabDiagnosticsOptional();
+  const { logMistakeByCode, markStepDone } = useLabToastAndDiagnostics();
+  const resolvedLabId =
+    diagnostics?.labId ??
+    (launchedFromInstruments
+      ? 'instrument-pcr-cycler'
+      : 'pcr-gel-electrophoresis');
 
   const [state, setState] = useState<PcrGelState>(() =>
     createInitialPcrGelState()
@@ -255,6 +264,17 @@ export function PcrGelWorkbench({
 
   // ================= RESULT OVERLAY & RESET =================
   const handleOpenResult = useCallback(() => {
+    if (evaluation.crossContaminated) {
+      logMistakeByCode?.('reused-contaminated-tip');
+    }
+    if (
+      evaluation.polarity !== 'correct' ||
+      !evaluation.annealingInSpec ||
+      !evaluation.denaturationInSpec ||
+      !evaluation.extensionInSpec
+    ) {
+      logMistakeByCode?.('wrong-pcr-polarity-or-temp');
+    }
     setShowResult(true);
     window.history.pushState(
       createHistoryState(4, 'pcr_gel_overlay', { overlay: 'result' }),
@@ -276,17 +296,37 @@ export function PcrGelWorkbench({
     } else {
       labAudio.playFailureTone();
     }
-  }, [evaluation, onCompleted]);
+  }, [evaluation, logMistakeByCode, onCompleted]);
 
   const handleReset = useCallback(() => {
     stopTimers();
+    diagnostics?.resetDiagnostics();
     setState(createInitialPcrGelState());
     setActiveScene('prep');
     setShowResult(false);
     setLabPadOpen(false);
     setLiveBlockTempC(25.0);
     setCyclePhaseProgress(0);
-  }, [stopTimers]);
+  }, [stopTimers, diagnostics]);
+
+  useEffect(() => {
+    if (resolvedLabId === 'instrument-pcr-cycler') {
+      if (isPcrPrepComplete(state)) markStepDone?.('prep-reaction');
+      if (state.cyclerStatus === 'complete') {
+        markStepDone?.('configure-thermal-profile');
+      }
+      if (state.migrationProgress >= 100 && state.uvMode) {
+        markStepDone?.('verify-electrophoresis');
+      }
+    } else {
+      if (isPcrPrepComplete(state)) markStepDone?.('prep-tubes-ice');
+      if (state.cyclerStatus === 'complete') markStepDone?.('program-cycler');
+      if (state.migrationProgress >= 100) markStepDone?.('load-and-wire-gel');
+      if (state.migrationProgress >= 100 && state.uvMode) {
+        markStepDone?.('uv-band-verdict');
+      }
+    }
+  }, [resolvedLabId, state, markStepDone]);
 
   const goalText =
     activeScene === 'prep'
@@ -631,6 +671,7 @@ export function PcrGelWorkbench({
 
       <PcrLabPadModal
         open={labPadOpen}
+        labId={resolvedLabId}
         activeTab={labPadTab}
         onChangeTab={setLabPadTab}
         onClose={() => setLabPadOpen(false)}
@@ -642,6 +683,7 @@ export function PcrGelWorkbench({
       {/* STANDARDIZED BLURRED RESULT OVERLAY WITH UV GEL SNAPSHOT */}
       <StudioResultModal
         open={showResult}
+        labId={resolvedLabId}
         testId="pcr-result-modal"
         passed={evaluation.passed}
         title={

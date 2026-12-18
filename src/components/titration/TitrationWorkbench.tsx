@@ -28,6 +28,8 @@ import {
   isLabCraftHistoryState,
 } from '../../engine/navHistoryEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { TranslationKey } from '../../i18n/translations';
 import { labAudio } from '../../utils/audio';
 import { StudioTopBar } from '../studio/StudioTopBar';
@@ -59,6 +61,8 @@ export function TitrationWorkbench({
   onCompleted,
 }: TitrationWorkbenchProps) {
   const { t, dir } = useI18n();
+  const diagnostics = useLabDiagnosticsOptional();
+  const { logMistakeByCode, markStepDone } = useLabToastAndDiagnostics();
 
   const [state, setState] = useState<TitrationState>(() =>
     createInitialTitrationState('acid-in-flask')
@@ -228,16 +232,35 @@ export function TitrationWorkbench({
     if (direction === state.direction) return;
     stopFlow();
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     setState(createInitialTitrationState(direction));
     setShowResult(false);
   };
 
   const handleReset = useCallback(() => {
     stopFlow();
+    diagnostics?.resetDiagnostics();
     setState((prev) => createInitialTitrationState(prev.direction));
     setShowResult(false);
     setLabPadOpen(false);
-  }, [stopFlow]);
+  }, [stopFlow, diagnostics]);
+
+  useEffect(() => {
+    if (state.indicatorDrops >= TITRATION_MIN_INDICATOR_DROPS) {
+      markStepDone?.('add-indicator');
+    }
+    if (state.volumeDispensedMl > 0) {
+      markStepDone?.('titrate-to-endpoint');
+    }
+    if (state.endpointRecorded) {
+      markStepDone?.('read-meniscus-compute');
+    }
+  }, [
+    state.indicatorDrops,
+    state.volumeDispensedMl,
+    state.endpointRecorded,
+    markStepDone,
+  ]);
 
   const handleAddIndicatorDrop = useCallback(
     (chosen: Exclude<TitrationIndicatorId, 'none'>) => {
@@ -273,6 +296,16 @@ export function TitrationWorkbench({
     const updatedState = { ...state, endpointRecorded: true };
     setState(updatedState);
     const ev = evaluateTitrationRun(updatedState);
+    if (updatedState.indicatorDrops < TITRATION_MIN_INDICATOR_DROPS) {
+      logMistakeByCode?.('missing-indicator-drops');
+    }
+    if (!ev.passed) {
+      if (ev.absVolumeErrorMl > 0.25 && ev.volumeErrorMl > 0) {
+        logMistakeByCode?.('titration-overshoot');
+      } else {
+        logMistakeByCode?.('wrong-submission-verdict');
+      }
+    }
     setShowResult(true);
     window.history.pushState(
       createHistoryState(2, 'titration_overlay', { overlay: 'result' }),
@@ -484,7 +517,7 @@ export function TitrationWorkbench({
               );
               setLabPadOpen(true);
             }}
-            aria-label="Open LabPad"
+            aria-label={t('hud.labPadToggleAria')}
             className="h-9 px-2.5 rounded-xl bg-sky-50 border border-sky-200 hover:bg-sky-100 text-sky-800 font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
           >
             <Tablet className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -591,6 +624,7 @@ export function TitrationWorkbench({
       {/* STANDARDIZED BLURRED RESULT OVERLAY WITH LIVE pH TITRATION CURVE */}
       <StudioResultModal
         open={showResult}
+        labId="acid-base-titration"
         testId="titration-result-modal"
         passed={evaluation.passed}
         title={

@@ -70,7 +70,7 @@ export function MitosisSlidePrepScene({
   const [hoverCutMm, setHoverCutMm] = useState<number | null>(null);
   const [toast, setToast] = useState<{
     tone: 'ok' | 'warn' | 'info';
-    text: string;
+    message: { ar: string; en: string };
   } | null>(null);
 
   // Thumb press-and-hold squash physics
@@ -80,9 +80,9 @@ export function MitosisSlidePrepScene({
 
   const showFeedback = useCallback(
     (tone: 'ok' | 'warn' | 'info', ar: string, en: string) => {
-      setToast({ tone, text: isAr ? ar : en });
+      setToast({ tone, message: { ar, en } });
     },
-    [isAr]
+    []
   );
 
   useEffect(() => {
@@ -499,7 +499,7 @@ export function MitosisSlidePrepScene({
                 : 'bg-sky-50 border-sky-300 text-sky-900'
           }`}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 

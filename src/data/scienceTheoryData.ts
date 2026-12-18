@@ -261,6 +261,48 @@ export function parseSdfStructure(sdf: string): ParsedMolecule {
 export function getMissionScienceSpec(
   mission: MissionDefinition
 ): MissionScienceSpec {
+  if (mission.id === 'standard-solution-dilution') {
+    return {
+      moleculeName: {
+        ar: 'كبريتات النحاس خماسية الهيدرات (CuSO₄·5H₂O)',
+        en: 'Copper(II) Sulfate Pentahydrate (CuSO₄·5H₂O)',
+      },
+      chemicalFormula: 'CuSO₄·5H₂O (249.68 g/mol)',
+      moleculeRole: {
+        ar: 'مادة قياسية أولية نقية ثابتة الوزن ذات كتلة مولية عالية تعطي محلولاً أزرق يتبع قانون بير-لامبرت.',
+        en: 'High-molar-mass primary reference salt forming azure aqueous solutions obeying Beer-Lambert linearity.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}m = C \\cdot V \\cdot M = 0.1000 \\times 0.250 \\times 249.68 = 6.2420\\,\\mathrm{g}\\\\ C_1 V_1 = C_2 V_2 \\;\\Rightarrow\\; V_1 = \\frac{0.0200 \\times 100.0}{0.1000} = 20.00\\,\\mathrm{mL}\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلتا التحضير الوزني للمحلول القياسي والتخفيف الكمي',
+        en: 'Gravimetric primary standard mass & quantitative dilution conservation law',
+      },
+    };
+  }
+
+  if (mission.id === 'calorimetry-thermochemistry') {
+    return {
+      moleculeName: {
+        ar: 'نترات الأمونيوم (NH₄NO₃) وتعادل HCl / NaOH',
+        en: 'Ammonium Nitrate (NH₄NO₃) & HCl / NaOH Neutralization',
+      },
+      chemicalFormula: 'NH₄NO₃ (80.04 g/mol)',
+      moleculeRole: {
+        ar: 'تفكك بلوري ماص للحرارة يخفض حرارة الماء لتعيين ΔH_sol (+25.70 kJ/mol)، مقابل تفاعل تعادل حمض-قاعدة طارد (-57.30 kJ/mol).',
+        en: 'Endothermic ionic salt dissolution (ΔH_sol = +25.70 kJ/mol) paired against exothermic strong acid-base neutralization (-57.30 kJ/mol).',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}q_{\\mathrm{rxn}} = -(m_{\\mathrm{sol}} c + C_{\\mathrm{cal}})\\,\\Delta T\\\\ \\Delta H = \\frac{q_{\\mathrm{rxn}}}{n}\\;\\Big(\\mathrm{kJ\\cdot mol^{-1}}\\Big)\\end{gathered}',
+      equationCaption: {
+        ar: 'القانون الأول للديناميكا الحرارية وحساب المحتوى الحراري المولي ΔH',
+        en: 'First Law heat balance with calorimeter capacity & molar enthalpy ΔH',
+      },
+    };
+  }
+
   const medium = mission.expectedMedium;
 
   if (medium === 'msa') {

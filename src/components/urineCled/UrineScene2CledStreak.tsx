@@ -768,9 +768,10 @@ export function UrineScene2CledStreak({
                     fill="#0f172a"
                     fontSize="13.5"
                     fontWeight="900"
-                    direction="ltr"
+                    direction={isAr ? 'rtl' : 'ltr'}
+                    unicodeBidi="embed"
                   >
-                    {order.loopVolumeUl} µL Loop
+                    {isAr ? `عروة ${order.loopVolumeUl} µL` : `${order.loopVolumeUl} µL Loop`}
                   </text>
                   <text
                     x="0"

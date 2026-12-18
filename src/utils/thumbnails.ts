@@ -27,6 +27,10 @@ import simCosmeticsIso11930 from '../assets/images/sim_cosmetics_iso11930_179698
 import simCleanroomEm from '../assets/images/sim_cleanroom_em_usp1116_1796989612022.jpg';
 import simCosmeticsIso21149 from '../assets/images/sim_cosmetics_iso21149_enumeration_1796996015250.jpg';
 import simBod5WaterDemand from '../assets/images/sim_bod5_water_demand_1797352288544.jpg';
+import simDisinfectantEn1276 from '../assets/images/sim_disinfectant_en1276_1797455860737.jpg';
+import simLegionellaIso11731 from '../assets/images/sim_legionella_iso11731_1797457743861.jpg';
+import simStandardSolutionDilution from '../assets/images/sim_standard_solution_dilution_1797607468592.jpg';
+import simCalorimetryThermochemistry from '../assets/images/sim_calorimetry_thermochemistry_1797613390525.jpg';
 import { ThumbnailKey } from '../types/lab';
 
 export const SIMULATION_THUMBNAILS: Record<
@@ -148,5 +152,21 @@ export const SIMULATION_THUMBNAILS: Record<
   'bod5-water-demand': {
     src: simBod5WaterDemand,
     fallbackGradient: 'from-sky-100 via-cyan-50 to-emerald-50',
+  },
+  'disinfectant-efficacy-en1276': {
+    src: simDisinfectantEn1276,
+    fallbackGradient: 'from-purple-100 via-sky-50 to-slate-100',
+  },
+  'legionella-iso11731': {
+    src: simLegionellaIso11731,
+    fallbackGradient: 'from-sky-100 via-slate-100 to-emerald-50',
+  },
+  'standard-solution-dilution': {
+    src: simStandardSolutionDilution,
+    fallbackGradient: 'from-sky-100 via-blue-50 to-slate-100',
+  },
+  'calorimetry-thermochemistry': {
+    src: simCalorimetryThermochemistry,
+    fallbackGradient: 'from-orange-50 via-sky-50 to-slate-100',
   },
 };

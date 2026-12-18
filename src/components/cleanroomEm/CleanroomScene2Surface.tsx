@@ -614,6 +614,7 @@ export function CleanroomScene2Surface({
             phase={state.incubationPhase}
             pct={state.incubationPct}
             title={isAr ? 'حاضنة ثنائية الحرارة' : 'Dual Incubator'}
+            isAr={isAr}
           />
 
           {/* ================= BOTTOM ZONE (~40%): TOOLS & SAMPLED PLATES TRAY ================= */}

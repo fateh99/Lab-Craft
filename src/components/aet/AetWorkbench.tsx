@@ -46,6 +46,8 @@ import {
   isLabCraftHistoryState,
 } from '../../engine/navHistoryEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
@@ -58,6 +60,7 @@ import { AetLabPadModal } from './AetLabPadModal';
 import { AetScene1Inoculation } from './AetScene1Inoculation';
 import { AetScene2Neutralization } from './AetScene2Neutralization';
 import { AetScene3Verdict } from './AetScene3Verdict';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 
 export interface AetWorkbenchProps {
   muted: boolean;
@@ -66,11 +69,7 @@ export interface AetWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function resolveAetQueryParams() {
   if (typeof window === 'undefined') {
@@ -98,6 +97,9 @@ export function AetWorkbench({
   const { lang, isRtl } = useI18n();
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<AetState>(() => {
     const q = resolveAetQueryParams();
@@ -119,8 +121,8 @@ export function AetWorkbench({
 
   const profile = AET_CATEGORIES[state.categoryId];
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
   }, []);
 
   useEffect(() => {
@@ -138,6 +140,28 @@ export function AetWorkbench({
       stopNarration();
     };
   }, [lang]);
+
+  useEffect(() => {
+    if (
+      state.activeScene === 2 ||
+      state.activeScene === 3 ||
+      (state.bottles.pa.homogenized && state.bottles.ca.homogenized)
+    ) {
+      markStepDone?.('inoculate-5-strains');
+    }
+    if (state.activeScene === 3) {
+      markStepDone?.('neutralize-sample-points');
+    }
+    if (evaluation !== null) {
+      markStepDone?.('evaluate-log-reduction');
+    }
+  }, [
+    state.activeScene,
+    state.bottles.pa.homogenized,
+    state.bottles.ca.homogenized,
+    evaluation,
+    markStepDone,
+  ]);
 
   // History API integration for overlays
   const pushOverlayHistory = useCallback(() => {
@@ -197,9 +221,7 @@ export function AetWorkbench({
       setState((prev) => selectAetCategory(prev, categoryId, q.scenario));
       showToast(
         'info',
-        isAr
-          ? `تم اختيار ${AET_CATEGORIES[categoryId].title.ar}`
-          : `Selected ${AET_CATEGORIES[categoryId].title.en}`
+        { ar: `تم اختيار ${AET_CATEGORIES[categoryId].title.ar}`, en: `Selected ${AET_CATEGORIES[categoryId].title.en}` }
       );
       void narrateCue('aet_scene1_start', lang);
     },
@@ -218,9 +240,7 @@ export function AetWorkbench({
           labAudio.playCapTwist();
           showToast(
             'info',
-            isAr
-              ? `تم فتح غطاء عبوة ${bottleId.toUpperCase()} (20 mL) ✓ — ركّب قمعاً معقّماً واسحب 100 µL`
-              : `${bottleId.toUpperCase()} (20 mL) bottle uncapped ✓ — attach sterile tip & aspirate 100 µL`
+            { ar: `تم فتح غطاء عبوة ${bottleId.toUpperCase()} (20 mL) ✓ — ركّب قمعاً معقّماً واسحب 100 µL`, en: `${bottleId.toUpperCase()} (20 mL) bottle uncapped ✓ — attach sterile tip & aspirate 100 µL` }
           );
         }
         return res.next;
@@ -236,17 +256,13 @@ export function AetWorkbench({
       setState(res.next);
       showToast(
         'info',
-        isAr
-          ? 'تم تركيب قمع معقّم (100 µL) ✓ — ثبّت الماصة في قارورة التحدي للسحب'
-          : 'Sterile 100 µL tip snapped on ✓ — press-hold inside challenge vial to aspirate'
+        { ar: 'تم تركيب قمع معقّم (100 µL) ✓ — ثبّت الماصة في قارورة التحدي للسحب', en: 'Sterile 100 µL tip snapped on ✓ — press-hold inside challenge vial to aspirate' }
       );
     } else if (res.reason === 'eject_first') {
       labAudio.playBeep(440, 0.08);
       showToast(
         'warning',
-        isAr
-          ? 'أفرغ القمع المستعمل في سلة الأقماع أولاً!'
-          : 'Eject the used tip into the Tip Eject Bin first!'
+        { ar: 'أفرغ القمع المستعمل في سلة الأقماع أولاً!', en: 'Eject the used tip into the Tip Eject Bin first!' }
       );
     }
   }, [state, isAr, showToast]);
@@ -260,27 +276,28 @@ export function AetWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'success',
-          isAr
-            ? `تم سحب 100 µL (0.5%) من ${strain} ✓`
-            : `Aspirated 100 µL (0.5% vol) of ${strain} ✓`
+          { ar: `تم سحب 100 µL (0.5%) من ${strain} ✓`, en: `Aspirated 100 µL (0.5% vol) of ${strain} ✓` }
         );
       } else if (res.status === 'reused_tip_violation') {
-        labAudio.playError();
-        showToast(
-          'error',
-          isAr
-            ? 'تلوث متبادل! ممنوع إعادة استخدام القمع بين سلالات ATCC — تخلّص منه أولاً!'
-            : 'Cross-contamination! Never reuse a tip across ATCC strains — eject it first!'
-        );
+        logMistakeByCode?.('reused-contaminated-tip', { stepNumber: 1 });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'error',
+            { ar: 'تلوث متبادل! ممنوع إعادة استخدام القمع بين سلالات ATCC — تخلّص منه أولاً!', en: 'Cross-contamination! Never reuse a tip across ATCC strains — eject it first!' }
+          );
+        } else {
+          labAudio.playLiquidDrop();
+        }
       } else if (res.status === 'no_tip') {
         labAudio.playBeep(440, 0.08);
         showToast(
           'warning',
-          isAr ? 'ركّب قمعاً معقّماً من صندوق الأقماع أولاً!' : 'Attach a sterile tip from the Tip Box first!'
+          { ar: 'ركّب قمعاً معقّماً من صندوق الأقماع أولاً!', en: 'Attach a sterile tip from the Tip Box first!' }
         );
       }
     },
-    [state, isAr, showToast]
+    [state, showToast, logMistakeByCode, shouldShowAlert]
   );
 
   const handleS1Dispense = useCallback(
@@ -291,29 +308,41 @@ export function AetWorkbench({
         labAudio.playLiquidDrop();
         showToast(
           'success',
-          isAr
-            ? `تم تلقيح عبوة ${bottleId.toUpperCase()} (20 mL) وإغلاقها — أفرغ القمع ثم هزّ العبوة أفقياً`
-            : `Inoculated & sealed ${bottleId.toUpperCase()} bottle (20 mL) — eject tip & shake horizontally`
+          { ar: `تم تلقيح عبوة ${bottleId.toUpperCase()} (20 mL) وإغلاقها — أفرغ القمع ثم هزّ العبوة أفقياً`, en: `Inoculated & sealed ${bottleId.toUpperCase()} bottle (20 mL) — eject tip & shake horizontally` }
         );
       } else if (res.status === 'bottle_capped') {
         labAudio.playBeep(440, 0.08);
         showToast(
           'warning',
-          isAr
-            ? 'العبوة مغلقة! اسحب غطاء العبوة للأعلى لفتحها أولاً'
-            : 'Bottle is capped! Swipe the bottle cap upward to uncap it first'
+          { ar: 'العبوة مغلقة! اسحب غطاء العبوة للأعلى لفتحها أولاً', en: 'Bottle is capped! Swipe the bottle cap upward to uncap it first' }
         );
       } else if (res.status === 'wrong_bottle') {
-        labAudio.playError();
-        showToast(
-          'error',
-          isAr
-            ? 'عبوة خاطئة! أفرغ كل سلالة في العبوة المطابقة لاسمها فقط'
-            : 'Wrong bottle! Dispense each challenge strain only into its matching labeled container'
-        );
+        logMistakeByCode?.('wrong-aet-bottle', {
+          severity: 'major',
+          stepNumber: 1,
+          whatWentWrong: {
+            ar: 'تم توزيع لقاح السلالة في عبوة التحدي غير المطابقة لاسمها.',
+            en: 'Challenge strain inoculum was dispensed into the wrong labeled bottle.',
+          },
+          whyThisHappened: {
+            ar: 'خلط سلالات التحدي يُفسد منحنى التناقص اللوغاريتمي المستقل لكل كائن وفق USP <51>.',
+            en: 'Mixing challenge strains corrupts organism-specific Log₁₀ kill curves required by USP <51>.',
+          },
+          whatIsCorrect: {
+            ar: 'طابق اسم كل سلالة ATCC مع عبوتها المخصصة فقط (PA مع PA و CA مع CA).',
+            en: 'Dispense each ATCC strain exclusively into its matching labeled bottle.',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'error',
+            { ar: 'عبوة خاطئة! أفرغ كل سلالة في العبوة المطابقة لاسمها فقط', en: 'Wrong bottle! Dispense each challenge strain only into its matching labeled container' }
+          );
+        }
       }
     },
-    [state, isAr, showToast]
+    [state, showToast, logMistakeByCode, shouldShowAlert]
   );
 
   const handleS1EjectTip = useCallback(() => {
@@ -323,7 +352,7 @@ export function AetWorkbench({
       setState(res.next);
       showToast(
         'info',
-        isAr ? 'تم التخلص من القمع المستعمل في السلة ✓' : 'Used tip ejected into biohazard bin ✓'
+        { ar: 'تم التخلص من القمع المستعمل في السلة ✓', en: 'Used tip ejected into biohazard bin ✓' }
       );
     }
   }, [state, isAr, showToast]);
@@ -336,9 +365,7 @@ export function AetWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? `اكتمل مزج عبوة ${bottleId.toUpperCase()} بتجانس 100% (10⁵–10⁶ CFU/mL) ✓`
-              : `${bottleId.toUpperCase()} bottle 100% homogenized (10⁵–10⁶ CFU/mL) ✓`
+            { ar: `اكتمل مزج عبوة ${bottleId.toUpperCase()} بتجانس 100% (10⁵–10⁶ CFU/mL) ✓`, en: `${bottleId.toUpperCase()} bottle 100% homogenized (10⁵–10⁶ CFU/mL) ✓` }
           );
         }
         return res.next;
@@ -364,13 +391,13 @@ export function AetWorkbench({
       setState(res.next);
       showToast(
         'info',
-        isAr ? 'تم تركيب قمع سحب معقّم (1.0 mL) ✓' : 'Sterile 1.0 mL sampling tip attached ✓'
+        { ar: 'تم تركيب قمع سحب معقّم (1.0 mL) ✓', en: 'Sterile 1.0 mL sampling tip attached ✓' }
       );
     } else if (res.reason === 'eject_first') {
       labAudio.playBeep(440, 0.08);
       showToast(
         'warning',
-        isAr ? 'أفرغ القمع المستعمل أولاً!' : 'Eject the used tip first!'
+        { ar: 'أفرغ القمع المستعمل أولاً!', en: 'Eject the used tip first!' }
       );
     }
   }, [state, isAr, showToast]);
@@ -382,24 +409,27 @@ export function AetWorkbench({
       labAudio.playLiquidDrop();
       showToast(
         'info',
-        isAr
-          ? 'تم سحب 1.0 mL — انقلها أولاً إلى أنبوب D/E Broth لمعادلة المادة الحافظة'
-          : 'Aspirated 1.0 mL — transfer to D/E Neutralizing Broth FIRST before plating'
+        { ar: 'تم سحب 1.0 mL — انقلها أولاً إلى أنبوب D/E Broth لمعادلة المادة الحافظة', en: 'Aspirated 1.0 mL — transfer to D/E Neutralizing Broth FIRST before plating' }
       );
     } else if (res.status === 'reused_tip_violation') {
-      labAudio.playError();
-      showToast(
-        'error',
-        isAr ? 'ممنوع إعادة استخدام القمع بين أيام السحب!' : 'Never reuse a pipette tip across sampling days!'
-      );
+      logMistakeByCode?.('reused-contaminated-tip', { stepNumber: 2 });
+      if (shouldShowAlert) {
+        labAudio.playError();
+        showToast(
+          'error',
+          { ar: 'ممنوع إعادة استخدام القمع بين أيام السحب!', en: 'Never reuse a pipette tip across sampling days!' }
+        );
+      } else {
+        labAudio.playLiquidDrop();
+      }
     } else if (res.status === 'no_tip') {
       labAudio.playBeep(440, 0.08);
       showToast(
         'warning',
-        isAr ? 'ركّب قمعاً معقّماً أولاً!' : 'Attach a sterile tip first!'
+        { ar: 'ركّب قمعاً معقّماً أولاً!', en: 'Attach a sterile tip first!' }
       );
     }
-  }, [state, isAr, showToast]);
+  }, [state, showToast, logMistakeByCode, shouldShowAlert]);
 
   const handleS2DispenseNeutralizer = useCallback(() => {
     const res = dispenseAetIntoNeutralizer(state);
@@ -409,9 +439,7 @@ export function AetWorkbench({
       labAudio.playLiquidDrop();
       showToast(
         'success',
-        isAr
-          ? 'أُضيفت العينة إلى مرق D/E المعادل ✓ — أمسك الأنبوب ورجّه لإبطال الحافظة'
-          : 'Dispensed into D/E Neutralizing Broth ✓ — grab & swirl tube to neutralize preservative'
+        { ar: 'أُضيفت العينة إلى مرق D/E المعادل ✓ — أمسك الأنبوب ورجّه لإبطال الحافظة', en: 'Dispensed into D/E Neutralizing Broth ✓ — grab & swirl tube to neutralize preservative' }
       );
     }
   }, [state, isAr, showToast]);
@@ -424,9 +452,7 @@ export function AetWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'اكتملت معادلة المادة الحافظة ✓ — اسحب 0.1 mL المعادَلة وضعها على TSA/SDA'
-              : 'Preservative fully neutralized ✓ — aspirate 0.1 mL neutralized broth onto TSA/SDA'
+            { ar: 'اكتملت معادلة المادة الحافظة ✓ — اسحب 0.1 mL المعادَلة وضعها على TSA/SDA', en: 'Preservative fully neutralized ✓ — aspirate 0.1 mL neutralized broth onto TSA/SDA' }
           );
         }
         return res.next;
@@ -442,9 +468,7 @@ export function AetWorkbench({
       labAudio.playLiquidDrop();
       showToast(
         'info',
-        isAr
-          ? 'تم سحب 0.1 mL معادَلة ✓ — أفرغها على طبق TSA/SDA ثم افردها بالفاردة L-Spreader'
-          : 'Neutralized 0.1 mL aspirated ✓ — dispense onto TSA/SDA plate then sweep with L-Spreader'
+        { ar: 'تم سحب 0.1 mL معادَلة ✓ — أفرغها على طبق TSA/SDA ثم افردها بالفاردة L-Spreader', en: 'Neutralized 0.1 mL aspirated ✓ — dispense onto TSA/SDA plate then sweep with L-Spreader' }
       );
     }
   }, [state, isAr, showToast]);
@@ -457,22 +481,23 @@ export function AetWorkbench({
       labAudio.playLiquidDrop();
       showToast(
         'info',
-        isAr
-          ? 'وُضعت 0.1 mL على الطبق ✓ — أمسك الفاردة المعقّمة L-Spreader وامسح دائرياً حتى 100%'
-          : '0.1 mL dispensed onto agar ✓ — grab the Sterile L-Spreader and sweep in circles to 100%'
+        { ar: 'وُضعت 0.1 mL على الطبق ✓ — أمسك الفاردة المعقّمة L-Spreader وامسح دائرياً حتى 100%', en: '0.1 mL dispensed onto agar ✓ — grab the Sterile L-Spreader and sweep in circles to 100%' }
       );
     } else if (res.status === 'carryover_violation') {
-      labAudio.playError();
-      setCarryoverAlertActive(true);
-      showToast(
-        'error',
-        isAr
-          ? 'تحذير: بقاء المادة الحافظة يمنع النمو كاذباً — يجب المعادلة في أنبوب D/E أولاً!'
-          : 'SOP Alert: Residual preservative inhibits growth falsely — neutralize in D/E Broth FIRST!'
-      );
-      void narrateCue('aet_carryover_warning', lang);
+      logMistakeByCode?.('direct-plate-without-neutralizer', { stepNumber: 2 });
+      if (shouldShowAlert) {
+        labAudio.playError();
+        setCarryoverAlertActive(true);
+        showToast(
+          'error',
+          { ar: 'تحذير: بقاء المادة الحافظة يمنع النمو كاذباً — يجب المعادلة في أنبوب D/E أولاً!', en: 'SOP Alert: Residual preservative inhibits growth falsely — neutralize in D/E Broth FIRST!' }
+        );
+        void narrateCue('aet_carryover_warning', lang);
+      } else {
+        labAudio.playLiquidDrop();
+      }
     }
-  }, [state, isAr, lang, showToast]);
+  }, [state, lang, showToast, logMistakeByCode, shouldShowAlert]);
 
   const handleS2SpreadPlate = useCallback(
     (deltaDist: number) => {
@@ -488,9 +513,7 @@ export function AetWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? `اكتمل فرد اليوم ${day} وتُسجّل النتيجة على المنحنى (PA: ${prev.curves.pa[day]} · CA: ${prev.curves.ca[day]} log) ✓`
-              : `Day ${day} spread complete & plotted live (PA: ${prev.curves.pa[day]} · CA: ${prev.curves.ca[day]} log) ✓`
+            { ar: `اكتمل فرد اليوم ${day} وتُسجّل النتيجة على المنحنى (PA: ${prev.curves.pa[day]} · CA: ${prev.curves.ca[day]} log) ✓`, en: `Day ${day} spread complete & plotted live (PA: ${prev.curves.pa[day]} · CA: ${prev.curves.ca[day]} log) ✓` }
           );
         }
         return res.next;
@@ -506,7 +529,7 @@ export function AetWorkbench({
       setState(res.next);
       showToast(
         'info',
-        isAr ? 'تم التخلص من القمع المستعمل ✓' : 'Used tip discarded ✓'
+        { ar: 'تم التخلص من القمع المستعمل ✓', en: 'Used tip discarded ✓' }
       );
     }
   }, [state, isAr, showToast]);
@@ -522,15 +545,13 @@ export function AetWorkbench({
         const newDay = AET_DAYS[res.next.currentDayIndex];
         showToast(
           'info',
-          isAr
-            ? `تقدّم قرص الحاضنة (20–25 °C) إلى اليوم ${newDay} ✓`
-            : `20–25 °C Incubator Dial clicked to Day ${newDay} ✓`
+          { ar: `تقدّم قرص الحاضنة (20–25 °C) إلى اليوم ${newDay} ✓`, en: `20–25 °C Incubator Dial clicked to Day ${newDay} ✓` }
         );
       } else if (res.status === 'eject_tip_first') {
         labAudio.playBeep(440, 0.08);
         showToast(
           'warning',
-          isAr ? 'أفرغ القمع المستعمل قبل تدوير قرص الحاضنة' : 'Eject the used tip before rotating the dial'
+          { ar: 'أفرغ القمع المستعمل قبل تدوير قرص الحاضنة', en: 'Eject the used tip before rotating the dial' }
         );
       }
     },
@@ -559,6 +580,9 @@ export function AetWorkbench({
 
   const handleSubmitVerdict = useCallback(() => {
     const res = evaluateAetRun(state);
+    if (!res.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     setEvaluation(res);
     setResultModalOpen(true);
     pushOverlayHistory();
@@ -570,18 +594,19 @@ export function AetWorkbench({
       void narrateCue('verdict_aet_fail', lang);
     }
     onCompleted(res.accuracyScore, res.passed);
-  }, [state, pushOverlayHistory, lang, onCompleted]);
+  }, [state, pushOverlayHistory, lang, onCompleted, logMistakeByCode]);
 
   const handleReset = useCallback(() => {
     stopNarration();
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     const q = resolveAetQueryParams();
     setState(createInitialAetState(state.categoryId, 'category-select', q.scenario));
     setEvaluation(null);
     setResultModalOpen(false);
     setToast(null);
     setCarryoverAlertActive(false);
-  }, [state.categoryId]);
+  }, [state.categoryId, diagnostics]);
 
   const goalText = useMemo(() => {
     if (state.activeScene === 'category-select') {
@@ -734,7 +759,7 @@ export function AetWorkbench({
               : 'bg-slate-900 border-slate-700 text-white'
           }`}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -900,6 +925,7 @@ export function AetWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="antimicrobial-effectiveness-test"
           testId="aet-result-modal"
           passed={evaluation.passed}
           accuracyScore={evaluation.accuracyScore}

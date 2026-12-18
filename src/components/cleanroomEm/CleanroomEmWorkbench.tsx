@@ -63,6 +63,10 @@ import { CleanroomLabPadModal } from './CleanroomLabPadModal';
 import { CleanroomScene1Air } from './CleanroomScene1Air';
 import { CleanroomScene2Surface } from './CleanroomScene2Surface';
 import { CleanroomScene3Verdict } from './CleanroomScene3Verdict';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { LabModeToggle } from '../LabModeToggle';
 
 export interface CleanroomEmWorkbenchProps {
   muted: boolean;
@@ -72,11 +76,7 @@ export interface CleanroomEmWorkbenchProps {
   onRequestTour?: () => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function pickRandomScenario(zoneId: CleanroomZoneId): EmScenarioId {
   const pool = getAvailableScenariosForZone(zoneId);
@@ -143,12 +143,16 @@ export function CleanroomEmWorkbench({
   const toastTimerRef = useRef<number | null>(null);
   const overlayPushedRef = useRef(false);
   const ignoringPopRef = useRef(false);
+  const diagnostics = useLabDiagnosticsOptional();
+  const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const scenario = useMemo(() => buildEmScenario(zoneId, scenarioId), [zoneId, scenarioId]);
   const zone = CLEANROOM_ZONES[zoneId];
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+    if ((tone === 'warning' || tone === 'error') && !shouldShowAlert) return;
+    setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
@@ -156,7 +160,7 @@ export function CleanroomEmWorkbench({
       setToast(null);
       toastTimerRef.current = null;
     }, 4000);
-  }, []);
+  }, [shouldShowAlert]);
 
   useEffect(() => {
     return () => {
@@ -216,8 +220,21 @@ export function CleanroomEmWorkbench({
     return () => window.removeEventListener('popstate', onPop);
   }, [labPadOpen, resultModalOpen, onExit]);
 
+  useEffect(() => {
+    if (scene1.completed) {
+      markStepDone?.('active-air-and-particles');
+    }
+    if (scene2.completed) {
+      markStepDone?.('settle-plates-and-gloves');
+    }
+    if (debrief !== null) {
+      markStepDone?.('audit-grade-limits');
+    }
+  }, [markStepDone, scene1.completed, scene2.completed, debrief]);
+
   const handleStartMonitoring = useCallback(() => {
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     setScene1(createInitialEmScene1State());
     setScene2(createInitialEmScene2State());
     setSelectedBreachedPoints([]);
@@ -227,7 +244,7 @@ export function CleanroomEmWorkbench({
     setResultModalOpen(false);
     setScene('air');
     void narrateCue('cleanroom_scene1_air', lang);
-  }, [lang]);
+  }, [diagnostics, lang]);
 
   // ============================================================================
   // SCENE 1 HANDLERS — ACTIVE AIR & SETTLE PLATE
@@ -241,9 +258,7 @@ export function CleanroomEmWorkbench({
           labAudio.playError();
           showToast(
             'warning',
-            isAr
-              ? 'ضع طبق Active Air المكشوف داخل مقعد الساحبة أولاً قبل إقفال الرأس المثقّب!'
-              : 'Seat the open Active Air TSA plate inside the sampler before locking the perforated head!'
+            { ar: 'ضع طبق Active Air المكشوف داخل مقعد الساحبة أولاً قبل إقفال الرأس المثقّب!', en: 'Seat the open Active Air TSA plate inside the sampler before locking the perforated head!' }
           );
         } else {
           labAudio.playCapTwist();
@@ -266,21 +281,19 @@ export function CleanroomEmWorkbench({
         labAudio.playError();
         showToast(
           'warning',
-          isAr ? 'افتح الرأس المثقّب لساحبة الهواء أولاً!' : 'Remove the perforated stainless head first!'
+          { ar: 'افتح الرأس المثقّب لساحبة الهواء أولاً!', en: 'Remove the perforated stainless head first!' }
         );
       } else if (res.alert === 'uncap-first') {
         labAudio.playError();
         showToast(
           'warning',
-          isAr ? 'اسحب غطاء طبق Active Air أولاً قبل تركيبه!' : 'Uncap the Active Air plate first!'
+          { ar: 'اسحب غطاء طبق Active Air أولاً قبل تركيبه!', en: 'Uncap the Active Air plate first!' }
         );
       } else {
         labAudio.playPipetteSnap();
         showToast(
           'info',
-          isAr
-            ? 'تم تثبيت طبق TSA ✓ — أعد الرأس المثقّب فوق الساحبة ثم اضغط مطولاً على المستشعر.'
-            : 'TSA plate seated ✓ — lock the 300-hole head back on, then press-hold START.'
+          { ar: 'تم تثبيت طبق TSA ✓ — أعد الرأس المثقّب فوق الساحبة ثم اضغط مطولاً على المستشعر.', en: 'TSA plate seated ✓ — lock the 300-hole head back on, then press-hold START.' }
         );
       }
       return res.state;
@@ -295,17 +308,13 @@ export function CleanroomEmWorkbench({
           labAudio.playError();
           showToast(
             'warning',
-            isAr
-              ? 'ثبّت الطبق وأقفل الرأس الفولاذي المثقّب أولاً قبل تشغيل الساحبة!'
-              : 'Seat the open plate and lock the perforated head before starting the sampler!'
+            { ar: 'ثبّت الطبق وأقفل الرأس الفولاذي المثقّب أولاً قبل تشغيل الساحبة!', en: 'Seat the open plate and lock the perforated head before starting the sampler!' }
           );
         } else if (res.alert === 'done') {
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'تم سحب 1000 L (1 m³) ✓ — افتح الرأس وأخرج الطبق وأغلقه بغطائه.'
-              : '1000 L (1 m³) drawn ✓ — remove head, retrieve plate, and replace lid.'
+            { ar: 'تم سحب 1000 L (1 m³) ✓ — افتح الرأس وأخرج الطبق وأغلقه بغطائه.', en: '1000 L (1 m³) drawn ✓ — remove head, retrieve plate, and replace lid.' }
           );
         }
         return res.state;
@@ -336,24 +345,38 @@ export function CleanroomEmWorkbench({
   }, [lang]);
 
   const handleFirstAirViolation = useCallback(() => {
-    labAudio.playError();
+    if (!isRealistic) labAudio.playError();
+    logMistake?.({
+      id: 'mistake-cleanroom-first-air',
+      code: 'cleanroom-first-air',
+      severity: 'critical',
+      stepNumber: 1,
+      whatWentWrong: {
+        ar: 'تم قطع مسار الهواء الأولي (First Air) فوق القوارير العقيمة المفتوحة أثناء وضع الطبق.',
+        en: 'Unidirectional First Air stream was interrupted directly over open sterile vials.',
+      },
+      whyThisHappened: {
+        ar: 'مرور اليد أو الطبق بين فلتر HEPA والقارورة المفتوحة يجرف جزيئات وملوثات نحو المنتج العقيم.',
+        en: 'Placing hands or plates between the HEPA diffuser and open vials sheds particles directly into product.',
+      },
+      whatIsCorrect: {
+        ar: 'ضع الطبق الترسيبي جانباً في مسار التدفق الصفحي بعيداً عن فوق القوارير المفتوحة.',
+        en: 'Position settle plates beside open vials so First Air reaches product unobstructed.',
+      },
+    });
     setScene1((prev) => recordFirstAirViolation(prev));
     showToast(
       'error',
-      isAr
-        ? 'خطأ حرج: قطعت مسار الهواء الأولي First Air فوق القوارير المفتوحة!'
-        : 'CRITICAL EU GMP ANNEX 1 ALERT: You interrupted First Air directly over open sterile vials!'
+      { ar: 'خطأ حرج: قطعت مسار الهواء الأولي First Air فوق القوارير المفتوحة!', en: 'CRITICAL EU GMP ANNEX 1 ALERT: You interrupted First Air directly over open sterile vials!' }
     );
-  }, [isAr, showToast]);
+  }, [isRealistic, logMistake, showToast]);
 
   const handlePlaceSettlePlate = useCallback(() => {
     labAudio.playSoftPop();
     setScene1((prev) => placeSettlePlate(prev));
     showToast(
       'info',
-      isAr
-        ? 'موضع صحيح بجانب القوارير ✓ — اسحب الغطاء جانباً لبدء التعريض (4 ساعات).'
-        : 'Placed safely beside vials ✓ — swipe lid off face-down to start 4 h exposure.'
+      { ar: 'موضع صحيح بجانب القوارير ✓ — اسحب الغطاء جانباً لبدء التعريض (4 ساعات).', en: 'Placed safely beside vials ✓ — swipe lid off face-down to start 4 h exposure.' }
     );
   }, [isAr, showToast]);
 
@@ -370,9 +393,7 @@ export function CleanroomEmWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'اكتمل التعريض (4.0 ساعات) ✓ — أعد سحب الغطاء لإغلاق الطبق الترسيبي.'
-              : '4.0-hour settle exposure finished ✓ — drag lid back onto Settle Plate.'
+            { ar: 'اكتمل التعريض (4.0 ساعات) ✓ — أعد سحب الغطاء لإغلاق الطبق الترسيبي.', en: '4.0-hour settle exposure finished ✓ — drag lid back onto Settle Plate.' }
           );
         }
         return res.state;
@@ -414,7 +435,7 @@ export function CleanroomEmWorkbench({
         labAudio.playError();
         showToast(
           'warning',
-          isAr ? 'اسحب غطاء طبق RODAC أولاً!' : 'Swipe the RODAC lid off first!'
+          { ar: 'اسحب غطاء طبق RODAC أولاً!', en: 'Swipe the RODAC lid off first!' }
         );
       } else {
         labAudio.playSoftPop();
@@ -428,26 +449,40 @@ export function CleanroomEmWorkbench({
       setScene2((prev) => {
         const res = pressRodacStraight(prev, deltaPct, driftSvg);
         if (res.alert === 'smear-violation') {
-          labAudio.playError();
+          if (!isRealistic) labAudio.playError();
+          logMistake?.({
+            id: 'mistake-cleanroom-rodac-smear',
+            code: 'cleanroom-rodac-smear',
+            severity: 'major',
+            stepNumber: 2,
+            whatWentWrong: {
+              ar: 'تم تحريك أو سحب طبق RODAC المحدّب جانبياً أثناء ملامسة السطح.',
+              en: 'Convex RODAC contact plate was slid sideways across the surface during pressing.',
+            },
+            whyThisHappened: {
+              ar: 'الانزلاق يمسح المستعمرات ويخرّب سطح الآغار المحدّب فلا يمكن عدّ CFU بدقة.',
+              en: 'Lateral smearing shears the agar meniscus and blurs colonies across the plate.',
+            },
+            whatIsCorrect: {
+              ar: 'اضغط طبق RODAC عمودياً وبثبات تام دون أي إزاحة جانبية.',
+              en: 'Apply firm vertical pressure without lateral sliding during RODAC contact.',
+            },
+          });
           showToast(
             'error',
-            isAr
-              ? 'لا تُحرّك أو تُدِر طبق RODAC أثناء الضغط — التزحلق يُتلف الآغار ويشوّه العدّ!'
-              : 'SOP Violation: Never slide or twist the convex RODAC plate while pressing — smearing ruins colony counts!'
+            { ar: 'لا تُحرّك أو تُدِر طبق RODAC أثناء الضغط — التزحلق يُتلف الآغار ويشوّه العدّ!', en: 'SOP Violation: Never slide or twist the convex RODAC plate while pressing — smearing ruins colony counts!' }
           );
         } else if (res.alert === 'done') {
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'اكتمل ضغط RODAC العمودي ✓ — أغلقه بغطائه ثم امسح بقايا الآغار فوراً بممسحة 70% IPA!'
-              : 'Vertical RODAC contact complete ✓ — recap it, then immediately wipe agar residue with sterile 70% IPA!'
+            { ar: 'اكتمل ضغط RODAC العمودي ✓ — أغلقه بغطائه ثم امسح بقايا الآغار فوراً بممسحة 70% IPA!', en: 'Vertical RODAC contact complete ✓ — recap it, then immediately wipe agar residue with sterile 70% IPA!' }
           );
         }
         return res.state;
       });
     },
-    [isAr, showToast]
+    [isRealistic, logMistake, showToast]
   );
 
   const handleRecapRodac = useCallback(() => {
@@ -463,9 +498,7 @@ export function CleanroomEmWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'تم مسح بقايا آغار RODAC بـ 70% IPA ✓ — نفّذ الآن بصمة القفازات ذات الأصابع الخمسة.'
-              : 'RODAC agar residue wiped clean with 70% IPA ✓ — perform the 5-Finger Glove Print next.'
+            { ar: 'تم مسح بقايا آغار RODAC بـ 70% IPA ✓ — نفّذ الآن بصمة القفازات ذات الأصابع الخمسة.', en: 'RODAC agar residue wiped clean with 70% IPA ✓ — perform the 5-Finger Glove Print next.' }
           );
         }
         return res.state;
@@ -487,9 +520,7 @@ export function CleanroomEmWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'اكتملت بصمة الأصابع الخمسة (5/5) ✓ — أغلق طبق القفازات واسحب الأطباق الأربعة للحاضنة.'
-              : 'All 5 gloved fingertips printed (5/5) ✓ — recap and load all 4 plates into the Dual Incubator.'
+            { ar: 'اكتملت بصمة الأصابع الخمسة (5/5) ✓ — أغلق طبق القفازات واسحب الأطباق الأربعة للحاضنة.', en: 'All 5 gloved fingertips printed (5/5) ✓ — recap and load all 4 plates into the Dual Incubator.' }
           );
         } else if (res.alert === 'ok') {
           labAudio.playSoftPop();
@@ -510,26 +541,40 @@ export function CleanroomEmWorkbench({
       setScene2((prev) => {
         const res = loadPlateIntoIncubator(prev, plate);
         if (res.alert === 'missing-ipa-wipe') {
-          labAudio.playError();
+          if (!isRealistic) labAudio.playError();
+          logMistake?.({
+            id: 'mistake-cleanroom-missing-ipa',
+            code: 'cleanroom-missing-ipa',
+            severity: 'critical',
+            stepNumber: 2,
+            whatWentWrong: {
+              ar: 'تم إهمال مسح بقايا آغار RODAC بممسحة 70% IPA المعقمة بعد أخذ العينة.',
+              en: 'Post-RODAC sterile 70% IPA surface wipe was skipped after contact sampling.',
+            },
+            whyThisHappened: {
+              ar: 'ترك بقايا الوسط المغذي على الفولاذ المقاوم للصدأ يغذي نمو الجراثيم وتكوين الأغشية الحيوية.',
+              en: 'Residual nutrient agar on stainless steel supports subsequent microbial proliferation.',
+            },
+            whatIsCorrect: {
+              ar: 'امسح موضع RODAC بممسحة 70% IPA المعقمة فوراً بعد إغلاق الطبق وقبل الحضن.',
+              en: 'Scrub the sampled spot thoroughly with sterile 70% IPA before loading plates into the incubator.',
+            },
+          });
           showToast(
             'error',
-            isAr
-              ? 'تحذير GMP: ترك بقايا آغار RODAC على السطح يخلق بيئة مغذية لنمو الجراثيم — يجب مسح المكان بكحول 70% IPA فوراً!'
-              : 'GMP ALERT: Leaving RODAC agar residue on stainless steel feeds microbial growth — scrub the spot with sterile 70% IPA first!'
+            { ar: 'تحذير GMP: ترك بقايا آغار RODAC على السطح يخلق بيئة مغذية لنمو الجراثيم — يجب مسح المكان بكحول 70% IPA فوراً!', en: 'GMP ALERT: Leaving RODAC agar residue on stainless steel feeds microbial growth — scrub the spot with sterile 70% IPA first!' }
           );
         } else if (res.alert === 'plate-not-ready') {
-          labAudio.playError();
+          if (!isRealistic) labAudio.playError();
           showToast(
             'warning',
-            isAr ? 'أتمّ أخذ العينة وأغلق غطاء الطبق أولاً!' : 'Finish sampling and recap this plate first!'
+            { ar: 'أتمّ أخذ العينة وأغلق غطاء الطبق أولاً!', en: 'Finish sampling and recap this plate first!' }
           );
         } else if (res.alert === 'all-loaded') {
           labAudio.playSuccess();
           showToast(
             'info',
-            isAr
-              ? 'تم تحميل الأطباق الأربعة ✓ — بدأ الحضن المتسلسل (30–35 °C ثم 20–25 °C)...'
-              : 'All 4 plates loaded ✓ — sequential dual incubation (30–35 °C → 20–25 °C) running...'
+            { ar: 'تم تحميل الأطباق الأربعة ✓ — بدأ الحضن المتسلسل (30–35 °C ثم 20–25 °C)...', en: 'All 4 plates loaded ✓ — sequential dual incubation (30–35 °C → 20–25 °C) running...' }
           );
         } else {
           labAudio.playPipetteSnap();
@@ -537,7 +582,7 @@ export function CleanroomEmWorkbench({
         return res.state;
       });
     },
-    [isAr, showToast]
+    [isRealistic, logMistake, showToast]
   );
 
   const handleAdvanceIncubation = useCallback(
@@ -587,6 +632,43 @@ export function CleanroomEmWorkbench({
       selectedAllCompliant,
       selectedVerdict,
     });
+    for (const d of res.deductions) {
+      logMistake?.({
+        id: `mistake-cleanroom-${d.code}`,
+        code: d.code,
+        severity: d.penalty >= 15 ? 'critical' : 'major',
+        pointsLost: d.penalty,
+        whatWentWrong: d.label,
+        whyThisHappened: {
+          ar: 'الإخلال بضوابط الهواء الأولي First Air أو المسح بـ 70% IPA أو تصنيف حدود EU GMP Annex 1 يبطل موثوقية المراقبة البيئية.',
+          en: 'Breaching First Air, RODAC technique, 70% IPA sanitization, or EU GMP Annex 1 limits compromises aseptic EM data integrity.',
+        },
+        whatIsCorrect: {
+          ar: 'حافظ على مسار First Air، امسح موضع RODAC بـ 70% IPA، وطابق CRR% وحدود Grade A/B عند التقييم.',
+          en: 'Protect First Air, wipe after RODAC with 70% IPA, and classify CRR% and Grade A/B limits accurately.',
+        },
+      });
+    }
+    if (!res.breachedPointsCorrect || !res.verdictCorrect) {
+      logMistake?.({
+        id: 'mistake-cleanroom-verdict',
+        code: 'wrong-submission-verdict',
+        severity: 'critical',
+        stepNumber: 3,
+        whatWentWrong: {
+          ar: 'تم تحديد نقاط التجاوز أو قرار CAPA النهائي للغرفة النظيفة بشكل غير مطابق لنتائج الأطباق.',
+          en: 'Flagged sampling point(s) or final Cleanroom QA/CAPA verdict did not match plate recovery.',
+        },
+        whyThisHappened: {
+          ar: 'تجاهل مستعمرات Grade A (> 0 CFU) أو أخطاء تقييم CRR% يؤدي لقبول دفعة غير مطابقة أو CAPA خاطئ.',
+          en: 'Missing a Grade A >0 CFU breach or misreading CRR% compromises sterile batch disposition.',
+        },
+        whatIsCorrect: {
+          ar: 'طابق عدّ كل نقطة مع حدود Grade A/B وقاعدة USP <1116> CRR% لاختيار إجراء CAPA الصحيح.',
+          en: 'Cross-check every plate against Grade A/B Action/Alert limits and USP <1116> CRR% before submitting.',
+        },
+      });
+    }
     setDebrief(res);
     pushOverlayHistory();
     setResultModalOpen(true);
@@ -606,6 +688,7 @@ export function CleanroomEmWorkbench({
     selectedBreachedPoints,
     selectedAllCompliant,
     selectedVerdict,
+    logMistake,
     pushOverlayHistory,
     lang,
     onCompleted,
@@ -613,6 +696,7 @@ export function CleanroomEmWorkbench({
 
   const handleRetryNewShift = useCallback(() => {
     closeOverlayCleanly(() => setResultModalOpen(false));
+    diagnostics?.resetDiagnostics();
     setDebrief(null);
     setScenarioId(pickRandomScenario(zoneId));
     setScene1(createInitialEmScene1State());
@@ -621,7 +705,7 @@ export function CleanroomEmWorkbench({
     setSelectedAllCompliant(false);
     setSelectedVerdict(null);
     setScene('setup');
-  }, [closeOverlayCleanly, zoneId]);
+  }, [closeOverlayCleanly, diagnostics, zoneId]);
 
   const verdictLabel = (v: EmVerdictId | null) => {
     if (v === 'pass') return isAr ? 'تحت السيطرة — استمرار الإنتاج (PASS)' : 'In Control (PASS)';
@@ -766,6 +850,10 @@ export function CleanroomEmWorkbench({
 
         {/* Right Utility Controls */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="hidden md:block">
+            <LabModeToggle compact testIdPrefix="cleanroom-header-mode" />
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -869,7 +957,7 @@ export function CleanroomEmWorkbench({
                     : '#0c4a6e',
           }}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -880,10 +968,13 @@ export function CleanroomEmWorkbench({
           className="flex-1 min-h-0 overflow-y-auto px-3 sm:px-6 py-4 sm:py-6"
         >
           <div className="max-w-3xl mx-auto space-y-4">
-            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-2">
-              <div className="flex items-center gap-2 text-sky-700 text-xs font-black">
-                <ShieldCheck className="w-4 h-4" />
-                <span>USP &lt;1116&gt; · EU GMP Annex 1 · ISO 14644-1</span>
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sky-700 text-xs font-black">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>USP &lt;1116&gt; · EU GMP Annex 1 · ISO 14644-1</span>
+                </div>
+                <LabModeToggle testIdPrefix="cleanroom-setup-mode" />
               </div>
               <h1 className="text-lg sm:text-2xl font-black text-slate-900">
                 {isAr
@@ -1044,6 +1135,7 @@ export function CleanroomEmWorkbench({
       {debrief && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="cleanroom-em-usp1116"
           passed={debrief.passed}
           accuracyScore={debrief.score}
           xpBadge={debrief.passed ? '+640 XP' : undefined}

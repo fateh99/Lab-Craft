@@ -54,6 +54,9 @@ import {
 import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
 import { playError, playSuccess } from '../../utils/soundEngine';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import { StudioTopBar } from '../studio/StudioTopBar';
 import {
   StudioComparisonRow,
@@ -164,6 +167,9 @@ export function MicroscopeWorkbench({
   onCompleted,
 }: MicroscopeWorkbenchProps) {
   const { t, loc, lang } = useI18n();
+  const diagnostics = useLabDiagnosticsOptional();
+  const { isRealistic, shouldShowAlert, logMistake, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
   const [state, setState] = useState(() =>
     createInitialMicroscopeState(initialOrganismId, fromPetriDish)
   );
@@ -219,6 +225,7 @@ export function MicroscopeWorkbench({
 
   const flashAlert = useCallback(
     (text: string, tone: 'info' | 'success' | 'warning' = 'info') => {
+      if (tone === 'warning' && !shouldShowAlert) return;
       setAlertBanner({ text, tone });
       if (alertTimerRef.current) window.clearTimeout(alertTimerRef.current);
       alertTimerRef.current = window.setTimeout(
@@ -226,7 +233,7 @@ export function MicroscopeWorkbench({
         3200
       );
     },
-    []
+    [shouldShowAlert]
   );
 
   const triggerApplyPulse = useCallback(
@@ -372,6 +379,24 @@ export function MicroscopeWorkbench({
     onBack();
   };
 
+  // Sync completed LabPad mission steps live
+  useEffect(() => {
+    if (state.stainApplied !== 'none' || state.colonyPicked) {
+      markStepDone?.('heat-fix-smear');
+      markStepDone?.('primary-and-mordant');
+      markStepDone?.('decolorize-and-counterstain');
+    }
+    if (state.viewedSharpAt100x && state.identifiedOrganismId) {
+      markStepDone?.('mount-and-focus-100x');
+    }
+  }, [
+    markStepDone,
+    state.stainApplied,
+    state.colonyPicked,
+    state.viewedSharpAt100x,
+    state.identifiedOrganismId,
+  ]);
+
   // Mark 100x sharp achievement automatically when learner locks 1000x oil focus
   useEffect(() => {
     if (
@@ -380,7 +405,7 @@ export function MicroscopeWorkbench({
       isSharpNow &&
       !state.viewedSharpAt100x
     ) {
-      playSuccess();
+      if (!isRealistic) playSuccess();
       setState((prev) => ({ ...prev, viewedSharpAt100x: true }));
       flashAlert(t('microscope.sharpLocked'), 'success');
     }
@@ -390,6 +415,7 @@ export function MicroscopeWorkbench({
     isSharpNow,
     state.viewedSharpAt100x,
     flashAlert,
+    isRealistic,
     t,
   ]);
 
@@ -435,8 +461,28 @@ export function MicroscopeWorkbench({
         const oilWarn =
           power === 100 && !prev.oilApplied ? true : prev.oilWarningTriggered;
         if (power === 100 && !prev.oilApplied) {
-          playError();
-          flashAlert(t('microscope.oilRequiredWarning'), 'warning');
+          logMistake?.({
+            id: 'mistake-microscope-100x-dry',
+            code: 'microscope-100x-dry',
+            severity: 'critical',
+            stepNumber: 4,
+            whatWentWrong: {
+              ar: 'تم تدوير العدسة الزيتية 100× إلى المسار الضوئي قبل وضع قطرة زيت الغمر على الشريحة.',
+              en: '100× oil-immersion objective was rotated into place before applying immersion oil onto the slide.',
+            },
+            whyThisHappened: {
+              ar: 'الهواء بين الشريحة والعدسة 100× يكسر الأشعة بزاوية حادة فيُفقد الوضوح البصري ويخفض الدقة.',
+              en: 'Air gap (n=1.00) under a 100× oil lens scatters high-NA rays, destroying optical resolution.',
+            },
+            whatIsCorrect: {
+              ar: 'ضع قطرة واحدة من زيت الغمر (n=1.515) على الغطاء/اللطاخة قبل تثبيت عدسة 100×.',
+              en: 'Apply a drop of immersion oil (n=1.515) onto the specimen before snapping the 100× objective in place.',
+            },
+          });
+          if (!isRealistic) {
+            playError();
+            flashAlert(t('microscope.oilRequiredWarning'), 'warning');
+          }
         }
         return {
           ...prev,
@@ -446,7 +492,7 @@ export function MicroscopeWorkbench({
         };
       });
     },
-    [flashAlert, t]
+    [flashAlert, isRealistic, logMistake, t]
   );
 
   const handleRotateObjective = useCallback(
@@ -462,8 +508,28 @@ export function MicroscopeWorkbench({
             ? true
             : prev.oilWarningTriggered;
         if (nextPower === 100 && !prev.oilApplied) {
-          playError();
-          flashAlert(t('microscope.oilRequiredWarning'), 'warning');
+          logMistake?.({
+            id: 'mistake-microscope-100x-dry',
+            code: 'microscope-100x-dry',
+            severity: 'critical',
+            stepNumber: 4,
+            whatWentWrong: {
+              ar: 'تم تدوير العدسة الزيتية 100× إلى المسار الضوئي قبل وضع قطرة زيت الغمر على الشريحة.',
+              en: '100× oil-immersion objective was rotated into place before applying immersion oil onto the slide.',
+            },
+            whyThisHappened: {
+              ar: 'الهواء بين الشريحة والعدسة 100× يكسر الأشعة بزاوية حادة فيُفقد الوضوح البصري ويخفض الدقة.',
+              en: 'Air gap (n=1.00) under a 100× oil lens scatters high-NA rays, destroying optical resolution.',
+            },
+            whatIsCorrect: {
+              ar: 'ضع قطرة واحدة من زيت الغمر (n=1.515) على الغطاء/اللطاخة قبل تثبيت عدسة 100×.',
+              en: 'Apply a drop of immersion oil (n=1.515) onto the specimen before snapping the 100× objective in place.',
+            },
+          });
+          if (!isRealistic) {
+            playError();
+            flashAlert(t('microscope.oilRequiredWarning'), 'warning');
+          }
         }
         return {
           ...prev,
@@ -473,7 +539,7 @@ export function MicroscopeWorkbench({
         };
       });
     },
-    [flashAlert, t]
+    [flashAlert, isRealistic, logMistake, t]
   );
 
   const handleAdjustCoarseFocus = useCallback((delta: number) => {
@@ -651,9 +717,10 @@ export function MicroscopeWorkbench({
 
   const handleIdentifyOrganism = (pickedId: CompendialOrganismId) => {
     if (pickedId === state.organismId) {
-      playSuccess();
+      if (!isRealistic) playSuccess();
     } else {
-      playError();
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 4 });
+      if (!isRealistic) playError();
     }
     setState((prev) => ({ ...prev, identifiedOrganismId: pickedId }));
   };
@@ -739,6 +806,31 @@ export function MicroscopeWorkbench({
   }, [state.stainingOutcome, t]);
 
   const handleOpenReport = () => {
+    if (!evaluation.passed) {
+      if (!evaluation.oilFocusedDone) {
+        logMistake?.({
+          id: 'mistake-microscope-100x-unfocused',
+          code: 'microscope-100x-unfocused',
+          severity: 'major',
+          stepNumber: 4,
+          whatWentWrong: {
+            ar: 'لم يتم الوصول لبؤرة حادة على العدسة الزيتية 1000× (100× Oil).',
+            en: 'Sharp 1000× oil-immersion focus was not achieved.',
+          },
+          whyThisHappened: {
+            ar: 'تحديد الميكروب دون تركيز بصري حاد عند 1000× يزيد احتمال الخلط الشكلي بين العصيات والمكورات.',
+            en: 'Identifying morphology without sharp 1000× oil focus risks confusing cocci, bacilli, and budding yeast.',
+          },
+          whatIsCorrect: {
+            ar: 'أضف زيت الغمر، اضبط الضبط الخشن والناعم حتى ≥ 85% حدة، ثم حدد الميكروب.',
+            en: 'Apply immersion oil, adjust coarse/fine focus to ≥ 85% sharpness, then select the organism ID.',
+          },
+        });
+      }
+      if (!evaluation.identificationCorrect) {
+        logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 4 });
+      }
+    }
     labAudio.playSuccessFanfare();
     setShowReport(true);
     if (!reportEmittedRef.current && onCompleted) {
@@ -749,6 +841,7 @@ export function MicroscopeWorkbench({
 
   const handleReset = () => {
     reportEmittedRef.current = false;
+    diagnostics?.resetDiagnostics();
     setShowReport(false);
     setOcularExpanded(false);
     setStainingProtocol(null);
@@ -1078,7 +1171,7 @@ export function MicroscopeWorkbench({
                 type="button"
                 data-testid="close-part-controls-btn"
                 onClick={() => setSelectedPart(null)}
-                aria-label="Close"
+                aria-label={lang === 'ar' ? 'إغلاق' : 'Close'}
                 className="w-5 h-5 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center shrink-0 cursor-pointer"
               >
                 <X className="w-3 h-3" />
@@ -1937,49 +2030,33 @@ export function MicroscopeWorkbench({
         </div>
       )}
 
-      {/* LabPad SOP Drawer */}
-      {labPadOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-3xl bg-white border border-slate-200 p-5 shadow-2xl space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-slate-900">
-                {t('microscope.labPadSopTitle')}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setLabPadOpen(false)}
-                className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-4 h-4 text-slate-600" />
-              </button>
+      {/* Unified 3-Tab LabPad Modal */}
+      <UnifiedLabPadModal
+        open={labPadOpen}
+        labId="micro-gram-stain"
+        onClose={() => setLabPadOpen(false)}
+        testId="microscope-labpad-modal"
+        extraMissionsSlot={
+          <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 text-xs space-y-1.5">
+            <div className="font-extrabold text-slate-900">
+              {organism.shortName} —{' '}
+              {lang === 'ar' ? organism.arabicName : organism.scientificName}
             </div>
-            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 text-xs space-y-1.5">
-              <div className="font-extrabold text-slate-900">
-                {organism.shortName} —{' '}
-                {lang === 'ar' ? organism.arabicName : organism.scientificName}
-              </div>
-              <p className="text-slate-600 leading-relaxed">
-                {loc(organism.microscopicMorphology)}
-              </p>
-              <div className="font-lab-mono text-[11px] font-bold text-sky-700">
-                {organism.pharmacopoeiaRef}
-              </div>
+            <p className="text-slate-600 leading-relaxed">
+              {loc(organism.microscopicMorphology)}
+            </p>
+            <div dir="ltr" className="font-lab-mono text-[11px] font-bold text-sky-700">
+              {organism.pharmacopoeiaRef}
             </div>
-            <ol className="text-xs text-slate-700 space-y-1.5 list-decimal list-inside">
-              <li>{t('microscope.stageCleanPre')}</li>
-              <li>{t('microscope.stageMountStain')}</li>
-              <li>{t('microscope.stagePowerLight')}</li>
-              <li>{t('microscope.stageFocusOil')}</li>
-              <li>{t('microscope.stageCleanupPost')}</li>
-            </ol>
           </div>
-        </div>
-      )}
+        }
+      />
 
       {/* Final SOP Evaluation Result Modal */}
       <StudioResultModal
         open={showReport}
         testId="microscope-result-modal"
+        labId="micro-gram-stain"
         passed={evaluation.passed}
         title={
           evaluation.passed

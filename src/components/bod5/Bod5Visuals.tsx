@@ -1,4 +1,5 @@
 import React from 'react';
+import { Language } from '../../types/lab';
 
 /**
  * Ensures mixed Arabic + numeric/Latin labels inside `<svg direction="ltr">`
@@ -95,6 +96,7 @@ export interface Bod300BottleProps {
   x: number;
   y: number;
   scale?: number;
+  lang?: Language;
   label: string;
   subLabel?: string;
   fillPct: number; // 0..100
@@ -115,6 +117,7 @@ export function Bod300BottleSvg({
   x,
   y,
   scale = 1,
+  lang = 'en',
   label,
   subLabel,
   fillPct,
@@ -242,8 +245,9 @@ export function Bod300BottleSvg({
             fontSize={10.5}
             fontWeight={800}
             fill="#DC2626"
+            direction={lang === 'ar' ? 'rtl' : 'ltr'}
           >
-            AIR!
+            {lang === 'ar' ? 'هواء!' : 'AIR!'}
           </text>
         </g>
       )}
@@ -378,9 +382,12 @@ export function Bod300BottleSvg({
         300 mL BOD
       </text>
 
-      {/* Optional live DO badge below or above bottle */}
+      {/* Optional live DO badge above bottle — pointerEvents="none" so lifted stoppers remain tappable */}
       {readingBadge && (
-        <g transform="translate(0, -18)">
+        <g
+          transform={`translate(0, ${stopperState === 'lifted' ? -30 : -18})`}
+          pointerEvents="none"
+        >
           <rect
             x={-40}
             y={-12}
@@ -521,6 +528,7 @@ export function PhMeterConsoleSvg({
   x,
   y,
   scale = 1,
+  lang = 'en',
   currentPh,
   phChecked,
   phNeutralized,
@@ -528,10 +536,12 @@ export function PhMeterConsoleSvg({
   x: number;
   y: number;
   scale?: number;
+  lang?: Language;
   currentPh: number;
   phChecked: boolean;
   phNeutralized: boolean;
 }) {
+  const isAr = lang === 'ar';
   return (
     <g transform={`translate(${x}, ${y}) scale(${scale})`} filter="url(#bod-shadow)">
       <rect x={-52} y={0} width={104} height={68} rx={10} fill="#1E293B" stroke="#475569" strokeWidth={2} />
@@ -546,11 +556,50 @@ export function PhMeterConsoleSvg({
       >
         {phChecked ? `pH ${currentPh.toFixed(1)}` : 'pH ---'}
       </text>
-      <text x={0} y={40} textAnchor="middle" fontSize={9.5} fontWeight={700} fill="#0F766E">
-        {phNeutralized ? 'OK 7.0 ± 0.3' : 'TARGET 6.7–7.3'}
+      <text
+        x={0}
+        y={40}
+        textAnchor="middle"
+        fontSize={9.2}
+        fontWeight={700}
+        fill="#0F766E"
+        direction={isAr ? 'rtl' : 'ltr'}
+      >
+        {phNeutralized ? (
+          isAr ? (
+            <>
+              مضبوط{' '}
+              <tspan style={{ direction: 'ltr', unicodeBidi: 'isolate' }}>7.0 ± 0.3</tspan>
+            </>
+          ) : (
+            'OK 7.0 ± 0.3'
+          )
+        ) : isAr ? (
+          <>
+            الهدف{' '}
+            <tspan style={{ direction: 'ltr', unicodeBidi: 'isolate' }}>6.7–7.3</tspan>
+          </>
+        ) : (
+          'TARGET 6.7–7.3'
+        )}
       </text>
-      <text x={0} y={59} textAnchor="middle" fontSize={10.5} fontWeight={700} fill="#CBD5E1">
-        pH METER • 20.0 °C
+      <text
+        x={0}
+        y={59}
+        textAnchor="middle"
+        fontSize={10}
+        fontWeight={700}
+        fill="#CBD5E1"
+        direction={isAr ? 'rtl' : 'ltr'}
+      >
+        {isAr ? (
+          <>
+            مقياس{' '}
+            <tspan style={{ direction: 'ltr', unicodeBidi: 'isolate' }}>pH • 20.0 °C</tspan>
+          </>
+        ) : (
+          'pH METER • 20.0 °C'
+        )}
       </text>
     </g>
   );
@@ -711,15 +760,18 @@ export function AeratedCarboySvg({
   x,
   y,
   scale = 1,
+  lang = 'en',
   label,
   highlight = false,
 }: {
   x: number;
   y: number;
   scale?: number;
+  lang?: Language;
   label: string;
   highlight?: boolean;
 }) {
+  const isAr = lang === 'ar';
   return (
     <g transform={`translate(${x}, ${y}) scale(${scale})`} filter="url(#bod-shadow)">
       {highlight && (
@@ -762,12 +814,35 @@ export function AeratedCarboySvg({
         <circle cx={-12} cy={49} r={2.4} />
       </g>
       {/* Label */}
-      <rect x={-35} y={54} width={70} height={30} rx={6} fill="#FFFFFF" fillOpacity={0.92} stroke="#0284C7" strokeWidth={1.3} />
-      <text x={0} y={68} textAnchor="middle" fontSize={11} fontWeight={900} fill="#0369A1">
-        O₂ SATURATED
+      <rect x={-36} y={54} width={72} height={30} rx={6} fill="#FFFFFF" fillOpacity={0.92} stroke="#0284C7" strokeWidth={1.3} />
+      <text
+        x={0}
+        y={68}
+        textAnchor="middle"
+        fontSize={isAr ? 9.8 : 10.5}
+        fontWeight={900}
+        fill="#0369A1"
+        direction={isAr ? 'rtl' : 'ltr'}
+      >
+        {isAr ? 'مشبع بالأكسجين' : 'O₂ SATURATED'}
       </text>
-      <text x={0} y={80} textAnchor="middle" fontSize={10} fontWeight={700} fill="#475569">
-        20 °C BUFFER
+      <text
+        x={0}
+        y={80}
+        textAnchor="middle"
+        fontSize={9.5}
+        fontWeight={700}
+        fill="#475569"
+        direction={isAr ? 'rtl' : 'ltr'}
+      >
+        {isAr ? (
+          <>
+            منظّم{' '}
+            <tspan style={{ direction: 'ltr', unicodeBidi: 'isolate' }}>20 °C</tspan>
+          </>
+        ) : (
+          '20 °C BUFFER'
+        )}
       </text>
       <text
         x={0}
@@ -829,6 +904,7 @@ export function DoMeterConsoleSvg({
   x,
   y,
   scale = 1,
+  lang = 'en',
   readingMgL,
   label,
   locked = false,
@@ -836,10 +912,12 @@ export function DoMeterConsoleSvg({
   x: number;
   y: number;
   scale?: number;
+  lang?: Language;
   readingMgL: number | null;
   label: string;
   locked?: boolean;
 }) {
+  const isAr = lang === 'ar';
   return (
     <g transform={`translate(${x}, ${y}) scale(${scale})`} filter="url(#bod-shadow)">
       <rect x={-64} y={0} width={128} height={82} rx={12} fill="#1E293B" stroke="#475569" strokeWidth={2} />
@@ -864,8 +942,9 @@ export function DoMeterConsoleSvg({
         fontSize={10.5}
         fontWeight={800}
         fill={locked ? '#047857' : '#475569'}
+        direction={isAr ? 'rtl' : 'ltr'}
       >
-        {locked ? 'LOCKED' : 'READY'}
+        {isAr ? (locked ? 'مثبّت' : 'جاهز') : locked ? 'LOCKED' : 'READY'}
       </text>
       <text
         x={0}
@@ -1106,6 +1185,7 @@ export function DarkIncubatorSvg({
   y,
   width = 240,
   height = 200,
+  lang = 'en',
   blankLoaded,
   sampleLoaded,
   doorClosed,
@@ -1120,6 +1200,7 @@ export function DarkIncubatorSvg({
   y: number;
   width?: number;
   height?: number;
+  lang?: Language;
   blankLoaded: boolean;
   sampleLoaded: boolean;
   doorClosed: boolean;
@@ -1130,6 +1211,7 @@ export function DarkIncubatorSvg({
   onDoorPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
   onDialPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
 }) {
+  const isAr = lang === 'ar';
   // Dial needle angle: Day 0 = -135 deg, Day 5 = +135 deg (clockwise sweep)
   const dialAngleDeg = -135 + (Math.min(5, Math.max(0, incubationDay)) / 5) * 270;
   const dialCx = width - 46;
@@ -1174,8 +1256,9 @@ export function DarkIncubatorSvg({
           fontSize={11}
           fontWeight={900}
           fill={doorClosed ? '#A7F3D0' : '#FDE68A'}
+          direction={isAr && !doorClosed ? 'rtl' : 'ltr'}
         >
-          {doorClosed ? '0 lux' : 'OPEN'}
+          {doorClosed ? '0 lux' : isAr ? 'مفتوح' : 'OPEN'}
         </text>
       </g>
 
@@ -1202,8 +1285,16 @@ export function DarkIncubatorSvg({
               <g>
                 <rect x={-14} y={18} width={28} height={54} rx={8} fill="#BAE6FD" stroke="#38BDF8" strokeWidth={1.6} />
                 <rect x={-9} y={6} width={18} height={14} rx={4} fill="#F8FAFC" stroke="#64748B" strokeWidth={1.2} />
-                <text x={0} y={48} textAnchor="middle" fontSize={10} fontWeight={900} fill="#0369A1">
-                  BLK
+                <text
+                  x={0}
+                  y={48}
+                  textAnchor="middle"
+                  fontSize={isAr ? 8.5 : 10}
+                  fontWeight={900}
+                  fill="#0369A1"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                >
+                  {isAr ? 'شاهد' : 'BLK'}
                 </text>
               </g>
             ) : (
@@ -1226,8 +1317,16 @@ export function DarkIncubatorSvg({
               <g>
                 <rect x={-14} y={18} width={28} height={54} rx={8} fill="#7DD3FC" stroke="#0EA5E9" strokeWidth={1.6} />
                 <rect x={-9} y={6} width={18} height={14} rx={4} fill="#F8FAFC" stroke="#64748B" strokeWidth={1.2} />
-                <text x={0} y={48} textAnchor="middle" fontSize={10} fontWeight={900} fill="#0F172A">
-                  SMP
+                <text
+                  x={0}
+                  y={48}
+                  textAnchor="middle"
+                  fontSize={isAr ? 8.5 : 10}
+                  fontWeight={900}
+                  fill="#0F172A"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                >
+                  {isAr ? 'عينة' : 'SMP'}
                 </text>
               </g>
             ) : (
@@ -1272,18 +1371,20 @@ export function DarkIncubatorSvg({
               fontSize={13}
               fontWeight={900}
               fill="#34D399"
+              direction={isAr ? 'rtl' : 'ltr'}
             >
-              DARK CHAMBER
+              {isAr ? 'حجرة مظلمة' : 'DARK CHAMBER'}
             </text>
             <text
               x={14 + (width - 106) / 2}
               y={124}
               textAnchor="middle"
-              fontSize={12}
+              fontSize={11.5}
               fontWeight={800}
               fill="#CBD5E1"
+              direction={isAr ? 'rtl' : 'ltr'}
             >
-              20 °C • Day {incubationDay.toFixed(1)} / 5
+              {isAr ? `20 °C • يوم ${incubationDay.toFixed(1)} / 5` : `20 °C • Day ${incubationDay.toFixed(1)} / 5`}
             </text>
           </g>
         ) : (
@@ -1307,8 +1408,9 @@ export function DarkIncubatorSvg({
                 fontSize={12}
                 fontWeight={900}
                 fill="#34D399"
+                direction={isAr ? 'rtl' : 'ltr'}
               >
-                ▶ SHUT DOOR
+                {isAr ? '◀ أغلق الباب' : '▶ SHUT DOOR'}
               </text>
             )}
           </g>
@@ -1347,8 +1449,9 @@ export function DarkIncubatorSvg({
               fontSize={10.5}
               fontWeight={800}
               fill={incubationDay >= d ? '#34D399' : '#94A3B8'}
+              direction={isAr ? 'rtl' : 'ltr'}
             >
-              {d}d
+              {isAr ? `${d}ي` : `${d}d`}
             </text>
           );
         })}
@@ -1360,8 +1463,16 @@ export function DarkIncubatorSvg({
           <line x1={0} y1={4} x2={0} y2={-16} stroke="#38BDF8" strokeWidth={3.2} strokeLinecap="round" />
           <circle cx={0} cy={-14} r={3} fill="#34D399" />
         </g>
-        <text x={0} y={50} textAnchor="middle" fontSize={11} fontWeight={900} fill="#E2E8F0">
-          DAY {Math.floor(incubationDay)}/5
+        <text
+          x={0}
+          y={50}
+          textAnchor="middle"
+          fontSize={11}
+          fontWeight={900}
+          fill="#E2E8F0"
+          direction={isAr ? 'rtl' : 'ltr'}
+        >
+          {isAr ? `اليوم ${Math.floor(incubationDay)}/5` : `DAY ${Math.floor(incubationDay)}/5`}
         </text>
       </g>
     </g>

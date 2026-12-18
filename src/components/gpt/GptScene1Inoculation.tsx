@@ -761,10 +761,10 @@ export const GptScene1Inoculation: React.FC<GptScene1InoculationProps> = ({
               fontSize={10.5}
               fontWeight={900}
               fill="#92400e"
-              direction="ltr"
+              direction={isAr ? 'rtl' : 'ltr'}
               unicodeBidi="isolate"
             >
-              EJECT
+              {isAr ? 'طرد' : 'EJECT'}
             </text>
             <text
               x={0}

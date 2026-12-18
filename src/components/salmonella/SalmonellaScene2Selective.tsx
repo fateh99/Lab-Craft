@@ -696,11 +696,22 @@ export function SalmonellaScene2Selective({
                   <text x="0" y="68" textAnchor="middle" fill="#365314" fontSize="13" fontWeight="900" direction="ltr">
                     MKTTn
                   </text>
-                  <text x="0" y="84" textAnchor="middle" fill="#4d7c0f" fontSize="11" fontWeight="800" direction="ltr">
+                  <text
+                    x="0"
+                    y="84"
+                    textAnchor="middle"
+                    fill="#4d7c0f"
+                    fontSize="11"
+                    fontWeight="800"
+                    direction={isAr && state.mkttnInoculated && !state.mkttnSwirled ? 'rtl' : 'ltr'}
+                    unicodeBidi="embed"
+                  >
                     {state.mkttnSwirled
                       ? 'CaCO₃ ✓'
                       : state.mkttnInoculated
-                      ? `Swirl ${state.mkttnSwirlPct}%`
+                      ? isAr
+                        ? `رجّ ${state.mkttnSwirlPct}%`
+                        : `Swirl ${state.mkttnSwirlPct}%`
                       : '1.0 mL'}
                   </text>
                 </>
@@ -840,8 +851,17 @@ export function SalmonellaScene2Selective({
                 strokeWidth="1.6"
               />
               <rect x="-29" y="-32" width="58" height="8" rx="3" fill="#ef4444" />
-              <text x="0" y="4" textAnchor="middle" fill="#991b1b" fontSize="10.5" fontWeight="900" direction="ltr">
-                EJECT
+              <text
+                x="0"
+                y="4"
+                textAnchor="middle"
+                fill="#991b1b"
+                fontSize="10.5"
+                fontWeight="900"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
+              >
+                {isAr ? 'طرد' : 'EJECT'}
               </text>
               <text x="0" y="40" textAnchor="middle" fill="#334155" fontSize="11.5" fontWeight="800">
                 {isAr ? 'سلة الأقماع' : 'Eject Bin'}
@@ -900,8 +920,19 @@ export function SalmonellaScene2Selective({
                   strokeWidth="1.2"
                 />
               )}
-              <text x="0" y={isMobile ? 64 : 58} textAnchor="middle" fill="#0f172a" fontSize="11.5" fontWeight="800" direction="ltr">
-                {state.pipetteVolumeMl.toFixed(1)} mL Pipette
+              <text
+                x="0"
+                y={isMobile ? 64 : 58}
+                textAnchor="middle"
+                fill="#0f172a"
+                fontSize="11.5"
+                fontWeight="800"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="embed"
+              >
+                {isAr
+                  ? `ماصة ${state.pipetteVolumeMl.toFixed(1)} mL`
+                  : `${state.pipetteVolumeMl.toFixed(1)} mL Pipette`}
               </text>
             </g>
           </g>

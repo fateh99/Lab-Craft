@@ -21,6 +21,7 @@ import {
 } from '../../utils/kineticPointer';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 export interface Usp81Scene1WeighingProps {
   state: Usp81State;
@@ -31,7 +32,7 @@ export interface Usp81Scene1WeighingProps {
   onPourDiluent: (deltaMl: number) => 'poured' | 'filled' | 'no-powder';
   onSwirlFlask: (deltaProgress: number) => void;
   onProceedToDilution: () => void;
-  onWarn: (msg: string) => void;
+  onWarn: (msg: BilingualMessage) => void;
 }
 
 type ActiveDragKind = 'boat' | 'spatula' | 'bottle' | 'flask';
@@ -134,7 +135,7 @@ export function Usp81Scene1Weighing({
   }, [isPortrait]);
 
   const safeWarn = useCallback(
-    (msg: string) => {
+    (msg: BilingualMessage) => {
       const now = Date.now();
       if (now - warnThrottleRef.current > 1100) {
         warnThrottleRef.current = now;
@@ -185,9 +186,7 @@ export function Usp81Scene1Weighing({
           labAudio.playClick();
         } else if (status === 'over-limit') {
           safeWarn(
-            isAr
-              ? 'تجاوزت الوزن المستهدف (40.0 ± 0.5 mg) — اضغط زر TARE على الميزان لإعادة التصفير والوزن بدقة.'
-              : 'Exceeded target mass (40.0 ± 0.5 mg) — press TARE on the balance to re-zero cleanly.'
+            { ar: 'تجاوزت الوزن المستهدف (40.0 ± 0.5 mg) — اضغط زر TARE على الميزان لإعادة التصفير والوزن بدقة.', en: 'Exceeded target mass (40.0 ± 0.5 mg) — press TARE on the balance to re-zero cleanly.' }
           );
         }
       }, 130);
@@ -240,13 +239,11 @@ export function Usp81Scene1Weighing({
     if (kind === 'boat' && state.powderInFlask) return;
     if (kind === 'boat' && state.boatOnPan && !weightInSpec) {
       safeWarn(
-        isAr
-          ? state.tared
+        { ar: state.tared
             ? 'أضف مسحوق المعيار بالملوق حتى تصل إلى 40.0 mg (±0.5 mg) قبل نقل القارب للدورق.'
-            : 'اضغط زر TARE لتصفير الميزان أولاً، ثم زن 40.0 mg بالملوق.'
-          : state.tared
+            : 'اضغط زر TARE لتصفير الميزان أولاً، ثم زن 40.0 mg بالملوق.', en: state.tared
             ? 'Weigh 40.0 mg (±0.5 mg) with the spatula before transferring the boat to the flask.'
-            : 'Press TARE on the balance first, then weigh 40.0 mg using the spatula.'
+            : 'Press TARE on the balance first, then weigh 40.0 mg using the spatula.' }
       );
       return;
     }
@@ -283,21 +280,15 @@ export function Usp81Scene1Weighing({
             labAudio.playClick();
           } else if (status === 'not-tared') {
             safeWarn(
-              isAr
-                ? 'اضغط زر TARE على الميزان لتصفير وزن القارب (0.0000 g) قبل إضافة المسحوق.'
-                : 'Press TARE on the balance to zero the boat (0.0000 g) before dispensing powder.'
+              { ar: 'اضغط زر TARE على الميزان لتصفير وزن القارب (0.0000 g) قبل إضافة المسحوق.', en: 'Press TARE on the balance to zero the boat (0.0000 g) before dispensing powder.' }
             );
           } else if (status === 'no-boat') {
             safeWarn(
-              isAr
-                ? 'ضع قارب الوزن على كفة الميزان أولاً.'
-                : 'Place the weighing boat onto the balance pan first.'
+              { ar: 'ضع قارب الوزن على كفة الميزان أولاً.', en: 'Place the weighing boat onto the balance pan first.' }
             );
           } else if (status === 'over-limit') {
             safeWarn(
-              isAr
-                ? 'تجاوزت 40.5 mg — اضغط TARE على الميزان لإعادة التصفير.'
-                : 'Over 40.5 mg — press TARE on the balance to reset.'
+              { ar: 'تجاوزت 40.5 mg — اضغط TARE على الميزان لإعادة التصفير.', en: 'Over 40.5 mg — press TARE on the balance to reset.' }
             );
           }
         }
@@ -306,9 +297,7 @@ export function Usp81Scene1Weighing({
       if (isPointInRect(pt, layout.flaskMouthZone)) {
         if (!state.powderInFlask) {
           safeWarn(
-            isAr
-              ? 'انقل قارب الوزن الذي يحوي 40.0 mg من المسحوق إلى الدورق الحجمي أولاً.'
-              : 'Transfer the weighed 40.0 mg Reference Standard powder into the volumetric flask first.'
+            { ar: 'انقل قارب الوزن الذي يحوي 40.0 mg من المسحوق إلى الدورق الحجمي أولاً.', en: 'Transfer the weighed 40.0 mg Reference Standard powder into the volumetric flask first.' }
           );
         }
       }
@@ -598,9 +587,7 @@ export function Usp81Scene1Weighing({
                 labAudio.playClick();
                 if (!state.boatOnPan) {
                   safeWarn(
-                    isAr
-                      ? 'ضع قارب الوزن على الكفة قبل الضغط على زر TARE.'
-                      : 'Place the weighing boat on the pan before pressing TARE.'
+                    { ar: 'ضع قارب الوزن على الكفة قبل الضغط على زر TARE.', en: 'Place the weighing boat on the pan before pressing TARE.' }
                   );
                   return;
                 }
@@ -628,12 +615,13 @@ export function Usp81Scene1Weighing({
                 x={layout.tareBtn.x + layout.tareBtn.width / 2}
                 y={layout.tareBtn.y + layout.tareBtn.height / 2 + 5}
                 textAnchor="middle"
+                direction={isAr ? 'rtl' : 'ltr'}
                 fill="#FFFFFF"
                 fontSize={isPortrait ? '12.5' : '13.5'}
-                fontFamily="JetBrains Mono, monospace"
+                fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
                 fontWeight="800"
               >
-                TARE
+                {isAr ? 'تصفير' : 'TARE'}
               </text>
             </g>
           </g>

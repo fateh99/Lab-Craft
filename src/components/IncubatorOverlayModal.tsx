@@ -31,6 +31,7 @@ import { useI18n } from '../i18n/I18nContext';
 import { labAudio } from '../utils/audio';
 import { PetriDishCanvas } from './PetriDishCanvas';
 import { ColonyMacroInspectModal } from './ColonyMacroInspectModal';
+import type { LabMistakeEntry } from '../types/labDiagnostics';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -236,8 +237,18 @@ export function IncubatorOverlayModal({
             body: `${loc(m.whyItMatters)} ${loc(m.correctStep)}`,
           }));
 
-    return { rows, diagnoses };
-  }, [evaluation, mission, mediumId, temperatureC, durationHours, inverted, t, loc]);
+    const autopsyEntries: LabMistakeEntry[] = evaluation.mistakes.map((m) => ({
+      id: `micro-mistake-${m.code}`,
+      code: m.code,
+      severity: m.severity,
+      pointsLost: m.penalty,
+      whatWentWrong: m.title,
+      whyThisHappened: m.whyItMatters,
+      whatIsCorrect: m.correctStep,
+    }));
+
+    return { rows, diagnoses, autopsyEntries };
+  }, [evaluation, mission, mediumId, temperatureC, durationHours, inverted, selectedOrganism, t, loc]);
 
   if (!open) return null;
 
@@ -335,6 +346,8 @@ export function IncubatorOverlayModal({
         xpBadge={`+${evaluation.xpEarned} XP`}
         rows={studioDebrief.rows}
         diagnoses={studioDebrief.diagnoses}
+        autopsyEntries={studioDebrief.autopsyEntries}
+        labId="micro-isolation-identification"
         visualSlot={
           <div className="flex flex-col items-center rounded-2xl bg-slate-50/80 border border-slate-200 p-3.5">
             <div className="w-full flex items-center justify-between gap-2 mb-2">

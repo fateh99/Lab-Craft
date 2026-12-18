@@ -757,6 +757,7 @@ export function DualIncubatorSvg({
   phase,
   pct,
   title,
+  isAr = false,
 }: {
   x: number;
   y: number;
@@ -764,14 +765,21 @@ export function DualIncubatorSvg({
   phase: DualIncubationPhase;
   pct: number;
   title: string;
+  isAr?: boolean;
 }) {
   const loadedCount = Object.values(loadedPlates).filter(Boolean).length;
   const tempDisplay =
     phase === 'fungi-20-25'
-      ? '22.5 °C (Fungi)'
+      ? isAr
+        ? '22.5 °C (فطريات)'
+        : '22.5 °C (Fungi)'
       : phase === 'done'
-        ? 'DONE · 120 h'
-        : '32.5 °C (Bacteria)';
+        ? isAr
+          ? 'مكتمل · 120 س'
+          : 'DONE · 120 h'
+        : isAr
+          ? '32.5 °C (بكتيريا)'
+          : '32.5 °C (Bacteria)';
 
   return (
     <g transform={`translate(${x}, ${y})`} data-testid="cleanroom-dual-incubator">
@@ -787,7 +795,8 @@ export function DualIncubatorSvg({
         fontWeight="900"
         fill={phase === 'done' ? '#34D399' : phase === 'fungi-20-25' ? '#FBBF24' : '#38BDF8'}
         fontFamily="monospace"
-        direction="ltr"
+        direction={svgTextDir(tempDisplay)}
+        unicodeBidi="embed"
       >
         {tempDisplay}
       </text>
@@ -808,10 +817,10 @@ export function DualIncubatorSvg({
       {/* 4 plate slots inside incubator */}
       {(
         [
-          ['activeAir', -26, -6, 'Air'],
-          ['settle', 26, -6, 'Settle'],
-          ['rodac', -26, 22, 'RODAC'],
-          ['glove', 26, 22, 'Glove'],
+          ['activeAir', -26, -6, isAr ? 'هواء' : 'Air'],
+          ['settle', 26, -6, isAr ? 'ترسيب' : 'Settle'],
+          ['rodac', -26, 22, isAr ? 'مسحة' : 'RODAC'],
+          ['glove', 26, 22, isAr ? 'قفاز' : 'Glove'],
         ] as Array<[EmSamplingPointId, number, number, string]>
       ).map(([id, sx, sy, tag]) => {
         const loaded = loadedPlates[id];
@@ -834,7 +843,8 @@ export function DualIncubatorSvg({
               fontSize="7.4"
               fontWeight="800"
               fill={loaded ? '#065F46' : '#64748B'}
-              direction="ltr"
+              direction={svgTextDir(tag)}
+              unicodeBidi="embed"
             >
               {loaded ? `${tag} ✓` : tag}
             </text>

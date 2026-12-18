@@ -44,6 +44,9 @@ import { KirbyLabPadModal } from './KirbyLabPadModal';
 import { KirbyScene1Inoculation } from './KirbyScene1Inoculation';
 import { KirbyScene2DiscsIncubation } from './KirbyScene2DiscsIncubation';
 import { KirbyScene3Measurement } from './KirbyScene3Measurement';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 
 export interface KirbyBauerWorkbenchProps {
   muted: boolean;
@@ -52,11 +55,7 @@ export interface KirbyBauerWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 /**
  * Hands-on 3-Scene Clinical & University Microbiology Simulation:
@@ -72,6 +71,9 @@ export function KirbyBauerWorkbench({
 }: KirbyBauerWorkbenchProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<KirbyBauerState>(() =>
     createInitialKirbyBauerState()
@@ -85,8 +87,8 @@ export function KirbyBauerWorkbench({
   const ignoringPopRef = useRef(false);
 
   const showToast = useCallback(
-    (tone: ToastState['tone'], text: string) => {
-      setToast({ id: Date.now(), tone, text });
+    (tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+      setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
     },
     []
   );
@@ -191,9 +193,7 @@ export function KirbyBauerWorkbench({
     setState((prev) => dipSwabInSuspension(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم غمس المسحة — افركها الآن على الجدار الداخلي للأنبوب لعصر السائل الزائد.'
-        : 'Swab dipped — now rub it against the upper inner tube wall to squeeze excess broth.'
+      { ar: 'تم غمس المسحة — افركها الآن على الجدار الداخلي للأنبوب لعصر السائل الزائد.', en: 'Swab dipped — now rub it against the upper inner tube wall to squeeze excess broth.' }
     );
   }, [isAr, showToast]);
 
@@ -215,35 +215,47 @@ export function KirbyBauerWorkbench({
       setState((prev) => {
         const res = advanceLawnStreakPass(prev, passPct);
         if (res.triggeredMoistureWarning) {
-          labAudio.playFailureTone();
-          showToast(
-            'warning',
-            isAr
-              ? 'تحذير SOP: رطوبة زائدة! تخطّيت عصر المسحة على جدار الأنبوب — قد يؤثر على انتظام الطبقة البكتيرية.'
-              : 'SOP Warning: Excess moisture! You skipped squeezing the swab against the tube wall.'
-          );
+          logMistakeByCode?.('kirby-skipped-swab-squeeze', {
+            severity: 'major',
+            stepNumber: 1,
+            whatWentWrong: {
+              ar: 'تم تخطيط طبق Mueller-Hinton بمسحة مبللة دون عصر السائل الزائد على جدار الأنبوب.',
+              en: 'Mueller-Hinton agar was streaked without squeezing excess broth against the inner tube wall.',
+            },
+            whyThisHappened: {
+              ar: 'الرطوبة الزائدة تُخلّ بكثافة 0.5 McFarland وتُحدث نمواً غير متجانس وهالات تثبيط مشوّهة.',
+              en: 'Excess broth distorts the 0.5 McFarland inoculum density and skews inhibition zone diameters.',
+            },
+            whatIsCorrect: {
+              ar: 'اضغط المسحة ودَوِّرها ضد الجدار الداخلي لأنبوب 0.5 McFarland قبل البدء بتخطيط الآغار.',
+              en: 'Press and rotate the swab against the inner wall of the 0.5 McFarland tube before streaking MHA.',
+            },
+          });
+          if (shouldShowAlert) {
+            labAudio.playFailureTone();
+            showToast(
+              'warning',
+              { ar: 'تحذير SOP: رطوبة زائدة! تخطّيت عصر المسحة على جدار الأنبوب — قد يؤثر على انتظام الطبقة البكتيرية.', en: 'SOP Warning: Excess moisture! You skipped squeezing the swab against the tube wall.' }
+            );
+          }
         } else if (res.passJustCompleted && res.nextState.awaitingRotation) {
           labAudio.playGlassClink();
           showToast(
             'info',
-            isAr
-              ? `اكتملت التمريرة ${prev.streakPass}! اسحب مقبض حافة الطبق لتدويره 60° قبل التمريرة التالية.`
-              : `Pass ${prev.streakPass} complete! Drag the plate rim handle to rotate 60° for the next pass.`
+            { ar: `اكتملت التمريرة ${prev.streakPass}! اسحب مقبض حافة الطبق لتدويره 60° قبل التمريرة التالية.`, en: `Pass ${prev.streakPass} complete! Drag the plate rim handle to rotate 60° for the next pass.` }
           );
         }
         return res.nextState;
       });
     },
-    [isAr, showToast]
+    [showToast, shouldShowAlert, logMistakeByCode]
   );
 
   const handleCompleteRotation60 = useCallback(() => {
     setState((prev) => completePlateRotation60(prev));
     showToast(
       'success',
-      isAr
-        ? 'تم تدوير الطبق 60° ✓ — تابع تخطيط الطبقة البكتيرية بالمسحة.'
-        : 'Plate rotated 60° ✓ — continue streaking the confluent lawn.'
+      { ar: 'تم تدوير الطبق 60° ✓ — تابع تخطيط الطبقة البكتيرية بالمسحة.', en: 'Plate rotated 60° ✓ — continue streaking the confluent lawn.' }
     );
   }, [isAr, showToast]);
 
@@ -262,33 +274,45 @@ export function KirbyBauerWorkbench({
         return res.nextState;
       });
       if (!validationResult.validation.valid) {
-        if (validationResult.validation.reason === 'too-close-disc') {
-          showToast(
-            'error',
-            isAr
-              ? `مخالفة CLSI: المسافة ${validationResult.validation.minNeighborDistMm} مم أقل من ${KIRBY_MIN_DISC_SPACING_MM} مم بين الأقراص!`
-              : `CLSI Spacing Violation: ${validationResult.validation.minNeighborDistMm} mm is under the ${KIRBY_MIN_DISC_SPACING_MM} mm minimum!`
-          );
-        } else {
-          showToast(
-            'error',
-            isAr
-              ? `مخالفة CLSI: القرص قريب جداً من الحافة (${validationResult.validation.rimClearanceMm} مم < ${KIRBY_MIN_RIM_CLEARANCE_MM} مم)!`
-              : `CLSI Rim Violation: Only ${validationResult.validation.rimClearanceMm} mm from rim (need ≥ ${KIRBY_MIN_RIM_CLEARANCE_MM} mm)!`
-          );
+        logMistakeByCode?.('kirby-disc-spacing-violation', {
+          severity: 'major',
+          stepNumber: 3,
+          whatWentWrong: {
+            ar: 'وُضع قرص المضاد الحيوي بمسافة أقل من معيار CLSI (≥ 24 مم بين المراكز أو ≥ 15 مم عن الحافة).',
+            en: 'Antibiotic disc placement violated CLSI spacing (≥ 24 mm center-to-center or ≥ 15 mm from rim).',
+          },
+          whyThisHappened: {
+            ar: 'تقارب الأقراص يسبب تداخل هالات الانتشار وتشوّه قراءة القطر المليمترية.',
+            en: 'Crowded discs cause overlapping diffusion halos that distort true inhibition zone measurements.',
+          },
+          whatIsCorrect: {
+            ar: 'وزّع الأقراص الأربعة بمسافة ≥ 24 مم عن بعضها و ≥ 15 مم عن حافة الطبق.',
+            en: 'Space all 4 antibiotic discs ≥ 24 mm apart and ≥ 15 mm from the dish rim.',
+          },
+        });
+        if (shouldShowAlert) {
+          if (validationResult.validation.reason === 'too-close-disc') {
+            showToast(
+              'error',
+              { ar: `مخالفة CLSI: المسافة ${validationResult.validation.minNeighborDistMm} مم أقل من ${KIRBY_MIN_DISC_SPACING_MM} مم بين الأقراص!`, en: `CLSI Spacing Violation: ${validationResult.validation.minNeighborDistMm} mm is under the ${KIRBY_MIN_DISC_SPACING_MM} mm minimum!` }
+            );
+          } else {
+            showToast(
+              'error',
+              { ar: `مخالفة CLSI: القرص قريب جداً من الحافة (${validationResult.validation.rimClearanceMm} مم < ${KIRBY_MIN_RIM_CLEARANCE_MM} مم)!`, en: `CLSI Rim Violation: Only ${validationResult.validation.rimClearanceMm} mm from rim (need ≥ ${KIRBY_MIN_RIM_CLEARANCE_MM} mm)!` }
+            );
+          }
         }
       } else {
         const spec = getAntibioticSpec(discId);
         showToast(
           'info',
-          isAr
-            ? `تم وضع قرص ${spec.code} — انقر عليه بلطف بالملقط لتثبيته تماماً على الآغار.`
-            : `${spec.code} placed — gently tap it to seat flat onto the Mueller-Hinton agar.`
+          { ar: `تم وضع قرص ${spec.code} — انقر عليه بلطف بالملقط لتثبيته تماماً على الآغار.`, en: `${spec.code} placed — gently tap it to seat flat onto the Mueller-Hinton agar.` }
         );
       }
       return validationResult.validation;
     },
-    [state, isAr, showToast]
+    [state, showToast, shouldShowAlert, logMistakeByCode]
   );
 
   const handlePressDisc = useCallback(
@@ -297,9 +321,7 @@ export function KirbyBauerWorkbench({
       const spec = getAntibioticSpec(discId);
       showToast(
         'success',
-        isAr
-          ? `تم تثبيت قرص ${spec.code} بإحكام على الآغار ✓`
-          : `${spec.code} seated flat on MHA agar ✓`
+        { ar: `تم تثبيت قرص ${spec.code} بإحكام على الآغار ✓`, en: `${spec.code} seated flat on MHA agar ✓` }
       );
     },
     [isAr, showToast]
@@ -309,9 +331,7 @@ export function KirbyBauerWorkbench({
     setState((prev) => startKirbyIncubation(prev));
     showToast(
       'info',
-      isAr
-        ? 'بدأ الحضن الدستوري عند 35 °C لمدة 18 ساعة — راقب تكوّن هالات التثبيط.'
-        : 'Incubating at 35 °C for 18 hours — watch the Zones of Inhibition form.'
+      { ar: 'بدأ الحضن الدستوري عند 35 °C لمدة 18 ساعة — راقب تكوّن هالات التثبيط.', en: 'Incubating at 35 °C for 18 hours — watch the Zones of Inhibition form.' }
     );
   }, [isAr, showToast]);
 
@@ -335,6 +355,9 @@ export function KirbyBauerWorkbench({
   const handleSubmitVerdict = useCallback(() => {
     if (!areAllDiscsEvaluated(state)) return;
     const res = evaluateKirbyBauerRun(state);
+    if (!res.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     setState((prev) => ({ ...prev, submitted: true }));
     setEvaluation(res);
     setResultModalOpen(true);
@@ -347,20 +370,40 @@ export function KirbyBauerWorkbench({
       void narrateCue('verdict_kirby_fail', lang);
     }
     onCompleted(res.accuracyScore, res.passed);
-  }, [state, pushOverlayHistory, lang, onCompleted]);
+  }, [state, pushOverlayHistory, lang, onCompleted, logMistakeByCode]);
 
   const handleReset = useCallback(() => {
     stopNarration();
     labAudio.stopAllLoops();
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     setState(createInitialKirbyBauerState());
     setEvaluation(null);
     setResultModalOpen(false);
     setToast(null);
-  }, []);
+  }, [diagnostics]);
 
   // ==================== LIVE GOAL TEXT ====================
   const allSeated = areAllDiscsSeated(state);
+  useEffect(() => {
+    if (state.swabDipped && state.swabSqueezed) {
+      markStepDone?.('mcfarland-05');
+    }
+    if (state.lawnCoveragePct >= 100 || state.scene !== 'inoculation') {
+      markStepDone?.('lawn-swab-3-planes');
+    }
+    if ((state.placedDiscs.length >= 4 && allSeated) || state.scene === 'measurement') {
+      markStepDone?.('place-disks');
+    }
+  }, [
+    state.swabDipped,
+    state.swabSqueezed,
+    state.lawnCoveragePct,
+    state.scene,
+    state.placedDiscs.length,
+    allSeated,
+    markStepDone,
+  ]);
   const goalText = useMemo(() => {
     if (state.scene === 'inoculation') {
       if (!state.swabDipped) {
@@ -619,7 +662,7 @@ export function KirbyBauerWorkbench({
                   : 'bg-slate-900 border-slate-700 text-white'
           }`}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -633,7 +676,9 @@ export function KirbyBauerWorkbench({
             onAdvanceLawnStreak={handleAdvanceLawnStreak}
             onCompleteRotation60={handleCompleteRotation60}
             onProceedToScene2={handleProceedToScene2}
-            onWarn={(msg) => showToast('warning', msg)}
+            onWarn={(msg) => {
+              if (shouldShowAlert) showToast('warning', msg);
+            }}
           />
         )}
 
@@ -644,7 +689,9 @@ export function KirbyBauerWorkbench({
             onPressDisc={handlePressDisc}
             onLoadPlateIntoIncubator={handleLoadPlateIntoIncubator}
             onProceedToScene3={handleProceedToScene3}
-            onWarn={(msg) => showToast('warning', msg)}
+            onWarn={(msg) => {
+              if (shouldShowAlert) showToast('warning', msg);
+            }}
           />
         )}
 
@@ -669,6 +716,7 @@ export function KirbyBauerWorkbench({
       {evaluation && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="kirby-bauer-ast"
           testId="kirby-result-modal"
           passed={evaluation.passed}
           accuracyScore={evaluation.accuracyScore}

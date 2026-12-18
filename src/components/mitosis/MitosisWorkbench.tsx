@@ -60,6 +60,8 @@ import { MitosisLabPadModal } from './MitosisLabPadModal';
 import { MitosisMicrographGallery } from './MitosisMicrographGallery';
 import { MitosisOcularCanvas } from './MitosisOcularCanvas';
 import { MitosisSlidePrepScene } from './MitosisSlidePrepScene';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 
 export interface MitosisWorkbenchProps {
   muted: boolean;
@@ -149,6 +151,9 @@ export function MitosisWorkbench({
 }: MitosisWorkbenchProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [scene, setScene] = useState<'prep' | 'microscope'>('prep');
   const [prep, setPrep] = useState<MitosisSlidePrepState>(() =>
@@ -263,6 +268,7 @@ export function MitosisWorkbench({
 
   const handleReset = () => {
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     setPrep(createInitialMitosisPrep(prep.specimenId));
     setMicroscopeState(createInitialMitosisMicroscopeState());
     setTaggedCells({});
@@ -276,6 +282,7 @@ export function MitosisWorkbench({
   };
 
   const handleSelectSpecimen = (specimenId: MitosisSpecimenId) => {
+    diagnostics?.resetDiagnostics();
     setPrep(createInitialMitosisPrep(specimenId));
     setMicroscopeState(createInitialMitosisMicroscopeState());
     setTaggedCells({});
@@ -305,10 +312,36 @@ export function MitosisWorkbench({
     });
   };
 
+  useEffect(() => {
+    if (scene === 'microscope') {
+      markStepDone?.('excise-and-stain');
+    }
+    if (
+      microscopeState.slideMounted &&
+      microscopeState.powerOn &&
+      microscopeState.objective === 40 &&
+      sharpness >= 80
+    ) {
+      markStepDone?.('focus-microscope');
+    }
+    if (showReport || tagSummary.totalTagged >= 5) {
+      markStepDone?.('tag-phases-and-mi');
+    }
+  }, [
+    scene,
+    microscopeState.slideMounted,
+    microscopeState.powerOn,
+    microscopeState.objective,
+    sharpness,
+    showReport,
+    tagSummary.totalTagged,
+    markStepDone,
+  ]);
+
   const handleTagSelectedCell = (phase: MitosisPhaseId) => {
     if (!selectedCellId) return;
     const cell = cells.find((c) => c.id === selectedCellId);
-    if (cell && cell.truePhase === phase) {
+    if (cell && cell.truePhase === phase && shouldShowAlert) {
       playSuccess();
     } else {
       labAudio.playClick();
@@ -318,6 +351,27 @@ export function MitosisWorkbench({
   };
 
   const handleFinishAndEvaluate = () => {
+    if (evaluation.prepScore < 75) {
+      logMistakeByCode?.('mitosis-slide-prep-deviation', {
+        severity: 'major',
+        stepNumber: 1,
+        whatWentWrong: {
+          ar: 'انحراف في خطوات تحضير وتلوين الشريحة (القص/التحلل الحمضي HCl/صبغة الأسيتو-أورسين/السحق اللطيف).',
+          en: 'Deviation during mitosis slide preparation (excision, 1N HCl maceration, stain, or squash).',
+        },
+        whyThisHappened: {
+          ar: 'سوء التحلل الحمضي أو الضغط غير المتوازن يخلّ بطبقة الخلايا الأحادية ويشوّه رؤية الكروموسومات.',
+          en: 'Incomplete HCl maceration or poor squashing leaves overlapping cell layers and obscures mitotic chromosomes.',
+        },
+        whatIsCorrect: {
+          ar: 'اتبع تسلسل التحضير المحدد (المنطقة القمية/الجنينية، التليين، الصبغ، والضغط اللطيف بغطاء الشريحة).',
+          en: 'Follow the exact slide prep sequence (meristem selection, maceration, staining, and gentle monolayer squash).',
+        },
+      });
+    }
+    if (!evaluation.passed) {
+      logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+    }
     window.history.pushState(
       createHistoryState(3, 'mitosis_overlay', { overlay: 'result' }),
       ''
@@ -755,7 +809,7 @@ export function MitosisWorkbench({
                     type="button"
                     data-testid="mitosis-obj-prev"
                     onClick={() => handleStepObjective(-1)}
-                    aria-label="Previous Objective"
+                    aria-label={isAr ? 'العدسة السابقة' : 'Previous Objective'}
                     className="w-10 h-9 rounded-xl bg-slate-100 hover:bg-sky-100 text-slate-800 flex items-center justify-center cursor-pointer"
                   >
                     <RotateCcw className="w-4 h-4" />
@@ -765,14 +819,14 @@ export function MitosisWorkbench({
                       {microscopeState.objective}x
                     </div>
                     <div className="text-[9px] font-bold text-slate-500">
-                      {microscopeState.objective * 10}× Total
+                      {isAr ? `الإجمالي ${microscopeState.objective * 10}×` : `${microscopeState.objective * 10}× Total`}
                     </div>
                   </div>
                   <button
                     type="button"
                     data-testid="mitosis-obj-next"
                     onClick={() => handleStepObjective(1)}
-                    aria-label="Next Objective"
+                    aria-label={isAr ? 'العدسة التالية' : 'Next Objective'}
                     className="w-10 h-9 rounded-xl bg-slate-100 hover:bg-sky-100 text-slate-800 flex items-center justify-center cursor-pointer"
                   >
                     <RotateCw className="w-4 h-4" />
@@ -785,7 +839,7 @@ export function MitosisWorkbench({
                   <div className="flex items-center justify-between gap-2" dir="ltr">
                     <HoldArrowButton
                       testId={`mitosis-${selectedPart}-down`}
-                      ariaLabel="Focus Down"
+                      ariaLabel={isAr ? 'خفض الضبط البؤري' : 'Focus Down'}
                       onStep={() =>
                         setMicroscopeState((p) =>
                           selectedPart === 'coarse-knob'
@@ -807,7 +861,7 @@ export function MitosisWorkbench({
                     </div>
                     <HoldArrowButton
                       testId={`mitosis-${selectedPart}-up`}
-                      ariaLabel="Focus Up"
+                      ariaLabel={isAr ? 'رفع الضبط البؤري' : 'Focus Up'}
                       onStep={() =>
                         setMicroscopeState((p) =>
                           selectedPart === 'coarse-knob'
@@ -1206,6 +1260,7 @@ export function MitosisWorkbench({
       {/* Blurred Debrief Result Modal + Real Wikimedia Commons Optical Microscopy Reference Gallery */}
       <StudioResultModal
         open={showReport}
+        labId="bio-mitosis-microscopy"
         passed={evaluation.passed}
         accuracyScore={evaluation.overallScore}
         wideLayout={true}

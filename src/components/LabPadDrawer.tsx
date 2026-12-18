@@ -5,7 +5,7 @@ import {
   CheckCircle2,
   Circle,
   ClipboardList,
-  HelpCircle,
+  Compass,
   Lightbulb,
   Lock,
   Tablet,
@@ -17,6 +17,7 @@ import {
   MissionMode,
 } from '../types/lab';
 import { CompendialOrganismSpec } from '../data/compendialOrganisms';
+import { getLabPadContent } from '../data/labPadRegistry';
 import { getMediumSpec } from '../data/missions';
 import { getMissionScienceSpec } from '../data/scienceTheoryData';
 import {
@@ -49,8 +50,9 @@ export function LabPadDrawer({
   selectedOrganism,
   onTriggerHint,
 }: LabPadDrawerProps) {
-  const { t, loc } = useI18n();
+  const { lang, t, loc } = useI18n();
   const isExam = mode === 'exam';
+  const registryPad = getLabPadContent('micro-isolation-identification');
 
   const labPadOpen = useLabStore((s) => s.labPadOpen);
   const labPadTab = useLabStore((s) => s.labPadTab);
@@ -80,11 +82,26 @@ export function LabPadDrawer({
       quizAnswers[q.id] === undefined
   ).length;
 
+  const normalizedTab: 'overview' | 'mission' | 'theory' =
+    labPadTab === 'quiz' ? 'mission' : labPadTab;
+
   const tabs: Array<{ id: LabPadTab; label: string; icon: typeof ClipboardList }> =
     [
-      { id: 'mission', label: t('labpad.tabMission'), icon: ClipboardList },
-      { id: 'theory', label: t('labpad.tabTheory'), icon: BookOpen },
-      { id: 'quiz', label: t('labpad.tabQuiz'), icon: HelpCircle },
+      {
+        id: 'overview',
+        label: lang === 'ar' ? 'لمحة تعريفية' : 'Overview',
+        icon: Compass,
+      },
+      {
+        id: 'mission',
+        label: lang === 'ar' ? 'المهام المطلوبة' : 'Missions',
+        icon: ClipboardList,
+      },
+      {
+        id: 'theory',
+        label: lang === 'ar' ? 'النظرية والمعايير' : 'Theory',
+        icon: BookOpen,
+      },
     ];
 
   return (
@@ -135,7 +152,7 @@ export function LabPadDrawer({
               </div>
             </div>
 
-            {/* 3 Tabs: Mission | Theory | Quiz */}
+            {/* 3 Tabs: Overview | Missions | Theory */}
             <div
               role="tablist"
               aria-label={t('labpad.title')}
@@ -143,7 +160,7 @@ export function LabPadDrawer({
             >
               {tabs.map((tab) => {
                 const Icon = tab.icon;
-                const active = labPadTab === tab.id;
+                const active = normalizedTab === tab.id;
                 return (
                   <button
                     key={tab.id}
@@ -155,21 +172,14 @@ export function LabPadDrawer({
                       labAudio.playClick();
                       setLabPadTab(tab.id);
                     }}
-                    className={`py-1.5 px-2 rounded-lg text-xs font-extrabold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap ${
+                    className={`py-1.5 px-1.5 rounded-lg text-[11px] font-extrabold inline-flex items-center justify-center gap-1 transition-colors whitespace-nowrap ${
                       active
                         ? 'bg-white text-sky-700 shadow-xs'
                         : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{tab.label}</span>
-                    {tab.id === 'quiz' &&
-                      !isExam &&
-                      unansweredUnlockedCount > 0 && (
-                        <span className="font-lab-mono text-[10px] px-1 rounded bg-amber-400 text-slate-950">
-                          {unansweredUnlockedCount}
-                        </span>
-                      )}
+                    <span className="truncate">{tab.label}</span>
                   </button>
                 );
               })}
@@ -177,19 +187,40 @@ export function LabPadDrawer({
 
             {/* Tab Content Area */}
             <div className="p-3.5 overflow-y-auto flex-1 space-y-3 text-xs">
-              {isExam ? (
-                <div className="rounded-xl border border-violet-200 bg-violet-50/90 p-3.5 text-center space-y-2">
-                  <Lock
-                    className="w-5 h-5 text-violet-600 mx-auto"
-                    aria-hidden="true"
-                  />
-                  <p className="font-bold text-violet-900 leading-relaxed">
-                    {t('labpad.quizExamLocked')}
-                  </p>
+              {normalizedTab === 'overview' ? (
+                /* TAB 1: OVERVIEW */
+                <div data-testid="labpad-overview-panel" className="space-y-2.5">
+                  <div className="rounded-xl border border-sky-200 bg-sky-50/80 p-2.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold text-sky-800">
+                      <span>{registryPad.trackLabel[lang]}</span>
+                      <span dir="ltr" className="font-lab-mono">{registryPad.standardCode}</span>
+                    </div>
+                    <h3 className="font-extrabold text-slate-900">{loc(mission.title)}</h3>
+                    <p className="text-slate-700 leading-relaxed">{registryPad.overview.objective[lang]}</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1">
+                    <h4 className="font-extrabold text-slate-900">
+                      {lang === 'ar' ? 'الأهمية المخبرية' : 'Clinical & QC Importance'}
+                    </h4>
+                    <p className="text-slate-700 leading-relaxed">{registryPad.overview.importance[lang]}</p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 space-y-1">
+                    <h4 className="font-extrabold text-slate-900">
+                      {lang === 'ar' ? 'سياق العينة والأدوات' : 'Specimen & Bench Setup'}
+                    </h4>
+                    <p className="text-slate-700 leading-relaxed">{registryPad.overview.specimenContext[lang]}</p>
+                  </div>
                 </div>
-              ) : labPadTab === 'mission' ? (
-                /* TAB 1: LIVE MISSION CHECKLIST (ZUSTAND SYNCED) */
+              ) : normalizedTab === 'mission' ? (
+                /* TAB 2: LIVE MISSION CHECKLIST (ZUSTAND SYNCED) */
                 <div data-testid="labpad-mission-panel" className="space-y-2.5">
+                  {isExam && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-[11px] font-bold text-amber-900">
+                      {lang === 'ar'
+                        ? 'الوضع الواقعي: التلميحات الفورية مخفية وتُقيَّم كل الأخطاء بعد التسليم.'
+                        : 'Realistic Mode: live warnings & numeric spoilers hidden until Post-Lab Autopsy.'}
+                    </div>
+                  )}
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-extrabold text-slate-700">
                       {t('labpad.checklistHeader')}
@@ -236,21 +267,112 @@ export function LabPadDrawer({
                     ))}
                   </ul>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      labAudio.playClick();
-                      setLabPadOpen(false);
-                      onTriggerHint();
-                    }}
-                    className="tactile-btn w-full py-2 px-3 rounded-xl bg-amber-400 border-amber-500 text-slate-950 hover:bg-amber-300 font-extrabold text-xs inline-flex items-center justify-center gap-1.5"
-                  >
-                    <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{t('labpad.spotlightBtn')}</span>
-                  </button>
+                  {!isExam && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        labAudio.playClick();
+                        setLabPadOpen(false);
+                        onTriggerHint();
+                      }}
+                      className="tactile-btn w-full py-2 px-3 rounded-xl bg-amber-400 border-amber-500 text-slate-950 hover:bg-amber-300 font-extrabold text-xs inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Lightbulb className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{t('labpad.spotlightBtn')}</span>
+                    </button>
+                  )}
+
+                  {!isExam && quizQuestions.length > 0 && (
+                    <div data-testid="labpad-quiz-panel" className="pt-2 border-t border-slate-200 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-600">
+                        <span>{t('labpad.quizProgressHeader')}</span>
+                        <span className="font-lab-mono text-sky-700">
+                          {unlockedQuizCount}/{quizQuestions.length}
+                        </span>
+                      </div>
+                      {quizQuestions.map((q, qIdx) => {
+                        const unlocked = isQuizQuestionUnlocked(
+                          q,
+                          progressPct,
+                          hasEvaluation
+                        );
+                        const picked = quizAnswers[q.id];
+                        const answered = picked !== undefined;
+                        const isCorrect = picked === q.correctIndex;
+                        if (!unlocked) {
+                          return (
+                            <div
+                              key={q.id}
+                              data-testid={`quiz-locked-${q.id}`}
+                              className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 p-2.5 flex items-center gap-2 text-slate-500"
+                            >
+                              <Lock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <span className="font-semibold text-[11px]">
+                                Q{qIdx + 1}: {t('labpad.quizLockedLabel', { pct: q.unlockAtPct })}
+                              </span>
+                            </div>
+                          );
+                        }
+                        return (
+                          <div
+                            key={q.id}
+                            data-testid={`quiz-card-${q.id}`}
+                            className="rounded-xl border border-slate-200 bg-white p-2.5 space-y-1.5"
+                          >
+                            <div className="font-extrabold text-slate-900 leading-snug">
+                              {qIdx + 1}. {loc(q.question)}
+                            </div>
+                            <div className="space-y-1">
+                              {q.options.map((opt, optIdx) => {
+                                const isPickedOpt = picked === optIdx;
+                                const isRightOpt = q.correctIndex === optIdx;
+                                let optStyle =
+                                  'bg-slate-50 border-slate-200 text-slate-800 hover:bg-sky-50 hover:border-sky-300';
+                                if (answered) {
+                                  if (isRightOpt) {
+                                    optStyle = 'bg-emerald-50 border-emerald-400 text-emerald-900 font-bold';
+                                  } else if (isPickedOpt) {
+                                    optStyle = 'bg-rose-50 border-rose-400 text-rose-900';
+                                  } else {
+                                    optStyle = 'bg-slate-50 border-slate-200 text-slate-400';
+                                  }
+                                }
+                                return (
+                                  <button
+                                    key={optIdx}
+                                    type="button"
+                                    disabled={answered}
+                                    onClick={() => {
+                                      const correct = optIdx === q.correctIndex;
+                                      if (correct) playSuccess();
+                                      else playError();
+                                      answerQuizQuestion(q.id, optIdx, correct);
+                                    }}
+                                    className={`w-full text-start px-2.5 py-1.5 rounded-lg border text-[11px] transition-colors ${optStyle}`}
+                                  >
+                                    {loc(opt)}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                            {answered && (
+                              <div
+                                className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                                  isCorrect ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-900'
+                                }`}
+                              >
+                                <div className="font-extrabold">{isCorrect ? t('labpad.quizCorrect') : t('labpad.quizIncorrect')}</div>
+                                <p>{loc(q.explanation)}</p>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              ) : labPadTab === 'theory' ? (
-                /* TAB 2: SCIENTIFIC THEORY + COMPENDIAL ORGANISM SPEC + RECHARTS GROWTH CURVE */
+              ) : (
+                /* TAB 3: SCIENTIFIC THEORY + COMPENDIAL ORGANISM SPEC + RECHARTS GROWTH CURVE */
                 <div data-testid="labpad-theory-panel" className="space-y-3">
                   {selectedOrganism && (
                     <div
@@ -382,115 +504,6 @@ export function LabPadDrawer({
                       </p>
                     </div>
                   )}
-                </div>
-              ) : (
-                /* TAB 3: PROGRESSIVE INTERACTIVE QUIZ */
-                <div data-testid="labpad-quiz-panel" className="space-y-2.5">
-                  <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-600">
-                    <span>{t('labpad.quizProgressHeader')}</span>
-                    <span className="font-lab-mono text-sky-700">
-                      {unlockedQuizCount}/{quizQuestions.length}
-                    </span>
-                  </div>
-
-                  {quizQuestions.map((q, qIdx) => {
-                    const unlocked = isQuizQuestionUnlocked(
-                      q,
-                      progressPct,
-                      hasEvaluation
-                    );
-                    const picked = quizAnswers[q.id];
-                    const answered = picked !== undefined;
-                    const isCorrect = picked === q.correctIndex;
-
-                    if (!unlocked) {
-                      return (
-                        <div
-                          key={q.id}
-                          data-testid={`quiz-locked-${q.id}`}
-                          className="rounded-xl border border-dashed border-slate-300 bg-slate-50/80 p-3 flex items-center gap-2 text-slate-500"
-                        >
-                          <Lock
-                            className="w-4 h-4 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="font-semibold">
-                            Q{qIdx + 1}:{' '}
-                            {t('labpad.quizLockedLabel', {
-                              pct: q.unlockAtPct,
-                            })}
-                          </span>
-                        </div>
-                      );
-                    }
-
-                    return (
-                      <div
-                        key={q.id}
-                        data-testid={`quiz-card-${q.id}`}
-                        className="rounded-xl border border-slate-200 bg-white p-3 space-y-2"
-                      >
-                        <div className="font-extrabold text-slate-900 leading-snug">
-                          {qIdx + 1}. {loc(q.question)}
-                        </div>
-                        <div className="space-y-1.5">
-                          {q.options.map((opt, optIdx) => {
-                            const isPickedOpt = picked === optIdx;
-                            const isRightOpt = q.correctIndex === optIdx;
-                            let optStyle =
-                              'bg-slate-50 border-slate-200 text-slate-800 hover:bg-sky-50 hover:border-sky-300';
-                            if (answered) {
-                              if (isRightOpt) {
-                                optStyle =
-                                  'bg-emerald-50 border-emerald-400 text-emerald-900 font-bold';
-                              } else if (isPickedOpt) {
-                                optStyle =
-                                  'bg-rose-50 border-rose-400 text-rose-900';
-                              } else {
-                                optStyle =
-                                  'bg-slate-50 border-slate-200 text-slate-400';
-                              }
-                            }
-                            return (
-                              <button
-                                key={optIdx}
-                                type="button"
-                                disabled={answered}
-                                onClick={() => {
-                                  const correct = optIdx === q.correctIndex;
-                                  if (correct) {
-                                    playSuccess();
-                                  } else {
-                                    playError();
-                                  }
-                                  answerQuizQuestion(q.id, optIdx, correct);
-                                }}
-                                className={`w-full text-start px-2.5 py-2 rounded-lg border text-xs transition-colors ${optStyle}`}
-                              >
-                                {loc(opt)}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {answered && (
-                          <div
-                            className={`rounded-lg px-2.5 py-1.5 text-[11px] font-semibold ${
-                              isCorrect
-                                ? 'bg-emerald-50 text-emerald-800'
-                                : 'bg-amber-50 text-amber-900'
-                            }`}
-                          >
-                            <div className="font-extrabold mb-0.5">
-                              {isCorrect
-                                ? t('labpad.quizCorrect')
-                                : t('labpad.quizIncorrect')}
-                            </div>
-                            <p>{loc(q.explanation)}</p>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
                 </div>
               )}
             </div>

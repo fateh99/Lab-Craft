@@ -581,9 +581,10 @@ export const AetScene2Neutralization: React.FC<AetScene2NeutralizationProps> = (
               fontSize={isPortrait ? 12 : 13.5}
               fontWeight={800}
               fill="#0f172a"
-              direction="ltr"
+              direction={isAr ? 'rtl' : 'ltr'}
+              unicodeBidi="embed"
             >
-              20–25 °C Dial
+              {isAr ? 'قرص 20–25 °C' : '20–25 °C Dial'}
             </text>
           </g>
 
@@ -605,11 +606,16 @@ export const AetScene2Neutralization: React.FC<AetScene2NeutralizationProps> = (
               fontSize={isPortrait ? 10.5 : 11.5}
               fontWeight={800}
               fill="#e2e8f0"
-              direction="ltr"
+              direction={isAr ? 'rtl' : 'ltr'}
+              unicodeBidi="embed"
             >
-              {isPortrait
-                ? `Log₁₀ Curve (${recordedCount}/4)`
-                : `Live Survival Curve — Log₁₀ CFU/mL (${recordedCount}/4 Days Recorded)`}
+              {isAr
+                ? isPortrait
+                  ? `منحنى Log₁₀ (${recordedCount}/4)`
+                  : `منحنى البقاء الحي — Log₁₀ CFU/mL (${recordedCount}/4 أيام)`
+                : isPortrait
+                  ? `Log₁₀ Curve (${recordedCount}/4)`
+                  : `Live Survival Curve — Log₁₀ CFU/mL (${recordedCount}/4 Days Recorded)`}
             </text>
             <text
               x={layout.miniCurve.w - 10}
@@ -733,9 +739,10 @@ export const AetScene2Neutralization: React.FC<AetScene2NeutralizationProps> = (
               fontSize={12}
               fontWeight={900}
               fill="#0f172a"
-              direction="ltr"
+              direction={isAr ? 'rtl' : 'ltr'}
+              unicodeBidi="embed"
             >
-              Day {activeDay}
+              {isAr ? `يوم ${activeDay}` : `Day ${activeDay}`}
             </text>
             <text
               x={0}
@@ -847,10 +854,10 @@ export const AetScene2Neutralization: React.FC<AetScene2NeutralizationProps> = (
               fontSize={14}
               fontWeight={800}
               fill="#0f172a"
-              direction="ltr"
+              direction={isAr ? 'rtl' : 'ltr'}
               unicodeBidi="isolate"
             >
-              D/E Broth
+              {isAr ? 'مرق D/E' : 'D/E Broth'}
             </text>
             <text
               x={0}
@@ -1008,7 +1015,9 @@ export const AetScene2Neutralization: React.FC<AetScene2NeutralizationProps> = (
                 ? isAr
                   ? `افرد (${dayState.spreadPct}%)`
                   : `Spread (${dayState.spreadPct}%)`
-                : `Day ${activeDay} · 0.1 mL`}
+                : isAr
+                  ? `يوم ${activeDay} · 0.1 mL`
+                  : `Day ${activeDay} · 0.1 mL`}
             </text>
           </g>
 
@@ -1115,9 +1124,10 @@ export const AetScene2Neutralization: React.FC<AetScene2NeutralizationProps> = (
               fontSize={11}
               fontWeight={900}
               fill="#92400e"
-              direction="ltr"
+              direction={isAr ? 'rtl' : 'ltr'}
+              unicodeBidi="embed"
             >
-              EJECT
+              {isAr ? 'طرد' : 'EJECT'}
             </text>
             <text
               x={0}
@@ -1190,10 +1200,10 @@ export const AetScene2Neutralization: React.FC<AetScene2NeutralizationProps> = (
                   fontSize={14}
                   fontWeight={800}
                   fill="#0f172a"
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
                   unicodeBidi="isolate"
                 >
-                  L-Spreader
+                  {isAr ? 'الفاردة L' : 'L-Spreader'}
                 </text>
                 <text
                   x={0}

@@ -14,6 +14,7 @@ import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
 import { clientToSvgPoint } from '../../utils/kineticPointer';
 import { ZnSlideVisual } from './ZnSlideVisual';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 interface ZnScene3MicroscopyProps {
   lang: Language;
@@ -24,7 +25,7 @@ interface ZnScene3MicroscopyProps {
   onPanField: (nextX: number, nextY: number) => void;
   onSelectVerdict: (result: ZnAfbResult | null, grade: ZnWhoGrade | null) => void;
   onSubmitVerdict: () => void;
-  onToast: (msg: string, tone?: 'info' | 'success' | 'warning') => void;
+  onToast: (msg: BilingualMessage, tone?: 'info' | 'success' | 'warning') => void;
 }
 
 type PrepDragTarget = 'oil' | 'slide' | null;
@@ -92,9 +93,7 @@ export const ZnScene3Microscopy: React.FC<ZnScene3MicroscopyProps> = ({
       e.stopPropagation();
       if (target === 'slide' && !state.oilApplied) {
         onToast(
-          isAr
-            ? 'ضع قطرة واحدة من زيت الغمر على الشريحة أولاً قبل تثبيتها تحت عدسة 100×.'
-            : 'Apply 1 drop of Immersion Oil onto the smear first before mounting under 100×.',
+          { ar: 'ضع قطرة واحدة من زيت الغمر على الشريحة أولاً قبل تثبيتها تحت عدسة 100×.', en: 'Apply 1 drop of Immersion Oil onto the smear first before mounting under 100×.' },
           'warning'
         );
         return;
@@ -256,10 +255,10 @@ export const ZnScene3Microscopy: React.FC<ZnScene3MicroscopyProps> = ({
                   fontSize={12}
                   fontWeight={900}
                   fill="#0f172a"
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
                   unicodeBidi="isolate"
                 >
-                  100× OIL
+                  {isAr ? '100× زيت' : '100× OIL'}
                 </text>
               </g>
 
@@ -393,10 +392,10 @@ export const ZnScene3Microscopy: React.FC<ZnScene3MicroscopyProps> = ({
                   fontSize={11}
                   fontWeight={900}
                   fill="#854d0e"
-                  direction="ltr"
+                  direction={isAr ? 'rtl' : 'ltr'}
                   unicodeBidi="isolate"
                 >
-                  OIL
+                  {isAr ? 'زيت' : 'OIL'}
                 </text>
               </g>
               {prepDrag !== 'oil' && (

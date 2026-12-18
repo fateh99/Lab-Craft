@@ -503,9 +503,9 @@ export function RapidBiochemCatalaseStage({
                   fontSize="13.5"
                   fontWeight="800"
                   fill="#475569"
-                  fontFamily="JetBrains Mono, monospace"
+                  fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
                 >
-                  CATALASE
+                  {isAr ? 'كاتالاز' : 'CATALASE'}
                 </text>
                 <circle
                   cx={slideCenter.x}
@@ -553,7 +553,7 @@ export function RapidBiochemCatalaseStage({
                   transform="rotate(-90 235 141)"
                   className="fill-slate-500 font-lab-mono font-bold text-[8.5px]"
                 >
-                  CATALASE
+                  {isAr ? 'كاتالاز' : 'CATALASE'}
                 </text>
                 <circle
                   cx={slideCenter.x}

@@ -52,6 +52,9 @@ import {
   StudioResultModal,
 } from '../studio/StudioResultModal';
 import { LalLabPadModal } from './LalLabPadModal';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 
 export interface LalEndotoxinWorkbenchProps {
   muted: boolean;
@@ -60,11 +63,7 @@ export interface LalEndotoxinWorkbenchProps {
   onCompleted: (score: number, passed: boolean) => void;
 }
 
-interface ToastMessage {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastMessage = BilingualToastState;
 
 const SOURCE_CONFIG: ReadonlyArray<{
   id: LalSourceId;
@@ -190,6 +189,9 @@ export function LalEndotoxinWorkbench({
 }: LalEndotoxinWorkbenchProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
+  const diagnostics = useLabDiagnosticsOptional();
+  const { shouldShowAlert, logMistakeByCode, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const [state, setState] = useState<LalEndotoxinState>(() =>
     createInitialLalState()
@@ -224,10 +226,10 @@ export function LalEndotoxinWorkbench({
   const ignoringPopRef = useRef(false);
 
   const showToast = useCallback(
-    (tone: ToastMessage['tone'], text: string) => {
+    (tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
       toastSeqRef.current += 1;
       const id = toastSeqRef.current;
-      setToast({ id, tone, text });
+      setToast({ id, tone, message: toLocalizedToast(msgOrAr, en) });
     },
     []
   );
@@ -323,8 +325,21 @@ export function LalEndotoxinWorkbench({
     [state.endotoxinLimitEuMl, state.lambdaEuMl]
   );
 
+  useEffect(() => {
+    if (allPrepared || state.scene !== 'setup') {
+      markStepDone?.('prepare-tubes-ppc');
+    }
+    if (state.incubationComplete || state.scene === 'read') {
+      markStepDone?.('incubate-37c-undisturbed');
+    }
+    if (allInverted && evaluation !== null) {
+      markStepDone?.('invert-180-read');
+    }
+  }, [allPrepared, allInverted, state.scene, state.incubationComplete, evaluation, markStepDone]);
+
   const handleReset = useCallback(() => {
     stopNarration();
+    diagnostics?.resetDiagnostics();
     setState(createInitialLalState());
     setLabPadOpen(false);
     setResultModalOpen(false);
@@ -333,7 +348,7 @@ export function LalEndotoxinWorkbench({
     setToast(null);
     setDraggingRack(false);
     setRackDragOffset({ x: 0, y: 0 });
-  }, []);
+  }, [diagnostics]);
 
   // Pipette actions
   const handleAttachTip = useCallback(() => {
@@ -341,9 +356,7 @@ export function LalEndotoxinWorkbench({
     setState((prev) => attachPyrogenFreeTip(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم تركيب طرف معقّم خالٍ من البيروجينات (100 µL).'
-        : 'Fresh pyrogen-free 100 µL tip mounted.'
+      { ar: 'تم تركيب طرف معقّم خالٍ من البيروجينات (100 µL).', en: 'Fresh pyrogen-free 100 µL tip mounted.' }
     );
   }, [isAr, showToast]);
 
@@ -356,9 +369,7 @@ export function LalEndotoxinWorkbench({
     setState((prev) => ejectPipetteTip(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم طرد الطرف المستعمل في حاوية النفايات.'
-        : 'Used tip ejected into waste bin.'
+      { ar: 'تم طرد الطرف المستعمل في حاوية النفايات.', en: 'Used tip ejected into waste bin.' }
     );
   }, [isAr, showToast, state.pipette.hasTip]);
 
@@ -366,74 +377,70 @@ export function LalEndotoxinWorkbench({
     (sourceId: LalSourceId) => {
       const outcome = aspirateLalSource(state, sourceId);
       if (!outcome.ok) {
-        labAudio.playError();
         if (outcome.code === 'need_tip') {
-          showToast(
-            'warning',
-            isAr
-              ? 'ركّب طرفاً معقّماً خالياً من البيروجينات من صندوق الأطراف أولاً!'
-              : 'Mount a fresh pyrogen-free tip from the Tip Box first!'
-          );
+          logMistakeByCode?.('no-sterile-tip', { stepNumber: 1 });
+        }
+        if (shouldShowAlert) {
+          labAudio.playError();
+          if (outcome.code === 'need_tip') {
+            showToast(
+              'warning',
+              { ar: 'ركّب طرفاً معقّماً خالياً من البيروجينات من صندوق الأطراف أولاً!', en: 'Mount a fresh pyrogen-free tip from the Tip Box first!' }
+            );
+          }
         }
         return;
       }
 
       setState(outcome.nextState);
       if (outcome.code === 'cross_contamination') {
-        labAudio.playError();
-        showToast(
-          'error',
-          isAr
-            ? 'تحذير: أعدت استخدام طرف سابق على محلول مختلف — خطر تلوث متبادل!'
-            : 'Warning: Reused tip on a different reagent — cross-contamination risk!'
-        );
+        logMistakeByCode?.('reused-contaminated-tip', { stepNumber: 1 });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'error',
+            { ar: 'تحذير: أعدت استخدام طرف سابق على محلول مختلف — خطر تلوث متبادل!', en: 'Warning: Reused tip on a different reagent — cross-contamination risk!' }
+          );
+        }
       } else {
         labAudio.playSoftPop();
         const label = SOURCE_CONFIG.find((s) => s.id === sourceId);
         showToast(
           'info',
-          isAr
-            ? `تم سحب 100 µL من ${label?.ar ?? sourceId} — انقر على الأنبوب المستهدف للتفريغ.`
-            : `Aspirated 100 µL ${label?.en ?? sourceId} — tap target tube to dispense.`
+          { ar: `تم سحب 100 µL من ${label?.ar ?? sourceId} — انقر على الأنبوب المستهدف للتفريغ.`, en: `Aspirated 100 µL ${label?.en ?? sourceId} — tap target tube to dispense.` }
         );
       }
     },
-    [isAr, showToast, state]
+    [showToast, state, shouldShowAlert, logMistakeByCode]
   );
 
   const handleDispenseTube = useCallback(
     (tubeId: LalTubeId) => {
       const outcome = dispenseIntoLalTube(state, tubeId);
       if (!outcome.ok) {
-        labAudio.playError();
-        if (outcome.code === 'need_tip') {
-          showToast(
-            'warning',
-            isAr
-              ? 'ركّب طرفاً معقّماً ثم اسحب 100 µL من أحد المحاليل أولاً.'
-              : 'Attach a sterile tip and aspirate 100 µL from a vial first.'
-          );
-        } else if (outcome.code === 'tip_empty') {
-          showToast(
-            'warning',
-            isAr
-              ? 'الطرف فارغ — اسحب 100 µL من قارورة المحلول أو كاشف LAL أولاً.'
-              : 'Tip is empty — aspirate 100 µL from a reagent vial first.'
-          );
-        } else if (outcome.code === 'already_has_base') {
-          showToast(
-            'warning',
-            isAr
-              ? `الأنبوب ${tubeId.toUpperCase()} يحتوي بالفعل على 100 µL من المحلول الأساسي — أضف كاشف LAL الآن.`
-              : `Tube ${tubeId.toUpperCase()} already has 100 µL base solution — add LAL Reagent next.`
-          );
-        } else if (outcome.code === 'already_has_lal') {
-          showToast(
-            'info',
-            isAr
-              ? `تمت إضافة كاشف LAL إلى الأنبوب ${tubeId.toUpperCase()} مسبقاً.`
-              : `LAL Reagent was already dispensed into tube ${tubeId.toUpperCase()}.`
-          );
+        if (shouldShowAlert) {
+          labAudio.playError();
+          if (outcome.code === 'need_tip') {
+            showToast(
+              'warning',
+              { ar: 'ركّب طرفاً معقّماً ثم اسحب 100 µL من أحد المحاليل أولاً.', en: 'Attach a sterile tip and aspirate 100 µL from a vial first.' }
+            );
+          } else if (outcome.code === 'tip_empty') {
+            showToast(
+              'warning',
+              { ar: 'الطرف فارغ — اسحب 100 µL من قارورة المحلول أو كاشف LAL أولاً.', en: 'Tip is empty — aspirate 100 µL from a reagent vial first.' }
+            );
+          } else if (outcome.code === 'already_has_base') {
+            showToast(
+              'warning',
+              { ar: `الأنبوب ${tubeId.toUpperCase()} يحتوي بالفعل على 100 µL من المحلول الأساسي — أضف كاشف LAL الآن.`, en: `Tube ${tubeId.toUpperCase()} already has 100 µL base solution — add LAL Reagent next.` }
+            );
+          } else if (outcome.code === 'already_has_lal') {
+            showToast(
+              'info',
+              { ar: `تمت إضافة كاشف LAL إلى الأنبوب ${tubeId.toUpperCase()} مسبقاً.`, en: `LAL Reagent was already dispensed into tube ${tubeId.toUpperCase()}.` }
+            );
+          }
         }
         return;
       }
@@ -445,60 +452,73 @@ export function LalEndotoxinWorkbench({
       }, 420);
 
       if (outcome.code === 'cross_contamination') {
-        labAudio.playError();
-        showToast(
-          'error',
-          isAr
-            ? `تلوث متبادل في الأنبوب ${tubeId.toUpperCase()} بسبب طرف ملوث بـ CSE!`
-            : `Cross-contamination into tube ${tubeId.toUpperCase()} from an un-ejected CSE tip!`
-        );
+        logMistakeByCode?.('reused-contaminated-tip', { stepNumber: 1 });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'error',
+            { ar: `تلوث متبادل في الأنبوب ${tubeId.toUpperCase()} بسبب طرف ملوث بـ CSE!`, en: `Cross-contamination into tube ${tubeId.toUpperCase()} from an un-ejected CSE tip!` }
+          );
+        }
       } else if (outcome.code === 'wrong_base_warning') {
-        labAudio.playError();
-        showToast(
-          'warning',
-          isAr
-            ? `تنبيه: المحلول المضاف للأنبوب ${tubeId.toUpperCase()} لا يطابق بطاقة الأنبوب.`
-            : `Warning: Solution dispensed into ${tubeId.toUpperCase()} does not match its label.`
-        );
+        logMistakeByCode?.('lal-wrong-tube-solution', {
+          severity: 'critical',
+          stepNumber: 1,
+          whatWentWrong: {
+            ar: `تم تفريغ محلول غير مطابق في أنبوب ${tubeId.toUpperCase()}.`,
+            en: `An incorrect base solution was dispensed into LAL tube ${tubeId.toUpperCase()}.`,
+          },
+          whyThisHappened: {
+            ar: 'خلط محاليل NC (ماء LRW) و PC (شاهد CSE 2λ) و S يفسد صلاحية الضوابط أو ينتج إيجابية/سلبية كاذبة.',
+            en: 'Mixing LRW (NC), CSE 2λ (PC), and Drug Sample (S) invalidates control criteria or produces false results.',
+          },
+          whatIsCorrect: {
+            ar: 'وزّع LRW في NC، و CSE 2λ في PC، والعينة الممددة في S مع تبديل الطرف الخالي من البيروجينات بين كل أنبوب.',
+            en: 'Dispense LRW into NC, CSE 2λ into PC, and diluted sample into S using a fresh pyrogen-free tip each time.',
+          },
+        });
+        if (shouldShowAlert) {
+          labAudio.playError();
+          showToast(
+            'warning',
+            { ar: `تنبيه: المحلول المضاف للأنبوب ${tubeId.toUpperCase()} لا يطابق بطاقة الأنبوب.`, en: `Warning: Solution dispensed into ${tubeId.toUpperCase()} does not match its label.` }
+          );
+        }
       } else {
         labAudio.playLiquidDrop();
         const readyNow = areAllLalTubesPrepared(outcome.nextState);
         showToast(
           'success',
-          readyNow
-            ? isAr
+          { ar: readyNow
               ? 'اكتملت الأنابيب الثلاثة (200 µL لكل أنبوب)! اسحب الحامل إلى الحاضنة الجافة 37.0 °C.'
-              : 'All 3 tubes prepared (200 µL each)! Drag or place the rack into the 37.0 °C Dry-Block.'
-            : isAr
-              ? `تم التفريغ في ${tubeId.toUpperCase()} — تذكّر طرد الطرف قبل سحب محلول جديد.`
-              : `Dispensed into ${tubeId.toUpperCase()} — eject tip before switching reagents.`
+              : `تم التفريغ في ${tubeId.toUpperCase()} — تذكّر طرد الطرف قبل سحب محلول جديد.`, en: readyNow
+              ? 'All 3 tubes prepared (200 µL each)! Drag or place the rack into the 37.0 °C Dry-Block.'
+              : `Dispensed into ${tubeId.toUpperCase()} — eject tip before switching reagents.` }
         );
       }
     },
-    [isAr, showToast, state]
+    [showToast, state, shouldShowAlert, logMistakeByCode]
   );
 
   // Place prepared rack into 37 °C Dry-Block Incubator
   const handleEnterIncubator = useCallback(() => {
     if (!allPrepared) {
-      labAudio.playError();
-      showToast(
-        'warning',
-        isAr
-          ? 'أكمل تجهيز الأنابيب الثلاثة (100 µL محلول + 100 µL كاشف LAL لكل أنبوب) قبل الحضن.'
-          : 'Finish filling all 3 tubes (100 µL base + 100 µL LAL each) before incubating.'
-      );
+      if (shouldShowAlert) {
+        labAudio.playError();
+        showToast(
+          'warning',
+          { ar: 'أكمل تجهيز الأنابيب الثلاثة (100 µL محلول + 100 µL كاشف LAL لكل أنبوب) قبل الحضن.', en: 'Finish filling all 3 tubes (100 µL base + 100 µL LAL each) before incubating.' }
+        );
+      }
       return;
     }
     labAudio.playClick();
     setState((prev) => placeRackInDryBlock(prev));
     showToast(
       'info',
-      isAr
-        ? 'بدأ الحضن عند 37.0 °C لمدة 60 دقيقة — تجنب لمس أو هز الحاضنة!'
-        : 'Incubating at 37.0 °C for 60 min — do NOT tap or vibrate the dry-block!'
+      { ar: 'بدأ الحضن عند 37.0 °C لمدة 60 دقيقة — تجنب لمس أو هز الحاضنة!', en: 'Incubating at 37.0 °C for 60 min — do NOT tap or vibrate the dry-block!' }
     );
-  }, [allPrepared, isAr, showToast]);
+  }, [allPrepared, showToast, shouldShowAlert]);
 
   // Tactile drag of prepared rack onto incubator bay in Scene 1
   const handleRackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -540,16 +560,32 @@ export function LalEndotoxinWorkbench({
   // Mistake physics: bumping/tapping the dry-block during active incubation
   const handleIncubatorBump = useCallback(() => {
     if (state.scene !== 'incubate' || state.incubationComplete) return;
-    labAudio.playError();
+    logMistakeByCode?.('lal-incubation-vibration', {
+      severity: 'critical',
+      stepNumber: 2,
+      whatWentWrong: {
+        ar: 'تعرضت الحاضنة الجافة للاهتزاز أو اللمس أثناء تحضين أنابيب LAL لمدة 60 دقيقة.',
+        en: 'The 37.0 °C dry-block incubator was vibrated or bumped during the 60-min LAL incubation.',
+      },
+      whyThisHappened: {
+        ar: 'الجلطة البروتينية (Coagulin Gel) المتشكّلة بتفاعل LAL هشة ميكانيكياً وأي اهتزاز يكسّر شبكتها مسبباً سلبية كاذبة.',
+        en: 'The coagulin gel matrix is mechanically fragile; vibration shears the forming clot and causes false-negative flow upon inversion.',
+      },
+      whatIsCorrect: {
+        ar: 'اترك أنابيب الاختبار ساكنة تماماً في الحاضنة الجافة 37.0 ± 1.0 °C طوال الـ 60 دقيقة دون لمس أو اهتزاز.',
+        en: 'Keep tubes completely undisturbed in the 37.0 ± 1.0 °C dry-block for the entire 60-minute incubation.',
+      },
+    });
     setWobbleTick((t) => t + 1);
     setState((prev) => applyIncubationVibration(prev));
-    showToast(
-      'error',
-      isAr
-        ? 'اهتزاز الحاضنة! تكسّرت شبكة الجلطة الهلامية الهشّة أثناء الحضن (نتيجة سلبية كاذبة).'
-        : 'Dry-block vibrated! Fragile coagulin gel matrix disrupted during incubation.'
-    );
-  }, [isAr, showToast, state.incubationComplete, state.scene]);
+    if (shouldShowAlert) {
+      labAudio.playError();
+      showToast(
+        'error',
+        { ar: 'اهتزاز الحاضنة! تكسّرت شبكة الجلطة الهلامية الهشّة أثناء الحضن (نتيجة سلبية كاذبة).', en: 'Dry-block vibrated! Fragile coagulin gel matrix disrupted during incubation.' }
+      );
+    }
+  }, [showToast, state.incubationComplete, state.scene, shouldShowAlert, logMistakeByCode]);
 
   // Lift rack out of incubator after 60 min -> Scene 3 (180° Inversion)
   const handleLiftRackToRead = useCallback(() => {
@@ -559,9 +595,7 @@ export function LalEndotoxinWorkbench({
     setState((prev) => ({ ...prev, scene: 'read' }));
     showToast(
       'info',
-      isAr
-        ? 'اقلب كل أنبوب بسلاسة بزاوية 180° (NC ثم PC ثم S) لفحص ثبات الجلطة الهلامية.'
-        : 'Smoothly invert each tube 180° (NC, PC, S) to observe gel-clot integrity.'
+      { ar: 'اقلب كل أنبوب بسلاسة بزاوية 180° (NC ثم PC ثم S) لفحص ثبات الجلطة الهلامية.', en: 'Smoothly invert each tube 180° (NC, PC, S) to observe gel-clot integrity.' }
     );
   }, [isAr, showToast, state.incubationComplete]);
 
@@ -606,6 +640,9 @@ export function LalEndotoxinWorkbench({
       };
       setState(nextState);
       const evalResult = evaluateLalRun(nextState, verdict);
+      if (!evalResult.passed) {
+        logMistakeByCode?.('wrong-submission-verdict', { stepNumber: 3 });
+      }
       setEvaluation(evalResult);
       if (evalResult.passed) {
         labAudio.playSuccessFanfare();
@@ -622,7 +659,7 @@ export function LalEndotoxinWorkbench({
       onCompleted(evalResult.accuracyScore, evalResult.passed);
       openOverlayWithHistory(() => setResultModalOpen(true));
     },
-    [lang, onCompleted, openOverlayWithHistory, state]
+    [lang, onCompleted, openOverlayWithHistory, state, logMistakeByCode]
   );
 
   // Dynamic top-bar goal string
@@ -838,7 +875,7 @@ export function LalEndotoxinWorkbench({
                       : 'bg-white/95 border-sky-200 text-slate-800'
               }`}
             >
-              {toast.text}
+              {toast.message[lang]}
             </motion.div>
           )}
         </AnimatePresence>
@@ -1887,6 +1924,7 @@ export function LalEndotoxinWorkbench({
       {/* Standardized StudioResultModal with Compendial Reference Box */}
       <StudioResultModal
         open={resultModalOpen && evaluation !== null}
+        labId="lal-gel-clot"
         testId="lal-result-modal"
         passed={Boolean(evaluation?.passed)}
         title={

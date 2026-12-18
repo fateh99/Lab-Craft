@@ -60,6 +60,10 @@ import { CosmeticsEnumLabPadModal } from './CosmeticsEnumLabPadModal';
 import { CosmeticsEnumScene1Prep } from './CosmeticsEnumScene1Prep';
 import { CosmeticsEnumScene2Pour } from './CosmeticsEnumScene2Pour';
 import { CosmeticsEnumScene3Verdict } from './CosmeticsEnumScene3Verdict';
+import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { LabModeToggle } from '../LabModeToggle';
 
 export interface CosmeticsEnumWorkbenchProps {
   muted: boolean;
@@ -69,11 +73,7 @@ export interface CosmeticsEnumWorkbenchProps {
   onRequestTour?: () => void;
 }
 
-interface ToastState {
-  id: number;
-  tone: 'info' | 'success' | 'warning' | 'error';
-  text: string;
-}
+type ToastState = BilingualToastState;
 
 function pickRandomScenario(): CosmEnumScenarioId {
   return ALL_COSM_ENUM_SCENARIOS[Math.floor(Math.random() * ALL_COSM_ENUM_SCENARIOS.length)];
@@ -138,6 +138,9 @@ export function CosmeticsEnumWorkbench({
   const toastTimerRef = useRef<number | null>(null);
   const overlayPushedRef = useRef(false);
   const ignoringPopRef = useRef(false);
+  const diagnostics = useLabDiagnosticsOptional();
+  const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
+    useLabToastAndDiagnostics();
 
   const scenario = useMemo(
     () => buildCosmEnumScenario(categoryId, scenarioId),
@@ -145,8 +148,9 @@ export function CosmeticsEnumWorkbench({
   );
   const category = COSMETIC_CATEGORIES[categoryId];
 
-  const showToast = useCallback((tone: ToastState['tone'], text: string) => {
-    setToast({ id: Date.now(), tone, text });
+  const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
+    if ((tone === 'warning' || tone === 'error') && !shouldShowAlert) return;
+    setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
     if (toastTimerRef.current !== null) {
       window.clearTimeout(toastTimerRef.current);
     }
@@ -154,7 +158,7 @@ export function CosmeticsEnumWorkbench({
       setToast(null);
       toastTimerRef.current = null;
     }, 4200);
-  }, []);
+  }, [shouldShowAlert]);
 
   useEffect(() => {
     return () => {
@@ -214,8 +218,21 @@ export function CosmeticsEnumWorkbench({
     return () => window.removeEventListener('popstate', onPop);
   }, [labPadOpen, resultModalOpen, onExit]);
 
+  useEffect(() => {
+    if (scene1.completed) {
+      markStepDone?.('neutralize-and-disperse');
+    }
+    if (scene2.incubationDone) {
+      markStepDone?.('dilute-and-plate-tsa');
+    }
+    if (debrief !== null) {
+      markStepDone?.('calculate-iso17516');
+    }
+  }, [markStepDone, scene1.completed, scene2.incubationDone, debrief]);
+
   const handleStartBench = useCallback(() => {
     labAudio.playClick();
+    diagnostics?.resetDiagnostics();
     setScene1(createInitialCosmScene1State());
     setScene2(createInitialCosmScene2State());
     setSelectedTamc(null);
@@ -225,7 +242,7 @@ export function CosmeticsEnumWorkbench({
     setResultModalOpen(false);
     setScene('prep');
     void narrateCue('cosm_enum_scene1_prep', lang);
-  }, [lang]);
+  }, [diagnostics, lang]);
 
   // ============================================================================
   // SCENE 1 HANDLERS — EUGON LT 100 NEUTRALIZATION & 10⁻² DILUTION
@@ -235,9 +252,7 @@ export function CosmeticsEnumWorkbench({
     setScene1((prev) => placeTube1OnBalance(prev));
     showToast(
       'info',
-      isAr
-        ? 'تم وضع أنبوب Eugon LT 100 على الميزان (16.42 g) — اضغط مفتاح TARE للتصفير.'
-        : 'Eugon LT 100 tube placed on pan (16.42 g) — tap TARE to zero.'
+      { ar: 'تم وضع أنبوب Eugon LT 100 على الميزان (16.42 g) — اضغط مفتاح TARE للتصفير.', en: 'Eugon LT 100 tube placed on pan (16.42 g) — tap TARE to zero.' }
     );
   }, [isAr, showToast]);
 
@@ -248,17 +263,13 @@ export function CosmeticsEnumWorkbench({
         labAudio.playError();
         showToast(
           'warning',
-          isAr
-            ? 'ضع أنبوب 10⁻¹ فوق كفّة الميزان أولاً قبل الضغط على TARE!'
-            : 'Place the 10⁻¹ Eugon tube on the balance pan first before pressing TARE!'
+          { ar: 'ضع أنبوب 10⁻¹ فوق كفّة الميزان أولاً قبل الضغط على TARE!', en: 'Place the 10⁻¹ Eugon tube on the balance pan first before pressing TARE!' }
         );
       } else {
         labAudio.playClick();
         showToast(
           'success',
-          isAr
-            ? 'تم تصفير الميزان (0.00 g) ✓ — اغرف 1.00 g من المستحضر بالملعقة المعقمة.'
-            : 'Balance tared to 0.00 g ✓ — scoop 1.00 g cosmetic sample with the sterile spatula.'
+          { ar: 'تم تصفير الميزان (0.00 g) ✓ — اغرف 1.00 g من المستحضر بالملعقة المعقمة.', en: 'Balance tared to 0.00 g ✓ — scoop 1.00 g cosmetic sample with the sterile spatula.' }
         );
       }
       return res.state;
@@ -270,17 +281,15 @@ export function CosmeticsEnumWorkbench({
       const res = dispenseCosmeticSample(prev);
       if (res.alert === 'place-tube-first') {
         labAudio.playError();
-        showToast('warning', isAr ? 'ضع أنبوب 10⁻¹ على الميزان أولاً!' : 'Place the 10⁻¹ tube on the balance first!');
+        showToast('warning', { ar: 'ضع أنبوب 10⁻¹ على الميزان أولاً!', en: 'Place the 10⁻¹ tube on the balance first!' });
       } else if (res.alert === 'tare-first') {
         labAudio.playError();
-        showToast('warning', isAr ? 'صفّر الميزان (TARE) إلى 0.00 g أولاً!' : 'Tap TARE to zero the balance to 0.00 g first!');
+        showToast('warning', { ar: 'صفّر الميزان (TARE) إلى 0.00 g أولاً!', en: 'Tap TARE to zero the balance to 0.00 g first!' });
       } else {
         labAudio.playSuccess();
         showToast(
           'success',
-          isAr
-            ? 'تم وزن 1.00 g بدقة ✓ — أمسك أنبوب 10⁻¹ ورجّه بقوة لمجانسته بالكريات الزجاجية.'
-            : '1.00 g weighed ✓ — grab and shake the 10⁻¹ tube vigorously to disperse with glass beads.'
+          { ar: 'تم وزن 1.00 g بدقة ✓ — أمسك أنبوب 10⁻¹ ورجّه بقوة لمجانسته بالكريات الزجاجية.', en: '1.00 g weighed ✓ — grab and shake the 10⁻¹ tube vigorously to disperse with glass beads.' }
         );
       }
       return res.state;
@@ -295,9 +304,7 @@ export function CosmeticsEnumWorkbench({
           labAudio.playSuccess();
           showToast(
             'success',
-            isAr
-              ? 'تم تشتيت المستحلب وتحييد المواد الحافظة بـ Eugon LT 100 ✓ — حضّر تخفيف 10⁻² الآن.'
-              : 'Emulsion dispersed & preservatives neutralized in Eugon LT 100 ✓ — prepare the 10⁻² dilution.'
+            { ar: 'تم تشتيت المستحلب وتحييد المواد الحافظة بـ Eugon LT 100 ✓ — حضّر تخفيف 10⁻² الآن.', en: 'Emulsion dispersed & preservatives neutralized in Eugon LT 100 ✓ — prepare the 10⁻² dilution.' }
           );
         }
         return res.state;
@@ -318,11 +325,11 @@ export function CosmeticsEnumWorkbench({
         labAudio.playError();
         showToast(
           'warning',
-          isAr ? 'جانِس أنبوب 10⁻¹ بالرجّ أولاً قبل سحب 1.0 mL!' : 'Homogenize the 10⁻¹ tube by shaking first!'
+          { ar: 'جانِس أنبوب 10⁻¹ بالرجّ أولاً قبل سحب 1.0 mL!', en: 'Homogenize the 10⁻¹ tube by shaking first!' }
         );
       } else if (res.alert === 'tip-first') {
         labAudio.playError();
-        showToast('warning', isAr ? 'ركّب طرفاً معقماً أولاً!' : 'Attach a sterile tip first!');
+        showToast('warning', { ar: 'ركّب طرفاً معقماً أولاً!', en: 'Attach a sterile tip first!' });
       } else {
         labAudio.playSoftPop();
       }
@@ -337,9 +344,7 @@ export function CosmeticsEnumWorkbench({
         labAudio.playSuccess();
         showToast(
           'info',
-          isAr
-            ? 'تم نقل 1.0 mL إلى 10⁻² ✓ — أفرغ الطرف في الحاوية الحمراء ثم رجّ أنبوب 10⁻².'
-            : '1.0 mL dispensed into 10⁻² ✓ — eject tip in waste bin, then shake the 10⁻² tube.'
+          { ar: 'تم نقل 1.0 mL إلى 10⁻² ✓ — أفرغ الطرف في الحاوية الحمراء ثم رجّ أنبوب 10⁻².', en: '1.0 mL dispensed into 10⁻² ✓ — eject tip in waste bin, then shake the 10⁻² tube.' }
         );
       }
       return res.state;
@@ -399,14 +404,12 @@ export function CosmeticsEnumWorkbench({
         const res = aspirateScene2Aliquot(prev, dilution);
         if (res.alert === 'tip-first') {
           labAudio.playError();
-          showToast('warning', isAr ? 'ركّب طرفاً معقماً من علبة الأطراف أولاً!' : 'Attach a sterile tip from the tip box first!');
+          showToast('warning', { ar: 'ركّب طرفاً معقماً من علبة الأطراف أولاً!', en: 'Attach a sterile tip from the tip box first!' });
         } else if (res.alert === 'change-tip-for-dilution') {
           labAudio.playError();
           showToast(
             'error',
-            isAr
-              ? 'تلوث متبادل! أفرغ الطرف في الحاوية الحمراء وركّب طرفاً جديداً قبل السحب من تخفيف مختلف.'
-              : 'CROSS-CONTAMINATION ALERT: Eject the used tip and attach a fresh sterile tip for a different dilution!'
+            { ar: 'تلوث متبادل! أفرغ الطرف في الحاوية الحمراء وركّب طرفاً جديداً قبل السحب من تخفيف مختلف.', en: 'CROSS-CONTAMINATION ALERT: Eject the used tip and attach a fresh sterile tip for a different dilution!' }
           );
         } else {
           labAudio.playSoftPop();
@@ -423,14 +426,12 @@ export function CosmeticsEnumWorkbench({
         const res = dispenseScene2Aliquot(prev, plateId);
         if (res.alert === 'aspirate-first') {
           labAudio.playError();
-          showToast('warning', isAr ? 'اسحب 1.0 mL من التخفيف أولاً!' : 'Aspirate 1.0 mL from a dilution tube first!');
+          showToast('warning', { ar: 'اسحب 1.0 mL من التخفيف أولاً!', en: 'Aspirate 1.0 mL from a dilution tube first!' });
         } else if (res.alert === 'wrong-dilution') {
           labAudio.playError();
           showToast(
             'warning',
-            isAr
-              ? 'تخفيف خاطئ! ضع 10⁻¹ في أطباق 10⁻¹ فقط، و 10⁻² في أطباق 10⁻² فقط.'
-              : 'Wrong dilution dish! Dispense 10⁻¹ into 10⁻¹ plates and 10⁻² into 10⁻² plates.'
+            { ar: 'تخفيف خاطئ! ضع 10⁻¹ في أطباق 10⁻¹ فقط، و 10⁻² في أطباق 10⁻² فقط.', en: 'Wrong dilution dish! Dispense 10⁻¹ into 10⁻¹ plates and 10⁻² into 10⁻² plates.' }
           );
         } else {
           labAudio.playSoftPop();
@@ -453,32 +454,46 @@ export function CosmeticsEnumWorkbench({
           labAudio.playError();
           showToast(
             'warning',
-            isAr ? 'أضف 1.0 mL من العينة المخففة داخل الطبق أولاً قبل صب الآغار!' : 'Pipette 1.0 mL sample aliquot into this dish before pouring molten agar!'
+            { ar: 'أضف 1.0 mL من العينة المخففة داخل الطبق أولاً قبل صب الآغار!', en: 'Pipette 1.0 mL sample aliquot into this dish before pouring molten agar!' }
           );
         } else if (res.alert === 'wrong-medium') {
           labAudio.playError();
           showToast(
             'warning',
-            isAr
-              ? 'وسط خاطئ! صبّ TSA + Neutralizers في أطباق TSA و SDA + Chloramphenicol في أطباق SDA.'
-              : 'Wrong medium! Pour TSA + Neutralizers into TSA dishes and SDA + Chloramphenicol into SDA dishes.'
+            { ar: 'وسط خاطئ! صبّ TSA + Neutralizers في أطباق TSA و SDA + Chloramphenicol في أطباق SDA.', en: 'Wrong medium! Pour TSA + Neutralizers into TSA dishes and SDA + Chloramphenicol into SDA dishes.' }
           );
         } else if (res.alert === 'too-hot') {
-          labAudio.playError();
-          void narrateCue('guardrail_cosm_enum_thermal_shock', lang);
+          if (!isRealistic) {
+            labAudio.playError();
+            void narrateCue('guardrail_cosm_enum_thermal_shock', lang);
+          }
+          logMistake?.({
+            id: 'mistake-cosm-enum-thermal-shock',
+            code: 'cosm-enum-thermal-shock',
+            severity: 'critical',
+            stepNumber: 2,
+            whatWentWrong: {
+              ar: `تمت محاولة صب آغار مصهور ساخن (${prev.waterBathTempC} °C > 46 °C) على المستحلب التجميلي.`,
+              en: `Molten agar hotter than 46 °C (${prev.waterBathTempC} °C) was poured over viable cells.`,
+            },
+            whyThisHappened: {
+              ar: 'الحرارة فوق 46 °C تُحدث صدمة حرارية تقتل الخمائر والبكتيريا الحية وتؤدي لعدّ منخفض كاذب.',
+              en: 'Temperatures above 46 °C thermally shock stressed bacteria and yeasts, causing false-low CFU/g.',
+            },
+            whatIsCorrect: {
+              ar: 'اضبط الحمام المائي على 44–46 °C تماماً قبل صب TSA و SDA في الأطباق.',
+              en: 'Temper the water bath strictly to 44–46 °C before pouring molten TSA or SDA.',
+            },
+          });
           showToast(
             'error',
-            isAr
-              ? `صدمة حرارية! حرارة الحمام ${prev.waterBathTempC} °C (> 46 °C) تقتل الميكروبات — خفّض الحرارة إلى 44–46 °C أولاً!`
-              : `THERMAL SHOCK SOP ALERT: Water bath is ${prev.waterBathTempC} °C (> 46 °C) — cool molten agar to 44–46 °C before pouring!`
+            { ar: `صدمة حرارية! حرارة الحمام ${prev.waterBathTempC} °C (> 46 °C) تقتل الميكروبات — خفّض الحرارة إلى 44–46 °C أولاً!`, en: `THERMAL SHOCK SOP ALERT: Water bath is ${prev.waterBathTempC} °C (> 46 °C) — cool molten agar to 44–46 °C before pouring!` }
           );
         } else if (res.alert === 'too-cold') {
-          labAudio.playError();
+          if (!isRealistic) labAudio.playError();
           showToast(
             'warning',
-            isAr
-              ? 'الآغار بارد جداً (< 44 °C) وبدأ يتجمّد — ارفع حرارة الحمام إلى 45 °C.'
-              : 'Molten agar is too cool (< 44 °C) and solidifying — adjust bath to 45 °C.'
+            { ar: 'الآغار بارد جداً (< 44 °C) وبدأ يتجمّد — ارفع حرارة الحمام إلى 45 °C.', en: 'Molten agar is too cool (< 44 °C) and solidifying — adjust bath to 45 °C.' }
           );
         } else {
           labAudio.playSuccess();
@@ -486,7 +501,7 @@ export function CosmeticsEnumWorkbench({
         return res.state;
       });
     },
-    [isAr, lang, showToast]
+    [isRealistic, lang, logMistake, showToast]
   );
 
   const handleSwirlPlate = useCallback(
@@ -494,12 +509,28 @@ export function CosmeticsEnumWorkbench({
       setScene2((prev) => {
         const res = swirlPlateFigure8(prev, plateId, deltaPct, speedPx);
         if (res.alert === 'splash-lid') {
-          labAudio.playError();
+          if (!isRealistic) labAudio.playError();
+          logMistake?.({
+            id: 'mistake-cosm-enum-splash-lid',
+            code: 'cosm-enum-splash-lid',
+            severity: 'minor',
+            stepNumber: 2,
+            whatWentWrong: {
+              ar: 'أدى التحريك العنيف للطبق أثناء الصب لتناثر الآغار المصهور على الغطاء الداخلي.',
+              en: 'Aggressive swirling splashed molten agar onto the inner Petri dish lid.',
+            },
+            whyThisHappened: {
+              ar: 'تلامس الآغار مع الغطاء يشتّت المستعمرات ويلغي دقة توزيع الرقم 8 (∞).',
+              en: 'Lid splashing loses sample volume and introduces edge contamination during incubation.',
+            },
+            whatIsCorrect: {
+              ar: 'دوّر الطبق بلطف بحركة رقم 8 على البنش حتى يتجانس الآغار دون لمس الغطاء.',
+              en: 'Swirl gently flat on the bench in smooth figure-8s without splashing the lid.',
+            },
+          });
           showToast(
             'error',
-            isAr
-              ? 'تحذير: رجّ الطبق بعنف أدى لتطاير الآغار المصهور على الغطاء! حرّك الطبق برفق بحركة رقم 8.'
-              : 'SOP WARNING: Aggressive movement splashed molten agar onto the lid! Swirl gently in a smooth figure-8.'
+            { ar: 'تحذير: رجّ الطبق بعنف أدى لتطاير الآغار المصهور على الغطاء! حرّك الطبق برفق بحركة رقم 8.', en: 'SOP WARNING: Aggressive movement splashed molten agar onto the lid! Swirl gently in a smooth figure-8.' }
           );
         } else if (res.alert === 'done') {
           labAudio.playSuccess();
@@ -507,7 +538,7 @@ export function CosmeticsEnumWorkbench({
         return res.state;
       });
     },
-    [isAr, showToast]
+    [isRealistic, logMistake, showToast]
   );
 
   const handleLoadIncubator = useCallback(
@@ -516,14 +547,12 @@ export function CosmeticsEnumWorkbench({
         const res = loadPlateIntoDualChamber(prev, plateId, chamber);
         if (res.alert === 'swirl-first') {
           labAudio.playError();
-          showToast('warning', isAr ? 'أتمّ تدوير الطبق برقم 8 أولاً!' : 'Finish gentle figure-8 swirling first!');
+          showToast('warning', { ar: 'أتمّ تدوير الطبق برقم 8 أولاً!', en: 'Finish gentle figure-8 swirling first!' });
         } else if (res.alert === 'wrong-temp-chamber') {
           labAudio.playError();
           showToast(
             'error',
-            isAr
-              ? 'حرارة حضانة خاطئة! أطباق TSA (ISO 21149) تُحضن عند 32.5 °C، وأطباق SDA (ISO 16212) عند 25 °C.'
-              : 'TEMPERATURE SWAP ALERT: TSA (ISO 21149) incubates at 32.5 °C; SDA + Chloramphenicol (ISO 16212) incubates at 25 °C!'
+            { ar: 'حرارة حضانة خاطئة! أطباق TSA (ISO 21149) تُحضن عند 32.5 °C، وأطباق SDA (ISO 16212) عند 25 °C.', en: 'TEMPERATURE SWAP ALERT: TSA (ISO 21149) incubates at 32.5 °C; SDA + Chloramphenicol (ISO 16212) incubates at 25 °C!' }
           );
         } else {
           labAudio.playPipetteSnap();
@@ -565,6 +594,43 @@ export function CosmeticsEnumWorkbench({
       selectedTymc,
       selectedVerdict,
     });
+    for (const d of res.deductions) {
+      logMistake?.({
+        id: `mistake-cosm-enum-${d.code}`,
+        code: d.code,
+        severity: d.penalty >= 15 ? 'critical' : 'major',
+        pointsLost: d.penalty,
+        whatWentWrong: d.label,
+        whyThisHappened: {
+          ar: 'أي خطأ في الصب عند 45 °C أو الحضن المزدوج (32.5 °C / 25 °C) أو تبديل الأطراف يفسد عدّ TAMC و TYMC.',
+          en: 'Thermal shock, wrong incubator temperature, or tip carryover invalidates ISO 21149 / 16212 counts.',
+        },
+        whatIsCorrect: {
+          ar: 'صفّر الميزان قبل الوزن، صب عند 44–46 °C، وضع TSA عند 32.5 °C و SDA عند 25 °C.',
+          en: 'Tare balance before weighing, pour at 44–46 °C, and incubate TSA at 32.5 °C & SDA at 25 °C.',
+        },
+      });
+    }
+    if (!res.tamcCorrect || !res.tymcCorrect || !res.verdictCorrect) {
+      logMistake?.({
+        id: 'mistake-cosm-enum-verdict',
+        code: 'wrong-submission-verdict',
+        severity: 'critical',
+        stepNumber: 3,
+        whatWentWrong: {
+          ar: 'حساب TAMC/TYMC أو قرار ISO 17516 النهائي (الفئة 1 أو 2) لم يطابق المستعمرات والحدود.',
+          en: 'Submitted TAMC/TYMC CFU/g or ISO 17516 Category 1/2 release verdict did not match counts.',
+        },
+        whyThisHappened: {
+          ar: 'تجاهل معامل التخفيف أو عدم جمع TAMC + TYMC يؤدي للإفراج عن مستحضر يتجاوز حدود ISO 17516.',
+          en: 'Applying the wrong dilution factor or failing to check category limits risks releasing non-compliant batches.',
+        },
+        whatIsCorrect: {
+          ar: 'اضرب العدّ الصالح في مقلوب التخفيف وتحقق من حد الفئة (≤ 100 أو ≤ 1,000 CFU/g).',
+          en: 'Multiply countable colonies by dilution factor and check Category 1 (≤ 10²) or 2 (≤ 10³) limits.',
+        },
+      });
+    }
     setDebrief(res);
     pushOverlayHistory();
     setResultModalOpen(true);
@@ -577,10 +643,11 @@ export function CosmeticsEnumWorkbench({
       void narrateCue('verdict_cosm_enum_fail', lang);
     }
     onCompleted(res.score, res.passed);
-  }, [scenario, scene2, selectedTamc, selectedTymc, selectedVerdict, pushOverlayHistory, lang, onCompleted]);
+  }, [scenario, scene2, selectedTamc, selectedTymc, selectedVerdict, logMistake, pushOverlayHistory, lang, onCompleted]);
 
   const handleRetryNewBatch = useCallback(() => {
     closeOverlayCleanly(() => setResultModalOpen(false));
+    diagnostics?.resetDiagnostics();
     setDebrief(null);
     setScenarioId(pickRandomScenario());
     setScene1(createInitialCosmScene1State());
@@ -589,7 +656,7 @@ export function CosmeticsEnumWorkbench({
     setSelectedTymc(null);
     setSelectedVerdict(null);
     setScene('setup');
-  }, [closeOverlayCleanly]);
+  }, [closeOverlayCleanly, diagnostics]);
 
   const formatSelectedCfu = (val: number | null) => {
     if (val === null) return '—';
@@ -726,6 +793,10 @@ export function CosmeticsEnumWorkbench({
 
         {/* Right Utility Controls */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <div className="hidden md:block">
+            <LabModeToggle compact testIdPrefix="cosm-enum-header-mode" />
+          </div>
+
           <button
             type="button"
             onClick={() => {
@@ -829,7 +900,7 @@ export function CosmeticsEnumWorkbench({
                     : '#0c4a6e',
           }}
         >
-          {toast.text}
+          {toast.message[lang]}
         </div>
       )}
 
@@ -855,6 +926,12 @@ export function CosmeticsEnumWorkbench({
                   ? 'نفّذ الاختبار الكامل يدوياً باللمس والسحب: وزن 1.0 g في 9 mL مرق Eugon LT 100 وتشتيت الكريات الزجاجية، التخفيف العشري 10⁻²، ضبط الحمام المائي على 45 °C، الصب المصهور بوسط TSA + Neutralizers و SDA + Chloramphenicol، التدوير برقم 8 (∞)، الحضن المزدوج، وعدّ المستعمرات.'
                   : 'Execute the complete tactile pour-plate enumeration: weigh 1.0 g into 9 mL Eugon LT 100 with sterile glass beads, prepare 10⁻² dilution, temper the water bath to 45 °C, pour TSA + Neutralizers and SDA + Chloramphenicol, swirl in gentle figure-8s, dual-incubate, and evaluate ISO 17516 compliance.'}
               </p>
+              <div className="mt-2 pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold text-slate-600">
+                  {isAr ? 'اختر وضع التشغيل:' : 'Select Execution Mode:'}
+                </span>
+                <LabModeToggle testIdPrefix="cosm-enum-setup-mode" />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -991,6 +1068,7 @@ export function CosmeticsEnumWorkbench({
       {debrief && (
         <StudioResultModal
           open={resultModalOpen}
+          labId="cosmetics-iso21149-enumeration"
           passed={debrief.passed}
           accuracyScore={debrief.score}
           xpBadge={debrief.passed ? '+620 XP' : undefined}

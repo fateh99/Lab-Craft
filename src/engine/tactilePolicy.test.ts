@@ -47,6 +47,8 @@ test('Every major lab suite uses Pointer Events (onPointerDown) for tactile hand
     'cleanroomEm',
     'cosmeticsEnum',
     'bod5',
+    'disinfectant',
+    'legionella',
   ];
 
   const missingPointerSupport: string[] = [];

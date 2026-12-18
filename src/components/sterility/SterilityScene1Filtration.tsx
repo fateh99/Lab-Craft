@@ -22,6 +22,7 @@ import {
   formatSvgTransform,
   mapLocalRectToRoot,
 } from '../../utils/responsiveSvgLayout';
+import { BilingualMessage } from '../../utils/bilingualToast';
 
 export interface SterilityScene1FiltrationProps {
   state: SterilityState;
@@ -30,7 +31,7 @@ export interface SterilityScene1FiltrationProps {
   onPourFluidA: () => void;
   onTogglePump: () => void;
   onAdvanceToScene2: () => void;
-  onWarn: (msg: string) => void;
+  onWarn: (msg: BilingualMessage) => void;
 }
 
 type DragToolId = 'ipa-swab' | 'vial' | 'fluid-a';
@@ -210,25 +211,19 @@ export function SterilityScene1Filtration({
 
     if (tool === 'vial' && (state.samplePoured || state.sampleFiltered)) {
       onWarn(
-        isAr
-          ? 'تم سكب العينة الحقنية بالكامل مسبقاً.'
-          : 'Injectable vial has already been poured.'
+        { ar: 'تم سكب العينة الحقنية بالكامل مسبقاً.', en: 'Injectable vial has already been poured.' }
       );
       return;
     }
     if (tool === 'fluid-a' && !state.sampleFiltered) {
       onWarn(
-        isAr
-          ? 'رشّح العينة الحقنية بالتفريغ أولاً قبل سكب محلول الغسيل Fluid A.'
-          : 'Filter the injectable sample with vacuum first before pouring Fluid A.'
+        { ar: 'رشّح العينة الحقنية بالتفريغ أولاً قبل سكب محلول الغسيل Fluid A.', en: 'Filter the injectable sample with vacuum first before pouring Fluid A.' }
       );
       return;
     }
     if (tool === 'fluid-a' && (state.rinsePoured || state.rinseFiltered)) {
       onWarn(
-        isAr
-          ? 'تم سكب محلول الغسيل Fluid A مسبقاً.'
-          : 'Fluid A rinse has already been poured.'
+        { ar: 'تم سكب محلول الغسيل Fluid A مسبقاً.', en: 'Fluid A rinse has already been poured.' }
       );
       return;
     }
@@ -706,14 +701,14 @@ export function SterilityScene1Filtration({
               x="660"
               y="223"
               textAnchor="middle"
-              direction="ltr"
+              direction={isAr ? 'rtl' : 'ltr'}
               unicodeBidi="isolate"
               fill="#0F172A"
               fontSize={isPortrait ? 12.5 : 10}
-              fontFamily="JetBrains Mono, monospace"
+              fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
               fontWeight="800"
             >
-              0.45 µm FILTER
+              {isAr ? 'مرشّح 0.45 µm' : '0.45 µm FILTER'}
             </text>
 
             {/* Graduation Marks on Funnel */}
@@ -789,14 +784,20 @@ export function SterilityScene1Filtration({
                 x="740"
                 y={state.vacuumPumpOn ? 302 : 312}
                 textAnchor="middle"
-                direction="ltr"
+                direction={isAr ? 'rtl' : 'ltr'}
                 unicodeBidi="isolate"
                 fill="#0F172A"
                 fontSize={isPortrait ? 13 : 10}
-                fontFamily="JetBrains Mono, monospace"
+                fontFamily={isAr ? undefined : 'JetBrains Mono, monospace'}
                 fontWeight="800"
               >
-                {state.vacuumPumpOn ? 'VAC ON' : 'VAC OFF'}
+                {isAr
+                  ? state.vacuumPumpOn
+                    ? 'تشغيل'
+                    : 'إيقاف'
+                  : state.vacuumPumpOn
+                    ? 'VAC ON'
+                    : 'VAC OFF'}
               </text>
               <text
                 x="740"
@@ -888,14 +889,14 @@ export function SterilityScene1Filtration({
               x="0"
               y="18"
               textAnchor="middle"
-              direction="ltr"
+              direction={isPortrait && isAr ? 'rtl' : 'ltr'}
               unicodeBidi="isolate"
               fill="#0F172A"
               fontSize={isPortrait ? 12 : 9}
-              fontFamily="JetBrains Mono, monospace"
+              fontFamily={isPortrait && isAr ? undefined : 'JetBrains Mono, monospace'}
               fontWeight="800"
             >
-              {isPortrait ? 'INJ VIAL' : state.batchId}
+              {isPortrait ? (isAr ? 'فايال حقن' : 'INJ VIAL') : state.batchId}
             </text>
             <text
               x="0"
