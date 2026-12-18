@@ -16,7 +16,8 @@ export type TestStartGuideId =
   | 'acid-base-titration'
   | 'uv-vis-calibration-curve'
   | 'standard-solution-dilution'
-  | 'calorimetry-thermochemistry';
+  | 'calorimetry-thermochemistry'
+  | 'iodine-clock-kinetics';
 
 export type GuideStepIconId =
   | 'flame'
@@ -533,6 +534,49 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Missing the double cup or lid speeds Newtonian cooling; touching the wall biases temperature by ±0.35 °C.',
     },
   },
+
+  'iodine-clock-kinetics': {
+    id: 'iodine-clock-kinetics',
+    title: {
+      ar: 'تفاعل ساعة اليود وحركية التفاعل الكيميائي',
+      en: 'Iodine Clock Reaction & Chemical Kinetics',
+    },
+    objective: {
+      ar: 'قياس أزمنة وميض ساعة اليود عبر 5 تشغيلات لتحديد الرتب (m=1, n=1)، ثابت السرعة k(25 °C)، وطاقة التنشيط E_a ضمن ±6.0%.',
+      en: 'Time the iodine clock blue-black flash across 5 runs to determine orders (m=1, n=1), k(25 °C), and E_a within ±6.0%.',
+    },
+    steps: [
+      {
+        icon: 'flask',
+        ar: 'حضّر التشغيل 1 (10 KI + 5 Na₂S₂O₃ + 2 نشا + 23 H₂O في A، و10 Na₂S₂O₈ في B) ثم اسكب B في A وشغّل الساعة حتى الوميض (20.00 s).',
+        en: 'Prepare Run 1 (50.0 mL total), pour Flask B into A, start stopwatch, swirl, and stop on the blue-black flash (20.00 s).',
+      },
+      {
+        icon: 'dropper',
+        ar: 'نفّذ التشغيل 2 (20 mL KI) والتشغيل 3 (20 mL Na₂S₂O₈) مع إنقاص الماء إلى 13.0 mL للحفاظ على ثبات الحجم الكلي.',
+        en: 'Run 2 (20 mL KI) and Run 3 (20 mL Na₂S₂O₈) while lowering H₂O to 13.0 mL to keep V_total = 50.0 mL.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'ثبّت الدورقين داخل الحمام المائي عند 35.0 °C ثم 45.0 °C وانتظر الاتزان الحراري قبل السكب والتوقيت.',
+        en: 'Dock both flasks in the water bath at 35.0 °C and 45.0 °C, equilibrate fully, then mix and time each flash.',
+      },
+      {
+        icon: 'chart',
+        ar: 'اقرأ منحنى أرينيوس (ln k مقابل 1000/T)، حدّد m وn، وأدخل k وE_a لإصدار تقرير التشريح الكمي.',
+        en: 'Read the Arrhenius plot (ln k vs 1000/T), choose m & n, and submit k(25 °C) and E_a for QC Autopsy.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الدورق B للسكب', en: 'Drag Flask B to Pour' },
+      { id: 'tap-equip', ar: 'ابدأ / أوقف ساعة الإيقاف', en: 'START / STOP Stopwatch' },
+      { id: 'press-hold', ar: 'حرّك الدورق A دائرياً', en: 'Circular Swirl Mixing' },
+    ],
+    labTip: {
+      ar: 'نسيان Na₂S₂O₃ يسبب وميضاً فورياً (<0.4 s)، وعدم خفض الماء يغيّر جميع التراكيز ويشوّه الرتبتين m وn.',
+      en: 'Omitting Na₂S₂O₃ triggers an instant flash (<0.4 s); wrong H₂O volume dilutes all reagents and skews m & n.',
+    },
+  },
 };
 
 export const ALL_TEST_START_GUIDE_IDS: readonly TestStartGuideId[] = Object.keys(
@@ -556,6 +600,7 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'physics-uv-vis-optics': 'uv-vis-calibration-curve',
   'standard-solution-dilution': 'standard-solution-dilution',
   'calorimetry-thermochemistry': 'calorimetry-thermochemistry',
+  'iodine-clock-kinetics': 'iodine-clock-kinetics',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',

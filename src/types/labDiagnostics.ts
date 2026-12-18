@@ -39,6 +39,7 @@ export const ALL_LAB_IDS = [
   'legionella-iso11731',
   'standard-solution-dilution',
   'calorimetry-thermochemistry',
+  'iodine-clock-kinetics',
 ] as const;
 
 export type LabId = (typeof ALL_LAB_IDS)[number];
@@ -56,6 +57,7 @@ export const FULL_CONSEQUENCE_PHYSICS_LAB_IDS: ReadonlySet<LabId> =
   new Set<LabId>([
     'standard-solution-dilution',
     'calorimetry-thermochemistry',
+    'iodine-clock-kinetics',
   ]);
 
 export function toLabMode(runMode: LabRunMode): LabMode {

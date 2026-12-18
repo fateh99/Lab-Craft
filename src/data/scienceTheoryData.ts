@@ -303,6 +303,27 @@ export function getMissionScienceSpec(
     };
   }
 
+  if (mission.id === 'iodine-clock-kinetics') {
+    return {
+      moleculeName: {
+        ar: 'بيروكسوديكبريتات الصوديوم (S₂O₈²⁻) ومعقد النشا–ثلاثي اليوديد',
+        en: 'Persulfate (S₂O₈²⁻) & Starch–Triiodide Complex',
+      },
+      chemicalFormula: 'S₂O₈²⁻ + 2I⁻ → 2SO₄²⁻ + I₂',
+      moleculeRole: {
+        ar: 'الخطوة البطيئة تحدّد سرعة التفاعل (مرتبة ثانية كلية)، ويزيل S₂O₃²⁻ اليود فور تشكّله حتى يُستهلك كلياً فيظهر الوميض الأزرق-الأسود.',
+        en: 'Rate-determining step is overall 2nd order (m=1, n=1); limiting S₂O₃²⁻ delays blue-black starch–triiodide formation until depletion.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{Rate} = k(T)\\,[\\mathrm{I^-}]^1\\,[\\mathrm{S_2O_8^{2-}}]^1\\\\ \\ln k = -\\frac{E_a}{R}\\left(\\frac{1}{T}\\right) + \\ln A\\end{gathered}',
+      equationCaption: {
+        ar: 'قانون السرعة من الدرجة الثانية ومعادلة أرينيوس الخطية لاستخراج E_a',
+        en: 'Second-order rate law & linearized Arrhenius equation for activation energy E_a',
+      },
+    };
+  }
+
   const medium = mission.expectedMedium;
 
   if (medium === 'msa') {

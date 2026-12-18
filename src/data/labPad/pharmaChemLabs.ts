@@ -1229,6 +1229,156 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
     },
   },
+
+  'iodine-clock-kinetics': {
+    labId: 'iodine-clock-kinetics',
+    title: {
+      ar: 'تفاعل ساعة اليود وحركية التفاعل الكيميائي',
+      en: 'Iodine Clock Reaction & Chemical Kinetics',
+    },
+    trackLabel: {
+      ar: 'الكيمياء التحليلية والعامة',
+      en: 'Analytical & General Chemistry',
+    },
+    standardCode: 'Initial Rates · Arrhenius Kinetics (S₂O₈²⁻ / I⁻)',
+    overview: {
+      objective: {
+        ar: 'تحديد رتب التفاعل m وn، ثابت السرعة k(25 °C) = 0.01250 M⁻¹s⁻¹، وطاقة التنشيط E_a = 52.00 kJ/mol باستخدام وميض النشا–ثلاثي اليوديد.',
+        en: 'Determine orders m & n, second-order k(25 °C) = 0.01250 M⁻¹s⁻¹, and E_a = 52.00 kJ/mol via the starch–triiodide clock reaction.',
+      },
+      importance: {
+        ar: 'يمثل نموذجاً قياسياً لطريقة السرعات الابتدائية ونظرية التصادمات الحرارية في تصميم التفاعلات الدوائية وضبط ثبات المستحضرات.',
+        en: 'Core kinetic benchmark for initial-rates order determination and temperature-driven shelf-life modeling.',
+      },
+      specimenContext: {
+        ar: 'محاليل قياسية: 0.200 M KI، و0.100 M Na₂S₂O₈، و0.0040 M Na₂S₂O₃ محدِّد للوقت، و1% كاشف نشا، وماء مقطّر للحفاظ على V_total = 50.0 mL.',
+        en: 'Stock reagents: 0.200 M KI, 0.100 M Na₂S₂O₈, limiting 0.0040 M Na₂S₂O₃, 1% starch indicator, and distilled H₂O (V_total = 50.0 mL).',
+      },
+      keyEquipment: [
+        { ar: 'دورقان إيرلنماير 125 mL (دورق A ودورق B)', en: 'Two 125 mL Erlenmeyer reaction flasks (A & B)' },
+        { ar: 'ساعة إيقاف رقمية بدقة 0.01 s مع سجل أزمنة', en: 'Digital stopwatch (0.01 s resolution) with lap memory' },
+        { ar: 'حمام مائي منظم حرارياً (25.0 / 35.0 / 45.0 °C) وميزان حراري رقمي', en: 'Thermostatic water bath (25.0 / 35.0 / 45.0 °C) & digital probe' },
+      ],
+    },
+    missions: [
+      {
+        id: 'kin-step-1',
+        order: 1,
+        guidedTitle: {
+          ar: 'التشغيل 1 الأساسي (25.0 °C · وميض 20.00 s)',
+          en: 'Baseline Run 1 (25.0 °C · 20.00 s flash)',
+        },
+        realisticTitle: {
+          ar: 'تنفيذ التشغيل المرجعي عند 25.0 °C وتسجيل الزمن',
+          en: 'Execute baseline run at 25.0 °C and time flash',
+        },
+        guidedHint: {
+          ar: '10 mL KI + 5 mL Na₂S₂O₃ + 2 mL نشا + 23 mL H₂O في A، و10 mL Na₂S₂O₈ في B.',
+          en: '10 mL KI + 5 mL Na₂S₂O₃ + 2 mL starch + 23 mL H₂O in A; 10 mL Na₂S₂O₈ in B.',
+        },
+      },
+      {
+        id: 'kin-step-2',
+        order: 2,
+        guidedTitle: {
+          ar: 'التشغيلان 2 و3: مضاعفة [I⁻] ثم [S₂O₈²⁻] (10.00 s)',
+          en: 'Runs 2 & 3: Double [I⁻] then [S₂O₈²⁻] (10.00 s)',
+        },
+        realisticTitle: {
+          ar: 'تنفيذ تجربتي مقارنة السرعات الابتدائية مع ثبات الحجم',
+          en: 'Complete initial-rates comparison runs at constant V_total',
+        },
+        guidedHint: {
+          ar: 'اخفض الماء المقطّر إلى 13.0 mL للحفاظ على V_total = 50.0 mL بالضبط.',
+          en: 'Lower distilled water to 13.0 mL so total volume remains exactly 50.0 mL.',
+        },
+      },
+      {
+        id: 'kin-step-3',
+        order: 3,
+        guidedTitle: {
+          ar: 'الحمام المائي الحراري عند 35.0 °C و45.0 °C',
+          en: 'Water Bath Equilibration at 35.0 °C & 45.0 °C',
+        },
+        realisticTitle: {
+          ar: 'جمع نقاط السرعة عند درجتي حرارة مرتفعتين',
+          en: 'Collect flash times at elevated temperatures',
+        },
+        guidedHint: {
+          ar: 'انتظر اكتمال الاتزان الحراري (35 °C ≈ 10.12 s، 45 °C ≈ 5.35 s).',
+          en: 'Wait for full thermal equilibration (35 °C ≈ 10.12 s, 45 °C ≈ 5.35 s).',
+        },
+      },
+      {
+        id: 'kin-step-4',
+        order: 4,
+        guidedTitle: {
+          ar: 'حساب الرتبتين m وn وk(25 °C) وE_a وإصدار التقرير',
+          en: 'Submit orders m, n, k(25 °C), and E_a for QC',
+        },
+        realisticTitle: {
+          ar: 'تحليل منحنى أرينيوس واعتماد قانون السرعة',
+          en: 'Analyze Arrhenius regression and submit rate law',
+        },
+        guidedHint: {
+          ar: 'm = 1، n = 1، k(25 °C) = 0.01250 M⁻¹s⁻¹، E_a = -slope × 8.314 ≈ 52.00 kJ/mol.',
+          en: 'm = 1, n = 1, k(25 °C) = 0.01250 M⁻¹s⁻¹, E_a = -slope × 8.314 ≈ 52.00 kJ/mol.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'يعمل تفاعل الثيوكبريتات السريع على إخفاء اليود المتكوّن في الخطوة البطيئة إلى أن يُستهلك تماماً، فتُقاس السرعة الابتدائية بدقة عالية عبر الزمن t_flash.',
+        en: 'Fast reduction by limiting S₂O₃²⁻ holds off triiodide color until complete depletion, allowing precise initial-rate measurement from t_flash.',
+      },
+      mechanism: {
+        ar: 'الخطوة البطيئة: S₂O₈²⁻ + 2I⁻ → 2SO₄²⁻ + I₂. الخطوة السريعة: I₂ + 2S₂O₃²⁻ → 2I⁻ + S₄O₆²⁻. بعد نفاد S₂O₃²⁻ يتشكّل المعقد الأزرق-الأسود للنشا مع I₃⁻ فوراً.',
+        en: 'Slow: S₂O₈²⁻ + 2I⁻ → 2SO₄²⁻ + I₂. Fast: I₂ + 2S₂O₃²⁻ → 2I⁻ + S₄O₆²⁻. Once S₂O₃²⁻ is consumed, excess I₃⁻ binds starch instantaneously.',
+      },
+      equations: [
+        {
+          formula: 'Rate = Δ[S₂O₈²⁻] / t_flash = (0.5 × [S₂O₃²⁻]₀) / t_flash',
+          description: {
+            ar: 'حساب السرعة الابتدائية من استهلاك الثيوكبريتات المحدِّدة.',
+            en: 'Initial reaction rate derived from limiting thiosulfate stoichiometry.',
+          },
+        },
+        {
+          formula: 'Rate = k(T) · [I⁻]¹ · [S₂O₈²⁻]¹',
+          description: {
+            ar: 'قانون السرعة الكلي من الدرجة الثانية.',
+            en: 'Overall second-order experimental rate law.',
+          },
+        },
+        {
+          formula: 'ln k = -(E_a / R) · (1 / T) + ln A',
+          description: {
+            ar: 'الصورة الخطية لمعادلة أرينيوس حيث E_a (kJ/mol) = -slope × 8.314 عند الرسم مقابل 1000/T.',
+            en: 'Linearized Arrhenius form: E_a (kJ/mol) = -slope × 8.314 when plotted vs 1000/T (K⁻¹).',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        { parameter: { ar: 'الرتب m وn', en: 'Orders m & n' }, limit: 'm = 1, n = 1' },
+        { parameter: { ar: 'ثابت السرعة k(25 °C)', en: 'k(25 °C)' }, limit: '0.01250 M⁻¹s⁻¹ (±6.0%)' },
+        { parameter: { ar: 'طاقة التنشيط E_a', en: 'Activation Energy E_a' }, limit: '52.00 kJ/mol (±6.0%)' },
+      ],
+      pitfalls: [
+        {
+          ar: 'نسيان Na₂S₂O₃ يسبّب تحوّلاً أزرق-أسود فورياً (<0.4 s) عند السكب.',
+          en: 'Omitting Na₂S₂O₃ produces an instant blue-black flash (<0.4 s) on contact.',
+        },
+        {
+          ar: 'نسيان كاشف النشا يترك نهاية صفراء باهتة غامضة التوقيت.',
+          en: 'Omitting starch yields a faint pale-yellow transition that degrades timing accuracy.',
+        },
+        {
+          ar: 'عدم خفض حجم الماء المقطّر عند مضاعفة المتفاعلات يغيّر جميع التراكيز ويُحرّف الرتب.',
+          en: 'Failing to drop H₂O volume alters V_total, diluting all species and skewing orders m & n.',
+        },
+      ],
+    },
+  },
 } satisfies Record<
   | 'chem-hplc-paracetamol-assay'
   | 'pharma-hplc-assay'
@@ -1240,6 +1390,7 @@ export const PHARMA_CHEM_LAB_PAD = {
   | 'physics-uv-vis-optics'
   | 'lal-gel-clot'
   | 'standard-solution-dilution'
-  | 'calorimetry-thermochemistry',
+  | 'calorimetry-thermochemistry'
+  | 'iodine-clock-kinetics',
   LabPadContent
 >;

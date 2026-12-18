@@ -59,6 +59,7 @@ import { DisinfectantWorkbench } from './components/disinfectant/DisinfectantWor
 import { LegionellaWorkbench } from './components/legionella/LegionellaWorkbench';
 import { StandardSolutionDilutionLab } from './components/labs/StandardSolutionDilutionLab';
 import { CalorimetryThermochemistryLab } from './components/labs/CalorimetryThermochemistryLab';
+import { IodineClockKineticsLab } from './components/labs/IodineClockKineticsLab';
 import { SafetyBriefingModal } from './components/SafetyBriefingModal';
 import { ComingSoonPreviewModal } from './components/ComingSoonPreviewModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
@@ -352,7 +353,8 @@ function LabCraftShell({
       activeMission?.id === 'disinfectant-efficacy-en1276' ||
       activeMission?.id === 'legionella-iso11731' ||
       activeMission?.id === 'standard-solution-dilution' ||
-      activeMission?.id === 'calorimetry-thermochemistry'
+      activeMission?.id === 'calorimetry-thermochemistry' ||
+      activeMission?.id === 'iodine-clock-kinetics'
     ) {
       return;
     }
@@ -471,7 +473,8 @@ function LabCraftShell({
       mission.id !== 'bod5-water-demand' &&
       mission.id !== 'disinfectant-efficacy-en1276' &&
       mission.id !== 'standard-solution-dilution' &&
-      mission.id !== 'calorimetry-thermochemistry'
+      mission.id !== 'calorimetry-thermochemistry' &&
+      mission.id !== 'iodine-clock-kinetics'
     ) {
       window.history.pushState(createHistoryState(1, 'mission_bench'), '');
     }
@@ -1576,6 +1579,34 @@ function LabCraftShell({
               score,
               passed,
               560
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'iodine-clock-kinetics') {
+    const exitKinetics = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="iodine-clock-kinetics"
+        onBack={exitKinetics}
+      >
+        <IodineClockKineticsLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitKinetics}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'iodine-clock-kinetics',
+              score,
+              passed,
+              580
             );
           }}
         />

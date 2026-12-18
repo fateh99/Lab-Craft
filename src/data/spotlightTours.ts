@@ -39,7 +39,8 @@ export type SpotlightTourId =
   | 'disinfectant-efficacy-en1276'
   | 'legionella-iso11731'
   | 'standard-solution-dilution'
-  | 'calorimetry-thermochemistry';
+  | 'calorimetry-thermochemistry'
+  | 'iodine-clock-kinetics';
 
 export interface SpotlightStep {
   id: string;
@@ -1851,6 +1852,59 @@ export const SPOTLIGHT_TOURS: Readonly<
       },
     ],
   },
+  'iodine-clock-kinetics': {
+    id: 'iodine-clock-kinetics',
+    steps: [
+      {
+        id: 'kinetics-baseline',
+        target: 'kinetics-workbench-svg',
+        title: {
+          ar: '1. التشغيل الأساسي وساعة الإيقاف',
+          en: '1. Baseline Run & Stopwatch',
+        },
+        instruction: {
+          ar: 'عبّئ الدورقين A وB بمقادير التشغيل 1 (50.0 mL)، اسكب B في A، اضغط START، حرّك الدورق دائرياً، وتوقف عند الوميض.',
+          en: 'Dispense Run 1 reagents (50.0 mL total), pour B into A, tap START, swirl, and hit STOP on the blue-black flash.',
+        },
+      },
+      {
+        id: 'kinetics-orders',
+        target: 'kinetics-workbench-svg',
+        title: {
+          ar: '2. طريقة السرعات الابتدائية',
+          en: '2. Method of Initial Rates',
+        },
+        instruction: {
+          ar: 'نفّذ التشغيلين 2 و3 بمضاعفة KI ثم Na₂S₂O₈ وخفض الماء إلى 13.0 mL ليبقى الحجم الكلي 50.0 mL.',
+          en: 'Execute Runs 2 & 3 doubling KI then Na₂S₂O₈ while reducing H₂O to 13.0 mL to keep V_total constant.',
+        },
+      },
+      {
+        id: 'kinetics-bath',
+        target: 'kinetics-workbench-svg',
+        title: {
+          ar: '3. الحمام المائي وأرينيوس',
+          en: '3. Water Bath & Arrhenius Runs',
+        },
+        instruction: {
+          ar: 'ثبّت الدورقين عند 35.0 °C و45.0 °C حتى الاتزان الحراري ثم قِس أزمنة الوميض المتسارعة.',
+          en: 'Equilibrate both flasks at 35.0 °C and 45.0 °C, then mix and time the accelerated flashes.',
+        },
+      },
+      {
+        id: 'kinetics-labpad',
+        target: 'kinetics-labpad-trigger',
+        title: {
+          ar: '4. منحنى أرينيوس ودليل LabPad',
+          en: '4. Arrhenius Fit & LabPad',
+        },
+        instruction: {
+          ar: 'افتح LabPad لمراجعة معادلات الرتب، ثابت السرعة k، وطاقة التنشيط E_a وحدود القبول ±6.0%.',
+          en: 'Open LabPad anytime to review rate law stoichiometry, Arrhenius slope formula, and ±6.0% QC limits.',
+        },
+      },
+    ],
+  },
 };
 
 export const ALL_SPOTLIGHT_TOUR_IDS: readonly SpotlightTourId[] = Object.keys(
@@ -1898,6 +1952,7 @@ const SPOTLIGHT_ALIAS_MAP: Readonly<Record<string, SpotlightTourId>> = {
   'legionella-iso11731': 'legionella-iso11731',
   'standard-solution-dilution': 'standard-solution-dilution',
   'calorimetry-thermochemistry': 'calorimetry-thermochemistry',
+  'iodine-clock-kinetics': 'iodine-clock-kinetics',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',

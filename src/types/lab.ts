@@ -73,7 +73,8 @@ export type ThumbnailKey =
   | 'disinfectant-efficacy-en1276'
   | 'legionella-iso11731'
   | 'standard-solution-dilution'
-  | 'calorimetry-thermochemistry';
+  | 'calorimetry-thermochemistry'
+  | 'iodine-clock-kinetics';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 

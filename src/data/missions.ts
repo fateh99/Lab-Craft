@@ -1960,6 +1960,56 @@ export const MISSIONS: MissionDefinition[] = [
       },
     ],
   },
+  {
+    id: 'iodine-clock-kinetics',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['analytical-chemistry', 'pharma-qc'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'iodine-clock-kinetics',
+    techniques: [
+      { ar: 'طريقة السرعات الابتدائية', en: 'Method of Initial Rates' },
+      { ar: 'وميض ساعة اليود الأزرق-الأسود', en: 'Starch–Triiodide Clock Flash' },
+      { ar: 'معادلة أرينيوس وطاقة التنشيط E_a', en: 'Arrhenius Plot & E_a' },
+    ],
+    order: 40,
+    title: {
+      ar: 'تفاعل ساعة اليود وحركية التفاعل الكيميائي',
+      en: 'Iodine Clock Reaction & Chemical Kinetics',
+    },
+    subtitle: {
+      ar: 'تحديد رتب التفاعل (m=1, n=1)، ثابت السرعة k(25 °C) = 0.01250 M⁻¹s⁻¹، وطاقة التنشيط E_a = 52.00 kJ/mol',
+      en: 'Determine orders (m=1, n=1), k(25 °C) = 0.01250 M⁻¹s⁻¹, and E_a = 52.00 kJ/mol via Arrhenius plot',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 580,
+    estimatedMinutes: 14,
+    storyCase: {
+      ar: 'يطلب مخبر الحركية الكيميائية التحقق من قانون السرعة وطاقة التنشيط لتفاعل أكسدة اليوديد بالبيروكسوديكبريتات (S₂O₈²⁻ + 2I⁻) عبر 5 تشغيلات مضبوطة الحجم والحرارة ضمن دقة ±6.0%.',
+      en: 'The kinetics QC bench requires verifying the rate law orders, second-order rate constant k(25 °C), and activation energy E_a for the persulfate–iodide clock reaction across 5 runs within ±6.0% tolerance.',
+    },
+    scientificBrief: {
+      ar: 'تجربة تفاعلية من 4 مراحل: تشغيل أساسي عند 25.0 °C (وميض 20.00 s)، طريقة السرعات الابتدائية بمضاعفة [I⁻] و[S₂O₈²⁻] مع ثبات V_total = 50.0 mL، حمام مائي حراري عند 35.0 °C و45.0 °C، ثم رسم منحنى أرينيوس وإدخال الرتب وk وE_a.',
+      en: 'Four-scene tactile kinetics lab: baseline run at 25.0 °C (20.00 s flash), initial-rates doubling of [I⁻] and [S₂O₈²⁻] at constant 50.0 mL, thermostatic water bath equilibration at 35.0 °C & 45.0 °C, and Arrhenius regression QC analysis.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تفسير آلية الوميض المفاجئ للنشا–ثلاثي اليوديد ودور الثيوكبريتات S₂O₃²⁻ المحدِّد للزمن',
+        en: 'Explain the sudden starch–triiodide blue-black snap and the limiting role of S₂O₃²⁻',
+      },
+      {
+        ar: 'تطبيق طريقة السرعات الابتدائية مع ثبات الحجم الكلي لتحديد الرتبتين m وn وثابت السرعة k',
+        en: 'Apply Method of Initial Rates at constant V_total to determine reaction orders m, n, and rate constant k',
+      },
+      {
+        ar: 'استخراج طاقة التنشيط E_a من ميل منحنى أرينيوس (ln k مقابل 1000/T) وتقييم أخطاء التوقيت والحرارة',
+        en: 'Extract activation energy E_a from the Arrhenius slope (ln k vs. 1000/T) and diagnose timing/thermal errors',
+      },
+    ],
+  },
 ];
 
 /**

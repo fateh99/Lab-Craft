@@ -26,7 +26,8 @@ test('toLabMode and toLabRunMode convert bidirectionally between guided/realisti
 test('isFullConsequencePhysicsLab identifies Wave-1 full-physics labs and marks legacy labs false', () => {
   assert.equal(isFullConsequencePhysicsLab('standard-solution-dilution'), true);
   assert.equal(isFullConsequencePhysicsLab('calorimetry-thermochemistry'), true);
-  assert.equal(FULL_CONSEQUENCE_PHYSICS_LAB_IDS.size, 2);
+  assert.equal(isFullConsequencePhysicsLab('iodine-clock-kinetics'), true);
+  assert.equal(FULL_CONSEQUENCE_PHYSICS_LAB_IDS.size, 3);
 
   const legacyLabs = ALL_LAB_IDS.filter(
     (id) => !FULL_CONSEQUENCE_PHYSICS_LAB_IDS.has(id)

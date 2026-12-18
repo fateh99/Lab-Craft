@@ -31,6 +31,7 @@ import simDisinfectantEn1276 from '../assets/images/sim_disinfectant_en1276_1797
 import simLegionellaIso11731 from '../assets/images/sim_legionella_iso11731_1797457743861.jpg';
 import simStandardSolutionDilution from '../assets/images/sim_standard_solution_dilution_1797607468592.jpg';
 import simCalorimetryThermochemistry from '../assets/images/sim_calorimetry_thermochemistry_1797613390525.jpg';
+import simIodineClockKinetics from '../assets/images/sim_iodine_clock_kinetics_1797617524030.jpg';
 import { ThumbnailKey } from '../types/lab';
 
 export const SIMULATION_THUMBNAILS: Record<
@@ -168,5 +169,9 @@ export const SIMULATION_THUMBNAILS: Record<
   'calorimetry-thermochemistry': {
     src: simCalorimetryThermochemistry,
     fallbackGradient: 'from-orange-50 via-sky-50 to-slate-100',
+  },
+  'iodine-clock-kinetics': {
+    src: simIodineClockKinetics,
+    fallbackGradient: 'from-indigo-100 via-sky-50 to-slate-100',
   },
 };

@@ -2492,6 +2492,62 @@ export const VOICE_SCRIPTS = {
       en: "Learn step-by-step in Training Mode. When you're ready, switch to Exam Mode for full freedom with no hand-holding, where every decision shapes your final diagnostic report.",
     },
   },
+  welcome_kinetics: {
+    id: 'welcome_kinetics',
+    category: 'welcome',
+    text: {
+      ar: 'مَرْحَبًا بِكَ فِي مُخْتَبَرِ تَفَاعُلِ سَاعَةِ اليُودِ وَحَرَكِيَّةِ التَّفَاعُلِ الكِيمِيَائِيِّ. ابْدَأْ بِتَحْضِيرِ التَّشْغِيلِ الأَسَاسِيِّ وَقِيَاسِ زَمَنِ الوَمِيضِ بِدِقَّةٍ.',
+      en: 'Welcome to the Iodine Clock Reaction and Chemical Kinetics laboratory. Begin by preparing Run 1 and timing the sharp blue-black flash.',
+    },
+  },
+  'kinetics-baseline': {
+    id: 'kinetics-baseline',
+    category: 'spotlight',
+    text: {
+      ar: 'عَبِّئِ الدَّوْرَقَيْنِ بِمَقَادِيرِ التَّشْغِيلِ الأَوَّلِ بِحَجْمٍ كُلِّيٍّ خَمْسِينَ مِلِّيلِتْرًا، ثُمَّ اسْكُبْ وَاضْغَطْ ابْدَأْ وَتَوَقَّفْ عِنْدَ الوَمِيضِ الأَزْرَقِ.',
+      en: 'Dispense Run 1 reagents to fifty milliliters total, pour Flask B into Flask A, start the stopwatch, swirl, and stop on the blue-black flash.',
+    },
+  },
+  'kinetics-orders': {
+    id: 'kinetics-orders',
+    category: 'spotlight',
+    text: {
+      ar: 'ضَاعِفْ تَرْكِيزَ كُلِّ مُتَفَاعِلٍ عَلَى حِدَةٍ مَعَ إِنْقَاصِ المَاءِ إِلَى ثَلَاثَةَ عَشَرَ مِلِّيلِتْرًا لِثَبَاتِ الحَجْمِ الكُلِّيِّ.',
+      en: 'Double iodide and persulfate separately while lowering water to thirteen milliliters to keep total volume constant.',
+    },
+  },
+  'kinetics-bath': {
+    id: 'kinetics-bath',
+    category: 'spotlight',
+    text: {
+      ar: 'ضَعِ الدَّوْرَقَيْنِ فِي الحَمَّامِ المَائِيِّ عِنْدَ خَمْسٍ وَثَلَاثِينَ وَخَمْسٍ وَأَرْبَعِينَ دَرَجَةً مِئَوِيَّةً وَانْتَظِرِ الاتِّزَانَ الحَرَارِيَّ قَبْلَ المَزْجِ.',
+      en: 'Dock both flasks in the thermostatic water bath at thirty-five and forty-five degrees Celsius until equilibrated before mixing.',
+    },
+  },
+  'kinetics-labpad': {
+    id: 'kinetics-labpad',
+    category: 'spotlight',
+    text: {
+      ar: 'افْتَحْ دَفْتَرَ المَخْبَرِ لِمُرَاجَعَةِ قَانُونِ السُّرْعَةِ وَمُعَادَلَةِ أَرِينْيُوسْ وَحُدُودِ الجَوْدَةِ.',
+      en: 'Open LabPad anytime to review the rate law, Arrhenius equation, and six percent quality tolerances.',
+    },
+  },
+  verdict_kinetics_pass: {
+    id: 'verdict_kinetics_pass',
+    category: 'verdict',
+    text: {
+      ar: 'أَحْسَنْتَ. لَقَدْ حَدَّدْتَ رُتَبَ التَّفَاعُلِ وَثَابِتَ السُّرْعَةِ وَطَاقَةَ التَّنْشِيطِ ضِمْنَ حُدُودِ ضَبْطِ الجَوْدَةِ.',
+      en: 'Excellent work! You determined the reaction orders, rate constant, and activation energy within quality control tolerance.',
+    },
+  },
+  verdict_kinetics_fail: {
+    id: 'verdict_kinetics_fail',
+    category: 'verdict',
+    text: {
+      ar: 'رَاجِعْ تَقْرِيرَ التَّشْرِيحِ الكَمِّيِّ لِلْأَخْطَاءِ فِي الحَجْمِ الكُلِّيِّ أَوِ التَّوْقِيتِ أَوِ الحَرَارَةِ ثُمَّ أَعِدِ التَّجْرِبَةَ.',
+      en: 'Review the quantitative autopsy report for total volume, timing, indicator, or equilibration errors, then retry the experiment.',
+    },
+  },
 } as const satisfies Record<string, VoiceScriptEntry>;
 
 export type VoiceCueId = keyof typeof VOICE_SCRIPTS;
