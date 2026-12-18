@@ -15,11 +15,16 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { LocalizedText } from '../../types/lab';
-import type { LabRunMode } from '../../types/labDiagnostics';
+import {
+  toLabMode,
+  toLabRunMode,
+  type LabMode,
+  type LabRunMode,
+} from '../../types/labDiagnostics';
 import { useI18n } from '../../i18n/I18nContext';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
-import { LabModeToggle } from '../LabModeToggle';
+import { LabModeToggle } from '../common/LabModeToggle';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import { shouldShowGuidedAlert } from '../../engine/labDiagnosticsEngine';
 import {
@@ -117,6 +122,7 @@ export const CalorimetryThermochemistryLab: React.FC<
 
   const [localMode, setLocalMode] = useState<LabRunMode>(diagCtx?.mode ?? 'guided');
   const mode: LabRunMode = diagCtx?.mode ?? localMode;
+  const labMode: LabMode = diagCtx?.labMode ?? toLabMode(mode);
 
   const [lab, setLab] = useState<ThermoCalorimetryState>(() =>
     createInitialThermoState(mode)
@@ -126,10 +132,11 @@ export const CalorimetryThermochemistryLab: React.FC<
     setLab((prev) => (prev.mode === mode ? prev : { ...prev, mode }));
   }, [mode]);
 
-  const handleModeChange = (nextMode: LabRunMode) => {
-    if (diagCtx) diagCtx.setMode(nextMode);
-    else setLocalMode(nextMode);
-    setLab((prev) => ({ ...prev, mode: nextMode }));
+  const handleLabModeChange = (nextLabMode: LabMode) => {
+    const nextRunMode = toLabRunMode(nextLabMode);
+    if (diagCtx) diagCtx.setLabMode(nextLabMode);
+    else setLocalMode(nextRunMode);
+    setLab((prev) => ({ ...prev, mode: nextRunMode }));
   };
 
   const [labPadOpen, setLabPadOpen] = useState(false);
@@ -843,28 +850,28 @@ export const CalorimetryThermochemistryLab: React.FC<
   };
 
   const bannerText = useMemo<LocalizedText>(() => {
-    if (mode === 'realistic') {
+    if (labMode === 'exam') {
       if (lab.scene === 'scene1') {
         return {
-          ar: 'المرحلة 1 (اختبار واقعي): اجمع المسعر العازل وعاير ثابت C_cal بخلط 50 mL بارد و50 mL ساخن.',
-          en: 'Scene 1 (Realistic): Assemble the calorimeter and calibrate C_cal with 50 mL cold + 50 mL warm water.',
+          ar: 'المرحلة 1 (امتحان): اجمع المسعر العازل وعاير ثابت C_cal بخلط 50 mL بارد و50 mL ساخن.',
+          en: 'Scene 1 (Exam): Assemble the calorimeter and calibrate C_cal with 50 mL cold + 50 mL warm water.',
         };
       }
       if (lab.scene === 'scene2') {
         return {
-          ar: 'المرحلة 2 (اختبار واقعي): أضف 50 mL HCl ثم 50 mL NaOH وسجّل منحنى التعادل الطارد للحرارة.',
-          en: 'Scene 2 (Realistic): Mix 50.0 mL 1.000 M HCl + 50.0 mL 1.000 M NaOH and record the exothermic curve.',
+          ar: 'المرحلة 2 (امتحان): أضف 50 mL HCl ثم 50 mL NaOH وسجّل منحنى التعادل الطارد للحرارة.',
+          en: 'Scene 2 (Exam): Mix 50.0 mL 1.000 M HCl + 50.0 mL 1.000 M NaOH and record the exothermic curve.',
         };
       }
       if (lab.scene === 'scene3') {
         return {
-          ar: 'المرحلة 3 (اختبار واقعي): زن 8.0040 g من NH₄NO₃ وانقله للماء المقطّر وسجّل منحنى الذوبان الماص.',
-          en: 'Scene 3 (Realistic): Weigh 8.0040 g NH₄NO₃, dissolve in 100.0 mL water, and record the endothermic trough.',
+          ar: 'المرحلة 3 (امتحان): زن 8.0040 g من NH₄NO₃ وانقله للماء المقطّر وسجّل منحنى الذوبان الماص.',
+          en: 'Scene 3 (Exam): Weigh 8.0040 g NH₄NO₃, dissolve in 100.0 mL water, and record the endothermic trough.',
         };
       }
       return {
-        ar: 'المرحلة 4 (اختبار واقعي): نفّذ الاستقراء الخطي العكسي عند t₀ واحسب ΔH_neut وΔH_sol مع الإشارة الصحيحة.',
-        en: 'Scene 4 (Realistic): Drag tail anchors to extrapolate to t₀ and submit signed ΔH_neut & ΔH_sol values.',
+        ar: 'المرحلة 4 (امتحان): نفّذ الاستقراء الخطي العكسي عند t₀ واحسب ΔH_neut وΔH_sol مع الإشارة الصحيحة.',
+        en: 'Scene 4 (Exam): Drag tail anchors to extrapolate to t₀ and submit signed ΔH_neut & ΔH_sol values.',
       };
     }
 
@@ -1036,6 +1043,7 @@ export const CalorimetryThermochemistryLab: React.FC<
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
       data-testid="calorimetry-thermochemistry-lab"
+      data-lab-mode={labMode}
       className="min-h-screen flex flex-col bg-slate-50 text-slate-900"
     >
       {/* Top Studio Header Bar */}
@@ -1075,8 +1083,8 @@ export const CalorimetryThermochemistryLab: React.FC<
 
           <div className="flex items-center gap-1.5 flex-wrap">
             <LabModeToggle
-              mode={mode}
-              onChange={handleModeChange}
+              labMode={labMode}
+              onLabModeChange={handleLabModeChange}
               compact
               testIdPrefix="thermo-mode-toggle"
             />
@@ -2100,6 +2108,7 @@ export const CalorimetryThermochemistryLab: React.FC<
               evaluation={{ passed: evaluation.passed, findings: evaluation.findings }}
               mode={mode}
               lang={lang}
+              hintsUsedCount={diagCtx?.hintsUsedCount ?? 0}
               comparisonCards={autopsyCards}
               flawlessTitle={{
                 ar: 'تجربة مسعرية مثالية',

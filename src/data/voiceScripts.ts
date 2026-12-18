@@ -2484,6 +2484,14 @@ export const VOICE_SCRIPTS = {
       en: 'Review the quantitative thermochemistry autopsy for insulation, tare, calibration, or sign errors, then repeat the experiment carefully.',
     },
   },
+  'spotlight-lab-mode-toggle': {
+    id: 'spotlight-lab-mode-toggle',
+    category: 'spotlight',
+    text: {
+      ar: 'تَعَلَّمِ الخُطُوَاتِ بِأَمَانٍ فِي وَضْعِ التَّدْرِيبِ، وَعِنْدَمَا تَكُونُ مُسْتَعِدًّا انْتَقِلْ إِلَى وَضْعِ الامْتِحَانِ لِلتَّطْبِيقِ بِحُرِّيَّةٍ تَامَّةٍ دُونَ تَنْبِيهَاتٍ مُسْبَقَةٍ، حَيْثُ يُؤَثِّرُ كُلُّ قَرَارٍ فِي التَّقْرِيرِ النِّهَائِيِّ.',
+      en: "Learn step-by-step in Training Mode. When you're ready, switch to Exam Mode for full freedom with no hand-holding, where every decision shapes your final diagnostic report.",
+    },
+  },
 } as const satisfies Record<string, VoiceScriptEntry>;
 
 export type VoiceCueId = keyof typeof VOICE_SCRIPTS;

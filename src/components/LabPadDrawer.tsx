@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo } from 'react';
+import { Suspense, lazy, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BookOpen,
@@ -25,6 +25,7 @@ import {
   isQuizQuestionUnlocked,
 } from '../engine/labPadEngine';
 import { LabPadTab, useLabStore } from '../store/useLabStore';
+import { useLabDiagnosticsOptional } from '../context/LabDiagnosticsContext';
 import { useI18n } from '../i18n/I18nContext';
 import { labAudio } from '../utils/audio';
 import { playError, playSuccess } from '../utils/soundEngine';
@@ -52,6 +53,9 @@ export function LabPadDrawer({
 }: LabPadDrawerProps) {
   const { lang, t, loc } = useI18n();
   const isExam = mode === 'exam';
+  const ctx = useLabDiagnosticsOptional();
+  const [hintRevealed, setHintRevealed] = useState(false);
+  const hintsUsedCount = ctx?.hintsUsedCount ?? (hintRevealed ? 1 : 0);
   const registryPad = getLabPadContent('micro-isolation-identification');
 
   const labPadOpen = useLabStore((s) => s.labPadOpen);
@@ -215,10 +219,45 @@ export function LabPadDrawer({
                 /* TAB 2: LIVE MISSION CHECKLIST (ZUSTAND SYNCED) */
                 <div data-testid="labpad-mission-panel" className="space-y-2.5">
                   {isExam && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50/90 p-2.5 text-[11px] font-bold text-amber-900">
-                      {lang === 'ar'
-                        ? 'الوضع الواقعي: التلميحات الفورية مخفية وتُقيَّم كل الأخطاء بعد التسليم.'
-                        : 'Realistic Mode: live warnings & numeric spoilers hidden until Post-Lab Autopsy.'}
+                    <div
+                      data-testid="labpad-drawer-exam-banner"
+                      className="rounded-xl border border-amber-300 bg-amber-50/95 p-2.5 space-y-2 text-[11px] text-amber-950"
+                    >
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-slate-900 text-amber-300 border border-slate-800">
+                          {lang === 'ar'
+                            ? 'وضع امتحان بدون تلميحات'
+                            : 'No-Hints Exam Mode'}
+                        </span>
+                        <span
+                          data-testid="labpad-drawer-hints-used"
+                          className="font-lab-mono tabular-nums text-[10px] font-extrabold text-amber-900"
+                        >
+                          {lang === 'ar'
+                            ? `التلميحات: ${hintsUsedCount}`
+                            : `Hints used: ${hintsUsedCount}`}
+                        </span>
+                      </div>
+                      <p className="font-bold leading-snug">
+                        {lang === 'ar'
+                          ? 'وضع الامتحان: التلميحات الفورية مخفية وتُقيَّم كل الأخطاء بعد التسليم.'
+                          : 'Exam Mode: live warnings & numeric spoilers hidden until Post-Lab Autopsy.'}
+                      </p>
+                      <button
+                        type="button"
+                        data-testid="labpad-drawer-reveal-hint-btn"
+                        onClick={() => {
+                          labAudio.playClick();
+                          setHintRevealed(true);
+                          ctx?.recordHintUsed();
+                          setLabPadOpen(false);
+                          onTriggerHint();
+                        }}
+                        className="h-8 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 border border-amber-500 text-slate-950 font-extrabold text-[11px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      >
+                        <Lightbulb className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                        <span>{lang === 'ar' ? 'كشف تلميح' : 'Reveal Hint'}</span>
+                      </button>
                     </div>
                   )}
                   <div className="flex items-center justify-between gap-2">

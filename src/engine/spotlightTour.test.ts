@@ -98,7 +98,11 @@ test('SPOTLIGHT_TOURS covers all playable simulations + LAL Gel-Clot with valid 
   for (const id of ALL_SPOTLIGHT_TOUR_IDS) {
     const tour = getSpotlightTour(id);
     assert.ok(tour, `Missing spotlight tour for ${id}`);
-    assert.ok(tour.steps.length >= 3 && tour.steps.length <= 4);
+    assert.ok(tour.steps.length >= 4 && tour.steps.length <= 5);
+    const modeStep = tour.steps.find((s) => s.target === 'lab-mode-toggle');
+    assert.ok(modeStep, `Expected lab-mode-toggle spotlight step in ${id}`);
+    assert.equal(modeStep.title.ar, 'وضع التدريب والامتحان');
+    assert.equal(modeStep.title.en, 'Training vs. Exam Mode');
     for (const step of tour.steps) {
       assert.ok(step.target.trim().length > 2);
       assert.ok(step.title.ar.trim().length > 3);

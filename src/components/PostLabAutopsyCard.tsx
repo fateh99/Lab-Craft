@@ -6,8 +6,13 @@ import {
   ClipboardCheck,
   XCircle,
 } from 'lucide-react';
+import { useLabDiagnosticsOptional } from '../context/LabDiagnosticsContext';
 import { useI18n } from '../i18n/I18nContext';
-import type { LabMistakeEntry, LabRunMode } from '../types/labDiagnostics';
+import {
+  isFullConsequencePhysicsLab,
+  type LabMistakeEntry,
+  type LabRunMode,
+} from '../types/labDiagnostics';
 
 export interface PostLabAutopsyCardProps {
   entries: LabMistakeEntry[];
@@ -28,6 +33,35 @@ export function PostLabAutopsyCard({
   mode = 'guided',
 }: PostLabAutopsyCardProps) {
   const { lang } = useI18n();
+  const isAr = lang === 'ar';
+  const ctx = useLabDiagnosticsOptional();
+  const isExam = mode === 'realistic';
+  const hasFullPhysics = isFullConsequencePhysicsLab(ctx?.labId);
+  const hintsUsedCount = ctx?.hintsUsedCount ?? 0;
+
+  const examBadge = isExam ? (
+    <div
+      data-testid="autopsy-physics-tier-badge"
+      className="flex items-center justify-between gap-2 flex-wrap rounded-xl border border-amber-300/80 bg-amber-50/95 px-2.5 py-1.5 text-[10.5px] font-extrabold text-amber-950"
+    >
+      <span>
+        {hasFullPhysics
+          ? isAr
+            ? 'وضع الامتحان · فيزياء الأثر الكامل'
+            : 'Exam Mode · Full Consequence Physics'
+          : isAr
+            ? 'وضع الامتحان · بدون تلميحات'
+            : 'Exam Mode · No-Hints Exam Mode'}
+      </span>
+      {hintsUsedCount > 0 && (
+        <span className="font-lab-mono tabular-nums text-amber-800">
+          {isAr
+            ? `تلميحات مستخدمة: ${hintsUsedCount}`
+            : `Hints used: ${hintsUsedCount}`}
+        </span>
+      )}
+    </div>
+  ) : null;
 
   if (entries.length === 0 && passed) {
     return (
@@ -43,7 +77,7 @@ export function PostLabAutopsyCard({
         <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
           <Award className="w-5 h-5" aria-hidden="true" />
         </div>
-        <div className="min-w-0 space-y-0.5">
+        <div className="min-w-0 flex-1 space-y-1">
           <h3 className="text-xs sm:text-sm font-extrabold text-emerald-950">
             {lang === 'ar'
               ? 'تنفيذ مثالي وفق المعيار'
@@ -51,13 +85,14 @@ export function PostLabAutopsyCard({
           </h3>
           <p className="text-xs font-semibold text-emerald-800 leading-relaxed">
             {lang === 'ar'
-              ? mode === 'realistic'
-                ? 'أتممت الاختبار الواقعي دون أي أخطاء إجرائية أو انحراف في القيم القياسية.'
+              ? isExam
+                ? 'أتممت وضع الامتحان دون أي أخطاء إجرائية أو انحراف في القيم القياسية.'
                 : 'لم تُسجَّل أي مخالفات إجرائية أو أخطاء قياس خلال جميع مراحل التجربة.'
-              : mode === 'realistic'
-                ? 'Completed in Realistic Mode with zero procedural errors or analytical deviations.'
+              : isExam
+                ? 'Completed in Exam Mode with zero procedural errors or analytical deviations.'
                 : 'Zero procedural deviations or out-of-spec analytical errors recorded across the run.'}
           </p>
+          {examBadge}
         </div>
       </section>
     );
@@ -77,6 +112,7 @@ export function PostLabAutopsyCard({
       }
       className="space-y-3"
     >
+      {examBadge}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <ClipboardCheck

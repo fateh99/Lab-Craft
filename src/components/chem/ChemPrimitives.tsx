@@ -923,6 +923,8 @@ export interface ChemPostLabAutopsyProps {
   comparisonCards?: AutopsyComparisonCard[];
   flawlessTitle?: { ar: string; en: string };
   flawlessDescription?: { ar: string; en: string };
+  /** Optional number of hints revealed during an Exam Mode attempt */
+  hintsUsedCount?: number;
 }
 
 export const ChemPostLabAutopsy: React.FC<ChemPostLabAutopsyProps> = ({
@@ -932,6 +934,7 @@ export const ChemPostLabAutopsy: React.FC<ChemPostLabAutopsyProps> = ({
   comparisonCards,
   flawlessTitle,
   flawlessDescription,
+  hintsUsedCount = 0,
 }) => {
   const isAr = lang === 'ar';
   const legacyEval =
@@ -972,6 +975,26 @@ export const ChemPostLabAutopsy: React.FC<ChemPostLabAutopsyProps> = ({
       }
       className="space-y-3"
     >
+      {mode === 'realistic' && (
+        <div
+          data-testid="chem-exam-physics-badge"
+          className="flex items-center justify-between gap-2 flex-wrap rounded-xl border border-amber-300/80 bg-amber-50 px-3 py-1.5 text-[11px] font-extrabold text-amber-950"
+        >
+          <span>
+            {isAr
+              ? 'وضع الامتحان · فيزياء الأثر الكامل'
+              : 'Exam Mode · Full Consequence Physics'}
+          </span>
+          {hintsUsedCount > 0 && (
+            <span className="font-lab-mono tabular-nums text-amber-800">
+              {isAr
+                ? `تلميحات مستخدمة: ${hintsUsedCount}`
+                : `Hints used: ${hintsUsedCount}`}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Target vs True Comparison Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
         {cards.map((card, i) => (
@@ -1050,7 +1073,7 @@ export const ChemPostLabAutopsy: React.FC<ChemPostLabAutopsyProps> = ({
               ) : isAr ? (
                 mode === 'realistic' ? (
                   <>
-                    حققت دقة وزنية وحجمية فائقة في الاختبار الواقعي ضمن هامش ضبط الجودة{' '}
+                    حققت دقة وزنية وحجمية فائقة في وضع الامتحان ضمن هامش ضبط الجودة{' '}
                     <span dir="ltr" className="inline-block font-lab-mono font-bold">
                       ±1.5%
                     </span>{' '}
@@ -1066,7 +1089,7 @@ export const ChemPostLabAutopsy: React.FC<ChemPostLabAutopsyProps> = ({
                   </>
                 )
               ) : mode === 'realistic' ? (
-                'Executed in Realistic Exam Mode within ±1.5% QC tolerance with zero gravimetric or volumetric errors.'
+                'Executed in Exam Mode within ±1.5% QC tolerance with zero gravimetric or volumetric errors.'
               ) : (
                 'Completed weighing, 2× quantitative rinsing, meniscus leveling, and dilution within ±1.5% QC spec.'
               )}
@@ -1203,8 +1226,8 @@ export const ChemRealityBridgeCard: React.FC<ChemRealityBridgeCardProps> = ({
         >
           <p className="text-xs font-extrabold text-amber-950">
             {isAr
-              ? 'وضع الاختبار الواقعي يُخفي الإرشادات البصرية مؤقتاً'
-              : 'Realistic Exam Mode locks reference diagrams until submission'}
+              ? 'وضع الامتحان يُخفي الإرشادات البصرية مؤقتاً'
+              : 'Exam Mode locks reference diagrams until submission'}
           </p>
           <p className="text-[11px] font-semibold text-amber-800">
             {isAr

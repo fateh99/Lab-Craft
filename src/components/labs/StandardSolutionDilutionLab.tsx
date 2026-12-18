@@ -19,13 +19,18 @@ import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { shouldShowGuidedAlert } from '../../engine/labDiagnosticsEngine';
 import { useI18n } from '../../i18n/I18nContext';
 import type { LocalizedText } from '../../types/lab';
-import type { LabRunMode } from '../../types/labDiagnostics';
+import {
+  toLabMode,
+  toLabRunMode,
+  type LabMode,
+  type LabRunMode,
+} from '../../types/labDiagnostics';
 import { labAudio } from '../../utils/audio';
 import { resolveBilingualToast, toLocalizedToast, type BilingualToastState } from '../../utils/bilingualToast';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import type { VoiceCueId } from '../../data/voiceScripts';
-import { LabModeToggle } from '../LabModeToggle';
+import { LabModeToggle } from '../common/LabModeToggle';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
   AnalyticalBalanceSVG,
@@ -112,6 +117,7 @@ export const StandardSolutionDilutionLab: React.FC<
 
   const [localMode, setLocalMode] = useState<LabRunMode>(diagCtx?.mode ?? 'guided');
   const mode: LabRunMode = diagCtx?.mode ?? localMode;
+  const labMode: LabMode = diagCtx?.labMode ?? toLabMode(mode);
 
   const [lab, setLab] = useState<ChemDilutionState>(() =>
     createInitialChemDilutionState(mode)
@@ -122,10 +128,11 @@ export const StandardSolutionDilutionLab: React.FC<
     setLab((prev) => (prev.mode === mode ? prev : { ...prev, mode }));
   }, [mode]);
 
-  const handleModeChange = (nextMode: LabRunMode) => {
-    if (diagCtx) diagCtx.setMode(nextMode);
-    else setLocalMode(nextMode);
-    setLab((prev) => ({ ...prev, mode: nextMode }));
+  const handleLabModeChange = (nextLabMode: LabMode) => {
+    const nextRunMode = toLabRunMode(nextLabMode);
+    if (diagCtx) diagCtx.setLabMode(nextLabMode);
+    else setLocalMode(nextRunMode);
+    setLab((prev) => ({ ...prev, mode: nextRunMode }));
   };
 
   const [formulaOpen, setFormulaOpen] = useState(true);
@@ -881,28 +888,28 @@ export const StandardSolutionDilutionLab: React.FC<
   /* Dynamic Step Banner Guidance                                             */
   /* ------------------------------------------------------------------------ */
   const bannerText = useMemo<{ ar: string; en: string }>(() => {
-    if (mode === 'realistic') {
+    if (labMode === 'exam') {
       if (lab.scene === 'scene1') {
         return {
-          ar: 'المرحلة 1 (اختبار واقعي): احسب وزن CuSO₄·5H₂O لـ 250 mL بتركيز 0.1000 M وزنه بدقة في الميزان التحليلي.',
-          en: 'Scene 1 (Realistic): Calculate & weigh the required CuSO₄·5H₂O mass for 250.0 mL of 0.1000 M stock.',
+          ar: 'المرحلة 1 (امتحان): احسب وزن CuSO₄·5H₂O لـ 250 mL بتركيز 0.1000 M وزنه بدقة في الميزان التحليلي.',
+          en: 'Scene 1 (Exam): Calculate & weigh the required CuSO₄·5H₂O mass for 250.0 mL of 0.1000 M stock.',
         };
       }
       if (lab.scene === 'scene2') {
         return {
-          ar: 'المرحلة 2 (اختبار واقعي): أذب البلورات تماماً ثم انقل المحلول كميّاً إلى الدورق الحجمي 250 mL.',
-          en: 'Scene 2 (Realistic): Dissolve crystals completely and quantitatively transfer to the 250 mL flask.',
+          ar: 'المرحلة 2 (امتحان): أذب البلورات تماماً ثم انقل المحلول كميّاً إلى الدورق الحجمي 250 mL.',
+          en: 'Scene 2 (Exam): Dissolve crystals completely and quantitatively transfer to the 250 mL flask.',
         };
       }
       if (lab.scene === 'scene3') {
         return {
-          ar: 'المرحلة 3 (اختبار واقعي): أكمل الحجم حتى علامة 250 mL بالقطارة، وأغلق الدورق للمجانسة.',
-          en: 'Scene 3 (Realistic): Level meniscus to the 250.0 mL mark, stopper, and homogenize stock.',
+          ar: 'المرحلة 3 (امتحان): أكمل الحجم حتى علامة 250 mL بالقطارة، وأغلق الدورق للمجانسة.',
+          en: 'Scene 3 (Exam): Level meniscus to the 250.0 mL mark, stopper, and homogenize stock.',
         };
       }
       return {
-        ar: 'المرحلة 4 (اختبار واقعي): طبّق C₁V₁ = C₂V₂ لتحضير 100 mL بتركيز 0.0200 M ثم سلّم النتيجة.',
-        en: 'Scene 4 (Realistic): Apply C₁V₁ = C₂V₂ to prepare 100.0 mL of 0.0200 M dilution, then submit.',
+        ar: 'المرحلة 4 (امتحان): طبّق C₁V₁ = C₂V₂ لتحضير 100 mL بتركيز 0.0200 M ثم سلّم النتيجة.',
+        en: 'Scene 4 (Exam): Apply C₁V₁ = C₂V₂ to prepare 100.0 mL of 0.0200 M dilution, then submit.',
       };
     }
 
@@ -1092,6 +1099,7 @@ export const StandardSolutionDilutionLab: React.FC<
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
       data-testid="standard-solution-dilution-lab"
+      data-lab-mode={labMode}
       className="min-h-screen flex flex-col bg-slate-50 text-slate-900"
     >
       {/* Top Studio Header Bar */}
@@ -1131,8 +1139,8 @@ export const StandardSolutionDilutionLab: React.FC<
 
           <div className="flex items-center gap-1.5 flex-wrap">
             <LabModeToggle
-              mode={mode}
-              onChange={handleModeChange}
+              labMode={labMode}
+              onLabModeChange={handleLabModeChange}
               compact
               testIdPrefix="chem-mode-toggle"
             />
@@ -1145,10 +1153,10 @@ export const StandardSolutionDilutionLab: React.FC<
                 setLabPadOpen(true);
               }}
               aria-label={isAr ? 'فتح دليل LabPad' : 'Open LabPad guide'}
-              className="h-8 px-2.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+              className="h-8 px-2 sm:px-2.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0"
             >
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>LabPad</span>
+              <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">LabPad</span>
             </button>
 
             <button
@@ -2420,6 +2428,7 @@ export const StandardSolutionDilutionLab: React.FC<
               evaluation={evaluation}
               mode={mode}
               lang={lang}
+              hintsUsedCount={diagCtx?.hintsUsedCount ?? 0}
             />
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
@@ -2443,7 +2452,7 @@ export const StandardSolutionDilutionLab: React.FC<
           </section>
         )}
 
-        {/* Reality Bridge (جسر الواقع) — Automatically locked in Realistic Mode until submission */}
+        {/* Reality Bridge (جسر الواقع) — Automatically locked in Exam Mode until submission */}
         <ChemRealityBridgeCard
           lang={lang}
           mode={mode}

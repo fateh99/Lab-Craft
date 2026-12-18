@@ -15,7 +15,12 @@ import {
 import { useLabDiagnosticsOptional } from '../context/LabDiagnosticsContext';
 import { getLabPadContent } from '../data/labPadRegistry';
 import { useI18n } from '../i18n/I18nContext';
-import type { LabId, LabPadTabId, LabRunMode } from '../types/labDiagnostics';
+import {
+  isFullConsequencePhysicsLab,
+  type LabId,
+  type LabPadTabId,
+  type LabRunMode,
+} from '../types/labDiagnostics';
 import { labAudio } from '../utils/audio';
 
 export interface UnifiedLabPadModalProps {
@@ -54,6 +59,7 @@ export function UnifiedLabPadModal({
   const ctx = useLabDiagnosticsOptional();
 
   const [internalTab, setInternalTab] = useState<LabPadTabId>(initialTab);
+  const [revealedHintStepIds, setRevealedHintStepIds] = useState<string[]>([]);
   const currentTab = controlledTab ?? internalTab;
 
   useEffect(() => {
@@ -61,6 +67,10 @@ export function UnifiedLabPadModal({
       setInternalTab(initialTab);
     }
   }, [open, initialTab, controlledTab]);
+
+  useEffect(() => {
+    setRevealedHintStepIds([]);
+  }, [labId]);
 
   const setTab = (next: LabPadTabId) => {
     labAudio.playClick();
@@ -70,11 +80,26 @@ export function UnifiedLabPadModal({
 
   const content = getLabPadContent(labId);
   const resolvedMode: LabRunMode = modeProp ?? ctx?.mode ?? 'guided';
-  const isRealistic = resolvedMode === 'realistic';
+  const isExam = resolvedMode === 'realistic';
+  const hasFullPhysics = isFullConsequencePhysicsLab(labId);
+  const hintsUsedCount = ctx?.hintsUsedCount ?? revealedHintStepIds.length;
   const completedIds = completedIdsProp ?? ctx?.completedStepIds ?? [];
 
   const firstPendingStepId =
     content.missions.find((s) => !completedIds.includes(s.id))?.id ?? null;
+  const currentPendingStep =
+    content.missions.find((s) => s.id === firstPendingStepId) ?? null;
+  const isCurrentHintRevealed = currentPendingStep
+    ? revealedHintStepIds.includes(currentPendingStep.id)
+    : false;
+
+  const handleRevealHint = () => {
+    const targetId = currentPendingStep?.id ?? 'general-exam-hint';
+    if (revealedHintStepIds.includes(targetId)) return;
+    labAudio.playClick();
+    setRevealedHintStepIds((prev) => [...prev, targetId]);
+    ctx?.recordHintUsed();
+  };
 
   const doneCount = content.missions.filter((s) =>
     completedIds.includes(s.id)
@@ -156,18 +181,18 @@ export function UnifiedLabPadModal({
                     </span>
                     <span
                       className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${
-                        isRealistic
+                        isExam
                           ? 'bg-amber-400/20 text-amber-300 border border-amber-400/30'
                           : 'bg-sky-400/20 text-sky-200 border border-sky-400/30'
                       }`}
                     >
                       {isAr
-                        ? isRealistic
-                          ? 'الوضع الواقعي'
-                          : 'الوضع الإرشادي'
-                        : isRealistic
-                          ? 'Realistic Mode'
-                          : 'Guided Mode'}
+                        ? isExam
+                          ? 'وضع الامتحان'
+                          : 'وضع التدريب'
+                        : isExam
+                          ? 'Exam Mode'
+                          : 'Training Mode'}
                     </span>
                   </div>
                 </div>
@@ -219,6 +244,74 @@ export function UnifiedLabPadModal({
 
             {/* Scrollable Body (Safe at 390x844 mobile portrait) */}
             <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-3.5 text-xs sm:text-sm text-slate-700 leading-relaxed">
+              {isExam && (
+                <div
+                  data-testid="labpad-exam-banner"
+                  className="rounded-2xl border border-amber-300 bg-amber-50/95 p-3 space-y-2"
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span
+                      data-testid="labpad-physics-tier-badge"
+                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${
+                        hasFullPhysics
+                          ? 'bg-emerald-100 border-emerald-300 text-emerald-900'
+                          : 'bg-slate-900 border-slate-800 text-amber-300'
+                      }`}
+                    >
+                      {hasFullPhysics
+                        ? isAr
+                          ? 'فيزياء الأثر الكامل'
+                          : 'Full Consequence Physics'
+                        : isAr
+                          ? 'وضع امتحان بدون تلميحات'
+                          : 'No-Hints Exam Mode'}
+                    </span>
+                    <span
+                      data-testid="labpad-hints-used-count"
+                      className="font-lab-mono tabular-nums text-[10.5px] font-extrabold text-amber-900"
+                    >
+                      {isAr
+                        ? `التلميحات: ${hintsUsedCount}`
+                        : `Hints used: ${hintsUsedCount}`}
+                    </span>
+                  </div>
+
+                  <p className="text-[11px] font-bold text-amber-950 leading-snug">
+                    {isAr
+                      ? 'حرية تامة بدون تلميحات — أخطاؤك تؤثر فعلياً على النتيجة النهائية.'
+                      : 'Full freedom with no hints — your actions directly shape the final result.'}
+                  </p>
+
+                  {currentPendingStep && !isCurrentHintRevealed && (
+                    <button
+                      type="button"
+                      data-testid="labpad-reveal-hint-btn"
+                      onClick={handleRevealHint}
+                      className="h-8 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 border border-amber-500 text-slate-950 text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Lightbulb className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>{isAr ? 'كشف تلميح' : 'Reveal Hint'}</span>
+                    </button>
+                  )}
+
+                  {currentPendingStep && isCurrentHintRevealed && (
+                    <div
+                      data-testid="labpad-revealed-hint-box"
+                      className="rounded-xl bg-white border border-amber-200 px-2.5 py-2 text-[11px] font-semibold text-slate-800 flex items-start gap-1.5"
+                    >
+                      <Lightbulb
+                        className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                      <span>
+                        {currentPendingStep.guidedHint?.[lang] ??
+                          currentPendingStep.guidedTitle[lang]}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               {/* TAB 1: OVERVIEW */}
               {currentTab === 'overview' && (
                 <div data-testid="labpad-panel-overview" className="space-y-3">
@@ -314,20 +407,13 @@ export function UnifiedLabPadModal({
                         style={{ width: `${progressPct}%` }}
                       />
                     </div>
-                    {isRealistic && (
-                      <p className="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5">
-                        {isAr
-                          ? 'وضع الاختبار الواقعي مفعّل: التلميحات الرقمية والإنذارات الفورية مخفية، وستُقيَّم كل الأخطاء في التقرير التشريحي بعد التسليم.'
-                          : 'Realistic Mode active: numeric hints and instant warnings are suppressed. All mistakes will appear in your Post-Lab Autopsy Report.'}
-                      </p>
-                    )}
                   </div>
 
                   <ol className="space-y-2">
                     {content.missions.map((step) => {
                       const isDone = completedIds.includes(step.id);
                       const isCurrent = !isDone && firstPendingStepId === step.id;
-                      const stepTitle = isRealistic
+                      const stepTitle = isExam
                         ? step.realisticTitle[lang]
                         : step.guidedTitle[lang];
 
@@ -378,7 +464,7 @@ export function UnifiedLabPadModal({
                                   </span>
                                 )}
                               </div>
-                              {!isRealistic && step.guidedHint && !isDone && (
+                              {!isExam && step.guidedHint && !isDone && (
                                 <div className="flex items-start gap-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50/90 border border-amber-200 rounded-xl px-2.5 py-1.5">
                                   <Lightbulb
                                     className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5"
@@ -387,6 +473,20 @@ export function UnifiedLabPadModal({
                                   <span>{step.guidedHint[lang]}</span>
                                 </div>
                               )}
+                              {isExam &&
+                                revealedHintStepIds.includes(step.id) &&
+                                !isDone && (
+                                  <div className="flex items-start gap-1.5 text-[11px] font-semibold text-amber-900 bg-amber-50/90 border border-amber-200 rounded-xl px-2.5 py-1.5">
+                                    <Lightbulb
+                                      className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5"
+                                      aria-hidden="true"
+                                    />
+                                    <span>
+                                      {step.guidedHint?.[lang] ??
+                                        step.guidedTitle[lang]}
+                                    </span>
+                                  </div>
+                                )}
                             </div>
                           </div>
                         </li>

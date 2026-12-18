@@ -1765,10 +1765,17 @@ function LabCraftShell({
         ? activeGuideId
         : null;
 
+  const activeLabMode = missionMode === 'exam' ? 'exam' : 'training';
+
   return (
     <TestGuideProvider
       activeGuideId={activeGuideId}
-      suppressAutoOpen={safetyModalOpen || welcomeVisible || sessionEnded}
+      suppressAutoOpen={
+        safetyModalOpen ||
+        welcomeVisible ||
+        sessionEnded ||
+        activeLabMode === 'exam'
+      }
     >
       <LabDiagnosticsProvider
         labId={resolvedDiagnosticsLabId}
@@ -1778,7 +1785,13 @@ function LabCraftShell({
           setMissionMode(next === 'realistic' ? 'exam' : 'guided')
         }
       >
-        {renderActiveView()}
+        <div
+          data-lab-mode={activeLabMode}
+          data-testid="lab-workspace-mode-shell"
+          className="contents"
+        >
+          {renderActiveView()}
+        </div>
       </LabDiagnosticsProvider>
       <PwaUpdateBanner
         open={pwaUpdate.updateAvailable}

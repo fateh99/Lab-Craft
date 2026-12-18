@@ -9,16 +9,25 @@ import React, {
 import { getLabPadContentSafe } from '../data/labPadRegistry';
 import { appendUniqueMistake } from '../engine/labDiagnosticsEngine';
 import { createMistakeEntryFromCode } from '../engine/labMistakeCatalog';
-import type {
-  LabId,
-  LabMistakeEntry,
-  LabRunMode,
+import {
+  toLabMode,
+  toLabRunMode,
+  type LabId,
+  type LabMistakeEntry,
+  type LabMode,
+  type LabRunMode,
 } from '../types/labDiagnostics';
 
 export interface LabDiagnosticsContextValue {
   labId: LabId | null;
   mode: LabRunMode;
   setMode: (mode: LabRunMode) => void;
+  /** Standardized dual mode: 'training' (default) | 'exam' */
+  labMode: LabMode;
+  setLabMode: (mode: LabMode) => void;
+  /** Number of optional hints revealed during an Exam Mode run */
+  hintsUsedCount: number;
+  recordHintUsed: () => void;
   mistakeLog: LabMistakeEntry[];
   logMistake: (entry: LabMistakeEntry) => void;
   logMistakeByCode: (
@@ -55,12 +64,15 @@ export function LabDiagnosticsProvider({
   const [internalMode, setInternalMode] = useState<LabRunMode>(initialMode);
   const [mistakeLog, setMistakeLog] = useState<LabMistakeEntry[]>([]);
   const [completedStepIds, setCompletedStepIds] = useState<string[]>([]);
+  const [hintsUsedCount, setHintsUsedCount] = useState<number>(0);
 
   const mode = controlledMode ?? internalMode;
+  const labMode: LabMode = toLabMode(mode);
 
   useEffect(() => {
     setMistakeLog([]);
     setCompletedStepIds([]);
+    setHintsUsedCount(0);
   }, [labId, resetKey]);
 
   const setMode = useCallback(
@@ -70,6 +82,17 @@ export function LabDiagnosticsProvider({
     },
     [onModeChange]
   );
+
+  const setLabMode = useCallback(
+    (nextLabMode: LabMode) => {
+      setMode(toLabRunMode(nextLabMode));
+    },
+    [setMode]
+  );
+
+  const recordHintUsed = useCallback(() => {
+    setHintsUsedCount((prev) => prev + 1);
+  }, []);
 
   const logMistake = useCallback((entry: LabMistakeEntry) => {
     setMistakeLog((prev) => appendUniqueMistake(prev, entry));
@@ -119,6 +142,7 @@ export function LabDiagnosticsProvider({
   const resetDiagnostics = useCallback(() => {
     setMistakeLog([]);
     setCompletedStepIds([]);
+    setHintsUsedCount(0);
   }, []);
 
   const activeStepId = useMemo(() => {
@@ -135,6 +159,10 @@ export function LabDiagnosticsProvider({
       labId,
       mode,
       setMode,
+      labMode,
+      setLabMode,
+      hintsUsedCount,
+      recordHintUsed,
       mistakeLog,
       logMistake,
       logMistakeByCode,
@@ -148,6 +176,10 @@ export function LabDiagnosticsProvider({
       labId,
       mode,
       setMode,
+      labMode,
+      setLabMode,
+      hintsUsedCount,
+      recordHintUsed,
       mistakeLog,
       logMistake,
       logMistakeByCode,

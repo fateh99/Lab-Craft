@@ -878,8 +878,8 @@ export const ThermoRealityBridgeCard: React.FC<ThermoRealityBridgeCardProps> = (
         >
           <p className="text-xs font-extrabold text-amber-950">
             {isAr
-              ? 'وضع الاختبار الواقعي يُخفي الإرشادات البصرية مؤقتاً'
-              : 'Realistic Exam Mode locks reference diagrams until submission'}
+              ? 'وضع الامتحان يُخفي الإرشادات البصرية مؤقتاً'
+              : 'Exam Mode locks reference diagrams until submission'}
           </p>
           <p className="text-[11px] font-semibold text-amber-800">
             {isAr

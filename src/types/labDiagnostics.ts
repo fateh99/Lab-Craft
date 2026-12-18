@@ -45,6 +45,34 @@ export type LabId = (typeof ALL_LAB_IDS)[number];
 
 export type LabRunMode = 'guided' | 'realistic';
 
+/** Standardized user-facing dual-mode union across LabCraft. */
+export type LabMode = 'training' | 'exam';
+
+/**
+ * Labs whose physics/evaluation engines compute real quantitative deviations
+ * from every user action/mistake in Exam Mode (Wave-1+ architecture).
+ */
+export const FULL_CONSEQUENCE_PHYSICS_LAB_IDS: ReadonlySet<LabId> =
+  new Set<LabId>([
+    'standard-solution-dilution',
+    'calorimetry-thermochemistry',
+  ]);
+
+export function toLabMode(runMode: LabRunMode): LabMode {
+  return runMode === 'realistic' ? 'exam' : 'training';
+}
+
+export function toLabRunMode(labMode: LabMode): LabRunMode {
+  return labMode === 'exam' ? 'realistic' : 'guided';
+}
+
+export function isFullConsequencePhysicsLab(
+  labId: string | null | undefined
+): boolean {
+  if (!labId) return false;
+  return FULL_CONSEQUENCE_PHYSICS_LAB_IDS.has(labId as LabId);
+}
+
 export type LabPadTabId = 'overview' | 'missions' | 'theory';
 
 export interface LabMistakeEntry {

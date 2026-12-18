@@ -1923,11 +1923,32 @@ export function resolveSpotlightTourId(
   return null;
 }
 
+export const LAB_MODE_SPOTLIGHT_STEP: SpotlightStep = {
+  id: 'spotlight-lab-mode-toggle',
+  target: 'lab-mode-toggle',
+  title: {
+    ar: 'وضع التدريب والامتحان',
+    en: 'Training vs. Exam Mode',
+  },
+  instruction: {
+    ar: 'تعلّم الخطوات بأمان في وضع التدريب، وعندما تكون مستعداً انتقل إلى وضع الامتحان: هناك يمكنك عمل ما تشاء بحرية تامة كما في المخبر الحقيقي دون تنبيهات مسبقة، لتكتشف أثر كل قرار أو خطأ في التقرير التحليلي النهائي.',
+    en: "Learn step-by-step in Training Mode. When you're ready, switch to Exam Mode—where you are completely free to act however you want just like in a real lab, with no hand-holding, and every decision or mistake shapes your final diagnostic report.",
+  },
+};
+
 export function getSpotlightTour(
   tourId: SpotlightTourId | null | undefined
 ): SpotlightTourDefinition | null {
   if (!tourId) return null;
-  return SPOTLIGHT_TOURS[tourId] ?? null;
+  const base = SPOTLIGHT_TOURS[tourId];
+  if (!base) return null;
+  if (base.steps.some((step) => step.target === LAB_MODE_SPOTLIGHT_STEP.target)) {
+    return base;
+  }
+  return {
+    ...base,
+    steps: [...base.steps, LAB_MODE_SPOTLIGHT_STEP],
+  };
 }
 
 export const DISMISSED_SPOTLIGHT_TOURS_STORAGE_KEY =
