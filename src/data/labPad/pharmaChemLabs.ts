@@ -1379,6 +1379,281 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
     },
   },
+
+  'equilibrium-ksp-qualitative': {
+    labId: 'equilibrium-ksp-qualitative',
+    title: {
+      ar: 'الاتزان الكيميائي وثابت K_sp والتحليل النوعي للكاتيونات',
+      en: 'Chemical Equilibrium, K_sp & Qualitative Cation Analysis',
+    },
+    trackLabel: {
+      ar: 'الكيمياء التحليلية والعامة',
+      en: 'Analytical & General Chemistry',
+    },
+    standardCode: 'Le Chatelier · Selective K_sp · Cation Scheme',
+    overview: {
+      objective: {
+        ar: 'اختبار مبدأ لو شاتيليه على معقد الكوبالت الوردي↔الأزرق ثم فصل وتشخيص كاتيونات Ag⁺ وPb²⁺ وCu²⁺ وFe³⁺ باستخدام الطرد المركزي المتوازن وشرط Q > K_sp.',
+        en: 'Map Le Chatelier shifts on cobalt complexes, then separate and identify Ag⁺, Pb²⁺, Cu²⁺, and Fe³⁺ via selective K_sp precipitation and balanced centrifugation.',
+      },
+      importance: {
+        ar: 'تشكّل هذه المهارات أساس التحليل اللاعضوي النوعي، وضبط المعادن الثقيلة، والتحكم الانتقائي بالذائبية في الكيمياء التحليلية والصيدلانية.',
+        en: 'Foundation for classical inorganic qualitative analysis, trace metal screening, and pH/ligand-controlled solubility separations.',
+      },
+      specimenContext: {
+        ar: 'عينة مجهولة تحتوي في وضع التدريب على الأيونات الأربعة معاً، وفي وضع الامتحان على 2 أو 3 أيونات سرية عشوائية.',
+        en: 'Training Mode contains all 4 cations; Exam Mode randomly hides 2 or 3 cations from {Ag⁺, Pb²⁺, Cu²⁺, Fe³⁺}.',
+      },
+      keyEquipment: [
+        { ar: 'حمامان حراريان (80–85 °C ساخن / 0 °C ثلجي)', en: 'Dual thermal baths (80–85 °C hot / 0 °C ice)' },
+        { ar: 'جهاز طرد مركزي مكتبي (يتطلب موازنة أنبوب CB)', en: 'Benchtop mini centrifuge (requires CB counterbalance)' },
+        { ar: 'أشرطة مؤشر pH العالمية وقطّارات كواشف دقيقة', en: 'Universal pH indicator strips & calibrated reagent droppers' },
+      ],
+    },
+    missions: [
+      {
+        id: 'eq-step-1',
+        order: 1,
+        guidedTitle: {
+          ar: 'إزاحة اتزان الكوبالت بالتركيز والحرارة',
+          en: 'Cobalt Le Chatelier stress tests',
+        },
+        realisticTitle: {
+          ar: 'تحديد إشارة ΔH للتحوّل الوردي↔الأزرق',
+          en: 'Determine ΔH sign from pink↔blue reversal',
+        },
+        guidedHint: {
+          ar: 'Conc. HCl والتسخين (80 °C) يعطيان الأزرق الملكي [CoCl₄]²⁻؛ أما H₂O وAgNO₃ والتبريد (0 °C) فيعيدان الوردي.',
+          en: 'Conc. HCl & heating (80 °C) yield royal blue [CoCl₄]²⁻; H₂O, AgNO₃ & cooling (0 °C) restore pink.',
+        },
+      },
+      {
+        id: 'eq-step-2',
+        order: 2,
+        guidedTitle: {
+          ar: 'فصل المجموعة الأولى (Ag⁺ وPb²⁺) بالطرد والحمام الساخن',
+          en: 'Group I separation with centrifuge & 85 °C bath',
+        },
+        realisticTitle: {
+          ar: 'ترسيب انتقائي للكلوريدات وفصل PbCl₂ الساخن',
+          en: 'Selective chloride precipitation & hot PbCl₂ extraction',
+        },
+        guidedHint: {
+          ar: '6 M HCl أولاً ثم موازنة المجهول مع CB، فصل S1، التسخين عند 85 °C، فحص KI (أصفر ذهبي) ثم NH₃/HNO₃ (أبيض معاد).',
+          en: '6 M HCl first, balanced spin, decant S1, heat at 85 °C, confirm golden PbI₂ (KI) and white AgCl (NH₃/HNO₃).',
+        },
+      },
+      {
+        id: 'eq-step-3',
+        order: 3,
+        guidedTitle: {
+          ar: 'فحص pH وفصل Cu²⁺ وFe³⁺',
+          en: 'pH control & Cu²⁺/Fe³⁺ confirmatory tests',
+        },
+        realisticTitle: {
+          ar: 'فصل الهيدروكسيدات بالأمونيا الزائدة واختبار KSCN',
+          en: 'Excess NH₃ complexation & KSCN iron confirmation',
+        },
+        guidedHint: {
+          ar: 'NaOH ثم فائض 6 M NH₃ حتى pH ≥ 10 للحصول على الأزرق الياقوتي [Cu(NH₃)₄]²⁺، ثم إذابة Fe(OH)₃ بـ HCl وإضافة KSCN.',
+          en: 'NaOH then excess 6 M NH₃ (pH ≥ 10) for sapphire [Cu(NH₃)₄]²⁺; acidify Fe(OH)₃ with HCl and add KSCN.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'يبدأ الترسيب الانتقائي عندما يتجاوز حاصل الأيونات Q ثابت حاصل الذائبية K_sp، ويمكّن اختلاف الذائبية الحرارية والتعقد الانتقائي من فصل الأيونات دون تداخل.',
+        en: 'Selective precipitation begins once the ion product Q exceeds K_sp; differential hot-water solubility and ligand complexation enable clean separations.',
+      },
+      mechanism: {
+        ar: '[Co(H₂O)₆]²⁺ (وردي) + 4Cl⁻ ⇌ [CoCl₄]²⁻ (أزرق) + 6H₂O تفاعل ماص للحرارة (ΔH > 0). ترسيب AgCl وPbCl₂ يعتمد على انخفاض K_sp.',
+        en: '[Co(H₂O)₆]²⁺ (pink) + 4Cl⁻ ⇌ [CoCl₄]²⁻ (blue) + 6H₂O is endothermic (ΔH > 0). Adding HCl precipitates insoluble Group I chlorides first.',
+      },
+      equations: [
+        {
+          formula: '[Co(H₂O)₆]²⁺ + 4Cl⁻ ⇌ [CoCl₄]²⁻ + 6H₂O   (ΔH > 0)',
+          description: {
+            ar: 'اتزان معقد الكوبالت الحساس لتركيز Cl⁻ ودرجة الحرارة.',
+            en: 'Cobalt hexaaqua–tetrachloro equilibrium driven by Cl⁻ and heat.',
+          },
+        },
+        {
+          formula: 'Q_sp > K_sp  ⇒  Precipitation occurs',
+          description: {
+            ar: 'الشرط الثرموديناميكي لتكوّن الراسب الصلب.',
+            en: 'Thermodynamic criterion for solid precipitate formation.',
+          },
+        },
+        {
+          formula: 'Fe³⁺ + SCN⁻ ⇌ [Fe(SCN)]²⁺  (blood-red)',
+          description: {
+            ar: 'الاختبار التأكيدي المميز لأيون الحديد الثلاثي.',
+            en: 'Characteristic deep blood-red confirmatory complex for Fe³⁺.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        { parameter: { ar: 'تشخيص الكاتيونات', en: 'Cation Identification' }, limit: '4 / 4 Match' },
+        { parameter: { ar: 'الدرجة الإجمالية', en: 'Overall Score' }, limit: '≥ 75%' },
+        { parameter: { ar: 'تفسير الاتزان وK_sp', en: 'Theory Verdict' }, limit: 'ΔH > 0 · Q > K_sp' },
+      ],
+      pitfalls: [
+        {
+          ar: 'إضافة NaOH أو NH₃ قبل 6 M HCl تكوّن راسباً طينياً مختلطاً يُفسد فصل المجموعة الأولى.',
+          en: 'Adding base before 6 M HCl precipitates mixed hydroxides as muddy sludge.',
+        },
+        {
+          ar: 'تشغيل جهاز الطرد المركزي بدون أنبوب الموازنة CB يشتّت الراسب ويعرّض الأنبوب للكسر.',
+          en: 'Spinning the centrifuge without the CB water tube vibrates the rotor and disturbs the pellet.',
+        },
+        {
+          ar: 'تخطّي الحمام الساخن (85 °C) يُبقي PbCl₂ محبوساً مع AgCl فيعطي نتيجة سلبية كاذبة لـ Pb²⁺.',
+          en: 'Skipping the 85 °C hot bath traps PbCl₂ inside the AgCl pellet, causing a false-negative Pb²⁺ test.',
+        },
+      ],
+    },
+  },
+  'redox-titration': {
+    labId: 'redox-titration',
+    title: {
+      ar: 'معايرة الأكسدة والاختزال — البرمنغنومترية واليودومترية',
+      en: 'Redox Titration — Permanganometry & Iodometry',
+    },
+    trackLabel: {
+      ar: 'الكيمياء التحليلية والعامة',
+      en: 'Analytical & General Chemistry',
+    },
+    standardCode: 'KMnO₄ 2:5 / 1:5 · Iodometry 1:2',
+    overview: {
+      objective: {
+        ar: 'تقييس محلول KMnO₄ القياسي بأوكسالات الصوديوم الساخنة، وتعيين تركيز Fe²⁺ المجهول دون تسخين، وتقدير تركيز I₂ المجهول بالثيوكبريتات وكاشف النشا المتأخر ضمن دقة ±1.5%.',
+        en: 'Standardize KMnO₄ against hot sodium oxalate, assay unknown Fe²⁺ at room temperature, and determine unknown I₂ by iodometry with delayed starch addition within ±1.5% QC tolerance.',
+      },
+      importance: {
+        ar: 'تعد معايرات الأكسدة والاختزال من أهم التقنيات التحليلية في ضبط جودة الأدوية والمياه والأغذية وتقدير الحديد والفيتامينات والمواد المؤكسدة.',
+        en: 'Redox titrations are cornerstone analytical techniques in pharmaceutical QC, water monitoring, iron assays, and oxidizer quantification.',
+      },
+      specimenContext: {
+        ar: 'في التدريب: [KMnO₄]=0.02000 M و[Fe²⁺]=0.0800 M و[I₂]=0.0400 M. في الامتحان: تتغير التراكيز عشوائياً مع إخفاء التلميحات وتفعيل أخطاء HCl وفقاعة السحاحة والنشا المبكر.',
+        en: 'Training uses fixed nominal concentrations; Exam randomizes unknowns, hides hints, and enforces real chemical deviations from HCl, air bubbles, unheated oxalate, and early starch.',
+      },
+      keyEquipment: [
+        { ar: 'سحاحة زجاجية 50.00 mL بصنبور دوراني ومكبر هلالة بمؤشر عين', en: '50.00 mL glass burette with rotary stopcock & eye-level meniscus loupe' },
+        { ar: 'سخان كهربائي ومقياس حرارة رقمي (60–70 °C للأوكسالات)', en: 'Compact hotplate & digital thermometer (60–70 °C for oxalate)' },
+        { ar: 'قوارير KMnO₄ وNa₂S₂O₃ وH₂SO₄ وHCl المشتت وقطارة النشا 1%', en: 'KMnO₄, Na₂S₂O₃, 1 M H₂SO₄, distractor 1 M HCl, and 1% starch dropper' },
+      ],
+    },
+    missions: [
+      {
+        id: 'redox-step-1',
+        order: 1,
+        guidedTitle: {
+          ar: 'تقييس KMnO₄ بأوكسالات الصوديوم (2:5)',
+          en: 'Standardize KMnO₄ with Na₂C₂O₄ (2:5)',
+        },
+        realisticTitle: {
+          ar: 'تحضير السحاحة ومعايرة المحلول القياسي الأولي',
+          en: 'Burette conditioning & primary standardization',
+        },
+        guidedHint: {
+          ar: 'أخرج فقاعة الطرف داخل النفايات، أضف 1 M H₂SO₄، سخّن إلى 60–70 °C، وعاير حتى وردي باهت.',
+          en: 'Bleed tip bubble into waste, acidify with 1 M H₂SO₄, heat to 60–70 °C, and titrate to pale pink.',
+        },
+      },
+      {
+        id: 'redox-step-2',
+        order: 2,
+        guidedTitle: {
+          ar: 'تعيين Fe²⁺ المجهول عند حرارة الغرفة (1:5)',
+          en: 'Assay unknown Fe²⁺ at room temperature (1:5)',
+        },
+        realisticTitle: {
+          ar: 'معايرة أيون الحديدوز في وسط حامضي مناسب',
+          en: 'Iron(II) redox titration in proper acid medium',
+        },
+        guidedHint: {
+          ar: 'استخدم 1 M H₂SO₄ فقط وتجنّب HCl (الذي يطلق Cl₂ ويضخم الحجم +8.5%)، ولا تسخّن الدورق.',
+          en: 'Use 1 M H₂SO₄ (avoid HCl which produces Cl₂ and +8.5% error); do not heat Fe²⁺.',
+        },
+      },
+      {
+        id: 'redox-step-3',
+        order: 3,
+        guidedTitle: {
+          ar: 'اليودومترية: Na₂S₂O₃ مقابل I₂ (1:2)',
+          en: 'Iodometry: Na₂S₂O₃ vs unknown I₂ (1:2)',
+        },
+        realisticTitle: {
+          ar: 'إتمام المعايرة اليودومترية وكشف نقطة النهاية',
+          en: 'Execute iodometric titration and pinpoint endpoint',
+        },
+        guidedHint: {
+          ar: 'اقرأ قاع الهلالة الشفافة عند 0°، أضف النشا بعد الأصفر الباهت (~70% V_eq)، ثم أكمل نقطة بنقطة.',
+          en: 'Read bottom concave meniscus at 0°, add starch at pale straw (~70% V_eq), finish dropwise.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'تعتمد البرمنغنومترية على الاختزال الذاتي لـ MnO₄⁻ البنفسجي إلى Mn²⁺ عديم اللون في وسط H₂SO₄ الحامضي، بينما تستخدم اليودومترية كاشف النشا المتأخر لاقتناص بقايا I₂ بدقة عالية.',
+        en: 'Permanganometry exploits self-indicating reduction of purple MnO₄⁻ to colorless Mn²⁺ in H₂SO₄; iodometry uses delayed starch addition to pinpoint trace residual I₂.',
+      },
+      mechanism: {
+        ar: 'تتطلب تفاعلات البرمنغنات وسطاً حامضياً قوياً غير مختزل (H₂SO₄) لمنع ترسب MnO₂ البني وتفادي أكسدة الكلوريد Cl⁻ عند استخدام HCl. في اليودومترية يؤدي النشا المبكر إلى احتجاز I₂ داخل لولب الأميلوز.',
+        en: 'Permanganate requires a strong non-reducing acid (H₂SO₄) to prevent brown MnO₂ precipitation and avoid Cl⁻ oxidation caused by HCl. Early starch locks I₂ into a slow-reacting amylose complex.',
+      },
+      equations: [
+        {
+          formula: '2MnO₄⁻ + 5C₂O₄²⁻ + 16H⁺ → 2Mn²⁺ + 10CO₂ + 8H₂O',
+          description: {
+            ar: 'معايرة KMnO₄ القياسية بأوكسالات الصوديوم (نسبة مولية 2:5).',
+            en: 'KMnO₄ standardization with sodium oxalate (2:5 molar ratio).',
+          },
+        },
+        {
+          formula: 'MnO₄⁻ + 5Fe²⁺ + 8H⁺ → Mn²⁺ + 5Fe³⁺ + 4H₂O',
+          description: {
+            ar: 'أكسدة أيون الحديدوز في وسط حمض الكبريتيك دون تسخين (نسبة 1:5).',
+            en: 'Iron(II) oxidation in sulfuric acid at room temperature (1:5 ratio).',
+          },
+        },
+        {
+          formula: 'I₂ + 2S₂O₃²⁻ → 2I⁻ + S₄O₆²⁻',
+          description: {
+            ar: 'تفاعل المعايرة اليودومترية بالثيوكبريتات (نسبة 1:2).',
+            en: 'Iodometric titration with standard sodium thiosulfate (1:2 ratio).',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        { parameter: { ar: 'دقة التركيز المولي', en: 'Molarity Accuracy' }, limit: '±1.5%' },
+        { parameter: { ar: 'الدرجة الإجمالية', en: 'Overall Score' }, limit: '≥ 70%' },
+        { parameter: { ar: 'قراءة الهلالة', en: 'Meniscus Reading' }, limit: 'Top (KMnO₄) · Bottom (Na₂S₂O₃)' },
+      ],
+      pitfalls: [
+        {
+          ar: 'استخدام HCl بدل H₂SO₄ يسبب أكسدة الكلوريد إلى غاز Cl₂ ويُدخل خطأ +8.5% في حجم التكافؤ.',
+          en: 'Using HCl instead of H₂SO₄ oxidizes Cl⁻ to Cl₂ gas, inflating V_eq by +8.5%.',
+        },
+        {
+          ar: 'غياب H₂SO₄ ينتج راسب MnO₂ البني ويمنع الوصول لنقطة النهاية الوردية الصافية.',
+          en: 'Omitting H₂SO₄ precipitates brown MnO₂ instead of forming colorless Mn²⁺.',
+        },
+        {
+          ar: 'ترك فقاعة هواء في طرف السحاحة يضيف خطأً وهمياً قدره +1.20 mL للحجم المقروء.',
+          en: 'Leaving an air bubble in the burette tip creates a +1.20 mL phantom volume error.',
+        },
+        {
+          ar: 'إضافة النشا مبكراً (قبل 70% من التكافؤ) تثبّت معقد اليود–النشا وتؤخّر النهاية بنحو +4.5%.',
+          en: 'Adding starch before 70% equivalence locks up I₂ inside the starch helix (+4.5% overshoot).',
+        },
+        {
+          ar: 'القراءة بزاوية مائلة (±15°) تُدخل خطأ اختلاف المنظر (±0.25 إلى ±0.45 mL).',
+          en: 'Reading off eye level (±15°) introduces ±0.25–0.45 mL parallax error.',
+        },
+      ],
+    },
+  },
 } satisfies Record<
   | 'chem-hplc-paracetamol-assay'
   | 'pharma-hplc-assay'
@@ -1391,6 +1666,8 @@ export const PHARMA_CHEM_LAB_PAD = {
   | 'lal-gel-clot'
   | 'standard-solution-dilution'
   | 'calorimetry-thermochemistry'
-  | 'iodine-clock-kinetics',
+  | 'iodine-clock-kinetics'
+  | 'equilibrium-ksp-qualitative'
+  | 'redox-titration',
   LabPadContent
 >;

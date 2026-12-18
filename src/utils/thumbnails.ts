@@ -32,6 +32,8 @@ import simLegionellaIso11731 from '../assets/images/sim_legionella_iso11731_1797
 import simStandardSolutionDilution from '../assets/images/sim_standard_solution_dilution_1797607468592.jpg';
 import simCalorimetryThermochemistry from '../assets/images/sim_calorimetry_thermochemistry_1797613390525.jpg';
 import simIodineClockKinetics from '../assets/images/sim_iodine_clock_kinetics_1797617524030.jpg';
+import simEquilibriumKsp from '../assets/images/equilibrium_ksp_thumb_1797625226575.jpg';
+import simRedoxTitration from '../assets/images/redox_titration_thumb_1797629116016.jpg';
 import { ThumbnailKey } from '../types/lab';
 
 export const SIMULATION_THUMBNAILS: Record<
@@ -173,5 +175,13 @@ export const SIMULATION_THUMBNAILS: Record<
   'iodine-clock-kinetics': {
     src: simIodineClockKinetics,
     fallbackGradient: 'from-indigo-100 via-sky-50 to-slate-100',
+  },
+  'equilibrium-ksp-qualitative': {
+    src: simEquilibriumKsp,
+    fallbackGradient: 'from-fuchsia-100 via-sky-50 to-amber-50',
+  },
+  'redox-titration': {
+    src: simRedoxTitration,
+    fallbackGradient: 'from-purple-100 via-pink-50 to-amber-50',
   },
 };

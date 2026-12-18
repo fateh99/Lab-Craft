@@ -25,6 +25,7 @@ export interface DigitalStopwatchSVGProps {
   laps?: StopwatchLapItem[];
   highlightStart?: boolean;
   highlightStop?: boolean;
+  compact?: boolean;
   onStartStop: () => void;
   onReset: () => void;
 }
@@ -39,6 +40,7 @@ export const DigitalStopwatchSVG: React.FC<DigitalStopwatchSVGProps> = ({
   laps = [],
   highlightStart = false,
   highlightStop = false,
+  compact = false,
   onStartStop,
   onReset,
 }) => {
@@ -51,6 +53,152 @@ export const DigitalStopwatchSVG: React.FC<DigitalStopwatchSVGProps> = ({
     : isAr
       ? 'ابدأ'
       : 'START';
+
+  if (compact) {
+    return (
+      <g
+        transform={`translate(${x}, ${y}) scale(${scale})`}
+        data-testid="digital-stopwatch-svg"
+        style={{ touchAction: 'none', userSelect: 'none' }}
+      >
+        <rect
+          x="0"
+          y="0"
+          width="164"
+          height="64"
+          rx="14"
+          fill="#1E293B"
+          stroke={highlightStart || highlightStop ? '#0EA5E9' : '#334155'}
+          strokeWidth={highlightStart || highlightStop ? 2.4 : 1.5}
+        />
+        {/* Left LCD */}
+        <rect
+          x="7"
+          y="7"
+          width="90"
+          height="50"
+          rx="9"
+          fill="#0F172A"
+          stroke="#334155"
+          strokeWidth="1"
+        />
+        <circle
+          cx="16"
+          cy="17"
+          r="2.8"
+          fill={running ? '#10B981' : elapsedSec > 0 ? '#F59E0B' : '#475569'}
+        />
+        <text
+          x="56"
+          y="20"
+          textAnchor="middle"
+          fontSize="6.6"
+          fontWeight="800"
+          fill={running ? '#34D399' : '#94A3B8'}
+        >
+          {running
+            ? isAr
+              ? 'قيد العد'
+              : 'RUNNING'
+            : isAr
+              ? 'ساعة إيقاف'
+              : 'CHRONO'}
+        </text>
+        <text
+          x="90"
+          y="42"
+          textAnchor="end"
+          direction="ltr"
+          fontSize="16.5"
+          fontWeight="900"
+          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+          fill={highlightStop ? '#FBBF24' : '#38BDF8'}
+          data-testid="stopwatch-readout"
+        >
+          {display}
+        </text>
+        <text
+          x="52"
+          y="53"
+          textAnchor="middle"
+          direction="ltr"
+          fontSize="6.2"
+          fontWeight="700"
+          fill="#64748B"
+        >
+          {laps.length > 0 ? `${laps.length}/5` : '0.01 s'}
+        </text>
+
+        {/* Tactile START / STOP */}
+        <g
+          data-testid="stopwatch-start-stop-btn"
+          role="button"
+          tabIndex={0}
+          aria-label={running ? 'Stop stopwatch' : 'Start stopwatch'}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onStartStop();
+          }}
+          className="cursor-pointer"
+        >
+          <rect
+            x="103"
+            y="7"
+            width="54"
+            height="28"
+            rx="8"
+            fill={running ? '#DC2626' : '#059669'}
+            stroke={highlightStart || highlightStop ? '#FDE047' : '#0F172A'}
+            strokeWidth={highlightStart || highlightStop ? 2.1 : 1}
+          />
+          <text
+            x="130"
+            y="25"
+            textAnchor="middle"
+            fontSize="9.5"
+            fontWeight="900"
+            fill="#FFFFFF"
+          >
+            {btnLabel}
+          </text>
+        </g>
+
+        {/* Tactile RESET */}
+        <g
+          data-testid="stopwatch-reset-btn"
+          role="button"
+          tabIndex={0}
+          aria-label="Reset stopwatch"
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onReset();
+          }}
+          className="cursor-pointer"
+        >
+          <rect
+            x="103"
+            y="38"
+            width="54"
+            height="19"
+            rx="6"
+            fill="#334155"
+            stroke="#475569"
+            strokeWidth="1"
+          />
+          <text
+            x="130"
+            y="50.5"
+            textAnchor="middle"
+            fontSize="7.4"
+            fontWeight="800"
+            fill="#E2E8F0"
+          >
+            {isAr ? 'تصفير' : 'RST'}
+          </text>
+        </g>
+      </g>
+    );
+  }
 
   return (
     <g
@@ -444,6 +592,11 @@ export interface ReactionFlaskClockSVGProps {
   baseTint?: string;
   highlight?: boolean;
   showStirMeter?: boolean;
+  /** Live floating volume delta badge right above rim during pouring */
+  floatingDeltaLabel?: string | null;
+  /** Optional rinse/empty button beside flask rim when volume > 0 */
+  canRinse?: boolean;
+  onRinse?: () => void;
   onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
   onPointerMove?: (e: React.PointerEvent<SVGGElement>) => void;
   onPointerUp?: (e: React.PointerEvent<SVGGElement>) => void;
@@ -466,6 +619,9 @@ export const ReactionFlaskClockSVG: React.FC<ReactionFlaskClockSVGProps> = ({
   baseTint = 'rgba(224,242,254,0.48)',
   highlight = false,
   showStirMeter = false,
+  floatingDeltaLabel = null,
+  canRinse = false,
+  onRinse,
   onPointerDown,
   onPointerMove,
   onPointerUp,
@@ -603,6 +759,60 @@ export const ReactionFlaskClockSVG: React.FC<ReactionFlaskClockSVGProps> = ({
         {label}
       </text>
 
+      {/* Floating live +mL badge above rim while pouring */}
+      {floatingDeltaLabel && (
+        <g transform="translate(20, -16)" data-testid={`${testId}-delta-badge`}>
+          <rect
+            x="-32"
+            y="-12"
+            width="64"
+            height="18"
+            rx="9"
+            fill="#0284C7"
+            stroke="#FFFFFF"
+            strokeWidth="1.2"
+          />
+          <text
+            x="0"
+            y="1"
+            textAnchor="middle"
+            direction="ltr"
+            fontSize="9"
+            fontWeight="900"
+            fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+            fill="#FFFFFF"
+          >
+            {floatingDeltaLabel}
+          </text>
+        </g>
+      )}
+
+      {/* Tiny inline rinse/empty button beside flask rim */}
+      {canRinse && onRinse && volumeMl > 0.1 && (
+        <g
+          transform="translate(96, 18)"
+          role="button"
+          tabIndex={0}
+          data-testid={`${testId}-rinse-btn`}
+          aria-label={isAr ? `تفريغ وغسل ${label}` : `Rinse ${label}`}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+            onRinse();
+          }}
+          className="cursor-pointer"
+        >
+          <circle cx="0" cy="0" r="10" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.4" />
+          <path
+            d="M 3.5,-3 A 4.8,4.8 0 1,0 4.5,1.2"
+            fill="none"
+            stroke="#475569"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+          <polygon points="1.2,-3.8 5.4,-3.8 3.8,-0.5" fill="#475569" />
+        </g>
+      )}
+
       {showStirMeter && (
         <g transform="translate(14, 155)">
           <rect x="0" y="0" width="88" height="7" rx="3.5" fill="#E2E8F0" />
@@ -618,6 +828,208 @@ export const ReactionFlaskClockSVG: React.FC<ReactionFlaskClockSVGProps> = ({
             {isAr ? `الدوامة: ${Math.round(stirPct)}%` : `Swirl: ${Math.round(stirPct)}%`}
           </text>
         </g>
+      )}
+    </g>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 3b. ReagentBottleSVG (Draggable & Pourable Shelf Bottle)                   */
+/* -------------------------------------------------------------------------- */
+
+export interface ReagentBottleSVGProps {
+  x: number;
+  y: number;
+  scale?: number;
+  lang: Language;
+  formula: string;
+  subtitle: string;
+  liquidColor: string;
+  bandColor: string;
+  capColor: string;
+  targetFlaskLabel?: string;
+  highlight?: boolean;
+  complete?: boolean;
+  tiltDeg?: number;
+  pouring?: boolean;
+  dimmed?: boolean;
+  onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+  onPointerMove?: (e: React.PointerEvent<SVGGElement>) => void;
+  onPointerUp?: (e: React.PointerEvent<SVGGElement>) => void;
+  onPointerCancel?: (e: React.PointerEvent<SVGGElement>) => void;
+  testId?: string;
+}
+
+export const ReagentBottleSVG: React.FC<ReagentBottleSVGProps> = ({
+  x,
+  y,
+  scale = 1,
+  lang,
+  formula,
+  subtitle,
+  liquidColor,
+  bandColor,
+  capColor,
+  targetFlaskLabel,
+  highlight = false,
+  complete = false,
+  tiltDeg = 0,
+  pouring = false,
+  dimmed = false,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
+  testId = 'reagent-bottle-svg',
+}) => {
+  const isAr = lang === 'ar';
+
+  return (
+    <g
+      transform={`translate(${x}, ${y}) scale(${scale}) rotate(${tiltDeg}, 34, 42)`}
+      data-testid={testId}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
+      opacity={dimmed ? 0.55 : 1}
+      style={{ touchAction: 'none', userSelect: 'none' }}
+      className={onPointerDown ? 'cursor-grab active:cursor-grabbing' : undefined}
+    >
+      {/* Generous invisible touch hitbox */}
+      <rect x="-4" y="-8" width="76" height="98" fill="transparent" />
+
+      {/* Ground shadow when sitting on shelf */}
+      {Math.abs(tiltDeg) < 2 && (
+        <ellipse cx="34" cy="83" rx="26" ry="4.5" fill="rgba(15,23,42,0.14)" />
+      )}
+
+      {/* Training highlight halo */}
+      {highlight && !complete && (
+        <rect
+          x="3"
+          y="-2"
+          width="62"
+          height="84"
+          rx="14"
+          fill="rgba(14,165,233,0.08)"
+          stroke="#0EA5E9"
+          strokeWidth="2.4"
+          strokeDasharray="5 3"
+        />
+      )}
+
+      {/* Bottle screw cap */}
+      <rect
+        x="23"
+        y="3"
+        width="22"
+        height="11"
+        rx="3"
+        fill={capColor}
+        stroke="#0F172A"
+        strokeWidth="1.2"
+      />
+      {/* Bottle neck */}
+      <rect
+        x="25"
+        y="14"
+        width="18"
+        height="10"
+        fill="#F8FAFC"
+        stroke="#475569"
+        strokeWidth="1.3"
+      />
+      {/* Bottle body */}
+      <path
+        d="M 25,24 L 11,35 Q 8,38 8,43 L 8,74 Q 8,80 14,80 L 54,80 Q 60,80 60,74 L 60,43 Q 60,38 57,35 L 43,24 Z"
+        fill="#FFFFFF"
+        stroke="#475569"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      {/* Liquid fill inside lower body */}
+      <path
+        d="M 10,46 L 58,46 L 58,74 Q 58,78 54,78 L 14,78 Q 10,78 10,74 Z"
+        fill={liquidColor}
+        opacity="0.78"
+      />
+      {/* Color-coded shoulder band */}
+      <rect x="9" y="39" width="50" height="7" fill={bandColor} />
+      {/* High-contrast label card */}
+      <rect
+        x="11"
+        y="48"
+        width="46"
+        height="25"
+        rx="4"
+        fill="#FFFFFF"
+        stroke="#CBD5E1"
+        strokeWidth="0.9"
+      />
+      <text
+        x="34"
+        y="60"
+        textAnchor="middle"
+        direction="ltr"
+        fontSize={formula.length > 6 ? '7.6' : '9.2'}
+        fontWeight="900"
+        fill="#0F172A"
+      >
+        {formula}
+      </text>
+      <text
+        x="34"
+        y="70"
+        textAnchor="middle"
+        direction="ltr"
+        fontSize="6.6"
+        fontWeight="800"
+        fill="#475569"
+      >
+        {subtitle}
+      </text>
+
+      {/* Specular glass reflection */}
+      <path d="M 15,38 L 15,74" stroke="rgba(255,255,255,0.65)" strokeWidth="2.2" strokeLinecap="round" />
+
+      {/* Target flask micro badge (A / B) */}
+      {targetFlaskLabel && !pouring && (
+        <g transform="translate(56, 15)">
+          <circle
+            cx="0"
+            cy="0"
+            r="8"
+            fill={complete ? '#059669' : '#0F172A'}
+            stroke="#FFFFFF"
+            strokeWidth="1.2"
+          />
+          <text
+            x="0"
+            y="3"
+            textAnchor="middle"
+            direction="ltr"
+            fontSize="7.4"
+            fontWeight="900"
+            fill="#FFFFFF"
+          >
+            {complete ? '✓' : targetFlaskLabel}
+          </text>
+        </g>
+      )}
+
+      {/* Drag cue dot when highlighted */}
+      {highlight && !complete && !pouring && (
+        <text
+          x="34"
+          y="-5"
+          textAnchor="middle"
+          fontSize="7.2"
+          fontWeight="900"
+          fill="#0284C7"
+        >
+          {isAr ? 'اسحب للسكب' : 'Drag'}
+        </text>
       )}
     </g>
   );
@@ -819,23 +1231,23 @@ export const KineticsRealityBridgeCard: React.FC<KineticsRealityBridgeCardProps>
       id: 'flash',
       label: { ar: 'لماذا الوميض مفاجئ؟', en: 'Why Instant Flash?' },
       detail: {
-        ar: 'يقوم أيون الثيوكبريتات S₂O₃²⁻ بالتقاط اليود I₂ فوراً حال تشكّله؛ ولذلك يبقى المحلول شفافاً تماماً حتى يُستهلك آخر جزء منه، عندها يرتبط I₃⁻ بالنشا في أقل من 0.35 s.',
+        ar: 'يلتقط أيون الثيوكبريتات \u2066S₂O₃²⁻\u2069 اليود \u2066I₂\u2069 فوراً حال تشكّله؛ لذلك يبقى المحلول شفافاً تماماً حتى يُستهلك آخر جزء منه، عندها يرتبط \u2066I₃⁻\u2069 بالنشا خلال أقل من \u20660.35 s\u2069.',
         en: 'Limiting S₂O₃²⁻ instantly reduces nascent I₂ back to I⁻. The flask stays crystal clear until S₂O₃²⁻ hits zero, triggering the sudden blue-black starch–triiodide snap (< 0.35 s).',
       },
     },
     {
       id: 'vtotal',
-      label: { ar: 'ثبات الحجم الكلي V_total', en: 'Why Constant V_total?' },
+      label: { ar: 'ثبات الحجم الكلي', en: 'Why Constant Total Volume?' },
       detail: {
-        ar: 'عند مضاعفة حجم KI أو Na₂S₂O₈ يجب إنقاص الماء المقطّر بالمقدار نفسه ليبقى V_total = 50.0 mL ثابتاً، وإلا تتغيّر جميع التراكيز الابتدائية وتنحرف الرتب m وn.',
-        en: 'Doubling KI or Na₂S₂O₈ requires lowering H₂O by the exact same volume so V_total stays 50.0 mL; otherwise every species dilutes simultaneously and distorts measured reaction orders.',
+        ar: 'عند مضاعفة حجم \u2066KI\u2069 أو \u2066Na₂S₂O₈\u2069 يجب إنقاص الماء المقطّر بالمقدار نفسه ليبقى الحجم الكلي \u206650.0 mL\u2069 ثابتاً، وإلا تتغيّر جميع التراكيز الابتدائية وتنحرف الرتب \u2066m\u2069 و\u2066n\u2069.',
+        en: 'Doubling KI or Na₂S₂O₈ requires lowering H₂O by the exact same volume so total volume stays 50.0 mL; otherwise every species dilutes simultaneously and distorts measured reaction orders.',
       },
     },
     {
       id: 'collision',
-      label: { ar: 'قاعدة +10 °C وأرينيوس', en: 'Arrhenius +10 °C Rule' },
+      label: { ar: 'قاعدة \u2066+10 °C\u2069 وأرينيوس', en: 'Arrhenius +10 °C Rule' },
       detail: {
-        ar: 'لطاقة تنشيط E_a = 52.0 kJ/mol، كل ارتفاع بمقدار 10 °C يضاعف ثابت السرعة تقريباً (0.0125 → 0.0247 → 0.0467 M⁻¹s⁻¹) لأن نسبة الجزيئات الفوق-عتبية تزداد أسّياً.',
+        ar: 'لطاقة تنشيط \u2066E_a = 52.0 kJ/mol\u2069، كل ارتفاع بمقدار \u2066+10 °C\u2069 يضاعف ثابت السرعة تقريباً (\u20660.0125 → 0.0247 → 0.0467 M⁻¹s⁻¹\u2069) لأن نسبة الجزيئات المتجاوزة للعتبة تزداد أسّياً.',
         en: 'With E_a = 52.0 kJ/mol, every +10 °C step roughly doubles k(T) (0.0125 → 0.0247 → 0.0467 M⁻¹s⁻¹) because the Boltzmann fraction exceeding E_a rises exponentially.',
       },
     },
@@ -856,7 +1268,7 @@ export const KineticsRealityBridgeCard: React.FC<KineticsRealityBridgeCardProps>
           </div>
           <div>
             <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
-              {isAr ? 'جسر الواقع المخبري (Reality Bridge)' : 'Kinetics Reality Bridge'}
+              {isAr ? 'جسر الواقع المخبري' : 'Kinetics Reality Bridge'}
             </h3>
             <p className="text-[11px] font-semibold text-slate-500">
               {isAr
@@ -885,7 +1297,7 @@ export const KineticsRealityBridgeCard: React.FC<KineticsRealityBridgeCardProps>
           </p>
           <p className="text-[11px] font-semibold text-amber-800">
             {isAr
-              ? 'سلّم الرتب وثابت السرعة k وطاقة التنشيط E_a لفتح جسر الواقع.'
+              ? 'سلّم الرتب وثابت السرعة \u2066k\u2069 وطاقة التنشيط \u2066E_a\u2069 لفتح جسر الواقع.'
               : 'Submit reaction orders, k(25 °C), and E_a to unlock kinetics references.'}
           </p>
         </div>
@@ -903,13 +1315,17 @@ export const KineticsRealityBridgeCard: React.FC<KineticsRealityBridgeCardProps>
                     onError={() => setFlashImgFailed(true)}
                   />
                 ) : (
-                  <svg viewBox="0 0 220 120" className="w-full h-full p-2">
-                    <path d="M 48,18 L 68,18 L 68,42 L 88,96 Q 90,104 80,104 L 36,104 Q 26,104 28,96 L 48,42 Z" fill="#E0F2FE" stroke="#475569" strokeWidth="2" />
-                    <text x="58" y="116" textAnchor="middle" fontSize="9" fontWeight="800" fill="#475569" direction="ltr">t &lt; t_flash</text>
-                    <line x1="97" y1="62" x2="117" y2="62" stroke="#0EA5E9" strokeWidth="2.5" strokeLinecap="round" />
-                    <polygon points="116,56 126,62 116,68" fill="#0EA5E9" />
-                    <path d="M 152,18 L 172,18 L 172,42 L 192,96 Q 194,104 184,104 L 140,104 Q 130,104 132,96 L 152,42 Z" fill="#1E1B4B" stroke="#0F172A" strokeWidth="2" />
-                    <text x="162" y="116" textAnchor="middle" fontSize="9" fontWeight="800" fill="#1E1B4B" direction="ltr">t ≥ t_flash</text>
+                  <svg viewBox="0 0 220 124" className="w-full h-full p-2">
+                    <path d="M 48,14 L 68,14 L 68,38 L 88,92 Q 90,100 80,100 L 36,100 Q 26,100 28,92 L 48,38 Z" fill="#E0F2FE" stroke="#475569" strokeWidth="2" />
+                    <text x="58" y="114" textAnchor="middle" fontSize="8.2" fontWeight="800" fill="#475569">
+                      {isAr ? 'قبل الوميض \u2066(t < t₀)\u2069' : 'Before Flash (t < t₀)'}
+                    </text>
+                    <line x1="97" y1="58" x2="117" y2="58" stroke="#0EA5E9" strokeWidth="2.5" strokeLinecap="round" />
+                    <polygon points="116,52 126,58 116,64" fill="#0EA5E9" />
+                    <path d="M 152,14 L 172,14 L 172,38 L 192,92 Q 194,100 184,100 L 140,100 Q 130,100 132,92 L 152,38 Z" fill="#1E1B4B" stroke="#0F172A" strokeWidth="2" />
+                    <text x="162" y="114" textAnchor="middle" fontSize="8.2" fontWeight="800" fill="#1E1B4B">
+                      {isAr ? 'لحظة الوميض \u2066(t ≥ t₀)\u2069' : 'At Flash (t ≥ t₀)'}
+                    </text>
                   </svg>
                 )}
               </div>
@@ -930,14 +1346,16 @@ export const KineticsRealityBridgeCard: React.FC<KineticsRealityBridgeCardProps>
                     onError={() => setCurveImgFailed(true)}
                   />
                 ) : (
-                  <svg viewBox="0 0 220 120" className="w-full h-full p-2">
+                  <svg viewBox="0 0 220 124" className="w-full h-full p-2">
                     <line x1="28" y1="96" x2="202" y2="96" stroke="#64748B" strokeWidth="1.5" />
                     <line x1="28" y1="18" x2="28" y2="96" stroke="#64748B" strokeWidth="1.5" />
                     <path d="M 32,88 Q 100,82 188,24" fill="none" stroke="#EA580C" strokeWidth="2.5" />
                     <circle cx="52" cy="84" r="4" fill="#0284C7" />
                     <circle cx="112" cy="68" r="4" fill="#F59E0B" />
                     <circle cx="174" cy="34" r="4" fill="#DC2626" />
-                    <text x="115" y="112" textAnchor="middle" fontSize="9" fontWeight="800" fill="#334155" direction="ltr">T: 25°C → 35°C → 45°C (≈2× / +10°C)</text>
+                    <text x="115" y="114" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#334155" direction="ltr">
+                      T: 25°C → 35°C → 45°C (≈2× / +10°C)
+                    </text>
                   </svg>
                 )}
               </div>

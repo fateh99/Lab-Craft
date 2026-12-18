@@ -17,7 +17,9 @@ export type TestStartGuideId =
   | 'uv-vis-calibration-curve'
   | 'standard-solution-dilution'
   | 'calorimetry-thermochemistry'
-  | 'iodine-clock-kinetics';
+  | 'iodine-clock-kinetics'
+  | 'equilibrium-ksp-qualitative'
+  | 'redox-titration';
 
 export type GuideStepIconId =
   | 'flame'
@@ -577,6 +579,92 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Omitting Na₂S₂O₃ triggers an instant flash (<0.4 s); wrong H₂O volume dilutes all reagents and skews m & n.',
     },
   },
+
+  'equilibrium-ksp-qualitative': {
+    id: 'equilibrium-ksp-qualitative',
+    title: {
+      ar: 'الاتزان الكيميائي وثابت K_sp والتحليل النوعي للكاتيونات',
+      en: 'Chemical Equilibrium, K_sp & Qualitative Cation Analysis',
+    },
+    objective: {
+      ar: 'استكشاف مبدأ لو شاتيليه على معقدات الكوبالت ثم فصل وتشخيص Ag⁺ وPb²⁺ وCu²⁺ وFe³⁺ بالترسيب الانتقائي والطرد المتوازن.',
+      en: 'Map Le Chatelier shifts on cobalt complexes, then separate and identify Ag⁺, Pb²⁺, Cu²⁺, and Fe³⁺ via K_sp precipitation and balanced centrifugation.',
+    },
+    steps: [
+      {
+        icon: 'dropper',
+        ar: 'اسحب Conc. HCl وH₂O وAgNO₃ فوق أنبوب الكوبالت 1، واسحب الأنبوب 2 بين الحمامين (80 °C و0 °C) لملاحظة التحول الوردي↔الأزرق.',
+        en: 'Drag Conc. HCl, H₂O & AgNO₃ over Tube 1, and move Tube 2 between Hot (80 °C) and Ice (0 °C) baths to watch pink↔blue shifts.',
+      },
+      {
+        icon: 'flask',
+        ar: 'في المجموعة 1: أضف 6 M HCl، وازِن أنبوب المجهول مع CB في جهاز الطرد، افصل S1، سخّن عند 85 °C وافحص Pb²⁺ بـ KI وAg⁺ بـ NH₃/HNO₃.',
+        en: 'In Group I: add 6 M HCl, spin Unknown + CB balanced, decant S1, heat at 85 °C, confirm PbI₂ (KI) and white AgCl (NH₃/HNO₃).',
+      },
+      {
+        icon: 'gauge',
+        ar: 'في مرحلة Cu / Fe: قِس pH بالشريط، رسب بـ NaOH، أذب Cu بفائض NH₃ (pH ≥ 10)، افصل بالطرد المتوازن، ثم أكّد Fe³⁺ بـ HCl وKSCN.',
+        en: 'In Cu / Fe: dip pH strip, add NaOH, dissolve Cu²⁺ in excess NH₃ (pH ≥ 10), spin balanced, and confirm blood-red Fe³⁺ with HCl + KSCN.',
+      },
+      {
+        icon: 'chart',
+        ar: 'قدّم تشخيصك للعينة المجهولة وإجابات الاتزان وQ مقابل K_sp في التقرير النهائي لفتح التشريح وجسر الواقع.',
+        en: 'Submit your unknown ion calls plus equilibrium and Q vs. K_sp answers in Report to unlock autopsy & Reality Bridge.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب القطّارات للتنقيط المستمر', en: 'Drag Droppers to Drip' },
+      { id: 'drag-drop', ar: 'اسحب الأنابيب للطرد والحمام', en: 'Drag Tubes to Spin/Heat' },
+      { id: 'tap-equip', ar: 'أغلق الغطاء واضغط تدوير', en: 'Close Lid & Press SPIN' },
+    ],
+    labTip: {
+      ar: 'لا تُشغّل جهاز الطرد المركزي أبداً دون أنبوب الموازنة CB، ولا تضف NaOH قبل 6 M HCl حتى لا يتكوّن راسب طيني مختلط.',
+      en: 'Never spin the centrifuge without the water counterbalance CB, and never add NaOH before 6 M HCl to prevent muddy mixed sludge.',
+    },
+  },
+
+  'redox-titration': {
+    id: 'redox-titration',
+    title: {
+      ar: 'معايرة الأكسدة والاختزال: البرمنغنات واليودية',
+      en: 'Redox Titration: Permanganometry & Iodometry',
+    },
+    objective: {
+      ar: 'تقييس KMnO₄ بالأوكسالات الساخنة وتقدير Fe²⁺ المجهول ثم معايرة اليود بمحلول Na₂S₂O₃ بدقة ±1.5%.',
+      en: 'Standardize KMnO₄ against hot oxalate, assay unknown Fe²⁺, and titrate I₂ with Na₂S₂O₃ within ±1.5% QC.',
+    },
+    steps: [
+      {
+        icon: 'flask',
+        ar: 'اسحب قارورة KMnO₄ إلى قمع السحاحة، ثم ضع كأس النفايات تحت الطرف وأدر الصنبور لإخراج فقاعة الهواء.',
+        en: 'Drag KMnO₄ over the funnel to fill the burette, place Waste Beaker below, and open stopcock to bleed the tip bubble.',
+      },
+      {
+        icon: 'flame',
+        ar: 'حمّض الأوكسالات بـ 1 M H₂SO₄ وسخّنه إلى 60–70 °C على السخّان مع مقياس الحرارة ثم عاير حتى وردي باهت.',
+        en: 'Acidify oxalate with 1 M H₂SO₄, heat to 60–70 °C on the hotplate with thermometer probe, and titrate to faint pink.',
+      },
+      {
+        icon: 'dropper',
+        ar: 'في تقدير Fe²⁺ حمّض بـ H₂SO₄ دون تسخين؛ وفي المعايرة اليودية أخّر النشاء 1% حتى الأصفر القشّي الباهت.',
+        en: 'Acidify Fe²⁺ with H₂SO₄ without heating; in iodometry delay 1% starch until pale straw yellow before finishing dropwise.',
+      },
+      {
+        icon: 'chart',
+        ar: 'أدخل التراكيز المحسوبة في التقرير النهائي لفتح تشريح الأخطاء وجسر الواقع المخبري.',
+        en: 'Enter your calculated molarities in Scene 4 to unlock the QC autopsy and Reality Bridge.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب القوارير والزجاجيات', en: 'Drag Bottles & Vessels' },
+      { id: 'drag-drop', ar: 'أدر الصنبور باللمس للتحكم بالتدفق', en: 'Rotate Stopcock Valve' },
+      { id: 'tap-equip', ar: 'حرّك الدورق دائرياً للمجانسة', en: 'Swirl Flask Circularly' },
+    ],
+    labTip: {
+      ar: 'اقرأ الحافة العليا لمحلول KMnO₄ المعتم وقاع التقعّر لمحلول Na₂S₂O₃ الشفاف على مستوى العين 0°.',
+      en: 'Read the top edge for opaque KMnO₄ and the bottom meniscus for clear Na₂S₂O₃ strictly at eye level (0°).',
+    },
+  },
 };
 
 export const ALL_TEST_START_GUIDE_IDS: readonly TestStartGuideId[] = Object.keys(
@@ -601,6 +689,8 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'standard-solution-dilution': 'standard-solution-dilution',
   'calorimetry-thermochemistry': 'calorimetry-thermochemistry',
   'iodine-clock-kinetics': 'iodine-clock-kinetics',
+  'equilibrium-ksp-qualitative': 'equilibrium-ksp-qualitative',
+  'redox-titration': 'redox-titration',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',

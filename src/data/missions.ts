@@ -2010,6 +2010,106 @@ export const MISSIONS: MissionDefinition[] = [
       },
     ],
   },
+  {
+    id: 'equilibrium-ksp-qualitative',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['analytical-chemistry', 'pharma-qc'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'equilibrium-ksp-qualitative',
+    techniques: [
+      { ar: 'مبدأ لو شاتيليه وإزاحة الاتزان', en: 'Le Chatelier Equilibrium Shifts' },
+      { ar: 'الترسيب الانتقائي وفق K_sp', en: 'Selective K_sp Precipitation' },
+      { ar: 'الطرد المركزي والتحليل النوعي للكاتيونات', en: 'Centrifugation & Cation ID' },
+    ],
+    order: 41,
+    title: {
+      ar: 'الاتزان الكيميائي وثابت K_sp والتحليل النوعي للكاتيونات',
+      en: 'Chemical Equilibrium, K_sp & Qualitative Cation Analysis',
+    },
+    subtitle: {
+      ar: 'اتزان الكوبالت [Co(H₂O)₆]²⁺ ⇌ [CoCl₄]²⁻ وفصل وتشخيص Ag⁺ وPb²⁺ وCu²⁺ وFe³⁺',
+      en: 'Cobalt [Co(H₂O)₆]²⁺ ⇌ [CoCl₄]²⁻ equilibrium & selective ID of Ag⁺, Pb²⁺, Cu²⁺, and Fe³⁺',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 600,
+    estimatedMinutes: 15,
+    storyCase: {
+      ar: 'يكلفك مخبر الكيمياء التحليلية بدراسة إزاحة اتزان الكوبالت بالتركيز والحرارة، ثم فصل وتشخيص عينة مجهولة تحتوي على كاتيونات من {Ag⁺, Pb²⁺, Cu²⁺, Fe³⁺} باستخدام الترسيب الانتقائي والطرد المركزي المتوازن.',
+      en: 'Your analytical bench assigns a two-part investigation: map Le Chatelier concentration/thermal shifts on cobalt complexes, then separate and identify an unknown containing cations from {Ag⁺, Pb²⁺, Cu²⁺, Fe³⁺} via selective K_sp precipitation and balanced centrifugation.',
+    },
+    scientificBrief: {
+      ar: 'تجربة لمسية خالصة من 4 مراحل بدون أزرار إضافة كواشف: إزاحة اتزان الكوبالت الوردي↔الأزرق، فصل المجموعة الأولى (AgCl, PbCl₂) بالحمام الساخن (85 °C) وKI وNH₃/HNO₃، فصل Cu²⁺ وFe³⁺ بقياس pH وفائض الأمونيا وKSCN، ثم التقرير التشخيصي وتشريح الأخطاء.',
+      en: 'Four-scene tactile drag-and-pour workbench with zero button shortcuts: cobalt pink↔blue Le Chatelier shifts, Group I (AgCl, PbCl₂) separation at 85 °C with KI & NH₃/HNO₃, Cu²⁺/Fe³⁺ separation with pH strip, excess NH₃ & KSCN, and final diagnostic autopsy.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تحديد أثر التركيز والأيون المشترك ودرجة الحرارة على إزاحة الاتزان الكيميائي (ΔH > 0)',
+        en: 'Predict equilibrium shifts from concentration, common-ion removal, and temperature stress (ΔH > 0)',
+      },
+      {
+        ar: 'تطبيق شرط Q > K_sp والذائبية التفاضلية بالحمام الساخن (85 °C) لفصل Ag⁺ عن Pb²⁺',
+        en: 'Apply Q > K_sp and differential solubility at 85 °C to separate Ag⁺ from Pb²⁺',
+      },
+      {
+        ar: 'إتقان موازنة جهاز الطرد المركزي والتحكم بـ pH لفصل Cu²⁺ ([Cu(NH₃)₄]²⁺) وFe³⁺ ([Fe(SCN)]²⁺)',
+        en: 'Execute balanced centrifugation and pH control to confirm sapphire [Cu(NH₃)₄]²⁺ and blood-red [Fe(SCN)]²⁺',
+      },
+    ],
+  },
+  {
+    id: 'redox-titration',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['analytical-chemistry', 'pharma-qc'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'redox-titration',
+    techniques: [
+      { ar: 'معايرة البرمنغنات الذاتية (KMnO₄)', en: 'Permanganometry (Self-Indicated)' },
+      { ar: 'معايرة اليود وكاشف النشاء المتأخر', en: 'Iodometry & Delayed Starch' },
+      { ar: 'قراءة السحاحة وضبط مستوى العين', en: 'Burette Top/Bottom Meniscus' },
+    ],
+    order: 42,
+    title: {
+      ar: 'معايرة الأكسدة والاختزال: البرمنغنات واليودية',
+      en: 'Redox Titration: Permanganometry & Iodometry',
+    },
+    subtitle: {
+      ar: 'تقييس KMnO₄ بالأوكسالات الساخنة، تقدير Fe²⁺ المجهول، والمعايرة اليودية بـ Na₂S₂O₃',
+      en: 'KMnO₄ standardization with hot oxalate, Fe²⁺ assay & iodometry with Na₂S₂O₃',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 650,
+    estimatedMinutes: 16,
+    storyCase: {
+      ar: 'يطلب منك قسم ضبط الجودة تقييس محلول KMnO₄ القياسي بالأوكسالات المسخّنة إلى 60–70 °C، ثم تقدير تركيز أيون الحديدوز Fe²⁺ المجهول، وأخيراً تنفيذ معايرة يودية باستخدام Na₂S₂O₃ 0.1000 M وكاشف النشاء.',
+      en: 'Your QC lab asks you to standardize KMnO₄ against heated oxalate (60–70 °C), assay an unknown Fe²⁺ sample, and execute an iodometric titration using 0.1000 M Na₂S₂O₃ with delayed starch indication.',
+    },
+    scientificBrief: {
+      ar: 'منصة لمسية خالصة من شاشة واحدة بدون أزرار إضافة: املأ السحاحة، أخرج فقاعة الهواء، حمّض بـ H₂SO₄، سخّن الدورق على السخّان، أدر صنبور السحاحة وحرّك الدورق دائرياً حتى نقطة التكافؤ الدقيقة، ثم افتح التقرير وتشريح الأخطاء وجسر الواقع.',
+      en: 'Zero-scroll tactile workbench with pure drag/rotate gestures: fill burette, bleed tip air bubble, acidify with H₂SO₄, heat oxalate on hotplate, rotate the SVG stopcock while swirling to endpoint, and review QC autopsy & Reality Bridge.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تفسير ضرورة التحميض بـ 1 M H₂SO₄ لتفادي ترسب MnO₂ البني وتأكسد Cl⁻ من HCl',
+        en: 'Explain why 1 M H₂SO₄ prevents brown MnO₂ precipitation and HCl Cl₂ side-reaction',
+      },
+      {
+        ar: 'إتقان قراءة الحافة العليا للمحاليل المعتمة (KMnO₄) وقاع التقعّر للمحاليل الشفافة (Na₂S₂O₃)',
+        en: 'Distinguish top-of-meniscus reading for opaque KMnO₄ from bottom-of-meniscus for clear Na₂S₂O₃',
+      },
+      {
+        ar: 'تأخير إضافة كاشف النشاء 1% حتى الأصفر القشّي الباهت لمنع خطأ الاحتجاز (+4.5%)',
+        en: 'Delay 1% starch addition until pale straw yellow to avoid iodine-trapping overshoot (+4.5%)',
+      },
+    ],
+  },
 ];
 
 /**

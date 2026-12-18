@@ -60,6 +60,8 @@ import { LegionellaWorkbench } from './components/legionella/LegionellaWorkbench
 import { StandardSolutionDilutionLab } from './components/labs/StandardSolutionDilutionLab';
 import { CalorimetryThermochemistryLab } from './components/labs/CalorimetryThermochemistryLab';
 import { IodineClockKineticsLab } from './components/labs/IodineClockKineticsLab';
+import { EquilibriumKspQualitativeLab } from './components/labs/EquilibriumKspQualitativeLab';
+import { RedoxTitrationLab } from './components/labs/RedoxTitrationLab';
 import { SafetyBriefingModal } from './components/SafetyBriefingModal';
 import { ComingSoonPreviewModal } from './components/ComingSoonPreviewModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
@@ -354,7 +356,9 @@ function LabCraftShell({
       activeMission?.id === 'legionella-iso11731' ||
       activeMission?.id === 'standard-solution-dilution' ||
       activeMission?.id === 'calorimetry-thermochemistry' ||
-      activeMission?.id === 'iodine-clock-kinetics'
+      activeMission?.id === 'iodine-clock-kinetics' ||
+      activeMission?.id === 'equilibrium-ksp-qualitative' ||
+      activeMission?.id === 'redox-titration'
     ) {
       return;
     }
@@ -474,7 +478,9 @@ function LabCraftShell({
       mission.id !== 'disinfectant-efficacy-en1276' &&
       mission.id !== 'standard-solution-dilution' &&
       mission.id !== 'calorimetry-thermochemistry' &&
-      mission.id !== 'iodine-clock-kinetics'
+      mission.id !== 'iodine-clock-kinetics' &&
+      mission.id !== 'equilibrium-ksp-qualitative' &&
+      mission.id !== 'redox-titration'
     ) {
       window.history.pushState(createHistoryState(1, 'mission_bench'), '');
     }
@@ -1607,6 +1613,62 @@ function LabCraftShell({
               score,
               passed,
               580
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'equilibrium-ksp-qualitative') {
+    const exitEquilibrium = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="equilibrium-ksp-qualitative"
+        onBack={exitEquilibrium}
+      >
+        <EquilibriumKspQualitativeLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitEquilibrium}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'equilibrium-ksp-qualitative',
+              score,
+              passed,
+              600
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'redox-titration') {
+    const exitRedox = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="redox-titration"
+        onBack={exitRedox}
+      >
+        <RedoxTitrationLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitRedox}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'redox-titration',
+              score,
+              passed,
+              650
             );
           }}
         />

@@ -5,15 +5,13 @@ import {
   BookOpen,
   Calculator,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
-  Eye,
   FlaskConical,
   HelpCircle,
   RotateCcw,
   Sparkles,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { shouldShowGuidedAlert } from '../../engine/labDiagnosticsEngine';
@@ -88,22 +86,22 @@ const SCENE_TABS: Array<{
   {
     id: 'scene1',
     num: 1,
-    title: { ar: 'الحساب والوزن', en: 'Calc & Weigh' },
+    title: { ar: 'الوزن', en: 'Weigh' },
   },
   {
     id: 'scene2',
     num: 2,
-    title: { ar: 'الإذابة والنقل', en: 'Dissolve & Rinse' },
+    title: { ar: 'الإذابة', en: 'Dissolve' },
   },
   {
     id: 'scene3',
     num: 3,
-    title: { ar: 'التقعّر والقلب', en: 'Meniscus & Mix' },
+    title: { ar: 'التقعّر', en: 'Meniscus' },
   },
   {
     id: 'scene4',
     num: 4,
-    title: { ar: 'التخفيف والنتيجة', en: 'Dilute & QC' },
+    title: { ar: 'التخفيف', en: 'Dilute' },
   },
 ];
 
@@ -135,7 +133,7 @@ export const StandardSolutionDilutionLab: React.FC<
     setLab((prev) => ({ ...prev, mode: nextRunMode }));
   };
 
-  const [formulaOpen, setFormulaOpen] = useState(true);
+  const [formulaOpen, setFormulaOpen] = useState(false);
   const [labPadOpen, setLabPadOpen] = useState(false);
   const [toast, setToast] = useState<BilingualToastState | null>(null);
   const [balanceNoisePhase, setBalanceNoisePhase] = useState(0);
@@ -149,14 +147,72 @@ export const StandardSolutionDilutionLab: React.FC<
 
   // Timers & rAF handles for cleanup on unmount
   const rafRef = useRef<number | null>(null);
+  const invertRafRef = useRef<number | null>(null);
+  const invertTiltRef = useRef<number>(0);
   const toastTimerRef = useRef<number | null>(null);
   const invertTimerRef = useRef<number | null>(null);
   const lastFrameTsRef = useRef<number>(0);
   const lastStirPosRef = useRef<SvgCoordinatePoint | null>(null);
   const invertStartYRef = useRef<number | null>(null);
+  const invertMaxDispRef = useRef<number>(0);
   const invertCyclesDoneRef = useRef(false);
   const hasCompletedReportedRef = useRef(false);
   const hasScheduledAutoAdvanceRef = useRef<Record<string, boolean>>({});
+  invertTiltRef.current = invertTiltDeg;
+
+  const stopInvertAnim = useCallback(() => {
+    if (invertRafRef.current !== null) {
+      cancelAnimationFrame(invertRafRef.current);
+      invertRafRef.current = null;
+    }
+    if (invertTimerRef.current !== null) {
+      window.clearTimeout(invertTimerRef.current);
+      invertTimerRef.current = null;
+    }
+  }, []);
+
+  const animateInvertAngle = useCallback(
+    (fromDeg: number, toDeg: number, durationMs: number, onDone?: () => void) => {
+      stopInvertAnim();
+      const startTs = performance.now();
+      const easeInOutCubic = (t: number) =>
+        t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+      const tick = (now: number) => {
+        const progress = Math.min(1, Math.max(0, (now - startTs) / Math.max(1, durationMs)));
+        const nextAngle = fromDeg + (toDeg - fromDeg) * easeInOutCubic(progress);
+        invertTiltRef.current = nextAngle;
+        setInvertTiltDeg(nextAngle);
+        if (progress < 1) {
+          invertRafRef.current = requestAnimationFrame(tick);
+        } else {
+          invertRafRef.current = null;
+          onDone?.();
+        }
+      };
+      invertRafRef.current = requestAnimationFrame(tick);
+    },
+    [stopInvertAnim]
+  );
+
+  const runFullInversionCycle = useCallback(
+    (scene: 'scene3' | 'scene4') => {
+      animateInvertAngle(invertTiltRef.current, 180, 650, () => {
+        labAudio.playSuccess();
+        setLab((prev) => {
+          if (scene === 'scene3') {
+            return { ...prev, stockInversions: Math.min(10, prev.stockInversions + 1) };
+          }
+          return { ...prev, dilutedInversions: Math.min(10, prev.dilutedInversions + 1) };
+        });
+        invertTimerRef.current = window.setTimeout(() => {
+          invertTimerRef.current = null;
+          animateInvertAngle(180, 0, 650);
+        }, 260);
+      });
+    },
+    [animateInvertAngle]
+  );
 
   const showToast = useCallback(
     (
@@ -198,6 +254,7 @@ export const StandardSolutionDilutionLab: React.FC<
   useEffect(() => {
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (invertRafRef.current !== null) cancelAnimationFrame(invertRafRef.current);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
       if (invertTimerRef.current !== null) window.clearTimeout(invertTimerRef.current);
     };
@@ -225,15 +282,15 @@ export const StandardSolutionDilutionLab: React.FC<
         rodRest: { x: 182, y: 465 },
         funnelRest: { x: 288, y: 465 },
         // Scene 3
-        flask250S3: { x: 88, y: 148, scale: 1.04 },
-        loupe: { cx: 318, cy: 132, radius: 58 },
+        flask250S3: { x: 64, y: 148, scale: 1.02 },
+        loupe: { cx: 288, cy: 132, radius: 56 },
         washBottleS3: { x: 58, y: 445 },
         dropperRest: { x: 188, y: 455 },
         stopperRest: { x: 315, y: 460 },
         // Scene 4
         stockFlaskS4: { x: 26, y: 170, scale: 0.9 },
-        dilutedFlaskS4: { x: 215, y: 170, scale: 0.9 },
-        loupeS4: { cx: 332, cy: 122, radius: 54 },
+        dilutedFlaskS4: { x: 210, y: 170, scale: 0.9 },
+        loupeS4: { cx: 290, cy: 90, radius: 48 },
         pipetteRest: { x: 65, y: 465 },
         washBottleS4: { x: 175, y: 450 },
         dropperRestS4: { x: 278, y: 458 },
@@ -305,9 +362,11 @@ export const StandardSolutionDilutionLab: React.FC<
     labAudio.playClick();
     if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
+    stopInvertAnim();
     setActiveTool(null);
     setDragPos(null);
     setSpatulaLoaded(false);
+    invertTiltRef.current = 0;
     setInvertTiltDeg(0);
     hasCompletedReportedRef.current = false;
     hasScheduledAutoAdvanceRef.current = {};
@@ -535,7 +594,9 @@ export const StandardSolutionDilutionLab: React.FC<
       lastStirPosRef.current = pt;
     }
     if (tool === 'flask-invert') {
+      stopInvertAnim();
       invertStartYRef.current = pt.y;
+      invertMaxDispRef.current = 0;
       invertCyclesDoneRef.current = false;
     }
   };
@@ -574,7 +635,9 @@ export const StandardSolutionDilutionLab: React.FC<
     // Swipe-inversion kinetic gesture for Stoppered Volumetric Flask (Scene 3 & 4)
     if (activeTool === 'flask-invert' && invertStartYRef.current !== null) {
       const dy = pt.y - invertStartYRef.current;
+      invertMaxDispRef.current = Math.max(invertMaxDispRef.current, Math.abs(dy));
       const tilt = Math.max(-180, Math.min(180, dy * 2.1));
+      invertTiltRef.current = tilt;
       setInvertTiltDeg(tilt);
       if (Math.abs(tilt) >= 135 && !invertCyclesDoneRef.current) {
         invertCyclesDoneRef.current = true;
@@ -744,9 +807,17 @@ export const StandardSolutionDilutionLab: React.FC<
         }
       }
     } else if (tool === 'flask-invert') {
-      setInvertTiltDeg(0);
+      const wasTap = invertMaxDispRef.current < 10 && !invertCyclesDoneRef.current;
       invertStartYRef.current = null;
+      invertMaxDispRef.current = 0;
       invertCyclesDoneRef.current = false;
+      if (wasTap && (lab.scene === 'scene3' || lab.scene === 'scene4')) {
+        runFullInversionCycle(lab.scene);
+      } else {
+        const curTilt = invertTiltRef.current;
+        const duration = Math.max(240, (Math.abs(curTilt) / 180) * 650);
+        animateInvertAngle(curTilt, 0, duration);
+      }
     }
 
     setActiveTool(null);
@@ -1095,49 +1166,92 @@ export const StandardSolutionDilutionLab: React.FC<
     lab.submitted,
   ].filter(Boolean).length;
 
+  const isZeroScrollBench = !lab.submitted;
+
+  const ltrIsolate = (txt: string) => (
+    <span
+      dir="ltr"
+      style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+      className="inline-block whitespace-nowrap font-lab-mono"
+    >
+      {txt}
+    </span>
+  );
+
+  const liveMetricPill = (() => {
+    if (lab.scene === 'scene1') {
+      return `${balanceDisplay.formatted} g`;
+    }
+    if (lab.scene === 'scene2') {
+      if (lab.solutionPouredToFlask) return `R:${lab.rinseCount}/2`;
+      if (lab.crystalsDumpedToBeaker) return `${Math.round(lab.stirProgressPct)}% • ${Math.round(lab.beakerWaterMl)}mL`;
+      return `${Math.round(lab.beakerWaterMl)} mL`;
+    }
+    if (lab.scene === 'scene3') {
+      if (lab.stockStoppered) {
+        return isAr ? `قلب \u2066${lab.stockInversions}/10\u2069` : `Inv ${lab.stockInversions}/10`;
+      }
+      return `${lab.stockWaterMl.toFixed(1)}/250 mL`;
+    }
+    if (lab.dilutedStoppered) {
+      return isAr ? `قلب \u2066${lab.dilutedInversions}/10\u2069` : `Inv ${lab.dilutedInversions}/10`;
+    }
+    return `${lab.dilutedWaterMl.toFixed(1)}/100 mL`;
+  })();
+
+  const bannerNode = (() => {
+    const raw = bannerText[lang];
+    if (!isAr) return raw;
+    // Wrap key Latin formulas, units, and numeric readings inside LTR isolates to prevent bidi scrambling
+    const parts = raw.split(/(CuSO₄·5H₂O|TARE|STABLE|C₁V₁=C₂V₂|Stock|Diluted|QC|~?\d+(?:\.\d+)?[\s\u00A0]?(?:mL|g|M|°|%))/g);
+    return parts.map((part, idx) =>
+      /^(CuSO₄·5H₂O|TARE|STABLE|C₁V₁=C₂V₂|Stock|Diluted|QC|~?\d+(?:\.\d+)?[\s\u00A0]?(?:mL|g|M|°|%))$/.test(part) ? (
+        <React.Fragment key={idx}>{ltrIsolate(part)}</React.Fragment>
+      ) : (
+        <React.Fragment key={idx}>{part}</React.Fragment>
+      )
+    );
+  })();
+
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
       data-testid="standard-solution-dilution-lab"
       data-lab-mode={labMode}
-      className="min-h-screen flex flex-col bg-slate-50 text-slate-900"
+      className={
+        isZeroScrollBench
+          ? 'h-[100dvh] flex flex-col overflow-hidden bg-slate-50 text-slate-900 select-none'
+          : 'min-h-screen flex flex-col bg-slate-50 text-slate-900'
+      }
     >
-      {/* Top Studio Header Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+      {/* Compact Sticky Studio Header + Scene Tabs + Pinned Instruction Bar */}
+      <header className="shrink-0 sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-2 sm:px-4 h-11 flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               onClick={onExit}
               aria-label={isAr ? 'العودة إلى المكتبة' : 'Back to library'}
-              className="h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="w-7 h-7 sm:w-auto sm:h-8 sm:px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer shrink-0"
             >
               {isRtl ? (
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
-                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               )}
               <span className="hidden sm:inline">{isAr ? 'المكتبة' : 'Library'}</span>
             </button>
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <FlaskConical className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
-                <h1 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                  {isAr
-                    ? 'تحضير المحاليل القياسية والتخفيف الكمي (CuSO₄·5H₂O)'
-                    : 'Standard Solutions Preparation & Quantitative Dilution'}
-                </h1>
-              </div>
-              <p className="text-[11px] font-semibold text-slate-500 truncate">
-                {isAr
-                  ? 'الكيمياء التحليلية · تحضير 0.1000 M وتخفيف 0.0200 M'
-                  : 'Analytical Chemistry · 0.1000 M Primary Stock & C₁V₁=C₂V₂ Dilution'}
-              </p>
+            <div className="flex items-center gap-1 min-w-0">
+              <FlaskConical className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-600 shrink-0" aria-hidden="true" />
+              <h1 className="text-[11.5px] sm:text-sm font-extrabold text-slate-900 whitespace-nowrap">
+                <span className="sm:hidden">{isAr ? 'المحاليل' : 'Solutions'}</span>
+                <span className="hidden sm:inline">{isAr ? 'المحاليل القياسية والتخفيف' : 'Standard Solutions'}</span>
+              </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 shrink-0">
             <LabModeToggle
               labMode={labMode}
               onLabModeChange={handleLabModeChange}
@@ -1153,7 +1267,7 @@ export const StandardSolutionDilutionLab: React.FC<
                 setLabPadOpen(true);
               }}
               aria-label={isAr ? 'فتح دليل LabPad' : 'Open LabPad guide'}
-              className="h-8 px-2 sm:px-2.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0"
+              className="w-7 h-7 sm:w-auto sm:h-8 sm:px-2 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer shrink-0"
             >
               <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">LabPad</span>
@@ -1163,7 +1277,7 @@ export const StandardSolutionDilutionLab: React.FC<
               type="button"
               onClick={() => setLang(isAr ? 'en' : 'ar')}
               aria-label={isAr ? 'تبديل اللغة إلى الإنجليزية' : 'Switch language to Arabic'}
-              className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-extrabold cursor-pointer"
+              className="h-7 sm:h-8 px-1.5 sm:px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[10.5px] sm:text-[11px] font-extrabold cursor-pointer shrink-0"
             >
               {isAr ? 'EN' : 'AR'}
             </button>
@@ -1180,12 +1294,12 @@ export const StandardSolutionDilutionLab: React.FC<
                     ? 'كتم الصوت'
                     : 'Mute audio'
               }
-              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer shrink-0"
             >
               {muted ? (
-                <VolumeX className="w-4 h-4" aria-hidden="true" />
+                <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
-                <Volume2 className="w-4 h-4" aria-hidden="true" />
+                <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
               )}
             </button>
 
@@ -1194,9 +1308,9 @@ export const StandardSolutionDilutionLab: React.FC<
                 type="button"
                 onClick={onRequestTour}
                 aria-label={isAr ? 'جولة إرشادية سريعة' : 'Quick guided tour'}
-                className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+                className="hidden sm:inline-flex w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 items-center justify-center cursor-pointer shrink-0"
               >
-                <HelpCircle className="w-4 h-4" aria-hidden="true" />
+                <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
 
@@ -1205,16 +1319,16 @@ export const StandardSolutionDilutionLab: React.FC<
               data-testid="chem-reset-btn"
               onClick={handleReset}
               aria-label={isAr ? 'إعادة ضبط المختبر' : 'Reset laboratory'}
-              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer shrink-0"
             >
-              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* 4-Scene Step Navigation Bar + Progress */}
-        <div className="max-w-7xl mx-auto px-3 sm:px-5 pb-2 flex items-center justify-between gap-2 overflow-x-auto">
-          <div className="flex items-center gap-1.5">
+        {/* Compact 4-Scene Step Tabs + Formula Overlay Trigger */}
+        <div className="max-w-7xl mx-auto px-2 sm:px-4 pb-1.5 flex items-center justify-between gap-1">
+          <div className="flex items-center gap-1 min-w-0">
             {SCENE_TABS.map((tab) => {
               const active = lab.scene === tab.id;
               return (
@@ -1223,15 +1337,15 @@ export const StandardSolutionDilutionLab: React.FC<
                   type="button"
                   data-testid={`chem-scene-tab-${tab.id}`}
                   onClick={() => advanceToScene(tab.id)}
-                  className={`h-7 px-2.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
+                  className={`h-7 px-1.5 sm:px-2.5 rounded-lg text-[10.5px] sm:text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     active
-                      ? 'bg-slate-900 text-white shadow-2xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
                   <span
-                    className={`w-4 h-4 rounded-full text-[10px] font-extrabold inline-flex items-center justify-center ${
-                      active ? 'bg-sky-500 text-white' : 'bg-white text-slate-700'
+                    className={`w-3.5 h-3.5 rounded-full text-[9px] font-black inline-flex items-center justify-center ${
+                      active ? 'bg-sky-400 text-slate-950' : 'bg-white text-slate-700'
                     }`}
                   >
                     {tab.num}
@@ -1241,178 +1355,239 @@ export const StandardSolutionDilutionLab: React.FC<
               );
             })}
           </div>
-          <span
-            dir="ltr"
-            className="font-lab-mono text-[11px] font-extrabold text-slate-600 shrink-0"
-          >
-            {completedStepsCount}/4 QC
-          </span>
-        </div>
-      </header>
 
-      {/* Main Content Container */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 space-y-3">
-        {/* Contextual Guidance Banner + Zero-Softlock Advance Action */}
+          <div className="flex items-center gap-1 shrink-0">
+            {lab.scene === 'scene1' && !lab.submitted && (
+              <button
+                type="button"
+                data-testid="chem-formula-drawer-btn"
+                onClick={() => {
+                  labAudio.playClick();
+                  setFormulaOpen((v) => !v);
+                }}
+                aria-label={isAr ? 'فتح حاسبة الحسابات المولية' : 'Open stoichiometry calculator'}
+                className={`h-7 px-1.5 sm:px-2 rounded-lg border text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 ${
+                  formulaOpen
+                    ? 'border-sky-500 bg-sky-600 text-white'
+                    : 'border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800'
+                }`}
+              >
+                <Calculator className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{isAr ? 'الحاسبة' : 'Formula'}</span>
+              </button>
+            )}
+            <span
+              dir="ltr"
+              className="font-lab-mono text-[10px] font-extrabold text-slate-600 px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 shrink-0"
+            >
+              {completedStepsCount}/4
+            </span>
+          </div>
+        </div>
+
+        {/* Permanently Pinned Current-Step Instruction Bar */}
         <div
           data-testid="chem-guidance-banner"
-          className={`rounded-2xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
+          className={`border-t px-2.5 sm:px-4 py-1.5 ${
             mode === 'realistic'
-              ? 'border-amber-200 bg-amber-50/80 text-amber-950'
+              ? 'border-amber-300 bg-amber-50 text-amber-950'
               : (lab.scene === 'scene1' && scene1CanAdvance) ||
                   (lab.scene === 'scene2' && scene2CanAdvance) ||
                   (lab.scene === 'scene3' && scene3CanAdvance)
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-950 animate-pulse'
-                : 'border-sky-200 bg-sky-50/80 text-slate-900'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                : 'border-sky-200 bg-sky-50 text-sky-950'
           }`}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
-            <p className="text-xs font-bold leading-snug">{bannerText[lang]}</p>
-          </div>
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-sky-600 shrink-0" aria-hidden="true" />
+              <p className="text-[11px] sm:text-xs font-extrabold leading-snug">
+                {bannerNode}
+              </p>
+            </div>
 
-          {lab.scene === 'scene1' && scene1CanAdvance && (
-            <button
-              type="button"
-              data-testid="chem-advance-scene2-btn"
-              onClick={() => advanceToScene('scene2')}
-              className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shrink-0"
-            >
-              {isAr ? 'الانتقال للإذابة (2) ←' : 'Next: Dissolve (2) →'}
-            </button>
-          )}
-          {lab.scene === 'scene2' && scene2CanAdvance && (
-            <button
-              type="button"
-              data-testid="chem-advance-scene3-btn"
-              onClick={() => advanceToScene('scene3')}
-              className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shrink-0"
-            >
-              {isAr ? 'الانتقال للتقعّر (3) ←' : 'Next: Meniscus (3) →'}
-            </button>
-          )}
-          {lab.scene === 'scene3' && scene3CanAdvance && (
-            <button
-              type="button"
-              data-testid="chem-advance-scene4-btn"
-              onClick={() => advanceToScene('scene4')}
-              className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold cursor-pointer shrink-0"
-            >
-              {isAr ? 'الانتقال للتخفيف (4) ←' : 'Next: Dilute (4) →'}
-            </button>
-          )}
-        </div>
-
-        {/* Toast Alert */}
-        {toast && (
-          <div
-            role="status"
-            data-testid="chem-toast-banner"
-            className={`rounded-xl border px-3 py-2 text-xs font-bold flex items-center justify-between ${
-              toast.tone === 'warning'
-                ? 'border-amber-300 bg-amber-50 text-amber-950'
-                : toast.tone === 'success'
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-                  : 'border-sky-300 bg-sky-50 text-sky-950'
-            }`}
-          >
-            <span>{resolveBilingualToast(toast, lang)}</span>
-          </div>
-        )}
-
-        {/* Scene 1 Stoichiometric Calculator Pad (Collapsible) */}
-        {lab.scene === 'scene1' && (
-          <section className="rounded-2xl border border-slate-200 bg-white overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setFormulaOpen((v) => !v)}
-              className="w-full px-3.5 py-2 flex items-center justify-between gap-2 text-xs font-extrabold text-slate-800 hover:bg-slate-50 cursor-pointer"
-            >
-              <span className="inline-flex items-center gap-2">
-                <Calculator className="w-4 h-4 text-sky-600" aria-hidden="true" />
-                {isAr
-                  ? 'حاسبة الحسابات المولية: تحضير 250.0 mL من CuSO₄·5H₂O بتركيز 0.1000 M'
-                  : 'Stoichiometry Pad: Prepare 250.0 mL of 0.1000 M CuSO₄·5H₂O'}
-              </span>
-              {formulaOpen ? (
-                <ChevronUp className="w-4 h-4" aria-hidden="true" />
-              ) : (
-                <ChevronDown className="w-4 h-4" aria-hidden="true" />
-              )}
-            </button>
-            {formulaOpen && (
-              <div className="px-3.5 pb-3 pt-1 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-                <div
-                  dir="ltr"
-                  className="font-lab-mono font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5"
+            <div className="flex items-center gap-1.5 shrink-0">
+              {!lab.submitted && (
+                <span
+                  dir={
+                    isAr &&
+                    ((lab.scene === 'scene3' && lab.stockStoppered) ||
+                      (lab.scene === 'scene4' && lab.dilutedStoppered))
+                      ? 'rtl'
+                      : 'ltr'
+                  }
+                  data-testid="chem-live-metric-pill"
+                  className="px-1.5 py-0.5 rounded-md border border-slate-300 bg-white font-lab-mono text-[10px] font-extrabold text-slate-800 whitespace-nowrap"
                 >
-                  m = C × V × M = 0.1000 mol/L × 0.250 L × 249.68 g/mol
-                </div>
-                <div className="flex items-center gap-2">
-                  <label className="font-bold text-slate-700">
-                    {isAr ? 'الكتلة المطلوبة (g):' : 'Target mass (g):'}
-                  </label>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    dir="ltr"
-                    data-testid="chem-mass-calc-input"
-                    value={lab.massInputStr}
-                    onChange={(e) =>
-                      setLab((prev) => ({ ...prev, massInputStr: e.target.value }))
-                    }
-                    placeholder="e.g. 6.2420"
-                    className="w-28 h-8 px-2.5 rounded-lg border border-slate-300 font-lab-mono text-xs font-extrabold focus:outline-none focus:ring-2 focus:ring-sky-500"
-                  />
-                  <button
-                    type="button"
-                    data-testid="chem-verify-mass-btn"
-                    onClick={() => {
-                      labAudio.playClick();
-                      setLab((prev) => ({ ...prev, formulaVerified: true }));
-                      if (massInputValid) {
-                        showToast(
-                          'success',
-                          'حساب صحيح! الكتلة القياسية هي 6.2420 g.',
-                          'Correct stoichiometry! Target solute mass is 6.2420 g.'
-                        );
-                      } else {
-                        showToast(
-                          'warning',
-                          'تأكد من تحويل 250 mL إلى 0.250 L والضرب في 249.68 g/mol.',
-                          'Check your units: convert 250 mL to 0.250 L × 0.1000 × 249.68.',
-                          true
-                        );
-                      }
-                    }}
-                    className="h-8 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-extrabold cursor-pointer"
-                  >
-                    {isAr ? 'تحقق' : 'Check'}
-                  </button>
-                  {mode === 'guided' && lab.formulaVerified && massInputValid && (
-                    <span className="text-emerald-700 font-extrabold inline-flex items-center gap-1">
-                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                      <span dir="ltr">6.2420 g</span>
-                    </span>
-                  )}
-                </div>
+                  {liveMetricPill}
+                </span>
+              )}
+
+              {lab.scene === 'scene1' && scene1CanAdvance && (
+                <button
+                  type="button"
+                  data-testid="chem-advance-scene2-btn"
+                  onClick={() => advanceToScene('scene2')}
+                  className="h-6 px-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold cursor-pointer whitespace-nowrap"
+                >
+                  {isAr ? 'التالي' : 'Next'}
+                </button>
+              )}
+              {lab.scene === 'scene2' && scene2CanAdvance && (
+                <button
+                  type="button"
+                  data-testid="chem-advance-scene3-btn"
+                  onClick={() => advanceToScene('scene3')}
+                  className="h-6 px-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold cursor-pointer whitespace-nowrap"
+                >
+                  {isAr ? 'التالي' : 'Next'}
+                </button>
+              )}
+              {lab.scene === 'scene3' && scene3CanAdvance && (
+                <button
+                  type="button"
+                  data-testid="chem-advance-scene4-btn"
+                  onClick={() => advanceToScene('scene4')}
+                  className="h-6 px-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold cursor-pointer whitespace-nowrap"
+                >
+                  {isAr ? 'التالي' : 'Next'}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Floating Compact Toast (never pushes SVG height!) */}
+      {toast && (
+        <div
+          role="status"
+          data-testid="chem-toast-banner"
+          className={`fixed bottom-3 inset-x-3 sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 sm:max-w-md z-40 rounded-xl border px-3 py-2 text-[11.5px] font-extrabold shadow-lg text-center pointer-events-none ${
+            toast.tone === 'warning'
+              ? 'border-amber-300 bg-amber-50 text-amber-950'
+              : toast.tone === 'success'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                : 'border-sky-300 bg-sky-50 text-sky-950'
+          }`}
+        >
+          <span>{resolveBilingualToast(toast, lang)}</span>
+        </div>
+      )}
+
+      {/* Scene 1 Stoichiometric Calculator Overlay Drawer */}
+      {lab.scene === 'scene1' && formulaOpen && !lab.submitted && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[2px] flex items-center justify-center p-3"
+          onClick={() => setFormulaOpen(false)}
+        >
+          <section
+            data-testid="chem-formula-modal"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl p-4 space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs sm:text-sm font-extrabold text-slate-900">
+                <Calculator className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
+                <span>
+                  {isAr
+                    ? 'حاسبة الحسابات المولية'
+                    : 'Stoichiometry Calculator'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFormulaOpen(false)}
+                aria-label={isAr ? 'إغلاق الحاسبة' : 'Close calculator'}
+                className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-[11px] font-bold text-slate-600">
+              {isAr ? (
+                <>
+                  تحضير {ltrIsolate('250.0 mL')} من {ltrIsolate('CuSO₄·5H₂O')} بتركيز{' '}
+                  {ltrIsolate('0.1000 M')}
+                </>
+              ) : (
+                'Prepare 250.0 mL of 0.1000 M CuSO₄·5H₂O primary standard.'
+              )}
+            </p>
+            <div
+              dir="ltr"
+              className="font-lab-mono text-[11px] font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-center"
+            >
+              m = C × V × M = 0.1000 × 0.250 × 249.68 g/mol
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                inputMode="decimal"
+                dir="ltr"
+                data-testid="chem-mass-calc-input"
+                value={lab.massInputStr}
+                onChange={(e) =>
+                  setLab((prev) => ({ ...prev, massInputStr: e.target.value }))
+                }
+                placeholder="e.g. 6.2420"
+                className="flex-1 h-9 px-3 rounded-lg border border-slate-300 font-lab-mono text-xs font-extrabold focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+              <button
+                type="button"
+                data-testid="chem-verify-mass-btn"
+                onClick={() => {
+                  labAudio.playClick();
+                  setLab((prev) => ({ ...prev, formulaVerified: true }));
+                  if (massInputValid) {
+                    showToast(
+                      'success',
+                      'حساب صحيح! الكتلة القياسية هي \u20666.2420 g\u2069.',
+                      'Correct stoichiometry! Target solute mass is 6.2420 g.'
+                    );
+                    setFormulaOpen(false);
+                  } else {
+                    showToast(
+                      'warning',
+                      'تأكد من تحويل \u2066250 mL\u2069 إلى \u20660.250 L\u2069 والضرب في \u2066249.68 g/mol\u2069.',
+                      'Check your units: convert 250 mL to 0.250 L × 0.1000 × 249.68.',
+                      true
+                    );
+                  }
+                }}
+                className="h-9 px-4 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer"
+              >
+                {isAr ? 'تحقق' : 'Check'}
+              </button>
+            </div>
+            {mode === 'guided' && lab.formulaVerified && massInputValid && (
+              <div className="text-emerald-700 text-xs font-extrabold inline-flex items-center gap-1">
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                {ltrIsolate('6.2420 g')}
               </div>
             )}
           </section>
-        )}
+        </div>
+      )}
 
-        {/* Scene 4 C1V1 = C2V2 Calculator & Pipette Size Selector */}
+      {/* Main Content Container */}
+      <main
+        className={
+          isZeroScrollBench
+            ? 'flex-1 min-h-0 w-full flex flex-col items-center justify-center p-1.5 sm:p-2.5 overflow-hidden'
+            : 'flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 space-y-3'
+        }
+      >
+        {/* Scene 4 Compact Single-Row Pipette & V₁ Bar */}
         {lab.scene === 'scene4' && !lab.submitted && (
-          <section className="rounded-2xl border border-slate-200 bg-white px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-extrabold text-slate-800 inline-flex items-center gap-1.5">
-                <Calculator className="w-4 h-4 text-sky-600" aria-hidden="true" />
-                {isAr ? 'قانون التخفيف:' : 'Dilution Law:'}
-              </span>
+          <section className="shrink-0 w-full max-w-4xl mb-1 rounded-xl border border-slate-200 bg-white px-2 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 text-[11px]">
+            <div className="flex items-center gap-1 min-w-0">
+              <Calculator className="w-3.5 h-3.5 text-sky-600 shrink-0 hidden sm:inline" aria-hidden="true" />
               <span
                 dir="ltr"
-                className="font-lab-mono font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1"
+                className="hidden sm:inline font-lab-mono font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-md px-1.5 py-0.5 whitespace-nowrap"
               >
-                C₁V₁ = C₂V₂ → (0.1000)·V₁ = (0.0200)·(100.0)
+                C₁V₁ = C₂V₂
               </span>
               <input
                 type="text"
@@ -1424,19 +1599,19 @@ export const StandardSolutionDilutionLab: React.FC<
                   setLab((prev) => ({ ...prev, aliquotInputStr: e.target.value }))
                 }
                 placeholder="V₁ mL"
-                className="w-24 h-8 px-2 rounded-lg border border-slate-300 font-lab-mono text-xs font-extrabold focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className="w-16 sm:w-20 h-7 px-1.5 rounded-lg border border-slate-300 font-lab-mono text-[11px] font-extrabold focus:outline-none focus:ring-2 focus:ring-sky-500"
               />
               {mode === 'guided' && aliquotInputValid && (
-                <span dir="ltr" className="text-emerald-700 font-extrabold">
-                  20.00 mL ✓
+                <span dir="ltr" className="text-emerald-700 font-extrabold text-[10px] whitespace-nowrap">
+                  20 mL ✓
                 </span>
               )}
             </div>
 
             {/* Class-A Volumetric Pipette Rack Selector */}
-            <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-slate-600">
-                {isAr ? 'سعة الماصة الحجمية:' : 'Volumetric Pipette:'}
+            <div className="flex items-center gap-1 shrink-0">
+              <span className="font-extrabold text-slate-600 hidden sm:inline">
+                {isAr ? 'الماصة:' : 'Pipette:'}
               </span>
               {([10, 20, 25] as VolumetricPipetteSizeMl[]).map((sz) => (
                 <button
@@ -1448,7 +1623,7 @@ export const StandardSolutionDilutionLab: React.FC<
                     if (mode === 'guided' && sz !== 20) {
                       showToast(
                         'warning',
-                        'تذكير: نحتاج سحب 20.00 mL لتحضير تركيز 0.0200 M.',
+                        'تذكير: نحتاج سحب \u206620.00 mL\u2069 لتحضير تركيز \u20660.0200 M\u2069.',
                         'Hint: Use the 20 mL Class-A pipette to deliver 20.00 mL.',
                         true
                       );
@@ -1460,7 +1635,7 @@ export const StandardSolutionDilutionLab: React.FC<
                     }));
                   }}
                   dir="ltr"
-                  className={`h-8 px-2.5 rounded-lg font-lab-mono text-xs font-extrabold border cursor-pointer ${
+                  className={`h-7 px-2 rounded-lg font-lab-mono text-[10.5px] font-extrabold border cursor-pointer whitespace-nowrap ${
                     lab.selectedPipetteMl === sz
                       ? 'bg-sky-600 text-white border-sky-700'
                       : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -1475,12 +1650,29 @@ export const StandardSolutionDilutionLab: React.FC<
 
         {/* Interactive First-Person SVG Workbench (Hidden after Scene 4 Final Submit) */}
         {!lab.submitted && (
-          <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
-            <div className="relative bg-gradient-to-b from-slate-100 via-slate-50 to-slate-200/70">
+          <section
+            className={
+              isZeroScrollBench
+                ? 'w-full h-full min-h-0 flex flex-col items-center justify-center'
+                : 'rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden'
+            }
+          >
+            <div
+              className={
+                isZeroScrollBench
+                  ? 'w-full flex-1 min-h-0 max-w-4xl rounded-2xl border border-slate-200 bg-[#F8FAFC] shadow-xs overflow-hidden flex items-center justify-center'
+                  : 'relative bg-[#F8FAFC]'
+              }
+            >
               <svg
                 ref={svgRef}
                 viewBox={`0 0 ${vb.width} ${vb.height}`}
-                className="w-full max-h-[540px] touch-none select-none block mx-auto"
+                preserveAspectRatio="xMidYMid meet"
+                className={
+                  isZeroScrollBench
+                    ? 'w-full h-full touch-none select-none block'
+                    : 'w-full max-h-[520px] touch-none select-none block mx-auto'
+                }
                 style={{ touchAction: 'none', userSelect: 'none' }}
                 data-testid="chem-workbench-svg"
               >
@@ -2240,95 +2432,31 @@ export const StandardSolutionDilutionLab: React.FC<
               </svg>
             </div>
 
-            {/* Eye-Level Parallax Angle Slider Bar (Rendered cleanly when Loupe is active in Scene 3 or Scene 4) */}
-            {((lab.scene === 'scene3' && lab.stockWaterMl >= 220 && !lab.stockStoppered) ||
-              (lab.scene === 'scene4' && lab.dilutedWaterMl >= 82 && !lab.dilutedStoppered)) && (
-              <div
-                data-testid="chem-parallax-slider-bar"
-                className="border-t border-slate-200 bg-sky-50/80 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
-              >
-                <div className="flex items-center gap-2 text-xs font-extrabold text-slate-800">
-                  <Eye className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
-                  <span>
-                    {isAr
-                      ? 'زاوية مستوى العين (Parallax Slider):'
-                      : 'Eye-Level Angle Slider (Parallax):'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-3 flex-1 max-w-md">
-                  <span className="text-[11px] font-bold text-slate-600 shrink-0">
-                    {isAr ? 'أسفل (-15°)' : 'Below (-15°)'}
-                  </span>
-                  <input
-                    type="range"
-                    min={-15}
-                    max={15}
-                    step={1}
-                    data-testid="chem-eye-angle-slider"
-                    aria-label={
-                      isAr
-                        ? 'شريط ضبط زاوية العين أمام علامة التقعّر'
-                        : 'Eye-level viewing angle slider for meniscus alignment'
-                    }
-                    value={
-                      lab.scene === 'scene3'
-                        ? lab.stockEyeAngleDeg
-                        : lab.dilutedEyeAngleDeg
-                    }
-                    onChange={(e) => {
-                      const val = Number(e.target.value);
-                      setLab((prev) =>
-                        prev.scene === 'scene3'
-                          ? { ...prev, stockEyeAngleDeg: val }
-                          : { ...prev, dilutedEyeAngleDeg: val }
-                      );
-                    }}
-                    className="w-full accent-sky-600 cursor-pointer"
-                  />
-                  <span className="text-[11px] font-bold text-slate-600 shrink-0">
-                    {isAr ? 'أعلى (+15°)' : 'Above (+15°)'}
-                  </span>
-                  <span
-                    dir="ltr"
-                    className="font-lab-mono text-xs font-extrabold px-2 py-0.5 rounded-md bg-white border border-slate-300 text-slate-900 shrink-0"
-                  >
-                    {lab.scene === 'scene3'
-                      ? `${lab.stockEyeAngleDeg > 0 ? '+' : ''}${lab.stockEyeAngleDeg}°`
-                      : `${lab.dilutedEyeAngleDeg > 0 ? '+' : ''}${lab.dilutedEyeAngleDeg}°`}
-                  </span>
-                </div>
-              </div>
-            )}
+            {/* Integrated vertical Eye-Level Parallax slider lives inside MeniscusLoupeOverlay (SVG) */}
 
-            {/* Scene 4 Beer-Lambert Color Comparison & Final QC Submit Bar */}
+            {/* Scene 4 Compact Beer-Lambert Swatch & Final QC Submit Bar */}
             {lab.scene === 'scene4' && (
-              <div className="border-t border-slate-200 bg-white px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+              <div className="shrink-0 w-full max-w-4xl mt-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1">
                     <span
-                      className="w-5 h-5 rounded-full border border-sky-700"
+                      className="w-3.5 h-3.5 rounded-full border border-sky-700 shrink-0"
                       style={{ backgroundColor: computeCuSO4Color(stockColorMolarity).fillRgba }}
                     />
-                    <div className="text-[11px] font-bold">
-                      <div className="text-slate-500">{isAr ? 'الأم (Stock)' : 'Stock'}</div>
-                      <div dir="ltr" className="font-lab-mono text-slate-900">
-                        0.1000 M
-                      </div>
-                    </div>
+                    <span dir="ltr" className="font-lab-mono text-[10px] font-bold text-slate-800 whitespace-nowrap">
+                      0.10 M
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5">
+                  <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-1.5 py-1">
                     <span
-                      className="w-5 h-5 rounded-full border border-sky-500"
+                      className="w-3.5 h-3.5 rounded-full border border-sky-500 shrink-0"
                       style={{
                         backgroundColor: computeCuSO4Color(dilutedDisplayMolarity).fillRgba,
                       }}
                     />
-                    <div className="text-[11px] font-bold">
-                      <div className="text-slate-500">{isAr ? 'المخفف (Diluted)' : 'Diluted'}</div>
-                      <div dir="ltr" className="font-lab-mono text-slate-900">
-                        0.0200 M (1:5)
-                      </div>
-                    </div>
+                    <span dir="ltr" className="font-lab-mono text-[10px] font-bold text-slate-800 whitespace-nowrap">
+                      0.02 M
+                    </span>
                   </div>
                 </div>
 
@@ -2337,17 +2465,15 @@ export const StandardSolutionDilutionLab: React.FC<
                   data-testid="chem-submit-qc-btn"
                   disabled={!scene4ReadyToSubmit && mode === 'guided'}
                   onClick={handleSubmitFinal}
-                  className={`h-10 px-5 rounded-xl font-extrabold text-xs sm:text-sm inline-flex items-center gap-2 cursor-pointer transition-all ${
+                  className={`h-8 px-3 sm:px-4 rounded-lg font-extrabold text-[11px] sm:text-xs inline-flex items-center gap-1.5 cursor-pointer transition-all whitespace-nowrap shrink-0 ${
                     scene4ReadyToSubmit || mode === 'realistic'
                       ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
                       : 'bg-slate-200 text-slate-500 cursor-not-allowed'
                   }`}
                 >
-                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>
-                    {isAr
-                      ? 'اعتماد النتيجة النهائية وتقرير الجودة'
-                      : 'Submit Final Dilution & QC Verdict'}
+                    {isAr ? 'اعتماد النتيجة' : 'Submit QC'}
                   </span>
                 </button>
               </div>
@@ -2452,12 +2578,14 @@ export const StandardSolutionDilutionLab: React.FC<
           </section>
         )}
 
-        {/* Reality Bridge (جسر الواقع) — Automatically locked in Exam Mode until submission */}
-        <ChemRealityBridgeCard
-          lang={lang}
-          mode={mode}
-          submitted={lab.submitted}
-        />
+        {/* Reality Bridge (جسر الواقع) — Shown ONLY after final Scene 4 submission */}
+        {lab.submitted && (
+          <ChemRealityBridgeCard
+            lang={lang}
+            mode={mode}
+            submitted={lab.submitted}
+          />
+        )}
       </main>
 
       {/* LabPad Drawer Modal */}

@@ -40,7 +40,9 @@ export type SpotlightTourId =
   | 'legionella-iso11731'
   | 'standard-solution-dilution'
   | 'calorimetry-thermochemistry'
-  | 'iodine-clock-kinetics';
+  | 'iodine-clock-kinetics'
+  | 'equilibrium-ksp-qualitative'
+  | 'redox-titration';
 
 export interface SpotlightStep {
   id: string;
@@ -1905,6 +1907,100 @@ export const SPOTLIGHT_TOURS: Readonly<
       },
     ],
   },
+  'equilibrium-ksp-qualitative': {
+    id: 'equilibrium-ksp-qualitative',
+    steps: [
+      {
+        id: 'eq-le-chatelier',
+        target: 'qual-workbench-svg',
+        title: {
+          ar: '1. اتزان الكوبالت (لو شاتيليه)',
+          en: '1. Cobalt Le Chatelier Equilibrium',
+        },
+        instruction: {
+          ar: 'اسحب قطّارات HCl وH₂O وAgNO₃ فوق الأنبوب 1، واسحب الأنبوب 2 إلى الحمام الساخن (80 °C) والثلجي (0 °C).',
+          en: 'Drag HCl, H₂O & AgNO₃ droppers over Tube 1, and move Tube 2 between Hot (80 °C) and Ice (0 °C) baths.',
+        },
+      },
+      {
+        id: 'eq-group1-ksp',
+        target: 'qual-workbench-svg',
+        title: {
+          ar: '2. المجموعة الأولى والطرد المتوازن',
+          en: '2. Group I & Balanced Centrifuge',
+        },
+        instruction: {
+          ar: 'اسحب 6 M HCl لترسيب AgCl وPbCl₂، وازِن الأنبوب مع CB داخل جهاز الطرد، وسخّن عند 85 °C لفصل الرصاص.',
+          en: 'Add 6 M HCl to precipitate AgCl/PbCl₂, load Unknown + CB balanced in centrifuge, and heat at 85 °C to separate Pb²⁺.',
+        },
+      },
+      {
+        id: 'eq-group2-ph',
+        target: 'qual-workbench-svg',
+        title: {
+          ar: '3. شريط pH وفصل Cu²⁺ وFe³⁺',
+          en: '3. pH Control for Cu²⁺ & Fe³⁺',
+        },
+        instruction: {
+          ar: 'اغمس شريط pH، رسب بـ NaOH، أضف فائض NH₃ (pH ≥ 10) للون الأزرق الياقوتي، وأكّد Fe³⁺ بـ HCl وKSCN.',
+          en: 'Dip pH strip, add NaOH, add excess NH₃ (pH ≥ 10) for sapphire Cu²⁺, then confirm Fe³⁺ with HCl + KSCN.',
+        },
+      },
+      {
+        id: 'eq-labpad',
+        target: 'qual-labpad-trigger',
+        title: {
+          ar: '4. مخطط الفصل ودليل LabPad',
+          en: '4. Separation Scheme & LabPad',
+        },
+        instruction: {
+          ar: 'افتح سجل الملاحظات أو LabPad لمراجعة قيم K_sp ومخطط الفصل النوعي في أي وقت.',
+          en: 'Open the Log drawer or LabPad anytime to inspect K_sp values and the qualitative separation scheme.',
+        },
+      },
+    ],
+  },
+  'redox-titration': {
+    id: 'redox-titration',
+    steps: [
+      {
+        id: 'redox-burette-prep',
+        target: 'redox-burette-assembly',
+        title: {
+          ar: '1. ملء السحاحة وإخراج الفقاعة',
+          en: '1. Fill Burette & Bleed Tip Bubble',
+        },
+        instruction: {
+          ar: 'اسحب قارورة المحلول فوق قمع السحاحة، ضع كأس النفايات أسفل الطرف، وأدر الصنبور لإخراج فقاعة الهواء.',
+          en: 'Drag the titrant bottle over the funnel, park the waste beaker under the tip, and rotate the stopcock to bleed the bubble.',
+        },
+      },
+      {
+        id: 'redox-permang-endpoint',
+        target: 'redox-flask-assembly',
+        title: {
+          ar: '2. التحميض والتسخين والرج الدائري',
+          en: '2. Acidify, Heat & Swirl Endpoint',
+        },
+        instruction: {
+          ar: 'اسحب 1 M H₂SO₄ إلى الدورق (تجنّب HCl)، سخّن الأوكسالات إلى 60–70 °C، وعاير حتى وردي باهت.',
+          en: 'Drag 1 M H₂SO₄ into the flask (avoid HCl), heat oxalate to 60–70 °C, and titrate to persistent pale pink.',
+        },
+      },
+      {
+        id: 'redox-iodometry-starch',
+        target: 'burette-loupe-overlay',
+        title: {
+          ar: '3. قراءة مستوى العين والنشا المتأخر',
+          en: '3. Eye-Level Reading & Late Starch',
+        },
+        instruction: {
+          ar: 'حرّك مؤشر العين على 0° لقراءة الحد العلوي لـ KMnO₄ أو القاع لـ Na₂S₂O₃، وأضف النشا بعد 70% من التكافؤ.',
+          en: 'Align the eye slider to 0° (top edge for KMnO₄, bottom for Na₂S₂O₃) and add starch past 70% V_eq.',
+        },
+      },
+    ],
+  },
 };
 
 export const ALL_SPOTLIGHT_TOUR_IDS: readonly SpotlightTourId[] = Object.keys(
@@ -1953,6 +2049,8 @@ const SPOTLIGHT_ALIAS_MAP: Readonly<Record<string, SpotlightTourId>> = {
   'standard-solution-dilution': 'standard-solution-dilution',
   'calorimetry-thermochemistry': 'calorimetry-thermochemistry',
   'iodine-clock-kinetics': 'iodine-clock-kinetics',
+  'equilibrium-ksp-qualitative': 'equilibrium-ksp-qualitative',
+  'redox-titration': 'redox-titration',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',

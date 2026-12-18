@@ -40,6 +40,8 @@ export const ALL_LAB_IDS = [
   'standard-solution-dilution',
   'calorimetry-thermochemistry',
   'iodine-clock-kinetics',
+  'equilibrium-ksp-qualitative',
+  'redox-titration',
 ] as const;
 
 export type LabId = (typeof ALL_LAB_IDS)[number];
@@ -58,6 +60,8 @@ export const FULL_CONSEQUENCE_PHYSICS_LAB_IDS: ReadonlySet<LabId> =
     'standard-solution-dilution',
     'calorimetry-thermochemistry',
     'iodine-clock-kinetics',
+    'equilibrium-ksp-qualitative',
+    'redox-titration',
   ]);
 
 export function toLabMode(runMode: LabRunMode): LabMode {

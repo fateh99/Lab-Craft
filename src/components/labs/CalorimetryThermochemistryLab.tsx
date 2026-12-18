@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Activity,
   ArrowLeft,
   ArrowRight,
   BookOpen,
@@ -13,6 +14,7 @@ import {
   Sparkles,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import type { LocalizedText } from '../../types/lab';
 import {
@@ -106,10 +108,10 @@ type ActiveDragTool =
   | 'boat-dump';
 
 const SCENE_TABS: Array<{ id: ThermoSceneId; num: number; title: LocalizedText }> = [
-  { id: 'scene1', num: 1, title: { ar: 'معايرة المسعر', en: 'Calibrate C_cal' } },
-  { id: 'scene2', num: 2, title: { ar: 'التعادل الطارد', en: 'Neutralization' } },
-  { id: 'scene3', num: 3, title: { ar: 'الذوبان الماص', en: 'Dissolution' } },
-  { id: 'scene4', num: 4, title: { ar: 'الاستقراء وΔH', en: 'Extrapolate & ΔH' } },
+  { id: 'scene1', num: 1, title: { ar: 'المعايرة', en: 'Calibrate' } },
+  { id: 'scene2', num: 2, title: { ar: 'التعادل', en: 'Neutral.' } },
+  { id: 'scene3', num: 3, title: { ar: 'الذوبان', en: 'Dissolve' } },
+  { id: 'scene4', num: 4, title: { ar: 'الاستقراء', en: 'ΔH Plot' } },
 ];
 
 export const CalorimetryThermochemistryLab: React.FC<
@@ -140,6 +142,7 @@ export const CalorimetryThermochemistryLab: React.FC<
   };
 
   const [labPadOpen, setLabPadOpen] = useState(false);
+  const [plotDrawerOpen, setPlotDrawerOpen] = useState(false);
   const [formulaOpen, setFormulaOpen] = useState(true);
   const [toast, setToast] = useState<BilingualToastState | null>(null);
   const [balanceNoisePhase, setBalanceNoisePhase] = useState(0);
@@ -1039,49 +1042,249 @@ export const CalorimetryThermochemistryLab: React.FC<
     lab.submitted,
   ].filter(Boolean).length;
 
+  const isZeroScrollBench = lab.scene !== 'scene4' && !lab.submitted;
+
+  const ltrIsolate = (txt: string) => (
+    <span
+      dir="ltr"
+      style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+      className="inline-block whitespace-nowrap font-lab-mono"
+    >
+      {txt}
+    </span>
+  );
+
+  const liveTempValue =
+    lab.scene === 'scene1'
+      ? calCurrentTempC
+      : lab.scene === 'scene2'
+        ? neutCurrentTempC
+        : dissCurrentTempC;
+
+  const liveMetricPill = (() => {
+    if (lab.scene === 'scene1') {
+      if (lab.calRunDone) return `T_f ${calFit.tExtrapC.toFixed(1)}°C`;
+      if (lab.calProbe !== 'out') return `${liveTempValue.toFixed(2)} °C`;
+      return `${Math.round(lab.coldWaterMl + lab.warmWaterMl)}/100 mL`;
+    }
+    if (lab.scene === 'scene2') {
+      if (lab.neutProbe !== 'out') return `${liveTempValue.toFixed(2)} °C`;
+      return `${Math.round(lab.hclMl + lab.naohMl)}/100 mL`;
+    }
+    if (lab.scene === 'scene3') {
+      if (lab.saltDumpedToCup && lab.dissProbe !== 'out') return `${liveTempValue.toFixed(2)} °C`;
+      if (!lab.saltDumpedToCup) return `${balanceDisplay.formatted} g`;
+      return `${Math.round(lab.dissStirPct)}%`;
+    }
+    return 'ΔH QC';
+  })();
+
+  const bannerNode = (() => {
+    const raw = bannerText[lang];
+    if (!isAr) return raw;
+    const parts = raw.split(
+      /(NH₄NO₃|HCl|NaOH|C_cal|TARE|STABLE|ΔH_neut|ΔH_sol|ΔH|t₀|T_f|~?\d+(?:\.\d+)?[\s\u00A0]?(?:mL|g|°C|s|%))/g
+    );
+    return parts.map((part, idx) =>
+      /^(NH₄NO₃|HCl|NaOH|C_cal|TARE|STABLE|ΔH_neut|ΔH_sol|ΔH|t₀|T_f|~?\d+(?:\.\d+)?[\s\u00A0]?(?:mL|g|°C|s|%))$/.test(
+        part
+      ) ? (
+        <React.Fragment key={idx}>{ltrIsolate(part)}</React.Fragment>
+      ) : (
+        <React.Fragment key={idx}>{part}</React.Fragment>
+      )
+    );
+  })();
+
+  const renderAsidePlotAndCards = (inModal = false) => (
+    <div className={inModal ? 'space-y-3' : 'space-y-2.5'}>
+      {lab.scene === 'scene1' && (
+        <>
+          <LiveTempTimePlotSVG
+            testId={inModal ? 'cal-live-plot-modal' : 'cal-live-plot'}
+            title={{ ar: 'منحنى المعايرة الحرارية T(t)', en: 'Calibration Curve T(t)' }}
+            points={lab.calPoints}
+            currentTimeSec={lab.calSimTimeSec}
+            yMinC={20}
+            yMaxC={45}
+            accentColor="#EA580C"
+            lang={lang}
+          />
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2">
+            <div className="text-xs font-extrabold text-slate-900">
+              {isAr ? (
+                <>
+                  حساب ثابت المسعر {ltrIsolate('C_cal (J/°C)')}
+                </>
+              ) : (
+                'Calorimeter Constant C_cal (J/°C)'
+              )}
+            </div>
+            <p
+              dir={lab.calRunDone ? 'ltr' : undefined}
+              className="text-[11px] font-lab-mono font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
+            >
+              {lab.calRunDone
+                ? `T_f = ${calFit.tExtrapC.toFixed(2)} °C · C_cal ≈ ${experimentalCcal.toFixed(1)} J/°C`
+                : isAr
+                  ? 'أكمل خلط الماء البارد والساخن لتسجيل T_f'
+                  : 'Complete cold + warm water run to record T_f'}
+            </p>
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                inputMode="decimal"
+                data-testid={inModal ? 'thermo-ccal-input-modal' : 'thermo-ccal-input'}
+                placeholder={isAr ? 'مثال: 28.0' : 'e.g. 28.0'}
+                value={lab.calUserCcalStr}
+                onChange={(e) => setLab((prev) => ({ ...prev, calUserCcalStr: e.target.value }))}
+                className="flex-1 h-9 px-3 rounded-xl border border-slate-300 bg-white text-xs font-lab-mono font-bold text-slate-900"
+                dir="ltr"
+              />
+              <button
+                type="button"
+                data-testid={inModal ? 'thermo-confirm-ccal-btn-modal' : 'thermo-confirm-ccal-btn'}
+                disabled={!lab.calRunDone && mode === 'guided'}
+                onClick={() => {
+                  labAudio.playSuccess();
+                  setLab((prev) => ({
+                    ...prev,
+                    calCcalConfirmed: true,
+                    calSkipped: false,
+                    calUserCcalStr: prev.calUserCcalStr.trim() || experimentalCcal.toFixed(1),
+                  }));
+                  setPlotDrawerOpen(false);
+                }}
+                className={`h-9 px-3 rounded-xl text-xs font-extrabold cursor-pointer ${
+                  lab.calRunDone || mode === 'realistic'
+                    ? 'bg-sky-600 hover:bg-sky-700 text-white'
+                    : 'bg-slate-200 text-slate-500 cursor-not-allowed'
+                }`}
+              >
+                {isAr ? 'تأكيد' : 'Confirm'}
+              </button>
+            </div>
+            {mode === 'realistic' && !lab.calCcalConfirmed && (
+              <button
+                type="button"
+                data-testid={inModal ? 'thermo-skip-cal-btn-modal' : 'thermo-skip-cal-btn'}
+                onClick={() => {
+                  setLab((prev) => ({
+                    ...prev,
+                    calSkipped: true,
+                    calUserCcalStr: '0',
+                  }));
+                  setPlotDrawerOpen(false);
+                  advanceToScene('scene2');
+                }}
+                className="w-full h-8 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-extrabold cursor-pointer"
+              >
+                {isAr ? 'تخطي المعايرة (C_cal = 0)' : 'Skip Calibration (Assume C_cal = 0)'}
+              </button>
+            )}
+          </div>
+        </>
+      )}
+
+      {lab.scene === 'scene2' && (
+        <>
+          <LiveTempTimePlotSVG
+            testId={inModal ? 'neut-live-plot-modal' : 'neut-live-plot'}
+            title={{ ar: 'التعادل الطارد (HCl + NaOH)', en: 'Exothermic Neutralization T(t)' }}
+            points={lab.neutPoints}
+            currentTimeSec={lab.neutSimTimeSec}
+            yMinC={20}
+            yMaxC={31}
+            accentColor="#EA580C"
+            lang={lang}
+          />
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-700 space-y-1">
+            <div className="flex justify-between">
+              <span>{isAr ? 'الحرارة الحالية' : 'Live Temp'}</span>
+              <span dir="ltr" className="font-lab-mono text-orange-700 font-extrabold">
+                {neutCurrentTempC.toFixed(2)} °C
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>{isAr ? 'الزمن المحاكى' : 'Simulated Time'}</span>
+              <span dir="ltr" className="font-lab-mono text-slate-900">
+                {Math.round(lab.neutSimTimeSec)} / {RUN_DURATION_SEC} s
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+
+      {lab.scene === 'scene3' && (
+        <>
+          <LiveTempTimePlotSVG
+            testId={inModal ? 'diss-live-plot-modal' : 'diss-live-plot'}
+            title={{ ar: 'الذوبان الماص (NH₄NO₃)', en: 'Endothermic Dissolution T(t)' }}
+            points={lab.dissPoints}
+            currentTimeSec={lab.dissSimTimeSec}
+            yMinC={14}
+            yMaxC={24}
+            accentColor="#0284C7"
+            lang={lang}
+          />
+          <div className="rounded-2xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-700 space-y-1">
+            <div className="flex justify-between">
+              <span>{isAr ? 'الهدف (NH₄NO₃)' : 'Target NH₄NO₃'}</span>
+              <span dir="ltr" className="font-lab-mono text-slate-900">
+                {DISS_TARGET_MASS_G.toFixed(4)} g (0.1000 mol)
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>{isAr ? 'الحرارة الحالية' : 'Live Temp'}</span>
+              <span dir="ltr" className="font-lab-mono text-sky-700 font-extrabold">
+                {dissCurrentTempC.toFixed(2)} °C
+              </span>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
       data-testid="calorimetry-thermochemistry-lab"
       data-lab-mode={labMode}
-      className="min-h-screen flex flex-col bg-slate-50 text-slate-900"
+      className={
+        isZeroScrollBench
+          ? 'h-[100dvh] flex flex-col overflow-hidden bg-slate-50 text-slate-900 select-none'
+          : 'min-h-screen flex flex-col bg-slate-50 text-slate-900'
+      }
     >
-      {/* Top Studio Header Bar */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
+      {/* Compact Sticky Header + Scene Tabs + Pinned Instruction Bar */}
+      <header className="shrink-0 sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-2 sm:px-4 h-11 flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               onClick={onExit}
               aria-label={isAr ? 'العودة إلى المكتبة' : 'Back to library'}
-              className="h-9 px-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="w-7 h-7 sm:w-auto sm:h-8 sm:px-2.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer shrink-0"
             >
               {isRtl ? (
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
-                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
               )}
               <span className="hidden sm:inline">{isAr ? 'المكتبة' : 'Library'}</span>
             </button>
 
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <Flame className="w-4 h-4 text-orange-600 shrink-0" aria-hidden="true" />
-                <h1 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
-                  {isAr
-                    ? 'المسعرية والكيمياء الحرارية (Calorimetry & ΔH)'
-                    : 'Calorimetry & Thermochemistry'}
-                </h1>
-              </div>
-              <p className="text-[11px] font-semibold text-slate-500 truncate">
-                {isAr
-                  ? 'الكيمياء التحليلية والعامة · المسعر المزدوج والضغط الثابت'
-                  : 'Analytical & General Chemistry · Constant-Pressure Calorimetry'}
-              </p>
+            <div className="flex items-center gap-1 min-w-0">
+              <Flame className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-orange-600 shrink-0" aria-hidden="true" />
+              <h1 className="text-[11.5px] sm:text-sm font-extrabold text-slate-900 whitespace-nowrap">
+                <span className="sm:hidden">{isAr ? 'المسعرية' : 'Calorimetry'}</span>
+                <span className="hidden sm:inline">{isAr ? 'المسعرية والكيمياء الحرارية' : 'Calorimetry & ΔH'}</span>
+              </h1>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="flex items-center gap-1 shrink-0">
             <LabModeToggle
               labMode={labMode}
               onLabModeChange={handleLabModeChange}
@@ -1096,16 +1299,16 @@ export const CalorimetryThermochemistryLab: React.FC<
                 setLabPadOpen(true);
               }}
               aria-label={isAr ? 'فتح دليل LabPad' : 'Open LabPad guide'}
-              className="h-8 px-2.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer"
+              className="w-7 h-7 sm:w-auto sm:h-8 sm:px-2 rounded-lg border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-800 text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer shrink-0"
             >
-              <BookOpen className="w-3.5 h-3.5" aria-hidden="true" />
+              <BookOpen className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">LabPad</span>
             </button>
             <button
               type="button"
               onClick={() => setLang(isAr ? 'en' : 'ar')}
               aria-label={isAr ? 'تبديل اللغة إلى الإنجليزية' : 'Switch language to Arabic'}
-              className="h-8 px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-extrabold cursor-pointer"
+              className="h-7 sm:h-8 px-1.5 sm:px-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[10.5px] sm:text-[11px] font-extrabold cursor-pointer shrink-0"
             >
               {isAr ? 'EN' : 'AR'}
             </button>
@@ -1121,12 +1324,12 @@ export const CalorimetryThermochemistryLab: React.FC<
                     ? 'كتم الصوت'
                     : 'Mute audio'
               }
-              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer shrink-0"
             >
               {muted ? (
-                <VolumeX className="w-4 h-4" aria-hidden="true" />
+                <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />
               ) : (
-                <Volume2 className="w-4 h-4" aria-hidden="true" />
+                <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
               )}
             </button>
             {onRequestTour && (
@@ -1134,9 +1337,9 @@ export const CalorimetryThermochemistryLab: React.FC<
                 type="button"
                 onClick={onRequestTour}
                 aria-label={isAr ? 'جولة إرشادية سريعة' : 'Quick guided tour'}
-                className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+                className="hidden sm:inline-flex w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 items-center justify-center cursor-pointer shrink-0"
               >
-                <HelpCircle className="w-4 h-4" aria-hidden="true" />
+                <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
             <button
@@ -1144,16 +1347,16 @@ export const CalorimetryThermochemistryLab: React.FC<
               data-testid="thermo-reset-btn"
               onClick={handleReset}
               aria-label={isAr ? 'إعادة ضبط المختبر' : 'Reset laboratory'}
-              className="w-8 h-8 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer shrink-0"
             >
-              <RotateCcw className="w-4 h-4" aria-hidden="true" />
+              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        {/* 4-Scene Step Tabs */}
-        <div className="max-w-7xl mx-auto px-3 sm:px-5 pb-2 flex items-center justify-between gap-2 overflow-x-auto">
-          <div className="flex items-center gap-1.5">
+        {/* Compact 4-Scene Step Tabs + Mobile Live Plot Overlay Trigger */}
+        <div className="max-w-7xl mx-auto px-2 sm:px-4 pb-1.5 flex items-center justify-between gap-1">
+          <div className="flex items-center gap-1 min-w-0">
             {SCENE_TABS.map((tab) => {
               const active = lab.scene === tab.id;
               return (
@@ -1162,15 +1365,15 @@ export const CalorimetryThermochemistryLab: React.FC<
                   type="button"
                   data-testid={`thermo-scene-tab-${tab.id}`}
                   onClick={() => advanceToScene(tab.id)}
-                  className={`h-7 px-2.5 rounded-lg text-[11px] font-extrabold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer transition-all ${
+                  className={`h-7 px-1.5 sm:px-2.5 rounded-lg text-[10.5px] sm:text-[11px] font-extrabold inline-flex items-center gap-1 whitespace-nowrap cursor-pointer transition-colors ${
                     active
-                      ? 'bg-slate-900 text-white shadow-2xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      ? 'bg-slate-900 text-white'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                   }`}
                 >
                   <span
-                    className={`w-4 h-4 rounded-full text-[10px] font-extrabold inline-flex items-center justify-center ${
-                      active ? 'bg-orange-500 text-white' : 'bg-white text-slate-700'
+                    className={`w-3.5 h-3.5 rounded-full text-[9px] font-black inline-flex items-center justify-center ${
+                      active ? 'bg-orange-400 text-slate-950' : 'bg-white text-slate-700'
                     }`}
                   >
                     {tab.num}
@@ -1180,87 +1383,161 @@ export const CalorimetryThermochemistryLab: React.FC<
               );
             })}
           </div>
-          <span
-            dir="ltr"
-            className="font-lab-mono text-[11px] font-extrabold text-slate-600 shrink-0"
-          >
-            {completedStepsCount}/4 QC
-          </span>
+          <div className="flex items-center gap-1 shrink-0">
+            {isZeroScrollBench && (
+              <button
+                type="button"
+                data-testid="thermo-plot-drawer-btn"
+                onClick={() => {
+                  labAudio.playClick();
+                  setPlotDrawerOpen(true);
+                }}
+                aria-label={isAr ? 'فتح منحنى الحرارة' : 'Open temperature plot'}
+                className={`lg:hidden h-7 px-1.5 sm:px-2 rounded-lg border text-[10.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer shrink-0 ${
+                  (lab.scene === 'scene1' && lab.calRunDone && !lab.calCcalConfirmed) || isAnyRunActive
+                    ? 'border-orange-400 bg-orange-50 text-orange-800 animate-pulse'
+                    : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-800'
+                }`}
+              >
+                <Activity className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">{isAr ? 'المنحنى' : 'Plot'}</span>
+              </button>
+            )}
+            <span
+              dir="ltr"
+              className="font-lab-mono text-[10px] font-extrabold text-slate-600 px-1.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 shrink-0"
+            >
+              {completedStepsCount}/4
+            </span>
+          </div>
+        </div>
+
+        {/* Permanently Pinned Current-Step Instruction Bar */}
+        <div
+          data-testid="thermo-guidance-banner"
+          className={`border-t px-2.5 sm:px-4 py-1.5 ${
+            mode === 'realistic'
+              ? 'border-amber-300 bg-amber-50 text-amber-950'
+              : 'border-sky-200 bg-sky-50 text-sky-950'
+          }`}
+        >
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 shrink-0 text-sky-600" aria-hidden="true" />
+              <p className="text-[11px] sm:text-xs font-extrabold leading-snug">
+                {bannerNode}
+              </p>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {!lab.submitted && (
+                <span
+                  dir="ltr"
+                  data-testid="thermo-live-metric-pill"
+                  className="px-1.5 py-0.5 rounded-md border border-slate-300 bg-white font-lab-mono text-[10px] font-extrabold text-slate-800 whitespace-nowrap"
+                >
+                  {liveMetricPill}
+                </span>
+              )}
+              {lab.scene === 'scene1' && scene1CanAdvance && (
+                <button
+                  type="button"
+                  data-testid="thermo-advance-scene2-btn"
+                  onClick={() => advanceToScene('scene2')}
+                  className="h-6 px-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold cursor-pointer whitespace-nowrap"
+                >
+                  {isAr ? 'التالي' : 'Next'}
+                </button>
+              )}
+              {lab.scene === 'scene2' && scene2CanAdvance && (
+                <button
+                  type="button"
+                  data-testid="thermo-advance-scene3-btn"
+                  onClick={() => advanceToScene('scene3')}
+                  className="h-6 px-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold cursor-pointer whitespace-nowrap"
+                >
+                  {isAr ? 'التالي' : 'Next'}
+                </button>
+              )}
+              {lab.scene === 'scene3' && scene3CanAdvance && (
+                <button
+                  type="button"
+                  data-testid="thermo-advance-scene4-btn"
+                  onClick={() => advanceToScene('scene4')}
+                  className="h-6 px-2 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold cursor-pointer whitespace-nowrap"
+                >
+                  {isAr ? 'التالي' : 'Next'}
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 py-3 space-y-3">
-        {/* Contextual Guidance Banner */}
+      {/* Floating Compact Toast (never pushes SVG height!) */}
+      {toast && (
         <div
-          data-testid="thermo-guidance-banner"
-          className={`rounded-2xl border px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
-            mode === 'realistic'
-              ? 'border-amber-200 bg-amber-50/80 text-amber-950'
-              : 'border-sky-200 bg-sky-50/85 text-sky-950'
+          role="status"
+          data-testid="thermo-toast-banner"
+          className={`fixed bottom-3 inset-x-3 sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 sm:max-w-md z-40 rounded-xl border px-3 py-2 text-[11.5px] font-extrabold shadow-lg text-center pointer-events-none ${
+            toast.tone === 'warning'
+              ? 'border-amber-300 bg-amber-50 text-amber-950'
+              : toast.tone === 'success'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                : 'border-sky-300 bg-sky-50 text-sky-950'
           }`}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <Sparkles className="w-4 h-4 shrink-0 text-sky-600" aria-hidden="true" />
-            <p className="text-xs font-bold leading-snug">{bannerText[lang]}</p>
-          </div>
-          {lab.scene === 'scene1' && scene1CanAdvance && (
-            <button
-              type="button"
-              data-testid="thermo-advance-scene2-btn"
-              onClick={() => advanceToScene('scene2')}
-              className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer shrink-0"
-            >
-              {isAr ? 'التالي: التعادل ←' : 'Next: Neutralization →'}
-            </button>
-          )}
-          {lab.scene === 'scene2' && scene2CanAdvance && (
-            <button
-              type="button"
-              data-testid="thermo-advance-scene3-btn"
-              onClick={() => advanceToScene('scene3')}
-              className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer shrink-0"
-            >
-              {isAr ? 'التالي: الذوبان ←' : 'Next: Dissolution →'}
-            </button>
-          )}
-          {lab.scene === 'scene3' && scene3CanAdvance && (
-            <button
-              type="button"
-              data-testid="thermo-advance-scene4-btn"
-              onClick={() => advanceToScene('scene4')}
-              className="h-7 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold cursor-pointer shrink-0"
-            >
-              {isAr ? 'التالي: الاستقراء وحساب ΔH ←' : 'Next: Extrapolate & ΔH →'}
-            </button>
-          )}
+          {toast.message[lang]}
         </div>
+      )}
 
-        {/* Transient Bilingual Toast */}
-        {toast && (
+      {/* Mobile Live Plot & C_cal Overlay Drawer */}
+      {isZeroScrollBench && plotDrawerOpen && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden bg-slate-900/45 backdrop-blur-[2px] flex items-center justify-center p-3"
+          onClick={() => setPlotDrawerOpen(false)}
+        >
           <div
-            data-testid="thermo-toast-banner"
-            className={`rounded-xl border px-3.5 py-2 text-xs font-extrabold ${
-              toast.tone === 'warning'
-                ? 'border-amber-300 bg-amber-50 text-amber-950'
-                : toast.tone === 'success'
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-                  : 'border-sky-300 bg-sky-50 text-sky-950'
-            }`}
+            data-testid="thermo-plot-modal"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md max-h-[86dvh] overflow-y-auto rounded-2xl border border-slate-200 bg-slate-50 shadow-xl p-3 space-y-2.5"
           >
-            {toast.message[lang]}
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                <Activity className="w-4 h-4 text-orange-600" aria-hidden="true" />
+                {isAr ? 'منحنى الحرارة والبيانات' : 'Live Thermal Plot & Data'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPlotDrawerOpen(false)}
+                aria-label={isAr ? 'إغلاق المنحنى' : 'Close plot'}
+                className="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 inline-flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {renderAsidePlotAndCards(true)}
           </div>
-        )}
+        </div>
+      )}
 
-        {/* SCENES 1–3: TACTILE BENCH + LIVE T(t) PLOT */}
+      <main
+        className={
+          isZeroScrollBench
+            ? 'flex-1 min-h-0 w-full flex flex-col items-center justify-center p-1.5 sm:p-2.5 overflow-hidden'
+            : 'flex-1 w-full max-w-7xl mx-auto px-3 sm:px-5 py-3 space-y-3'
+        }
+      >
+        {/* SCENES 1–3: ZERO-SCROLL TACTILE BENCH + DESKTOP SIDE T(t) PLOT */}
         {lab.scene !== 'scene4' && !lab.submitted && (
-          <section className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
+          <section className="w-full h-full min-h-0 max-w-7xl flex flex-col lg:flex-row items-stretch justify-center gap-2.5">
             {/* Primary Tactile SVG Bench */}
-            <div className="lg:col-span-8 rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs">
+            <div className="flex-1 min-h-0 rounded-2xl border border-slate-200 bg-[#F8FAFC] overflow-hidden shadow-xs flex items-center justify-center">
               <svg
                 ref={svgRef}
                 data-testid="thermo-workbench-svg"
                 viewBox={`0 0 ${vb.width} ${vb.height}`}
-                className="w-full h-auto block bg-slate-50 select-none touch-none"
+                preserveAspectRatio="xMidYMid meet"
+                className="w-full h-full block bg-slate-50 select-none touch-none"
                 style={{ touchAction: 'none', userSelect: 'none' }}
               >
                 <defs>
@@ -1677,155 +1954,31 @@ export const CalorimetryThermochemistryLab: React.FC<
               </svg>
             </div>
 
-            {/* Side Live Temperature vs. Time Chart & Calibration Check */}
-            <aside className="lg:col-span-4 space-y-3">
-              {lab.scene === 'scene1' && (
-                <>
-                  <LiveTempTimePlotSVG
-                    testId="cal-live-plot"
-                    title={{ ar: 'منحنى المعايرة الحرارية T(t)', en: 'Calibration Curve T(t)' }}
-                    points={lab.calPoints}
-                    currentTimeSec={lab.calSimTimeSec}
-                    yMinC={20}
-                    yMaxC={45}
-                    accentColor="#EA580C"
-                    lang={lang}
-                  />
-                  <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2.5">
-                    <div className="text-xs font-extrabold text-slate-900">
-                      {isAr ? (
-                        <>
-                          حساب ثابت المسعر{' '}
-                          <span dir="ltr" className="inline-block font-lab-mono">
-                            C_cal (J/°C)
-                          </span>
-                        </>
-                      ) : (
-                        'Calorimeter Constant C_cal (J/°C)'
-                      )}
-                    </div>
-                    <p
-                      dir={lab.calRunDone ? 'ltr' : undefined}
-                      className="text-[11px] font-lab-mono font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
-                    >
-                      {lab.calRunDone
-                        ? `T_f = ${calFit.tExtrapC.toFixed(2)} °C · C_cal ≈ ${experimentalCcal.toFixed(1)} J/°C`
-                        : isAr
-                          ? 'أكمل خلط الماء البارد والساخن لتسجيل T_f'
-                          : 'Complete cold + warm water run to record T_f'}
-                    </p>
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        data-testid="thermo-ccal-input"
-                        placeholder={isAr ? 'مثال: 28.0' : 'e.g. 28.0'}
-                        value={lab.calUserCcalStr}
-                        onChange={(e) => setLab((prev) => ({ ...prev, calUserCcalStr: e.target.value }))}
-                        className="flex-1 h-9 px-3 rounded-xl border border-slate-300 bg-white text-xs font-lab-mono font-bold text-slate-900"
-                        dir="ltr"
-                      />
-                      <button
-                        type="button"
-                        data-testid="thermo-confirm-ccal-btn"
-                        disabled={!lab.calRunDone && mode === 'guided'}
-                        onClick={() => {
-                          labAudio.playSuccess();
-                          setLab((prev) => ({
-                            ...prev,
-                            calCcalConfirmed: true,
-                            calSkipped: false,
-                            calUserCcalStr:
-                              prev.calUserCcalStr.trim() || experimentalCcal.toFixed(1),
-                          }));
-                        }}
-                        className={`h-9 px-3 rounded-xl text-xs font-extrabold cursor-pointer ${
-                          lab.calRunDone || mode === 'realistic'
-                            ? 'bg-sky-600 hover:bg-sky-700 text-white'
-                            : 'bg-slate-200 text-slate-500 cursor-not-allowed'
-                        }`}
-                      >
-                        {isAr ? 'تأكيد' : 'Confirm'}
-                      </button>
-                    </div>
-                    {mode === 'realistic' && !lab.calCcalConfirmed && (
-                      <button
-                        type="button"
-                        data-testid="thermo-skip-cal-btn"
-                        onClick={() => {
-                          setLab((prev) => ({
-                            ...prev,
-                            calSkipped: true,
-                            calUserCcalStr: '0',
-                          }));
-                          advanceToScene('scene2');
-                        }}
-                        className="w-full h-8 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] font-extrabold cursor-pointer"
-                      >
-                        {isAr ? 'تخطي المعايرة (C_cal = 0)' : 'Skip Calibration (Assume C_cal = 0)'}
-                      </button>
-                    )}
-                  </div>
-                </>
-              )}
+            {/* Mobile Compact Confirmation Chip (when Scene 1 calibration finishes or Exam Mode skip) */}
+            {lab.scene === 'scene1' && (lab.calRunDone || mode === 'realistic') && !lab.calCcalConfirmed && (
+              <div className="lg:hidden shrink-0 rounded-xl border border-orange-200 bg-orange-50/95 px-2.5 py-1.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-orange-950 truncate">
+                  {lab.calRunDone
+                    ? isAr
+                      ? <>اكتملت المعايرة: {ltrIsolate(`C_cal ≈ ${experimentalCcal.toFixed(1)} J/°C`)}</>
+                      : `Run done: C_cal ≈ ${experimentalCcal.toFixed(1)} J/°C`
+                    : isAr
+                      ? 'يمكنك فتح المنحنى لإدخال ثابت المسعر أو تخطيه'
+                      : 'Open Plot to confirm or skip C_cal'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPlotDrawerOpen(true)}
+                  className="h-7 px-2.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[10.5px] font-extrabold cursor-pointer shrink-0 whitespace-nowrap"
+                >
+                  {isAr ? 'فتح المنحنى' : 'Open Plot'}
+                </button>
+              </div>
+            )}
 
-              {lab.scene === 'scene2' && (
-                <>
-                  <LiveTempTimePlotSVG
-                    testId="neut-live-plot"
-                    title={{ ar: 'التعادل الطارد (HCl + NaOH)', en: 'Exothermic Neutralization T(t)' }}
-                    points={lab.neutPoints}
-                    currentTimeSec={lab.neutSimTimeSec}
-                    yMinC={20}
-                    yMaxC={31}
-                    accentColor="#EA580C"
-                    lang={lang}
-                  />
-                  <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs font-bold text-slate-700 space-y-1">
-                    <div className="flex justify-between">
-                      <span>{isAr ? 'الحرارة الحالية' : 'Live Temp'}</span>
-                      <span dir="ltr" className="font-lab-mono text-orange-700 font-extrabold">
-                        {neutCurrentTempC.toFixed(2)} °C
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>{isAr ? 'الزمن المحاكى' : 'Simulated Time'}</span>
-                      <span dir="ltr" className="font-lab-mono text-slate-900">
-                        {Math.round(lab.neutSimTimeSec)} / {RUN_DURATION_SEC} s
-                      </span>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {lab.scene === 'scene3' && (
-                <>
-                  <LiveTempTimePlotSVG
-                    testId="diss-live-plot"
-                    title={{ ar: 'الذوبان الماص (NH₄NO₃)', en: 'Endothermic Dissolution T(t)' }}
-                    points={lab.dissPoints}
-                    currentTimeSec={lab.dissSimTimeSec}
-                    yMinC={14}
-                    yMaxC={24}
-                    accentColor="#0284C7"
-                    lang={lang}
-                  />
-                  <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs font-bold text-slate-700 space-y-1">
-                    <div className="flex justify-between">
-                      <span>{isAr ? 'الهدف (NH₄NO₃)' : 'Target NH₄NO₃'}</span>
-                      <span dir="ltr" className="font-lab-mono text-slate-900">
-                        {DISS_TARGET_MASS_G.toFixed(4)} g (0.1000 mol)
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>{isAr ? 'الحرارة الحالية' : 'Live Temp'}</span>
-                      <span dir="ltr" className="font-lab-mono text-sky-700 font-extrabold">
-                        {dissCurrentTempC.toFixed(2)} °C
-                      </span>
-                    </div>
-                  </div>
-                </>
-              )}
+            {/* Desktop Side Live Temperature vs. Time Chart & Calibration Check */}
+            <aside className="hidden lg:flex lg:flex-col lg:w-80 xl:w-96 shrink-0 overflow-y-auto">
+              {renderAsidePlotAndCards(false)}
             </aside>
           </section>
         )}
@@ -2141,8 +2294,10 @@ export const CalorimetryThermochemistryLab: React.FC<
           </section>
         )}
 
-        {/* Reality Bridge Card */}
-        <ThermoRealityBridgeCard lang={lang} mode={mode} submitted={lab.submitted} />
+        {/* Reality Bridge Card — Shown ONLY in Scene 4 (locked in Exam Mode until submission) */}
+        {lab.scene === 'scene4' && (
+          <ThermoRealityBridgeCard lang={lang} mode={mode} submitted={lab.submitted} />
+        )}
       </main>
 
       <UnifiedLabPadModal

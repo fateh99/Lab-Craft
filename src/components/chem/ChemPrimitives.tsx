@@ -1,4 +1,4 @@
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Award,
@@ -17,6 +17,7 @@ import {
   TARGET_STOCK_MOLARITY,
   computeCuSO4Color,
   computeParallaxApparentOffsetMl,
+  getSvgPoint,
   type ChemEvaluationResult,
 } from './chemEngine';
 import { TOUCH_POINTER_Y_OFFSET_PX } from '../../utils/kineticPointer';
@@ -425,8 +426,178 @@ export const AnalyticalBalanceSVG: React.FC<AnalyticalBalanceSVGProps> = ({
 };
 
 /* -------------------------------------------------------------------------- */
-/* 2. VolumetricFlaskSVG                                                      */
+/* 2. VolumetricFlaskSVG (Gravity-Aligned Liquid Physics)                     */
 /* -------------------------------------------------------------------------- */
+
+const FLASK_PIVOT_X = 60;
+const FLASK_PIVOT_Y = 125;
+const FLASK_CAVITY_TOP_Y = 18;
+const FLASK_CAVITY_BOT_Y = 209;
+const FLASK_MARK_Y = 58;
+const FLASK_NECK_BOT_Y = 102;
+const FLASK_MAX_HALF_W = 47;
+const FLASK_CAVITY_PATH =
+  'M 49,18 L 71,18 L 71,102 C 71,120 107,142 107,176 C 107,197 91,209 60,209 C 29,209 13,197 13,176 C 13,142 49,120 49,102 Z';
+
+interface CavitySlice {
+  localY: number;
+  halfW: number;
+  height: number;
+  area: number;
+}
+
+function cubicBezier1D(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  const u = 1 - t;
+  return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+}
+
+function sampleRightCurveHalfWidth(
+  yTarget: number,
+  y0: number,
+  y1: number,
+  y2: number,
+  y3: number,
+  x0: number,
+  x1: number,
+  x2: number,
+  x3: number
+): number {
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 14; i++) {
+    const mid = (lo + hi) * 0.5;
+    if (cubicBezier1D(y0, y1, y2, y3, mid) < yTarget) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return Math.max(0, cubicBezier1D(x0, x1, x2, x3, (lo + hi) * 0.5) - FLASK_PIVOT_X);
+}
+
+function getFlaskCavityHalfWidth(localY: number): number {
+  if (localY <= FLASK_NECK_BOT_Y) return 11;
+  if (localY <= 176) {
+    return sampleRightCurveHalfWidth(localY, 102, 120, 142, 176, 71, 71, 107, 107);
+  }
+  return sampleRightCurveHalfWidth(localY, 176, 197, 209, 209, 107, 107, 91, 60);
+}
+
+const FLASK_SLICE_COUNT = 44;
+const FLASK_SLICE_HEIGHT = (FLASK_CAVITY_BOT_Y - FLASK_CAVITY_TOP_Y) / FLASK_SLICE_COUNT;
+const FLASK_CAVITY_SLICES: CavitySlice[] = Array.from({ length: FLASK_SLICE_COUNT }, (_, idx) => {
+  const localY = FLASK_CAVITY_TOP_Y + (idx + 0.5) * FLASK_SLICE_HEIGHT;
+  const halfW = getFlaskCavityHalfWidth(localY);
+  return {
+    localY,
+    halfW,
+    height: FLASK_SLICE_HEIGHT,
+    area: 2 * halfW * FLASK_SLICE_HEIGHT,
+  };
+});
+
+function computeUprightAreaBelowY(uprightSurfaceY: number): number {
+  let area = 0;
+  for (let i = 0; i < FLASK_CAVITY_SLICES.length; i++) {
+    const s = FLASK_CAVITY_SLICES[i];
+    const top = s.localY - s.height * 0.5;
+    const bot = s.localY + s.height * 0.5;
+    if (bot <= uprightSurfaceY) continue;
+    if (top >= uprightSurfaceY) {
+      area += s.area;
+    } else {
+      area += s.area * ((bot - uprightSurfaceY) / s.height);
+    }
+  }
+  return area;
+}
+
+const FLASK_TOTAL_CAVITY_AREA = computeUprightAreaBelowY(FLASK_CAVITY_TOP_Y);
+
+/**
+ * Computes the horizontal gravity-aligned liquid surface Y in the counter-rotated
+ * (world-oriented) frame centered at (FLASK_PIVOT_X, FLASK_PIVOT_Y) such that the
+ * 2D cross-sectional area below the surface matches the upright volume area.
+ */
+function solveGravitySurfaceY(uprightSurfaceY: number, angleDeg: number): {
+  surfaceY: number;
+  worldMinY: number;
+  worldMaxY: number;
+} {
+  const rad = (angleDeg * Math.PI) / 180;
+  const cosT = Math.cos(rad);
+  const absCos = Math.abs(cosT);
+  const absSin = Math.abs(Math.sin(rad));
+
+  let worldMinY = Infinity;
+  let worldMaxY = -Infinity;
+  for (let i = 0; i < FLASK_CAVITY_SLICES.length; i++) {
+    const s = FLASK_CAVITY_SLICES[i];
+    const wy = FLASK_PIVOT_Y + (s.localY - FLASK_PIVOT_Y) * cosT;
+    const halfSpan = s.halfW * absSin + s.height * 0.5 * absCos;
+    if (wy - halfSpan < worldMinY) worldMinY = wy - halfSpan;
+    if (wy + halfSpan > worldMaxY) worldMaxY = wy + halfSpan;
+  }
+
+  const targetArea = Math.min(
+    FLASK_TOTAL_CAVITY_AREA,
+    Math.max(0, computeUprightAreaBelowY(uprightSurfaceY))
+  );
+  if (targetArea <= 1) {
+    return { surfaceY: worldMaxY, worldMinY, worldMaxY };
+  }
+  if (targetArea >= FLASK_TOTAL_CAVITY_AREA - 1) {
+    return { surfaceY: worldMinY, worldMinY, worldMaxY };
+  }
+
+  let lo = worldMinY;
+  let hi = worldMaxY;
+  for (let iter = 0; iter < 14; iter++) {
+    const mid = (lo + hi) * 0.5;
+    let submerged = 0;
+    for (let i = 0; i < FLASK_CAVITY_SLICES.length; i++) {
+      const s = FLASK_CAVITY_SLICES[i];
+      const wy = FLASK_PIVOT_Y + (s.localY - FLASK_PIVOT_Y) * cosT;
+      const halfSpan = s.halfW * absSin + s.height * 0.5 * absCos;
+      const bot = wy + halfSpan;
+      const top = wy - halfSpan;
+      if (bot <= mid) continue;
+      if (top >= mid) {
+        submerged += s.area;
+      } else {
+        submerged += s.area * ((bot - mid) / Math.max(0.0001, bot - top));
+      }
+    }
+    if (submerged > targetArea) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return { surfaceY: (lo + hi) * 0.5, worldMinY, worldMaxY };
+}
+
+function parseRgbaString(rgba: string): [number, number, number, number] {
+  const m = rgba.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+  if (!m) return [14, 165, 233, 0.72];
+  return [
+    Number(m[1]),
+    Number(m[2]),
+    Number(m[3]),
+    m[4] !== undefined ? Number(m[4]) : 1,
+  ];
+}
+
+function lerpRgbaString(from: string, to: string, t: number): string {
+  const clamped = Math.max(0, Math.min(1, t));
+  const a = parseRgbaString(from);
+  const b = parseRgbaString(to);
+  const r = Math.round(a[0] + (b[0] - a[0]) * clamped);
+  const g = Math.round(a[1] + (b[1] - a[1]) * clamped);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * clamped);
+  const al = +(a[3] + (b[3] - a[3]) * clamped).toFixed(3);
+  return `rgba(${r},${g},${bl},${al})`;
+}
 
 export interface VolumetricFlaskSVGProps {
   x?: number;
@@ -467,42 +638,177 @@ export const VolumetricFlaskSVG: React.FC<VolumetricFlaskSVGProps> = ({
   const isAr = lang === 'ar';
   const color = computeCuSO4Color(molarity);
 
-  // Map volumeMl onto flask height. Bulb occupies y = 110..210 (~94% of capacity);
-  // neck runs from y = 18..110 with etched calibration mark at y = 58.
+  // Track velocity-driven damped slosh wave (±8°) and rising air bubbles via rAF (only active when moving/inverted)
+  const [physState, setPhysState] = useState({ sloshTilt: 0, wavePhase: 0, bubblePhase: 0 });
+  const targetAngleRef = useRef(inversionTiltDeg);
+  const prevAngleRef = useRef(inversionTiltDeg);
+  const sloshAmpRef = useRef(0);
+  const sloshPhaseRef = useRef(0);
+  const bubblePhaseRef = useRef(0);
+  const lastTsRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+
+  targetAngleRef.current = inversionTiltDeg;
+
+  useEffect(() => {
+    const absAngle = Math.abs(inversionTiltDeg);
+    const delta = Math.abs(inversionTiltDeg - prevAngleRef.current);
+
+    if (delta > 0.15) {
+      // Pump damped slosh oscillation proportionally to angular movement, capped cleanly at ±8°
+      sloshAmpRef.current = Math.min(8, Math.max(sloshAmpRef.current, delta * 0.42 + 1.2));
+    }
+
+    const needsLoop = absAngle > 68 || sloshAmpRef.current > 0.15 || delta > 0.15;
+    if (!needsLoop || rafRef.current !== null) {
+      prevAngleRef.current = inversionTiltDeg;
+      return;
+    }
+
+    lastTsRef.current = null;
+    const step = (ts: number) => {
+      if (lastTsRef.current === null) {
+        lastTsRef.current = ts;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (ts - lastTsRef.current) / 1000));
+      lastTsRef.current = ts;
+
+      const curAngle = targetAngleRef.current;
+      const angularDelta = curAngle - prevAngleRef.current;
+      const omega = angularDelta / dt;
+      prevAngleRef.current = curAngle;
+
+      if (Math.abs(omega) > 10) {
+        const kick = Math.min(8, Math.abs(omega) * 0.022);
+        sloshAmpRef.current = Math.min(8, Math.max(sloshAmpRef.current, kick));
+      } else {
+        sloshAmpRef.current *= Math.exp(-4.0 * dt);
+      }
+
+      sloshPhaseRef.current += dt * 11.2;
+      const isInverted = Math.abs(curAngle) > 70;
+      if (isInverted) {
+        bubblePhaseRef.current = (bubblePhaseRef.current + dt * 0.85) % 1;
+      }
+
+      const sloshTilt =
+        sloshAmpRef.current > 0.08
+          ? Math.max(-8, Math.min(8, Math.sin(sloshPhaseRef.current) * sloshAmpRef.current))
+          : 0;
+
+      setPhysState({
+        sloshTilt,
+        wavePhase: sloshPhaseRef.current,
+        bubblePhase: bubblePhaseRef.current,
+      });
+
+      if (isInverted || sloshAmpRef.current > 0.12) {
+        rafRef.current = requestAnimationFrame(step);
+      } else {
+        rafRef.current = null;
+        sloshAmpRef.current = 0;
+        setPhysState((prev) =>
+          prev.sloshTilt === 0 ? prev : { ...prev, sloshTilt: 0 }
+        );
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(step);
+  }, [inversionTiltDeg]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, []);
+
+  // Map volumeMl onto upright flask height (bulb: 110..209, etched mark: y = 58, neck top: y = 18)
   const markVol = capacityMl;
   const bulbMaxVol = capacityMl * 0.92;
-  const markY = 58;
-  const neckTopY = 18;
+  const markY = FLASK_MARK_Y;
+  const neckTopY = FLASK_CAVITY_TOP_Y;
   const neckBottomY = 110;
-  const bulbBottomY = 208;
+  const bulbBottomY = FLASK_CAVITY_BOT_Y;
 
-  let liquidTopY = bulbBottomY;
+  let uprightLiquidTopY = bulbBottomY;
   if (volumeMl <= 0) {
-    liquidTopY = bulbBottomY;
+    uprightLiquidTopY = bulbBottomY;
   } else if (volumeMl <= bulbMaxVol) {
     const frac = volumeMl / bulbMaxVol;
-    liquidTopY = bulbBottomY - frac * (bulbBottomY - neckBottomY);
+    uprightLiquidTopY = bulbBottomY - frac * (bulbBottomY - neckBottomY);
   } else {
-    // Inside narrow neck: bulbMaxVol is at neckBottomY (110), markVol is at markY (58)
     const neckSpanMl = markVol - bulbMaxVol;
     const mlPerPx = neckSpanMl / (neckBottomY - markY);
-    liquidTopY = Math.max(neckTopY + 4, markY - (volumeMl - markVol) / mlPerPx);
+    uprightLiquidTopY = Math.max(neckTopY + 3, markY - (volumeMl - markVol) / mlPerPx);
   }
+
+  // Solve gravity-aligned surface Y conserving 2D cavity cross-sectional area at any angle
+  const { surfaceY, worldMinY, worldMaxY } = solveGravitySurfaceY(
+    uprightLiquidTopY,
+    inversionTiltDeg
+  );
+
+  // Subtle wavy surface driven by slosh energy; calms to authentic concave meniscus at 0°
+  const sloshEnergy = Math.min(1, Math.abs(physState.sloshTilt) / 6);
+  const waveAmp = 1.4 + sloshEnergy * 4.8;
+  const wShift = Math.sin(physState.wavePhase) * waveAmp;
+  const isNearUpright = Math.abs(inversionTiltDeg) < 12 && sloshEnergy < 0.08;
+
+  // Oversized world-aligned liquid polygon so no corner ever reveals a gap inside the clipPath
+  const liquidLeftX = FLASK_PIVOT_X - 135;
+  const liquidRightX = FLASK_PIVOT_X + 135;
+  const liquidBottomY = worldMaxY + 130;
+
+  const liquidPathD = isNearUpright
+    ? `M ${liquidLeftX},${surfaceY - 2} Q ${FLASK_PIVOT_X},${surfaceY + 4.5} ${liquidRightX},${surfaceY - 2} L ${liquidRightX},${liquidBottomY} L ${liquidLeftX},${liquidBottomY} Z`
+    : `M ${liquidLeftX},${surfaceY} Q ${FLASK_PIVOT_X - 42},${surfaceY - wShift} ${FLASK_PIVOT_X},${surfaceY + wShift * 0.25} T ${liquidRightX},${surfaceY} L ${liquidRightX},${liquidBottomY} L ${liquidLeftX},${liquidBottomY} Z`;
+
+  const surfaceRimD = isNearUpright
+    ? `M ${FLASK_PIVOT_X - 48},${surfaceY - 1.5} Q ${FLASK_PIVOT_X},${surfaceY + 4.5} ${FLASK_PIVOT_X + 48},${surfaceY - 1.5}`
+    : `M ${liquidLeftX},${surfaceY} Q ${FLASK_PIVOT_X - 42},${surfaceY - wShift} ${FLASK_PIVOT_X},${surfaceY + wShift * 0.25} T ${liquidRightX},${surfaceY}`;
+
+  // Smooth homogenization gradient: stratified at 0/10 -> uniform azure blue at 10/10
+  const mixProgress = Math.min(1, Math.max(0, (inversionsCount ?? 0) / 10));
+  const useGradient = isStratified && mixProgress < 0.99;
+  const gradTopColor = lerpRgbaString('rgba(224,242,254,0.34)', color.fillRgba, mixProgress);
+  const gradMidColor = lerpRgbaString('rgba(56,189,248,0.56)', color.fillRgba, mixProgress);
+  const gradBotColor = lerpRgbaString(color.deepRgba, color.fillRgba, mixProgress);
+
+  // Rising air bubbles when inverted (|angle| > 70°): travel along flask local axis from stopper neck (y=24) up into bulb (y=178)
+  const showBubbles = volumeMl > 0 && Math.abs(inversionTiltDeg) > 70;
+  const bubbles = [
+    { offset: 0, xAmp: 3.5, freq: 10, r: 3.2, alpha: 0.72 },
+    { offset: 0.34, xAmp: -4.2, freq: 12, r: 2.4, alpha: 0.65 },
+    { offset: 0.68, xAmp: 2.8, freq: 8.5, r: 3.9, alpha: 0.58 },
+  ];
+
+  const invFraction = `${inversionsCount ?? 0}/10`;
 
   return (
     <g
       transform={`translate(${x}, ${y}) scale(${scale})`}
       data-testid={testId}
+      data-tilt-deg={Math.round(inversionTiltDeg)}
       style={{ touchAction: 'none', userSelect: 'none' }}
     >
       <defs>
-        <clipPath id={`flaskClip-${uid}`}>
-          <path d="M 48,18 L 72,18 L 72,102 C 72,120 108,142 108,176 C 108,198 92,210 60,210 C 28,210 12,198 12,176 C 12,142 48,120 48,102 Z" />
+        <clipPath id={`flask-cavity-${uid}`}>
+          <path d={FLASK_CAVITY_PATH} />
         </clipPath>
-        <linearGradient id={`flaskStrat-${uid}`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="rgba(224,242,254,0.35)" />
-          <stop offset="48%" stopColor="rgba(56,189,248,0.52)" />
-          <stop offset="100%" stopColor={color.deepRgba} />
+        <linearGradient
+          id={`flaskStrat-${uid}`}
+          gradientUnits="userSpaceOnUse"
+          x1={FLASK_PIVOT_X}
+          y1={Math.max(worldMinY, surfaceY)}
+          x2={FLASK_PIVOT_X}
+          y2={worldMaxY}
+        >
+          <stop offset="0%" stopColor={gradTopColor} />
+          <stop offset="46%" stopColor={gradMidColor} />
+          <stop offset="100%" stopColor={gradBotColor} />
         </linearGradient>
         <linearGradient id={`flaskGlass-${uid}`} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0%" stopColor="rgba(255,255,255,0.55)" />
@@ -513,47 +819,86 @@ export const VolumetricFlaskSVG: React.FC<VolumetricFlaskSVGProps> = ({
       </defs>
 
       {/* Bench shadow */}
-      <ellipse cx="60" cy="214" rx="46" ry="6" fill="rgba(15,23,42,0.13)" />
+      <ellipse cx={FLASK_PIVOT_X} cy="214" rx="46" ry="6" fill="rgba(15,23,42,0.13)" />
 
-      {/* Rotating flask group for tactile inversion */}
-      <g
-        transform={`rotate(${inversionTiltDeg}, 60, 125)`}
-        style={{ transition: inversionTiltDeg === 0 ? 'transform 220ms ease-out' : undefined }}
-      >
+      {/* Rotating flask group driven smoothly by rAF */}
+      <g transform={`rotate(${inversionTiltDeg}, ${FLASK_PIVOT_X}, ${FLASK_PIVOT_Y})`}>
         {/* Flask glass body */}
         <path
           d="M 46,16 L 74,16 L 72,22 L 72,102 C 72,120 110,142 110,176 C 110,199 93,212 60,212 C 27,212 10,199 10,176 C 10,142 48,120 48,102 L 48,22 Z"
-          fill="rgba(248,250,252,0.72)"
+          fill="rgba(248,250,252,0.74)"
           stroke="#64748B"
           strokeWidth="2.2"
         />
 
-        {/* Liquid fill clipped cleanly inside flask silhouette */}
-        <g clipPath={`url(#flaskClip-${uid})`}>
+        {/* Gravity-aligned liquid clipped strictly inside the inner glass cavity (bulb + neck up to stopper base) */}
+        <g clipPath={`url(#flask-cavity-${uid})`}>
           {volumeMl > 0 && (
-            <>
-              <rect
-                x="8"
-                y={liquidTopY}
-                width="104"
-                height={216 - liquidTopY}
-                fill={isStratified ? `url(#flaskStrat-${uid})` : color.fillRgba}
-              />
-              {/* Concave meniscus arc */}
+            <g
+              data-testid={`${testId}-liquid`}
+              data-surface-y={Math.round(surfaceY)}
+              transform={`rotate(${-inversionTiltDeg + physState.sloshTilt}, ${FLASK_PIVOT_X}, ${FLASK_PIVOT_Y})`}
+            >
               <path
-                d={`M 45,${liquidTopY - 2} Q 60,${liquidTopY + 5} 75,${liquidTopY - 2}`}
+                d={liquidPathD}
+                fill={useGradient ? `url(#flaskStrat-${uid})` : color.fillRgba}
+              />
+              {/* Crisp top surface meniscus / wavy rim */}
+              <path
+                d={surfaceRimD}
                 fill="none"
                 stroke={color.surfaceRgba}
                 strokeWidth="3"
+                strokeLinecap="round"
               />
-              <ellipse
-                cx="60"
-                cy={liquidTopY + 1}
-                rx={liquidTopY < 105 ? 12 : 34}
-                ry="3"
-                fill={color.surfaceRgba}
-              />
-            </>
+              {/* Subtle translucent surface sheen ellipse when nearly upright */}
+              {isNearUpright && (
+                <ellipse
+                  cx={FLASK_PIVOT_X}
+                  cy={surfaceY + 1}
+                  rx={surfaceY < 105 ? 11.5 : Math.min(FLASK_MAX_HALF_W, 34)}
+                  ry="2.6"
+                  fill={color.surfaceRgba}
+                  opacity="0.55"
+                />
+              )}
+            </g>
+          )}
+
+          {/* Rising translucent air bubbles traveling upward through the neck into the inverted bulb */}
+          {showBubbles && (
+            <g data-testid={`${testId}-bubbles`} pointerEvents="none">
+              {bubbles.map((b, idx) => {
+                const p = (physState.bubblePhase + b.offset) % 1;
+                const by = 26 + p * 156;
+                const maxWobble = by < 104 ? 4.5 : 18;
+                const bx =
+                  FLASK_PIVOT_X +
+                  Math.sin(p * b.freq + idx * 1.9) *
+                    Math.min(maxWobble, Math.abs(b.xAmp) * (by < 104 ? 1 : 2.6));
+                const fade = p < 0.12 ? p / 0.12 : p > 0.85 ? (1 - p) / 0.15 : 1;
+                return (
+                  <g
+                    key={idx}
+                    transform={`translate(${bx}, ${by})`}
+                    opacity={+(b.alpha * fade).toFixed(2)}
+                  >
+                    <circle
+                      r={b.r}
+                      fill="rgba(255,255,255,0.68)"
+                      stroke="rgba(186,230,253,0.9)"
+                      strokeWidth="0.9"
+                    />
+                    <circle
+                      cx={-b.r * 0.32}
+                      cy={-b.r * 0.32}
+                      r={b.r * 0.28}
+                      fill="#FFFFFF"
+                    />
+                  </g>
+                );
+              })}
+            </g>
           )}
         </g>
 
@@ -566,7 +911,7 @@ export const VolumetricFlaskSVG: React.FC<VolumetricFlaskSVGProps> = ({
           strokeLinecap="round"
         />
         <path
-          d="M 48,18 L 72,18 L 72,102 C 72,120 108,142 108,176 C 108,198 92,210 60,210 C 28,210 12,198 12,176 C 12,142 48,120 48,102 Z"
+          d={FLASK_CAVITY_PATH}
           fill={`url(#flaskGlass-${uid})`}
           pointerEvents="none"
         />
@@ -592,9 +937,9 @@ export const VolumetricFlaskSVG: React.FC<VolumetricFlaskSVGProps> = ({
         </text>
 
         {/* Class A Technical Stamp on Bulb */}
-        <circle cx="60" cy="168" r="22" fill="rgba(255,255,255,0.62)" stroke="rgba(148,163,184,0.6)" strokeWidth="1" />
+        <circle cx={FLASK_PIVOT_X} cy="168" r="22" fill="rgba(255,255,255,0.62)" stroke="rgba(148,163,184,0.6)" strokeWidth="1" />
         <text
-          x="60"
+          x={FLASK_PIVOT_X}
           y="165"
           textAnchor="middle"
           fontSize="9.5"
@@ -605,7 +950,7 @@ export const VolumetricFlaskSVG: React.FC<VolumetricFlaskSVGProps> = ({
           {capacityMl} mL
         </text>
         <text
-          x="60"
+          x={FLASK_PIVOT_X}
           y="176"
           textAnchor="middle"
           fontSize="7"
@@ -617,7 +962,7 @@ export const VolumetricFlaskSVG: React.FC<VolumetricFlaskSVGProps> = ({
         </text>
         {labelBadge && (
           <text
-            x="60"
+            x={FLASK_PIVOT_X}
             y="186"
             textAnchor="middle"
             fontSize="6.8"
@@ -638,7 +983,7 @@ export const VolumetricFlaskSVG: React.FC<VolumetricFlaskSVGProps> = ({
               stroke="#475569"
               strokeWidth="1.5"
             />
-            <ellipse cx="60" cy="-6" rx="11" ry="6" fill="#E2E8F0" stroke="#475569" strokeWidth="1.5" />
+            <ellipse cx={FLASK_PIVOT_X} cy="-6" rx="11" ry="6" fill="#E2E8F0" stroke="#475569" strokeWidth="1.5" />
           </g>
         )}
 
@@ -651,7 +996,7 @@ export const VolumetricFlaskSVG: React.FC<VolumetricFlaskSVGProps> = ({
               stroke="#475569"
               strokeWidth="1.6"
             />
-            <ellipse cx="60" cy="-22" rx="28" ry="4" fill="rgba(255,255,255,0.55)" stroke="#64748B" strokeWidth="1.2" />
+            <ellipse cx={FLASK_PIVOT_X} cy="-22" rx="28" ry="4" fill="rgba(255,255,255,0.55)" stroke="#64748B" strokeWidth="1.2" />
           </g>
         )}
       </g>
@@ -660,24 +1005,51 @@ export const VolumetricFlaskSVG: React.FC<VolumetricFlaskSVGProps> = ({
       {typeof inversionsCount === 'number' && inversionsCount > 0 && (
         <g transform="translate(60, -24)">
           <rect
-            x="-32"
+            x="-34"
             y="-10"
-            width="64"
+            width="68"
             height="18"
             rx="9"
             fill={inversionsCount >= 10 ? '#059669' : '#0EA5E9'}
           />
-          <text
-            x="0"
-            y="2.5"
-            textAnchor="middle"
-            fontSize="9"
-            fontWeight="800"
-            fill="#FFFFFF"
-            direction="ltr"
-          >
-            {isAr ? `قلب ${inversionsCount}/10` : `Mix ${inversionsCount}/10`}
-          </text>
+          {isAr ? (
+            <g pointerEvents="none">
+              <text
+                x="-12"
+                y="2.5"
+                textAnchor="middle"
+                fontSize="8.8"
+                fontWeight="800"
+                fill="#FFFFFF"
+                direction="ltr"
+              >
+                {invFraction}
+              </text>
+              <text
+                x="14"
+                y="2.5"
+                textAnchor="middle"
+                fontSize="9"
+                fontWeight="800"
+                fill="#FFFFFF"
+                direction="rtl"
+              >
+                قلب
+              </text>
+            </g>
+          ) : (
+            <text
+              x="0"
+              y="2.5"
+              textAnchor="middle"
+              fontSize="9"
+              fontWeight="800"
+              fill="#FFFFFF"
+              direction="ltr"
+            >
+              {`Mix ${invFraction}`}
+            </text>
+          )}
         </g>
       )}
     </g>
@@ -716,21 +1088,67 @@ export const MeniscusLoupeOverlay: React.FC<MeniscusLoupeOverlayProps> = ({
   visible,
 }) => {
   const uid = useId().replace(/:/g, '');
+  const isDraggingEyeRef = useRef(false);
   const isAr = lang === 'ar';
   if (!visible) return null;
 
+  const clampedDeg = Math.max(-15, Math.min(15, eyeAngleDeg));
   const color = computeCuSO4Color(molarity);
   // Parallax shifts the perceived calibration mark relative to the true liquid surface
-  const parallaxMl = computeParallaxApparentOffsetMl(eyeAngleDeg);
+  const parallaxMl = computeParallaxApparentOffsetMl(clampedDeg);
   const volumeDiffMl = currentVolumeMl - capacityMl;
-  // Scale: 1 mL inside loupe = 9 SVG px for ultra-crisp fine drop control
+  // Scale: 1 mL inside loupe = 9.5 SVG px for ultra-crisp fine drop control
   const pxPerMl = 9.5;
   const meniscusBottomY = cy - volumeDiffMl * pxPerMl;
   // Calibration line sits at cy, shifted visually by parallax angle
   const perceivedMarkY = cy - parallaxMl * pxPerMl;
-  const eyeAligned = Math.abs(eyeAngleDeg) <= 2;
+  const eyeAligned = Math.abs(clampedDeg) <= 1.5;
   const isOnTarget = Math.abs(volumeDiffMl) <= 0.2 && eyeAligned;
   const isOvershot = volumeDiffMl > 0.35;
+
+  // Integrated vertical Eye-Level track beside the zoom lens (+15° top -> 0° center -> -15° bottom)
+  const trackX = cx + radius + 24;
+  const trackTopY = cy - radius + 8;
+  const trackBottomY = cy + radius - 8;
+  const trackHeight = trackBottomY - trackTopY;
+  const trackMidY = cy;
+  const handleT = (15 - clampedDeg) / 30;
+  const handleY = trackTopY + handleT * trackHeight;
+
+  const updateAngleFromPointer = (e: React.PointerEvent<SVGGElement>) => {
+    const svg = e.currentTarget.ownerSVGElement;
+    if (!svg) return;
+    const pt = getSvgPoint(svg, e.clientX, e.clientY);
+    const t = Math.max(0, Math.min(1, (pt.y - trackTopY) / trackHeight));
+    const rawDeg = 15 - t * 30;
+    const nextDeg =
+      mode === 'guided' && Math.abs(rawDeg) <= 1.5
+        ? 0
+        : Math.round(rawDeg * 2) / 2;
+    onChangeEyeAngle(nextDeg);
+  };
+
+  const handleSliderPointerDown = (e: React.PointerEvent<SVGGElement>) => {
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    isDraggingEyeRef.current = true;
+    updateAngleFromPointer(e);
+  };
+
+  const handleSliderPointerMove = (e: React.PointerEvent<SVGGElement>) => {
+    if (!isDraggingEyeRef.current) return;
+    e.stopPropagation();
+    updateAngleFromPointer(e);
+  };
+
+  const handleSliderPointerUp = (e: React.PointerEvent<SVGGElement>) => {
+    if (!isDraggingEyeRef.current) return;
+    e.stopPropagation();
+    isDraggingEyeRef.current = false;
+  };
+
+  const roundedDeg = Math.round(clampedDeg);
+  const absFormatted = roundedDeg > 0 ? `+${roundedDeg}°` : `${roundedDeg}°`;
 
   return (
     <g
@@ -812,7 +1230,7 @@ export const MeniscusLoupeOverlay: React.FC<MeniscusLoupeOverlayProps> = ({
           {capacityMl}.0
         </text>
 
-        {/* Eye-level alignment dashed guide in Guided mode */}
+        {/* Eye-level alignment dashed guide in Training mode */}
         {mode === 'guided' && (
           <line
             x1={cx - 45}
@@ -824,6 +1242,170 @@ export const MeniscusLoupeOverlay: React.FC<MeniscusLoupeOverlayProps> = ({
             strokeDasharray="3 3"
           />
         )}
+      </g>
+
+      {/* Sight-line connector from draggable Eye handle to loupe center */}
+      <line
+        x1={trackX - 13}
+        y1={handleY}
+        x2={cx + radius - 2}
+        y2={cy}
+        stroke={eyeAligned ? '#10B981' : '#F59E0B'}
+        strokeWidth="1.4"
+        strokeDasharray="3 2.5"
+        opacity="0.78"
+        pointerEvents="none"
+      />
+
+      {/* Integrated Vertical Eye-Level Slider Track (+15° top / 0° center / -15° bottom) */}
+      <g
+        data-testid="meniscus-eye-slider-track"
+        role="slider"
+        aria-label={isAr ? 'زاوية مستوى العين' : 'Eye-Level Angle'}
+        aria-valuemin={-15}
+        aria-valuemax={15}
+        aria-valuenow={roundedDeg}
+        onPointerDown={handleSliderPointerDown}
+        onPointerMove={handleSliderPointerMove}
+        onPointerUp={handleSliderPointerUp}
+        onPointerCancel={handleSliderPointerUp}
+        style={{ cursor: 'ns-resize', touchAction: 'none', userSelect: 'none' }}
+      >
+        {/* Generous invisible thumb hit target along the entire vertical track */}
+        <rect
+          x={trackX - 20}
+          y={trackTopY - 16}
+          width={40}
+          height={trackHeight + 32}
+          rx={14}
+          fill="transparent"
+        />
+
+        {/* Track pill backing */}
+        <rect
+          x={trackX - 4}
+          y={trackTopY}
+          width={8}
+          height={trackHeight}
+          rx={4}
+          fill="#E2E8F0"
+          stroke="#94A3B8"
+          strokeWidth={1.1}
+        />
+
+        {/* Active offset fill from center 0° to handle */}
+        <rect
+          x={trackX - 2.5}
+          y={Math.min(trackMidY, handleY)}
+          width={5}
+          height={Math.max(2, Math.abs(handleY - trackMidY))}
+          rx={2.5}
+          fill={eyeAligned ? '#10B981' : '#F59E0B'}
+          pointerEvents="none"
+        />
+
+        {/* Top (+15°) & bottom (-15°) ticks + labels */}
+        <line
+          x1={trackX - 8}
+          y1={trackTopY}
+          x2={trackX + 8}
+          y2={trackTopY}
+          stroke="#64748B"
+          strokeWidth={1.2}
+          pointerEvents="none"
+        />
+        <text
+          x={trackX}
+          y={trackTopY - 15}
+          textAnchor="middle"
+          fontSize="8.2"
+          fontWeight="800"
+          fill="#475569"
+          direction="ltr"
+          pointerEvents="none"
+        >
+          +15°
+        </text>
+
+        <line
+          x1={trackX - 8}
+          y1={trackBottomY}
+          x2={trackX + 8}
+          y2={trackBottomY}
+          stroke="#64748B"
+          strokeWidth={1.2}
+          pointerEvents="none"
+        />
+        <text
+          x={trackX}
+          y={trackBottomY + 21}
+          textAnchor="middle"
+          fontSize="8.2"
+          fontWeight="800"
+          fill="#475569"
+          direction="ltr"
+          pointerEvents="none"
+        >
+          -15°
+        </text>
+
+        {/* Center 0° reference tick (highlighted green in Training mode) */}
+        <line
+          x1={trackX - 11}
+          y1={trackMidY}
+          x2={trackX + 11}
+          y2={trackMidY}
+          stroke={mode === 'guided' || eyeAligned ? '#059669' : '#64748B'}
+          strokeWidth={mode === 'guided' || eyeAligned ? 2.6 : 1.5}
+          strokeLinecap="round"
+          pointerEvents="none"
+        />
+        <text
+          x={trackX + 14}
+          y={trackMidY + 3}
+          textAnchor="start"
+          fontSize="7.4"
+          fontWeight="900"
+          fill={mode === 'guided' || eyeAligned ? '#059669' : '#64748B'}
+          direction="ltr"
+          pointerEvents="none"
+        >
+          0°
+        </text>
+
+        {/* Prominent draggable Eye handle */}
+        <g
+          data-testid="meniscus-eye-slider-handle"
+          transform={`translate(${trackX}, ${handleY})`}
+        >
+          {/* Generous mobile thumb hit circle */}
+          <circle cx={0} cy={0} r={20} fill="transparent" />
+          {/* Drop shadow */}
+          <circle cx={0} cy={1.5} r={12.5} fill="#0F172A" opacity={0.18} />
+          {/* Outer knob */}
+          <circle
+            cx={0}
+            cy={0}
+            r={12}
+            fill="#FFFFFF"
+            stroke={eyeAligned ? '#059669' : '#D97706'}
+            strokeWidth={2.4}
+          />
+          {/* Crisp vector eye icon */}
+          <path
+            d="M -7.5 0 Q 0 -6.2 7.5 0 Q 0 6.2 -7.5 0 Z"
+            fill={eyeAligned ? '#ECFDF5' : '#FEF3C7'}
+            stroke={eyeAligned ? '#047857' : '#B45309'}
+            strokeWidth={1.2}
+          />
+          <circle
+            cx={0}
+            cy={0}
+            r={2.8}
+            fill={eyeAligned ? '#059669' : '#D97706'}
+          />
+          <circle cx={-0.8} cy={-0.8} r={0.9} fill="#FFFFFF" />
+        </g>
       </g>
 
       {/* Loupe header pill */}
@@ -847,41 +1429,72 @@ export const MeniscusLoupeOverlay: React.FC<MeniscusLoupeOverlayProps> = ({
         {mode === 'guided'
           ? `${currentVolumeMl.toFixed(2)} / ${capacityMl}.00 mL`
           : isAr
-            ? `عدسة 3.5× · ${Math.round(eyeAngleDeg)}°`
-            : `3.5× Loupe · ${Math.round(eyeAngleDeg)}°`}
+            ? `عدسة 3.5× · ${absFormatted}`
+            : `3.5× Loupe · ${absFormatted}`}
       </text>
 
-      {/* Parallax angle pill below loupe */}
+      {/* Localized Parallax angle status pill directly below loupe */}
       <rect
-        x={cx - 56}
+        x={cx - 63}
         y={cy + radius + 5}
-        width="112"
-        height="18"
-        rx="9"
+        width="126"
+        height="19"
+        rx="9.5"
         fill={eyeAligned ? '#DCFCE7' : '#FEF3C7'}
         stroke={eyeAligned ? '#10B981' : '#F59E0B'}
         strokeWidth="1.2"
       />
-      <text
-        x={cx}
-        y={cy + radius + 17}
-        textAnchor="middle"
-        fontSize="8.5"
-        fontWeight="800"
-        fill={eyeAligned ? '#065F46' : '#92400E'}
-      >
-        {eyeAligned
-          ? isAr
-            ? 'مستوى العين 0° ✓'
-            : 'Eye-Level 0° ✓'
-          : eyeAngleDeg > 0
-            ? isAr
-              ? `من الأعلى (+${Math.round(eyeAngleDeg)}°)`
-              : `Above (+${Math.round(eyeAngleDeg)}°)`
-            : isAr
-              ? `من الأسفل (${Math.round(eyeAngleDeg)}°)`
-              : `Below (${Math.round(eyeAngleDeg)}°)`}
-      </text>
+      {isAr ? (
+        <g pointerEvents="none">
+          <text
+            x={cx - 34}
+            y={cy + radius + 17.5}
+            textAnchor="middle"
+            fontSize="8.2"
+            fontWeight="800"
+            fill={eyeAligned ? '#065F46' : '#92400E'}
+            direction="ltr"
+          >
+            {eyeAligned
+              ? '(0°)'
+              : roundedDeg > 0
+                ? `(+${roundedDeg}°)`
+                : `(${roundedDeg}°)`}
+          </text>
+          <text
+            x={cx + 22}
+            y={cy + radius + 17.5}
+            textAnchor="middle"
+            fontSize="8.4"
+            fontWeight="800"
+            fill={eyeAligned ? '#065F46' : '#92400E'}
+            direction="rtl"
+          >
+            {eyeAligned
+              ? 'مستوى العين'
+              : roundedDeg > 0
+                ? 'من الأعلى'
+                : 'من الأسفل'}
+          </text>
+        </g>
+      ) : (
+        <text
+          x={cx}
+          y={cy + radius + 17.5}
+          textAnchor="middle"
+          fontSize="8.4"
+          fontWeight="800"
+          fill={eyeAligned ? '#065F46' : '#92400E'}
+          direction="ltr"
+          pointerEvents="none"
+        >
+          {eyeAligned
+            ? 'Eye-Level (0°)'
+            : roundedDeg > 0
+              ? `Above (+${roundedDeg}°)`
+              : `Below (${roundedDeg}°)`}
+        </text>
+      )}
     </g>
   );
 };

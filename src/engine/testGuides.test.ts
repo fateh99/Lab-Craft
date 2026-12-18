@@ -35,8 +35,8 @@ function createMemoryStorage(): Storage {
   };
 }
 
-test('TEST_START_GUIDES covers all 12 playable simulations with complete bilingual AR/EN content', () => {
-  assert.equal(ALL_TEST_START_GUIDE_IDS.length, 12);
+test('TEST_START_GUIDES covers all 14 playable simulations with complete bilingual AR/EN content', () => {
+  assert.equal(ALL_TEST_START_GUIDE_IDS.length, 14);
 
   for (const id of ALL_TEST_START_GUIDE_IDS) {
     const guide = getTestStartGuide(id);

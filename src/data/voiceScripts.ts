@@ -2548,6 +2548,110 @@ export const VOICE_SCRIPTS = {
       en: 'Review the quantitative autopsy report for total volume, timing, indicator, or equilibration errors, then retry the experiment.',
     },
   },
+  welcome_equilibrium: {
+    id: 'welcome_equilibrium',
+    category: 'welcome',
+    text: {
+      ar: 'مَرْحَبًا بِكَ فِي مَخْبَرِ الاتِّزَانِ الكِيمْيَائِيِّ وَالتَّحْلِيلِ النَّوْعِيِّ. اسْحَبِ القَطَّارَاتِ وَالأَنَابِيبَ مُبَاشَرَةً فَوْقَ المِنَصَّةِ لِاسْتِكْشَافِ مَبْدَأِ لُو شَاتِيلْيِه وَفَصْلِ الكَاتْيُونَاتِ.',
+      en: 'Welcome to the Chemical Equilibrium and Qualitative Analysis lab. Drag droppers and test tubes directly on the bench to explore Le Chatelier shifts and identify unknown cations.',
+    },
+  },
+  'eq-le-chatelier': {
+    id: 'eq-le-chatelier',
+    category: 'spotlight',
+    text: {
+      ar: 'اسْحَبْ قَطَّارَاتِ الحَمْضِ وَالمَاءِ وَنَتْرَاتِ الفِضَّةِ فَوْقَ الأُنْبُوبِ الأَوَّلِ، وَضَعِ الثَّانِيَ فِي الحَمَّامِ السَّاخِنِ وَالثَّلْجِيِّ.',
+      en: 'Drag acid, water, and silver nitrate droppers over Tube 1, and move Tube 2 between the hot and ice baths.',
+    },
+  },
+  'eq-group1-ksp': {
+    id: 'eq-group1-ksp',
+    category: 'spotlight',
+    text: {
+      ar: 'رَسِّبِ المَجْمُوعَةَ الأُولَى بِحَمْضِ الهِيدْرُوكلُورِيكِ، وَوَازِنِ الأُنْبُوبَ دَاخِلَ جِهَازِ الطَّرْدِ المَرْكَزِيِّ قَبْلَ التَّسْخِينِ.',
+      en: 'Precipitate Group I with hydrochloric acid and balance the centrifuge rotor with the water tube before heating.',
+    },
+  },
+  'eq-group2-ph': {
+    id: 'eq-group2-ph',
+    category: 'spotlight',
+    text: {
+      ar: 'قِسْ دَرَجَةَ الحُمُوضَةِ بِالشَّرِيطِ، ثُمَّ افْصِلِ النُّحَاسَ بِفَائِضِ الأَمُونْيَا وَأَكِّدِ الحَدِيدَ بِثَيُوسِيَانَاتِ البُوتَاسْيُومِ.',
+      en: 'Check pH with the indicator strip, separate copper with excess ammonia, and confirm iron using thiocyanate.',
+    },
+  },
+  'eq-labpad': {
+    id: 'eq-labpad',
+    category: 'spotlight',
+    text: {
+      ar: 'افْتَحْ سِجِلَّ المُلَاحَظَاتِ أَوْ دَفْتَرَ المَخْبَرِ لِمُرَاجَعَةِ مُخَطَّطِ الفَصْلِ النَّوْعِيِّ وَقِيَمِ ثَابِتِ الذَّائِبِيَّةِ.',
+      en: 'Open the Observation Log or LabPad anytime to review the qualitative separation flowchart and Ksp criteria.',
+    },
+  },
+  verdict_equilibrium_pass: {
+    id: 'verdict_equilibrium_pass',
+    category: 'verdict',
+    text: {
+      ar: 'عَمَلٌ مُمْتَازٌ. لَقَدْ شَخَّصْتَ جَمِيعَ الكَاتْيُونَاتِ المَجْهُولَةِ وَأَتْقَنْتَ الفَصْلَ الانْتِقَائِيَّ وَاتِّزَانَ الكُوبَالْتِ.',
+      en: 'Excellent work! You correctly identified every unknown cation and mastered selective separation and cobalt equilibrium.',
+    },
+  },
+  verdict_equilibrium_fail: {
+    id: 'verdict_equilibrium_fail',
+    category: 'verdict',
+    text: {
+      ar: 'رَاجِعْ تَقْرِيرَ التَّشْرِيحِ لِتَعْرِفَ سَبَبَ اخْتِلَافِ النَّتِيجَةِ أَوْ خَطَإِ الطَّرْدِ المَرْكَزِيِّ ثُمَّ أَعِدِ المُحَاوَلَةَ.',
+      en: 'Review the autopsy report to check centrifuge balance, separation order, or cation identification, then retry.',
+    },
+  },
+  welcome_redox_titration: {
+    id: 'welcome_redox_titration',
+    category: 'welcome',
+    text: {
+      ar: 'مَرْحَبًا بِكَ فِي مَخْبَرِ مُعَايَرَةِ الأَكْسَدَةِ وَالِاخْتِزَالِ. امْلَأِ السَّحَّاحَةَ، أَخْرِجْ فُقَّاعَةَ الهَوَاءِ، وَأَدِرِ الصُّنْبُورَ بِيَدِكَ لِضَبْطِ نُقْطَةِ التَّكَافُؤِ.',
+      en: 'Welcome to the Redox Titration lab. Fill the burette, bleed the air bubble, and rotate the stopcock by hand to capture the exact equivalence point.',
+    },
+  },
+  'redox-burette-prep': {
+    id: 'redox-burette-prep',
+    category: 'spotlight',
+    text: {
+      ar: 'اسْحَبْ قَارُورَةَ المَحْلُولِ القِيَاسِيِّ فَوْقَ قُمْعِ السَّحَّاحَةِ، ثُمَّ أَخْرِجِ الفُقَّاعَةَ دَاخِلَ كَأْسِ النُّفَايَاتِ وَاقْرَأِ التَّدْرِيجَ عِنْدَ مُسْتَوَى العَيْنِ.',
+      en: 'Drag the titrant bottle onto the burette funnel, bleed the tip bubble into the waste beaker, and read at eye level.',
+    },
+  },
+  'redox-permang-endpoint': {
+    id: 'redox-permang-endpoint',
+    category: 'spotlight',
+    text: {
+      ar: 'أَضِفْ حَمْضَ الكِبْرِيتِيكِ الحَقِيقِيَّ وَلَيْسَ الهِيدْرُوكلُورِيكَ، ثُمَّ سَخِّنْ مَحْلُولَ الأُوكْسَالَاتِ إِلَى خَمْسٍ وَسِتِّينَ دَرَجَةً قَبْلَ المُعَايَرَةِ.',
+      en: 'Acidify with sulfuric acid rather than hydrochloric acid, and heat oxalate to sixty-five degrees before titrating.',
+    },
+  },
+  'redox-iodometry-starch': {
+    id: 'redox-iodometry-starch',
+    category: 'spotlight',
+    text: {
+      ar: 'فِي اليُودُومِتْرِيَّةِ، عَايِرِ اليُودَ حَتَّى يَصْبِحَ أَصْفَرَ بَاهِتًا ثُمَّ أَضِفِ النَّشَا وَأَكْمِلْ نُقْطَةً بِنُقْطَةٍ حَتَّى يَخْتَفِيَ اللَّوْنُ الأَزْرَقُ.',
+      en: 'In iodometry, titrate until pale straw yellow before adding starch, then continue dropwise until colorless.',
+    },
+  },
+  verdict_redox_pass: {
+    id: 'verdict_redox_pass',
+    category: 'verdict',
+    text: {
+      ar: 'أَدَاءٌ مُتْقَنٌ. لَقَدْ حَسَبْتَ تَرَاكِيزَ الأَكْسَدَةِ وَالِاخْتِزَالِ ضِمْنَ حَدِّ الدِّقَّةِ القِيَاسِيِّ.',
+      en: 'Excellent work! You determined all redox concentrations within the analytical quality-control tolerance.',
+    },
+  },
+  verdict_redox_fail: {
+    id: 'verdict_redox_fail',
+    category: 'verdict',
+    text: {
+      ar: 'رَاجِعْ تَقْرِيرَ التَّشْرِيحِ لِلْتَّحَقُّقِ مِنْ فُقَّاعَةِ السَّحَّاحَةِ أَوْ نَوْعِ الحَمْضِ أَوْ تَوْقِيتِ النَّشَا أَوْ زَاوِيَةِ القِرَاءَةِ.',
+      en: 'Review the autopsy report to check for tip air bubbles, acid choice, starch timing, or parallax error, then retry.',
+    },
+  },
 } as const satisfies Record<string, VoiceScriptEntry>;
 
 export type VoiceCueId = keyof typeof VOICE_SCRIPTS;

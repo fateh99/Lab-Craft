@@ -27,7 +27,9 @@ test('isFullConsequencePhysicsLab identifies Wave-1 full-physics labs and marks 
   assert.equal(isFullConsequencePhysicsLab('standard-solution-dilution'), true);
   assert.equal(isFullConsequencePhysicsLab('calorimetry-thermochemistry'), true);
   assert.equal(isFullConsequencePhysicsLab('iodine-clock-kinetics'), true);
-  assert.equal(FULL_CONSEQUENCE_PHYSICS_LAB_IDS.size, 3);
+  assert.equal(isFullConsequencePhysicsLab('equilibrium-ksp-qualitative'), true);
+  assert.equal(isFullConsequencePhysicsLab('redox-titration'), true);
+  assert.equal(FULL_CONSEQUENCE_PHYSICS_LAB_IDS.size, 5);
 
   const legacyLabs = ALL_LAB_IDS.filter(
     (id) => !FULL_CONSEQUENCE_PHYSICS_LAB_IDS.has(id)

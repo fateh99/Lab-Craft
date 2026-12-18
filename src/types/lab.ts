@@ -74,7 +74,9 @@ export type ThumbnailKey =
   | 'legionella-iso11731'
   | 'standard-solution-dilution'
   | 'calorimetry-thermochemistry'
-  | 'iodine-clock-kinetics';
+  | 'iodine-clock-kinetics'
+  | 'equilibrium-ksp-qualitative'
+  | 'redox-titration';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 

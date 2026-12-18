@@ -324,6 +324,48 @@ export function getMissionScienceSpec(
     };
   }
 
+  if (mission.id === 'equilibrium-ksp-qualitative') {
+    return {
+      moleculeName: {
+        ar: 'معقد الكوبالت [Co(H₂O)₆]²⁺ / [CoCl₄]²⁻ ورواسب الكاتيونات',
+        en: 'Cobalt Complex [Co(H₂O)₆]²⁺ / [CoCl₄]²⁻ & Selective Precipitates',
+      },
+      chemicalFormula: 'AgCl · PbI₂ · [Cu(NH₃)₄]²⁺ · [Fe(SCN)]²⁺',
+      moleculeRole: {
+        ar: 'تعتمد الإزاحة اللونية على مبدأ لو شاتيليه (ΔH > 0)، بينما يعتمد الفصل النوعي على شرط الترسيب Q > K_sp والتحكم بدرجة الحرارة وpH.',
+        en: 'Cobalt color reversal demonstrates Le Chatelier stress (ΔH > 0); cation separation exploits Q > K_sp, hot-water solubility, and pH-driven complexation.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}[\\mathrm{Co(H_2O)_6}]^{2+} + 4\\mathrm{Cl^-} \\rightleftharpoons [\\mathrm{CoCl_4}]^{2-} + 6\\mathrm{H_2O} \\quad (\\Delta H > 0)\\\\ Q_{\\mathrm{sp}} > K_{\\mathrm{sp}} \\implies \\text{Precipitate Forms}\\end{gathered}',
+      equationCaption: {
+        ar: 'اتزان الكوبالت الماص للحرارة وشرط بدء الترسيب وفق حاصل الذائبية K_sp',
+        en: 'Endothermic cobalt equilibrium and thermodynamic precipitation threshold Q > K_sp',
+      },
+    };
+  }
+
+  if (mission.id === 'redox-titration') {
+    return {
+      moleculeName: {
+        ar: 'أيون البرمنغنات (MnO₄⁻) والثيوكبريتات (S₂O₃²⁻)',
+        en: 'Permanganate Ion (MnO₄⁻) & Thiosulfate (S₂O₃²⁻)',
+      },
+      chemicalFormula: '2MnO₄⁻ + 5C₂O₄²⁻ + 16H⁺ → 2Mn²⁺ + 10CO₂ + 8H₂O',
+      moleculeRole: {
+        ar: 'في البرمنغنومترية يعمل MnO₄⁻ كاشفاً ذاتياً في وسط H₂SO₄ الحامضي (بنفسجي إلى عديم اللون)، بينما تعتمد اليودومترية على كاشف النشا قرب نهاية التفاعل لاقتناص I₂ المتبقي.',
+        en: 'In permanganometry, MnO₄⁻ serves as its own self-indicator in acidic H₂SO₄ (purple to colorless); iodometry relies on late starch addition to detect residual I₂.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}2\\mathrm{MnO_4^-} + 5\\mathrm{C_2O_4^{2-}} + 16\\mathrm{H^+} \\rightarrow 2\\mathrm{Mn^{2+}} + 10\\mathrm{CO_2} + 8\\mathrm{H_2O}\\\\ \\mathrm{I_2} + 2\\mathrm{S_2O_3^{2-}} \\rightarrow 2\\mathrm{I^-} + \\mathrm{S_4O_6^{2-}}\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلتا التكافؤ في معايرة الأكسدة والاختزال: البرمنغنومترية (2:5) واليودومترية (1:2)',
+        en: 'Balanced redox titration equations: permanganometry (2:5) and iodometry (1:2)',
+      },
+    };
+  }
+
   const medium = mission.expectedMedium;
 
   if (medium === 'msa') {
