@@ -10,6 +10,7 @@ import {
   type ProbePlacement,
   type ThermalDataPoint,
 } from './thermoEngine';
+import { ChemText, renderChemBidi } from '../common/ChemText';
 
 /* -------------------------------------------------------------------------- */
 /* 1. CoffeeCupCalorimeterSVG                                                 */
@@ -854,7 +855,7 @@ export const ThermoRealityBridgeCard: React.FC<ThermoRealityBridgeCardProps> = (
           </div>
           <div>
             <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
-              {isAr ? 'جسر الواقع المخبري (Reality Bridge)' : 'Thermochemistry Reality Bridge'}
+              {isAr ? 'جسر الواقع المخبري' : 'Thermochemistry Reality Bridge'}
             </h3>
             <p className="text-[11px] font-semibold text-slate-500">
               {isAr
@@ -1000,7 +1001,7 @@ export const ThermoRealityBridgeCard: React.FC<ThermoRealityBridgeCardProps> = (
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                  <span>{h[lang]}</span>
+                  <span>{renderChemBidi(h[lang], isAr)}</span>
                 </button>
               );
             })}
@@ -1011,13 +1012,11 @@ export const ThermoRealityBridgeCard: React.FC<ThermoRealityBridgeCardProps> = (
               (isAr ? (
                 <>
                   وفق قانون نيوتن للتبريد{' '}
-                  <span dir="ltr" className="inline-block font-lab-mono font-bold">
+                  <ChemText className="font-lab-mono font-bold">
                     dT/dt = −k(T − T_room)
-                  </span>{' '}
+                  </ChemText>{' '}
                   يفقد المسعر حرارة أثناء زمن الامتزاج نفسه، لذا يكون أعلى رقم ظاهر أقل من الحقيقي. استقراء الجزء الخطي بعد تمام التفاعل رجوعاً إلى{' '}
-                  <span dir="ltr" className="inline-block font-lab-mono font-bold">
-                    t₀ = 20 s
-                  </span>{' '}
+                  <ChemText className="font-lab-mono font-bold">t₀ = 20 s</ChemText>{' '}
                   يستعيد الدرجة النظرية دون فقد.
                 </>
               ) : (
@@ -1027,26 +1026,19 @@ export const ThermoRealityBridgeCard: React.FC<ThermoRealityBridgeCardProps> = (
               (isAr ? (
                 <>
                   تشترك جميع تفاعلات تعادل الحمض القوي والقاعدة القوية في المعادلة الأيونية الصافية{' '}
-                  <span dir="ltr" className="inline-block font-lab-mono font-bold">
+                  <ChemText className="font-lab-mono font-bold">
                     H⁺(aq) + OH⁻(aq) → H₂O(l)
-                  </span>
+                  </ChemText>
                   ، لذلك تبقى قيمة{' '}
-                  <span dir="ltr" className="inline-block font-lab-mono font-bold">
+                  <ChemText className="font-lab-mono font-bold">
                     ΔH_neut ≈ −57.3 kJ/mol
-                  </span>{' '}
+                  </ChemText>{' '}
                   ثابتة سواء استخدمت{' '}
-                  <span dir="ltr" className="inline-block font-lab-mono">
-                    HCl
-                  </span>{' '}
+                  <ChemText className="font-lab-mono">HCl</ChemText>{' '}
                   أو{' '}
-                  <span dir="ltr" className="inline-block font-lab-mono">
-                    HNO₃
-                  </span>{' '}
+                  <ChemText className="font-lab-mono">HNO₃</ChemText>{' '}
                   مع{' '}
-                  <span dir="ltr" className="inline-block font-lab-mono">
-                    NaOH
-                  </span>
-                  .
+                  <ChemText className="font-lab-mono">NaOH</ChemText>.
                 </>
               ) : (
                 'All strong acid + strong base reactions share the identical net ionic equation H⁺(aq) + OH⁻(aq) → H₂O(l). Because spectator ions remain unchanged, ΔH_neut stays constant at approximately -57.30 kJ/mol.'
@@ -1055,13 +1047,11 @@ export const ThermoRealityBridgeCard: React.FC<ThermoRealityBridgeCardProps> = (
               (isAr ? (
                 <>
                   تعتمد كمادات التبريد الطبية الفورية على نفس مبدأ المرحلة 3: كيس ماء يُكسر داخل حبيبات{' '}
-                  <span dir="ltr" className="inline-block font-lab-mono font-bold">
-                    NH₄NO₃
-                  </span>
+                  <ChemText className="font-lab-mono font-bold">NH₄NO₃</ChemText>
                   ، حيث تمتص عملية تفكك الشبكة البلورية حرارة من الماء والجلد (
-                  <span dir="ltr" className="inline-block font-lab-mono font-bold">
+                  <ChemText className="font-lab-mono font-bold">
                     ΔH_sol = +25.70 kJ/mol
-                  </span>
+                  </ChemText>
                   ) مما يخفض الحرارة بسرعة دون ثلج.
                 </>
               ) : (

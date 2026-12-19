@@ -2,12 +2,14 @@ import React from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Calculator,
   HelpCircle,
   RotateCcw,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { labAudio } from '../../utils/audio';
 import { LabModeToggle } from '../LabModeToggle';
 import { useTestGuide } from './TestGuideContext';
@@ -58,6 +60,7 @@ export function StudioTopBar({
 }: StudioTopBarProps) {
   const { lang, setLang, t } = useI18n();
   const { canOpenGuide, openGuide } = useTestGuide();
+  const diagCtx = useLabDiagnosticsOptional();
   const BackIcon = lang === 'ar' ? ArrowRight : ArrowLeft;
   const resolvedResetLabel = resetLabel ?? t('mobilePhase.resetBtn');
   const guideLabel = lang === 'ar' ? 'دليل' : 'Guide';
@@ -65,6 +68,7 @@ export function StudioTopBar({
     lang === 'ar'
       ? 'فتح دليل البدء السريع للاختبار'
       : 'Open Pre-Lab Quick Start Guide';
+  const calcAriaLabel = lang === 'ar' ? 'آلة حاسبة' : 'Calculator';
 
   return (
     <>
@@ -114,8 +118,29 @@ export function StudioTopBar({
         {/* End: Mode Toggle + Optional Extra + Quick Start Guide + Mute + AR/EN */}
         <div className="flex items-center gap-1.5 shrink-0">
           <div className="hidden sm:inline-flex">
-            <LabModeToggle compact />
+            <LabModeToggle compact hideCalculatorButton />
           </div>
+          {diagCtx?.calculatorAvailable && (
+            <button
+              type="button"
+              data-testid="studio-calculator-btn"
+              aria-pressed={diagCtx.calculatorOpen}
+              aria-label={calcAriaLabel}
+              title={calcAriaLabel}
+              onClick={() => {
+                labAudio.playClick();
+                diagCtx.toggleCalculator();
+              }}
+              className={`h-9 px-2 sm:px-2.5 rounded-xl border font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+                diagCtx.calculatorOpen
+                  ? 'bg-slate-900 border-slate-900 text-sky-300'
+                  : 'bg-white border-slate-200 hover:border-sky-300 text-slate-700 hover:text-sky-700'
+              }`}
+            >
+              <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline">{calcAriaLabel}</span>
+            </button>
+          )}
           {extraRightSlot}
 
           {canOpenGuide && (
@@ -174,7 +199,7 @@ export function StudioTopBar({
           {goalIcon}
           <span className="truncate">{goalText}</span>
         </div>
-        <LabModeToggle compact testIdPrefix="mobile-lab-mode-toggle" />
+        <LabModeToggle compact testIdPrefix="mobile-lab-mode-toggle" hideCalculatorButton />
       </div>
     </>
   );

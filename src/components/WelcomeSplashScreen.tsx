@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ShieldCheck } from 'lucide-react';
 import { useI18n } from '../i18n/I18nContext';
 import { labAudio } from '../utils/audio';
 import { narrateCue } from '../utils/voiceNarrator';
@@ -285,7 +285,7 @@ export function WelcomeSplashScreen({ onEnter }: WelcomeSplashScreenProps) {
           <LabCraftLogo />
         </div>
 
-        {/* Step 3 (0.5s): Welcome Heading & AI Studio Pill */}
+        {/* Step 3 (0.5s): Welcome Heading & Scientific Standards Badge */}
         <div
           style={{ animationDelay: '0.5s' }}
           className="lc-splash-enter flex flex-col items-center"
@@ -300,14 +300,28 @@ export function WelcomeSplashScreen({ onEnter }: WelcomeSplashScreenProps) {
           </h1>
 
           <div
-            data-testid="welcome-ai-credit"
-            className="mt-3 sm:mt-4 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/80 backdrop-blur-md border border-sky-200/80 shadow-xs text-[11.5px] sm:text-[13px] font-semibold text-slate-600"
+            data-testid="welcome-standards-badge"
+            className="mt-3 sm:mt-4 max-w-[min(94vw,560px)] inline-flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 rounded-full bg-white/85 backdrop-blur-md border border-sky-200/80 shadow-xs text-[10px] sm:text-[13px] font-semibold text-slate-600 leading-snug text-center whitespace-nowrap"
           >
-            <Sparkles
+            <ShieldCheck
               className="w-3.5 h-3.5 text-[#2f86e8] shrink-0"
               aria-hidden="true"
             />
-            <span>{t('welcome.aiCredit')}</span>
+            <span>
+              {isRtl ? (
+                <>
+                  محاكاة مخبرية تفاعلية وفق معايير
+                  <span
+                    dir="ltr"
+                    className="inline-block [unicode-bidi:isolate] font-bold text-slate-700 ms-1"
+                  >
+                    USP • ISO • ASTM
+                  </span>
+                </>
+              ) : (
+                t('welcome.standardsBadge')
+              )}
+            </span>
           </div>
         </div>
 

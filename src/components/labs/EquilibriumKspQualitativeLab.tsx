@@ -24,11 +24,13 @@ import {
 import { useI18n } from '../../i18n/I18nContext';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { LabModeToggle } from '../common/LabModeToggle';
+import { ChemText, renderChemBidi } from '../common/ChemText';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
   ChemPostLabAutopsy,
   type AutopsyComparisonCard,
 } from '../chem/ChemPrimitives';
+import { InlineCalcCoach } from '../chem/InlineCalcCoach';
 import { getSvgPoint, type SvgCoordinatePoint } from '../chem/chemEngine';
 import {
   ALL_CATIONS,
@@ -141,31 +143,6 @@ const S3_TUBE_CU_RACK = { x: 126, y: 86 };
 const S3_TUBE_CB_RACK = { x: 206, y: 86 };
 const S3_PH_STRIP_RACK = { x: 320, y: 94 };
 const S3_CENTRIFUGE = { x: 142, y: 256 };
-
-/** Render inline text wrapping chemical formulas/numbers/symbols in LTR isolate spans */
-function renderIsolatedText(text: string): React.ReactNode {
-  const tokenRegex =
-    /(~?\d+(?:\.\d+)?\s*(?:°C|M|mL|s|%|pH)?(?:\s*[-–]\s*\d+(?:\.\d+)?\s*(?:°C|M|mL|%)?)?|\[Co\(H₂O\)₆\]²⁺|\[CoCl₄\]²⁻|\[Cu\(NH₃\)₄\]²⁺|\[Ag\(NH₃\)₂\]⁺|\[Fe\(SCN\)\]²⁺|Ag⁺|Pb²⁺|Cu²⁺|Fe³⁺|Cl⁻|AgCl|PbCl₂|PbI₂|Cu\(OH\)₂|Fe\(OH\)₃|Conc\.\s*HCl|6\s*M\s*(?:HCl|NH₃|HNO₃|NaOH)|0\.1\s*M\s*(?:AgNO₃|KI|KSCN)|Hot\s*H₂O|H₂O|ΔH\s*[><=]\s*0|Q\s*[><=]\s*K_sp|K_sp|pH\s*[≥≤<>=≈]*\s*\d*(?:\.\d+)?|S1|Pb|Cu)/g;
-  const parts = text.split(tokenRegex);
-  return parts.map((part, idx) => {
-    if (!part) return null;
-    if (tokenRegex.test(part)) {
-      tokenRegex.lastIndex = 0;
-      return (
-        <span
-          key={idx}
-          dir="ltr"
-          style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-          className="inline-block whitespace-nowrap font-lab-mono font-bold mx-0.5"
-        >
-          {part}
-        </span>
-      );
-    }
-    tokenRegex.lastIndex = 0;
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
-}
 
 function getCationFormula(ion: CationId): string {
   switch (ion) {
@@ -321,7 +298,7 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
           if (next.group1.unknownTempC >= 84.5 && !prev.group1.heatedInHotBath) {
             showToast(
               'success',
-              'وصل الأنبوب إلى \u206685 °C\u2069 — ذاب \u2066PbCl₂\u2069 وبقي \u2066AgCl\u2069 صلباً.',
+              'وصل الأنبوب إلى 85 °C — ذاب PbCl₂ وبقي AgCl صلباً.',
               'Reached 85 °C — PbCl₂ dissolved while AgCl remained solid.'
             );
           }
@@ -685,6 +662,19 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
   const g2Visuals = useMemo(() => getGroup2TubeVisuals(qualState), [qualState]);
   const evaluation = useMemo(() => evaluateQualLab(qualState), [qualState]);
 
+  const calcContextValues = useMemo(
+    () => [
+      { label: 'Ksp_AgCl', value: '1.8e-10' },
+      { label: 'Ksp_PbCl2', value: '1.7e-5' },
+      { label: 'Ksp_PbI2', value: '9.8e-9' },
+    ],
+    []
+  );
+
+  useEffect(() => {
+    diagCtx?.setCalculatorContextValues(calcContextValues);
+  }, [diagCtx, calcContextValues]);
+
   // Sticky instruction banner (concise single/double line)
   const instructionText = useMemo<{ text: LocalizedText; status: string }>(() => {
     const isExam = labMode === 'exam';
@@ -1029,15 +1019,11 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
         >
           <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
             <p className="text-[11px] sm:text-xs font-extrabold text-fuchsia-950 leading-snug min-w-0">
-              {renderIsolatedText(instructionText.text[lang])}
+              {renderChemBidi(instructionText.text[lang], isAr, 'whitespace-nowrap font-lab-mono font-bold mx-0.5')}
             </p>
-            <span
-              dir="ltr"
-              style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-              className="shrink-0 font-lab-mono text-[10px] font-black px-2 py-0.5 rounded-md bg-white border border-fuchsia-200 text-fuchsia-800 whitespace-nowrap"
-            >
+            <ChemText className="shrink-0 font-lab-mono text-[10px] font-black px-2 py-0.5 rounded-md bg-white border border-fuchsia-200 text-fuchsia-800 whitespace-nowrap">
               {instructionText.status}
-            </span>
+            </ChemText>
           </div>
         </div>
       </header>
@@ -1096,7 +1082,9 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
                     fill="#0F172A"
                     style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
                   >
-                    [Co(H₂O)₆]²⁺ (pink) + 4Cl⁻ ⇌ [CoCl₄]²⁻ (blue) + 6H₂O
+                    {isAr
+                      ? '[Co(H₂O)₆]²⁺ (وردي) + 4Cl⁻ ⇌ [CoCl₄]²⁻ (أزرق) + 6H₂O'
+                      : '[Co(H₂O)₆]²⁺ (pink) + 4Cl⁻ ⇌ [CoCl₄]²⁻ (blue) + 6H₂O'}
                   </text>
                   <text x={210} y={47} textAnchor="middle" fontSize={8.2} fontWeight={700} fill="#64748B">
                     {isAr ? 'قارن الأنبوب 1 (التركيز) والأنبوب 2 (الحرارة) مع المرجع الوردي' : 'Compare Tube 1 (Concentration) & Tube 2 (Temperature) vs Control'}
@@ -1195,7 +1183,7 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
                         width={spec.width}
                         height={spec.height}
                         formula={spec.formula}
-                        caption={spec.caption}
+                        caption={isAr && spec.id === 'h2o' ? 'مقطّر' : spec.caption}
                         capColor={spec.capColor}
                         liquidColor={spec.liquidColor}
                         isDragging={isDrag}
@@ -1514,13 +1502,9 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
                     key={ion}
                     className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 flex items-center justify-between gap-2"
                   >
-                    <span
-                      dir="ltr"
-                      style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-                      className="font-lab-mono text-base font-black text-slate-900"
-                    >
+                    <ChemText className="font-lab-mono text-base font-black text-slate-900">
                       {formula}
-                    </span>
+                    </ChemText>
                     <div className="flex items-center gap-1.5">
                       <button
                         type="button"
@@ -1572,7 +1556,7 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
             <div className="rounded-2xl border border-slate-200 bg-white p-4 space-y-2.5 shadow-2xs">
               <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
                 {isAr
-                  ? renderIsolatedText('تحوّل الكوبالت من الوردي إلى الأزرق عند التسخين (80 °C) يُعد:')
+                  ? renderChemBidi('تحوّل الكوبالت من الوردي إلى الأزرق عند التسخين (80 °C) يُعد:', true, 'whitespace-nowrap font-lab-mono font-bold mx-0.5')
                   : 'Cobalt shifting pink → blue on heating (80 °C) is:'}
               </h3>
               <div className="flex flex-wrap gap-2">
@@ -1590,9 +1574,9 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
                   {isAr ? (
                     <>
                       ماص للحرارة{' '}
-                      <span dir="ltr" style={{ direction: 'ltr', unicodeBidi: 'bidi-override' }} className="inline-block font-lab-mono">
+                      <ChemText className="font-lab-mono">
                         (ΔH &gt; 0)
-                      </span>
+                      </ChemText>
                     </>
                   ) : (
                     'Endothermic (ΔH > 0)'
@@ -1612,9 +1596,9 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
                   {isAr ? (
                     <>
                       طارد للحرارة{' '}
-                      <span dir="ltr" style={{ direction: 'ltr', unicodeBidi: 'bidi-override' }} className="inline-block font-lab-mono">
+                      <ChemText className="font-lab-mono">
                         (ΔH &lt; 0)
-                      </span>
+                      </ChemText>
                     </>
                   ) : (
                     'Exothermic (ΔH < 0)'
@@ -1629,6 +1613,40 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
                   ? 'يتكوّن الراسب الصلب في المحلول عندما يتحقق الشرط:'
                   : 'A solid precipitate forms in solution when:'}
               </h3>
+              <InlineCalcCoach
+                mode={labMode}
+                lang={lang}
+                testId="qual-ksp-coach"
+                title={{
+                  ar: 'مقارنة حاصل الأيونات Q مع K_sp',
+                  en: 'Comparing Ion Product Q vs K_sp',
+                }}
+                formula="Q = [Mⁿ⁺][X⁻]ⁿ  vs  K_sp"
+                defaultExpanded={false}
+                steps={[
+                  {
+                    label: {
+                      ar: 'ثوابت الذوبانية عند 25 °C',
+                      en: 'Solubility products at 25 °C',
+                    },
+                    expression: 'AgCl: 1.8×10⁻¹⁰ · PbCl₂: 1.7×10⁻⁵ · PbI₂: 9.8×10⁻⁹',
+                  },
+                  {
+                    label: {
+                      ar: 'عندما يتجاوز Q قيمة K_sp يترسّب الملح فوراً',
+                      en: 'When Q exceeds K_sp, the salt precipitates',
+                    },
+                    expression: 'Q > K_sp → ppt',
+                  },
+                ]}
+                contextValues={calcContextValues}
+                onOpenCalculator={(values, targetLabel) =>
+                  diagCtx?.openCalculator({
+                    contextValues: values,
+                    applyTargetLabel: targetLabel,
+                  })
+                }
+              />
               <div className="flex flex-wrap gap-2">
                 {([
                   { id: 'q_gt_ksp', label: 'Q > K_sp' },
@@ -1690,6 +1708,38 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
                 ar: 'طابقت جميع الكاتيونات المجهولة وطبّقت الطرد المتوازن والحمام الساخن (85 °C) بدقة مخبرية كاملة.',
                 en: 'Matched every unknown cation with clean balanced centrifugation and hot-bath separation.',
               }}
+              workedCalculations={
+                qualState.kspConditionAnswer !== 'q_gt_ksp' && (
+                  <InlineCalcCoach
+                    mode={labMode}
+                    lang={lang}
+                    forceShowPostSubmit
+                    defaultExpanded
+                    testId="qual-autopsy-ksp-coach"
+                    title={{
+                      ar: 'القاعدة الصحيحة لشرط الترسيب (Q مقابل K_sp)',
+                      en: 'Precipitation Rule (Q vs K_sp)',
+                    }}
+                    formula="Q > K_sp → Solid Precipitate Forms"
+                    steps={[
+                      {
+                        label: {
+                          ar: 'حاصل الأيونات عند 25 °C يتفوّق على ثابت الذوبانية',
+                          en: 'Ion product exceeds the solubility product',
+                        },
+                        expression: 'AgCl K_sp = 1.8×10⁻¹⁰ · PbCl₂ = 1.7×10⁻⁵ · PbI₂ = 9.8×10⁻⁹',
+                      },
+                      {
+                        label: {
+                          ar: 'عند Q < K_sp يبقى الملح ذائباً، وعند Q = K_sp يكون مشبعاً',
+                          en: 'If Q < K_sp it stays dissolved; Q = K_sp is saturated',
+                        },
+                        expression: 'Q > K_sp',
+                      },
+                    ]}
+                  />
+                )
+              }
             />
           )}
 
@@ -1750,7 +1800,7 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
                     key={obs.id}
                     className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 leading-relaxed"
                   >
-                    {renderIsolatedText(obs.text[lang])}
+                    {renderChemBidi(obs.text[lang], isAr, 'whitespace-nowrap font-lab-mono font-bold mx-0.5')}
                   </li>
                 ))}
               </ul>
@@ -1783,7 +1833,7 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
                   : 'bg-sky-50 border-sky-300 text-sky-900'
           }`}
         >
-          {renderIsolatedText(toast.message[lang])}
+          {renderChemBidi(toast.message[lang], isAr, 'whitespace-nowrap font-lab-mono font-bold mx-0.5')}
         </div>
       )}
     </div>

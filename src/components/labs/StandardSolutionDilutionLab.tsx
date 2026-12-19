@@ -29,6 +29,8 @@ import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import type { VoiceCueId } from '../../data/voiceScripts';
 import { LabModeToggle } from '../common/LabModeToggle';
+import { ChemText, renderChemBidi } from '../common/ChemText';
+import { InlineCalcCoach } from '../chem/InlineCalcCoach';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
   AnalyticalBalanceSVG,
@@ -1159,6 +1161,24 @@ export const StandardSolutionDilutionLab: React.FC<
     0.25
   );
 
+  const calcContextValues = useMemo(
+    () => [
+      { label: 'C₁', value: TARGET_STOCK_MOLARITY.toFixed(4) },
+      { label: 'V₁(L)', value: (TARGET_STOCK_VOLUME_ML / 1000).toFixed(3) },
+      { label: 'M', value: CUSO4_5H2O_MOLAR_MASS.toFixed(2) },
+      { label: 'C₂', value: TARGET_DILUTED_MOLARITY.toFixed(4) },
+      { label: 'V₂(mL)', value: TARGET_DILUTED_VOLUME_ML.toFixed(1) },
+      ...(lab.crystalsAddedGrams > 0
+        ? [{ label: 'm_bal', value: lab.crystalsAddedGrams.toFixed(4) }]
+        : []),
+    ],
+    [lab.crystalsAddedGrams]
+  );
+
+  useEffect(() => {
+    diagCtx?.setCalculatorContextValues(calcContextValues);
+  }, [diagCtx, calcContextValues]);
+
   const completedStepsCount = [
     scene1CanAdvance,
     scene2CanAdvance,
@@ -1167,16 +1187,6 @@ export const StandardSolutionDilutionLab: React.FC<
   ].filter(Boolean).length;
 
   const isZeroScrollBench = !lab.submitted;
-
-  const ltrIsolate = (txt: string) => (
-    <span
-      dir="ltr"
-      style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-      className="inline-block whitespace-nowrap font-lab-mono"
-    >
-      {txt}
-    </span>
-  );
 
   const liveMetricPill = (() => {
     if (lab.scene === 'scene1') {
@@ -1189,29 +1199,29 @@ export const StandardSolutionDilutionLab: React.FC<
     }
     if (lab.scene === 'scene3') {
       if (lab.stockStoppered) {
-        return isAr ? `قلب \u2066${lab.stockInversions}/10\u2069` : `Inv ${lab.stockInversions}/10`;
+        return isAr ? (
+          <>
+            قلب <ChemText className="font-lab-mono">{`${lab.stockInversions}/10`}</ChemText>
+          </>
+        ) : (
+          `Inv ${lab.stockInversions}/10`
+        );
       }
       return `${lab.stockWaterMl.toFixed(1)}/250 mL`;
     }
     if (lab.dilutedStoppered) {
-      return isAr ? `قلب \u2066${lab.dilutedInversions}/10\u2069` : `Inv ${lab.dilutedInversions}/10`;
+      return isAr ? (
+        <>
+          قلب <ChemText className="font-lab-mono">{`${lab.dilutedInversions}/10`}</ChemText>
+        </>
+      ) : (
+        `Inv ${lab.dilutedInversions}/10`
+      );
     }
     return `${lab.dilutedWaterMl.toFixed(1)}/100 mL`;
   })();
 
-  const bannerNode = (() => {
-    const raw = bannerText[lang];
-    if (!isAr) return raw;
-    // Wrap key Latin formulas, units, and numeric readings inside LTR isolates to prevent bidi scrambling
-    const parts = raw.split(/(CuSO₄·5H₂O|TARE|STABLE|C₁V₁=C₂V₂|Stock|Diluted|QC|~?\d+(?:\.\d+)?[\s\u00A0]?(?:mL|g|M|°|%))/g);
-    return parts.map((part, idx) =>
-      /^(CuSO₄·5H₂O|TARE|STABLE|C₁V₁=C₂V₂|Stock|Diluted|QC|~?\d+(?:\.\d+)?[\s\u00A0]?(?:mL|g|M|°|%))$/.test(part) ? (
-        <React.Fragment key={idx}>{ltrIsolate(part)}</React.Fragment>
-      ) : (
-        <React.Fragment key={idx}>{part}</React.Fragment>
-      )
-    );
-  })();
+  const bannerNode = renderChemBidi(bannerText[lang], isAr, 'whitespace-nowrap font-lab-mono');
 
   return (
     <div
@@ -1471,7 +1481,7 @@ export const StandardSolutionDilutionLab: React.FC<
                 : 'border-sky-300 bg-sky-50 text-sky-950'
           }`}
         >
-          <span>{resolveBilingualToast(toast, lang)}</span>
+          <span>{renderChemBidi(resolveBilingualToast(toast, lang), isAr, 'font-lab-mono')}</span>
         </div>
       )}
 
@@ -1507,19 +1517,51 @@ export const StandardSolutionDilutionLab: React.FC<
             <p className="text-[11px] font-bold text-slate-600">
               {isAr ? (
                 <>
-                  تحضير {ltrIsolate('250.0 mL')} من {ltrIsolate('CuSO₄·5H₂O')} بتركيز{' '}
-                  {ltrIsolate('0.1000 M')}
+                  تحضير <ChemText className="whitespace-nowrap font-lab-mono">250.0 mL</ChemText> من <ChemText className="whitespace-nowrap font-lab-mono">CuSO₄·5H₂O</ChemText> بتركيز{' '}
+                  <ChemText className="whitespace-nowrap font-lab-mono">0.1000 M</ChemText>
                 </>
               ) : (
                 'Prepare 250.0 mL of 0.1000 M CuSO₄·5H₂O primary standard.'
               )}
             </p>
-            <div
-              dir="ltr"
-              className="font-lab-mono text-[11px] font-bold text-slate-800 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-center"
-            >
-              m = C × V × M = 0.1000 × 0.250 × 249.68 g/mol
-            </div>
+            <InlineCalcCoach
+              mode={labMode}
+              lang={lang}
+              testId="chem-scene1-calc-coach"
+              title={{
+                ar: 'حساب كتلة المذاب المطلوبة',
+                en: 'Required Solute Mass',
+              }}
+              formula="m = C × V × M"
+              defaultExpanded
+              steps={[
+                {
+                  label: { ar: 'حوّل الحجم من mL إلى L', en: 'Convert mL → L' },
+                  expression: `${TARGET_STOCK_VOLUME_ML.toFixed(1)} mL ÷ 1000 = ${(TARGET_STOCK_VOLUME_ML / 1000).toFixed(3)} L`,
+                },
+                {
+                  label: { ar: 'اضرب التركيز × الحجم × الكتلة المولية', en: 'Multiply C × V × M' },
+                  expression: `${TARGET_STOCK_MOLARITY.toFixed(4)} × ${(TARGET_STOCK_VOLUME_ML / 1000).toFixed(3)} × ${CUSO4_5H2O_MOLAR_MASS.toFixed(2)}`,
+                },
+                {
+                  label: { ar: 'تأكد من الوحدة (g)', en: 'Verify unit (g)' },
+                  expression: `m ≈ ${TARGET_MASS_G.toFixed(4)} g`,
+                },
+              ]}
+              contextValues={[
+                { label: 'C', value: TARGET_STOCK_MOLARITY.toFixed(4) },
+                { label: 'V(L)', value: (TARGET_STOCK_VOLUME_ML / 1000).toFixed(3) },
+                { label: 'M', value: CUSO4_5H2O_MOLAR_MASS.toFixed(2) },
+              ]}
+              onOpenCalculator={(vals, targetLabel) =>
+                diagCtx?.openCalculator({
+                  contextValues: vals,
+                  applyTargetLabel: targetLabel,
+                  onApplyResult: (formatted) =>
+                    setLab((prev) => ({ ...prev, massInputStr: formatted })),
+                })
+              }
+            />
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -1535,6 +1577,23 @@ export const StandardSolutionDilutionLab: React.FC<
               />
               <button
                 type="button"
+                data-testid="chem-mass-calc-btn"
+                aria-label={isAr ? 'آلة حاسبة' : 'Calculator'}
+                title={isAr ? 'آلة حاسبة' : 'Calculator'}
+                onClick={() =>
+                  diagCtx?.openCalculator({
+                    contextValues: calcContextValues,
+                    applyTargetLabel: { ar: 'الكتلة m', en: 'Mass m' },
+                    onApplyResult: (formatted) =>
+                      setLab((prev) => ({ ...prev, massInputStr: formatted })),
+                  })
+                }
+                className="w-9 h-9 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 inline-flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <Calculator className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
                 data-testid="chem-verify-mass-btn"
                 onClick={() => {
                   labAudio.playClick();
@@ -1542,14 +1601,14 @@ export const StandardSolutionDilutionLab: React.FC<
                   if (massInputValid) {
                     showToast(
                       'success',
-                      'حساب صحيح! الكتلة القياسية هي \u20666.2420 g\u2069.',
+                      'حساب صحيح! الكتلة القياسية هي 6.2420 g.',
                       'Correct stoichiometry! Target solute mass is 6.2420 g.'
                     );
                     setFormulaOpen(false);
                   } else {
                     showToast(
                       'warning',
-                      'تأكد من تحويل \u2066250 mL\u2069 إلى \u20660.250 L\u2069 والضرب في \u2066249.68 g/mol\u2069.',
+                      'تأكد من تحويل 250 mL إلى 0.250 L والضرب في 249.68 g/mol.',
                       'Check your units: convert 250 mL to 0.250 L × 0.1000 × 249.68.',
                       true
                     );
@@ -1563,7 +1622,7 @@ export const StandardSolutionDilutionLab: React.FC<
             {mode === 'guided' && lab.formulaVerified && massInputValid && (
               <div className="text-emerald-700 text-xs font-extrabold inline-flex items-center gap-1">
                 <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                {ltrIsolate('6.2420 g')}
+                <ChemText className="whitespace-nowrap font-lab-mono">6.2420 g</ChemText>
               </div>
             )}
           </section>
@@ -1578,11 +1637,66 @@ export const StandardSolutionDilutionLab: React.FC<
             : 'flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-3 space-y-3'
         }
       >
-        {/* Scene 4 Compact Single-Row Pipette & V₁ Bar */}
+        {/* Scene 4 Compact Single-Row Pipette & V₁ Bar + InlineCalcCoach */}
         {lab.scene === 'scene4' && !lab.submitted && (
-          <section className="shrink-0 w-full max-w-4xl mb-1 rounded-xl border border-slate-200 bg-white px-2 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 text-[11px]">
+          <section className="shrink-0 w-full max-w-4xl mb-1 space-y-1">
+            <InlineCalcCoach
+              mode={labMode}
+              lang={lang}
+              testId="chem-scene4-calc-coach"
+              title={{
+                ar: 'قانون التخفيف (V₁)',
+                en: 'Dilution Law (V₁)',
+              }}
+              formula="C₁V₁ = C₂V₂"
+              defaultExpanded={false}
+              steps={[
+                {
+                  label: { ar: 'أعد ترتيب المعادلة لحساب V₁', en: 'Solve for V₁' },
+                  expression: 'V₁ = (C₂ × V₂) / C₁',
+                },
+                {
+                  label: { ar: 'عوّض القيم الفعلية', en: 'Substitute values' },
+                  expression: `(${TARGET_DILUTED_MOLARITY.toFixed(4)} × ${TARGET_DILUTED_VOLUME_ML.toFixed(1)}) / ${TARGET_STOCK_MOLARITY.toFixed(4)}`,
+                },
+                {
+                  label: { ar: 'تأكد من الوحدة (mL)', en: 'Check unit (mL)' },
+                  expression: `V₁ = ${TARGET_ALIQUOT_ML.toFixed(2)} mL`,
+                },
+              ]}
+              contextValues={[
+                { label: 'C₁', value: TARGET_STOCK_MOLARITY.toFixed(4) },
+                { label: 'C₂', value: TARGET_DILUTED_MOLARITY.toFixed(4) },
+                { label: 'V₂', value: TARGET_DILUTED_VOLUME_ML.toFixed(1) },
+              ]}
+              onOpenCalculator={(vals, targetLabel) =>
+                diagCtx?.openCalculator({
+                  contextValues: vals,
+                  applyTargetLabel: targetLabel,
+                  onApplyResult: (formatted) =>
+                    setLab((prev) => ({ ...prev, aliquotInputStr: formatted })),
+                })
+              }
+            />
+            <div className="rounded-xl border border-slate-200 bg-white px-2 sm:px-3 py-1.5 flex items-center justify-between gap-1.5 text-[11px]">
             <div className="flex items-center gap-1 min-w-0">
-              <Calculator className="w-3.5 h-3.5 text-sky-600 shrink-0 hidden sm:inline" aria-hidden="true" />
+              <button
+                type="button"
+                data-testid="chem-aliquot-calc-btn"
+                aria-label={isAr ? 'آلة حاسبة' : 'Calculator'}
+                title={isAr ? 'آلة حاسبة' : 'Calculator'}
+                onClick={() =>
+                  diagCtx?.openCalculator({
+                    contextValues: calcContextValues,
+                    applyTargetLabel: { ar: 'الحجم V₁', en: 'Aliquot V₁' },
+                    onApplyResult: (formatted) =>
+                      setLab((prev) => ({ ...prev, aliquotInputStr: formatted })),
+                  })
+                }
+                className="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-sky-700 inline-flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
+              </button>
               <span
                 dir="ltr"
                 className="hidden sm:inline font-lab-mono font-bold text-slate-700 bg-slate-50 border border-slate-200 rounded-md px-1.5 py-0.5 whitespace-nowrap"
@@ -1623,7 +1737,7 @@ export const StandardSolutionDilutionLab: React.FC<
                     if (mode === 'guided' && sz !== 20) {
                       showToast(
                         'warning',
-                        'تذكير: نحتاج سحب \u206620.00 mL\u2069 لتحضير تركيز \u20660.0200 M\u2069.',
+                        'تذكير: نحتاج سحب 20.00 mL لتحضير تركيز 0.0200 M.',
                         'Hint: Use the 20 mL Class-A pipette to deliver 20.00 mL.',
                         true
                       );
@@ -1644,6 +1758,7 @@ export const StandardSolutionDilutionLab: React.FC<
                   {sz} mL
                 </button>
               ))}
+            </div>
             </div>
           </section>
         )}
@@ -2506,19 +2621,19 @@ export const StandardSolutionDilutionLab: React.FC<
                   >
                     {evaluation.passed
                       ? isAr
-                        ? 'مطابق للمواصفة · PASS'
+                        ? 'مطابق للمواصفة'
                         : 'QC PASS'
                       : isAr
-                        ? 'خارج المواصفة · FAIL'
+                        ? 'خارج المواصفة'
                         : 'QC FAIL'}
                   </span>
                   <span className="text-xs font-bold text-slate-600">
                     {isAr ? (
                       <>
                         حدود القبول:{' '}
-                        <span dir="ltr" className="inline-block font-lab-mono">
+                        <ChemText className="font-lab-mono">
                           ±{QC_ERROR_TOLERANCE_PCT}%
-                        </span>
+                        </ChemText>
                       </>
                     ) : (
                       `Acceptance Tolerance: ±${QC_ERROR_TOLERANCE_PCT}%`
@@ -2555,6 +2670,56 @@ export const StandardSolutionDilutionLab: React.FC<
               mode={mode}
               lang={lang}
               hintsUsedCount={diagCtx?.hintsUsedCount ?? 0}
+              workedCalculations={
+                (!massInputValid || !aliquotInputValid) && (
+                  <>
+                    {!massInputValid && (
+                      <InlineCalcCoach
+                        mode={labMode}
+                        lang={lang}
+                        forceShowPostSubmit
+                        defaultExpanded
+                        testId="chem-autopsy-mass-coach"
+                        title={{
+                          ar: 'مراجعة حساب كتلة المذاب (m)',
+                          en: 'Worked Mass Calculation (m)',
+                        }}
+                        formula="m = C × V × M"
+                        steps={[
+                          {
+                            label: { ar: 'حوّل mL إلى L', en: 'Convert mL → L' },
+                            expression: `${TARGET_STOCK_VOLUME_ML.toFixed(1)} ÷ 1000 = ${(TARGET_STOCK_VOLUME_ML / 1000).toFixed(3)} L`,
+                          },
+                          {
+                            label: { ar: 'الكتلة القياسية المطلوبة', en: 'Required mass' },
+                            expression: `${TARGET_STOCK_MOLARITY.toFixed(4)} × ${(TARGET_STOCK_VOLUME_ML / 1000).toFixed(3)} × ${CUSO4_5H2O_MOLAR_MASS.toFixed(2)} = ${TARGET_MASS_G.toFixed(4)} g`,
+                          },
+                        ]}
+                      />
+                    )}
+                    {!aliquotInputValid && (
+                      <InlineCalcCoach
+                        mode={labMode}
+                        lang={lang}
+                        forceShowPostSubmit
+                        defaultExpanded
+                        testId="chem-autopsy-aliquot-coach"
+                        title={{
+                          ar: 'مراجعة قانون التخفيف (V₁)',
+                          en: 'Worked Dilution Calculation (V₁)',
+                        }}
+                        formula="C₁V₁ = C₂V₂"
+                        steps={[
+                          {
+                            label: { ar: 'حجم السحب المطلوب', en: 'Required aliquot' },
+                            expression: `V₁ = (${TARGET_DILUTED_MOLARITY.toFixed(4)} × ${TARGET_DILUTED_VOLUME_ML.toFixed(1)}) ÷ ${TARGET_STOCK_MOLARITY.toFixed(4)} = ${TARGET_ALIQUOT_ML.toFixed(2)} mL`,
+                          },
+                        ]}
+                      />
+                    )}
+                  </>
+                )
+              }
             />
 
             <div className="flex flex-wrap items-center justify-end gap-2 pt-2">

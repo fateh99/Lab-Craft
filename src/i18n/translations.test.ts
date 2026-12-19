@@ -66,14 +66,20 @@ test('Arabic dictionary uses العروة terminology with zero occurrences of �
 test('Welcome splash screen translations match exact requested Arabic and English copy', () => {
   assert.equal(translations.ar.welcome.heading, 'مرحباً بكم في المخبر التفاعلي');
   assert.equal(translations.ar.welcome.slogan, 'ادخل. اختبر. ارتقِ.');
-  assert.equal(translations.ar.welcome.aiCredit, 'صُمّم بواسطة الذكاء الاصطناعي AI Studio');
+  assert.equal(
+    translations.ar.welcome.standardsBadge,
+    'محاكاة مخبرية تفاعلية وفق معايير USP • ISO • ASTM'
+  );
   assert.equal(translations.ar.welcome.enterCta, 'ابدأ التجربة');
   assert.equal(translations.ar.welcome.creatorName, 'المهندس محمد فاتح مكتبي');
   assert.equal(translations.ar.welcome.creatorSubtitle, 'هندسة تقنية - تقانات حيوية');
 
   assert.equal(translations.en.welcome.heading, 'Welcome to the Interactive Lab');
   assert.equal(translations.en.welcome.slogan, 'Step In. Test. Level Up.');
-  assert.equal(translations.en.welcome.aiCredit, 'Designed with AI Studio');
+  assert.equal(
+    translations.en.welcome.standardsBadge,
+    'Interactive Lab Simulations • USP • ISO • ASTM Standards'
+  );
   assert.equal(translations.en.welcome.enterCta, 'Enter Lab');
   assert.equal(translations.en.welcome.creatorName, 'Eng. Mohammad Fateh Maktabi');
   assert.equal(translations.en.welcome.creatorSubtitle, 'Technical Engineering — Biotechnology');

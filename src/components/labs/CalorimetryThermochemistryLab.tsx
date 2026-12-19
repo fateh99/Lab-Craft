@@ -27,6 +27,8 @@ import { useI18n } from '../../i18n/I18nContext';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { LabModeToggle } from '../common/LabModeToggle';
+import { ChemText, renderChemBidi } from '../common/ChemText';
+import { InlineCalcCoach } from '../chem/InlineCalcCoach';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import { shouldShowGuidedAlert } from '../../engine/labDiagnosticsEngine';
 import {
@@ -755,6 +757,23 @@ export const CalorimetryThermochemistryLab: React.FC<
 
   const evaluation = useMemo(() => evaluateThermoLab(lab), [lab]);
 
+  const calcContextValues = useMemo(
+    () => [
+      { label: 'm_neut', value: NEUT_SOLUTION_MASS_G.toFixed(1) },
+      { label: 'm_sol', value: DISS_SOLUTION_MASS_G.toFixed(1) },
+      { label: 'c', value: String(WATER_SPECIFIC_HEAT) },
+      { label: 'C_cal', value: evaluation.usedCcal.toFixed(1) },
+      { label: 'n_neut', value: NEUT_MOLES.toFixed(4) },
+      { label: 'n_sol', value: '0.1000' },
+      ...(lab.calRunDone ? [{ label: 'T_f', value: calFit.tExtrapC.toFixed(2) }] : []),
+    ],
+    [evaluation.usedCcal, lab.calRunDone, calFit.tExtrapC]
+  );
+
+  useEffect(() => {
+    diagCtx?.setCalculatorContextValues(calcContextValues);
+  }, [diagCtx, calcContextValues]);
+
   const autopsyCards = useMemo<AutopsyComparisonCard[]>(
     () => [
       {
@@ -1044,16 +1063,6 @@ export const CalorimetryThermochemistryLab: React.FC<
 
   const isZeroScrollBench = lab.scene !== 'scene4' && !lab.submitted;
 
-  const ltrIsolate = (txt: string) => (
-    <span
-      dir="ltr"
-      style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-      className="inline-block whitespace-nowrap font-lab-mono"
-    >
-      {txt}
-    </span>
-  );
-
   const liveTempValue =
     lab.scene === 'scene1'
       ? calCurrentTempC
@@ -1079,22 +1088,7 @@ export const CalorimetryThermochemistryLab: React.FC<
     return 'ΔH QC';
   })();
 
-  const bannerNode = (() => {
-    const raw = bannerText[lang];
-    if (!isAr) return raw;
-    const parts = raw.split(
-      /(NH₄NO₃|HCl|NaOH|C_cal|TARE|STABLE|ΔH_neut|ΔH_sol|ΔH|t₀|T_f|~?\d+(?:\.\d+)?[\s\u00A0]?(?:mL|g|°C|s|%))/g
-    );
-    return parts.map((part, idx) =>
-      /^(NH₄NO₃|HCl|NaOH|C_cal|TARE|STABLE|ΔH_neut|ΔH_sol|ΔH|t₀|T_f|~?\d+(?:\.\d+)?[\s\u00A0]?(?:mL|g|°C|s|%))$/.test(
-        part
-      ) ? (
-        <React.Fragment key={idx}>{ltrIsolate(part)}</React.Fragment>
-      ) : (
-        <React.Fragment key={idx}>{part}</React.Fragment>
-      )
-    );
-  })();
+  const bannerNode = renderChemBidi(bannerText[lang], isAr, 'whitespace-nowrap font-lab-mono');
 
   const renderAsidePlotAndCards = (inModal = false) => (
     <div className={inModal ? 'space-y-3' : 'space-y-2.5'}>
@@ -1114,7 +1108,7 @@ export const CalorimetryThermochemistryLab: React.FC<
             <div className="text-xs font-extrabold text-slate-900">
               {isAr ? (
                 <>
-                  حساب ثابت المسعر {ltrIsolate('C_cal (J/°C)')}
+                  حساب ثابت المسعر <ChemText className="whitespace-nowrap font-lab-mono">C_cal (J/°C)</ChemText>
                 </>
               ) : (
                 'Calorimeter Constant C_cal (J/°C)'
@@ -1130,6 +1124,41 @@ export const CalorimetryThermochemistryLab: React.FC<
                   ? 'أكمل خلط الماء البارد والساخن لتسجيل T_f'
                   : 'Complete cold + warm water run to record T_f'}
             </p>
+            <InlineCalcCoach
+              mode={labMode}
+              lang={lang}
+              testId={inModal ? 'thermo-ccal-coach-modal' : 'thermo-ccal-coach'}
+              title={{
+                ar: 'حساب ثابت المسعر',
+                en: 'Calorimeter Constant',
+              }}
+              formula="C_cal = −(q_warm + q_cold) / ΔT_cold"
+              defaultExpanded={lab.calRunDone}
+              steps={[
+                {
+                  label: { ar: 'حرارة الماء الساخن والبارد', en: 'Heat exchanged (q)' },
+                  expression: `T_f = ${lab.calRunDone ? calFit.tExtrapC.toFixed(2) : '—'} °C`,
+                },
+                {
+                  label: { ar: 'ثابت المسعر التجريبي', en: 'Experimental C_cal' },
+                  expression: `C_cal ≈ ${lab.calRunDone ? experimentalCcal.toFixed(1) : '—'} J/°C`,
+                },
+              ]}
+              contextValues={[
+                { label: 'c', value: String(WATER_SPECIFIC_HEAT) },
+                { label: 'm_cold', value: (lab.coldWaterMl || CAL_COLD_VOLUME_ML).toFixed(1) },
+                { label: 'm_warm', value: (lab.warmWaterMl || CAL_WARM_VOLUME_ML).toFixed(1) },
+                ...(lab.calRunDone ? [{ label: 'T_f', value: calFit.tExtrapC.toFixed(2) }] : []),
+              ]}
+              onOpenCalculator={(vals, targetLabel) =>
+                diagCtx?.openCalculator({
+                  contextValues: vals,
+                  applyTargetLabel: targetLabel,
+                  onApplyResult: (formatted) =>
+                    setLab((prev) => ({ ...prev, calUserCcalStr: formatted })),
+                })
+              }
+            />
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -1141,6 +1170,21 @@ export const CalorimetryThermochemistryLab: React.FC<
                 className="flex-1 h-9 px-3 rounded-xl border border-slate-300 bg-white text-xs font-lab-mono font-bold text-slate-900"
                 dir="ltr"
               />
+              <button
+                type="button"
+                aria-label={isAr ? 'آلة حاسبة' : 'Calculator'}
+                onClick={() =>
+                  diagCtx?.openCalculator({
+                    contextValues: calcContextValues,
+                    applyTargetLabel: { ar: 'C_cal', en: 'C_cal' },
+                    onApplyResult: (formatted) =>
+                      setLab((prev) => ({ ...prev, calUserCcalStr: formatted })),
+                  })
+                }
+                className="w-9 h-9 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 inline-flex items-center justify-center shrink-0 cursor-pointer"
+              >
+                <Calculator className="w-4 h-4" aria-hidden="true" />
+              </button>
               <button
                 type="button"
                 data-testid={inModal ? 'thermo-confirm-ccal-btn-modal' : 'thermo-confirm-ccal-btn'}
@@ -1229,7 +1273,7 @@ export const CalorimetryThermochemistryLab: React.FC<
           />
           <div className="rounded-2xl border border-slate-200 bg-white p-3 text-xs font-bold text-slate-700 space-y-1">
             <div className="flex justify-between">
-              <span>{isAr ? 'الهدف (NH₄NO₃)' : 'Target NH₄NO₃'}</span>
+              <span>{isAr ? renderChemBidi('الهدف (NH₄NO₃)', true) : 'Target NH₄NO₃'}</span>
               <span dir="ltr" className="font-lab-mono text-slate-900">
                 {DISS_TARGET_MASS_G.toFixed(4)} g (0.1000 mol)
               </span>
@@ -1486,7 +1530,7 @@ export const CalorimetryThermochemistryLab: React.FC<
                 : 'border-sky-300 bg-sky-50 text-sky-950'
           }`}
         >
-          {toast.message[lang]}
+          {renderChemBidi(toast.message[lang], isAr, 'font-lab-mono')}
         </div>
       )}
 
@@ -1960,7 +2004,7 @@ export const CalorimetryThermochemistryLab: React.FC<
                 <span className="text-[11px] font-extrabold text-orange-950 truncate">
                   {lab.calRunDone
                     ? isAr
-                      ? <>اكتملت المعايرة: {ltrIsolate(`C_cal ≈ ${experimentalCcal.toFixed(1)} J/°C`)}</>
+                      ? <>اكتملت المعايرة: <ChemText className="whitespace-nowrap font-lab-mono">{`C_cal ≈ ${experimentalCcal.toFixed(1)} J/°C`}</ChemText></>
                       : `Run done: C_cal ≈ ${experimentalCcal.toFixed(1)} J/°C`
                     : isAr
                       ? 'يمكنك فتح المنحنى لإدخال ثابت المسعر أو تخطيه'
@@ -2041,7 +2085,7 @@ export const CalorimetryThermochemistryLab: React.FC<
                       lang={lang}
                     />
                     <div className="flex flex-wrap items-center justify-between text-[11px] font-bold text-slate-600 px-1">
-                      <span>{isAr ? 'التفاعل الطارد: HCl + NaOH' : 'Exothermic: HCl + NaOH'}</span>
+                      <span>{isAr ? <>التفاعل الطارد: <ChemText>HCl + NaOH</ChemText></> : 'Exothermic: HCl + NaOH'}</span>
                       <span dir="ltr" className="font-lab-mono text-orange-700">
                         ΔT = {neutDisplayFit.deltaTC >= 0 ? '+' : ''}
                         {neutDisplayFit.deltaTC.toFixed(2)} °C
@@ -2069,7 +2113,7 @@ export const CalorimetryThermochemistryLab: React.FC<
                       lang={lang}
                     />
                     <div className="flex flex-wrap items-center justify-between text-[11px] font-bold text-slate-600 px-1">
-                      <span>{isAr ? 'الذوبان الماص: NH₄NO₃' : 'Endothermic: NH₄NO₃'}</span>
+                      <span>{isAr ? <>الذوبان الماص: <ChemText>NH₄NO₃</ChemText></> : 'Endothermic: NH₄NO₃'}</span>
                       <span dir="ltr" className="font-lab-mono text-sky-700">
                         ΔT = {dissDisplayFit.deltaTC >= 0 ? '+' : ''}
                         {dissDisplayFit.deltaTC.toFixed(2)} °C
@@ -2098,77 +2142,176 @@ export const CalorimetryThermochemistryLab: React.FC<
                 {formulaOpen ? <ChevronUp className="w-4 h-4 text-slate-500" /> : <ChevronDown className="w-4 h-4 text-slate-500" />}
               </button>
 
-              {formulaOpen && (
-                <div
-                  dir="ltr"
-                  className="rounded-xl border border-slate-200 bg-slate-50 p-3 font-lab-mono text-[11px] font-bold text-slate-700 space-y-1"
-                >
-                  <div>q_rxn = -(m · c · ΔT + C_cal · ΔT) , ΔH = q_rxn / n</div>
-                  <div>
-                    Neut: m = {NEUT_SOLUTION_MASS_G.toFixed(1)} g · c = {WATER_SPECIFIC_HEAT} · C_cal ={' '}
-                    {evaluation.usedCcal.toFixed(1)} · n = {NEUT_MOLES.toFixed(4)} mol ⇒ ΔH ≈{' '}
-                    {evaluation.computedDeltaHNeutKj.toFixed(2)} kJ/mol
-                  </div>
-                  <div>
-                    Diss: m = {DISS_SOLUTION_MASS_G.toFixed(1)} g · c = {WATER_SPECIFIC_HEAT} · C_cal ={' '}
-                    {evaluation.usedCcal.toFixed(1)} · n = 0.1000 mol ⇒ ΔH ≈ +
-                    {Math.abs(evaluation.computedDeltaHSolKj).toFixed(2)} kJ/mol
-                  </div>
-                </div>
-              )}
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="space-y-1 block">
-                  <span className="text-xs font-extrabold text-slate-800">
-                    {isAr ? (
-                      <>
-                        ΔH للتعادل (طارد للحرارة ·{' '}
-                        <span dir="ltr" className="inline-block font-lab-mono">
-                          kJ/mol
-                        </span>
-                        )
-                      </>
-                    ) : (
-                      'ΔH_neut Exothermic (kJ/mol, use −)'
-                    )}
-                  </span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    data-testid="thermo-input-neut"
-                    dir="ltr"
-                    placeholder="-57.30"
-                    value={lab.deltaHNeutInputStr}
-                    onChange={(e) => setLab((prev) => ({ ...prev, deltaHNeutInputStr: e.target.value }))}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white font-lab-mono text-sm font-bold text-slate-900"
+                <div className="space-y-2">
+                  <InlineCalcCoach
+                    mode={labMode}
+                    lang={lang}
+                    testId="thermo-neut-coach"
+                    title={{
+                      ar: 'مدرّب ΔH_neut (طارد)',
+                      en: 'ΔH_neut Coach (Exothermic)',
+                    }}
+                    formula="ΔH = −(m·c·ΔT + C_cal·ΔT) / n"
+                    defaultExpanded={formulaOpen}
+                    steps={[
+                      {
+                        label: { ar: 'المعطيات المقاسة', en: 'Measured terms' },
+                        expression: `m=${NEUT_SOLUTION_MASS_G.toFixed(1)} g · C_cal=${evaluation.usedCcal.toFixed(1)} J/°C`,
+                      },
+                      {
+                        label: { ar: 'عدد مولات الماء المتكوّنة', en: 'Moles reacted' },
+                        expression: `n = ${NEUT_MOLES.toFixed(4)} mol`,
+                      },
+                      {
+                        label: { ar: 'تفاعل طارد للحرارة ⇒ إشارة سالبة (−)', en: 'Exothermic ⇒ negative (−) sign' },
+                        expression: `ΔH_neut ≈ ${evaluation.computedDeltaHNeutKj.toFixed(2)} kJ/mol`,
+                      },
+                    ]}
+                    contextValues={[
+                      { label: 'm', value: NEUT_SOLUTION_MASS_G.toFixed(1) },
+                      { label: 'c', value: String(WATER_SPECIFIC_HEAT) },
+                      { label: 'C_cal', value: evaluation.usedCcal.toFixed(1) },
+                      { label: 'n', value: NEUT_MOLES.toFixed(4) },
+                    ]}
+                    onOpenCalculator={(vals, targetLabel) =>
+                      diagCtx?.openCalculator({
+                        contextValues: vals,
+                        applyTargetLabel: targetLabel,
+                        onApplyResult: (formatted) =>
+                          setLab((prev) => ({ ...prev, deltaHNeutInputStr: formatted })),
+                      })
+                    }
                   />
-                </label>
+                  <label className="space-y-1 block">
+                    <span className="text-xs font-extrabold text-slate-800">
+                      {isAr ? (
+                        <>
+                          ΔH للتعادل (طارد للحرارة ·{' '}
+                          <span dir="ltr" className="inline-block font-lab-mono">
+                            kJ/mol
+                          </span>
+                          )
+                        </>
+                      ) : (
+                        'ΔH_neut Exothermic (kJ/mol, use −)'
+                      )}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        data-testid="thermo-input-neut"
+                        dir="ltr"
+                        placeholder="-57.30"
+                        value={lab.deltaHNeutInputStr}
+                        onChange={(e) => setLab((prev) => ({ ...prev, deltaHNeutInputStr: e.target.value }))}
+                        className="flex-1 h-10 px-3 rounded-xl border border-slate-300 bg-white font-lab-mono text-sm font-bold text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        data-testid="thermo-calc-neut-btn"
+                        aria-label={isAr ? 'آلة حاسبة' : 'Calculator'}
+                        onClick={() =>
+                          diagCtx?.openCalculator({
+                            contextValues: calcContextValues,
+                            applyTargetLabel: { ar: 'ΔH_neut', en: 'ΔH_neut' },
+                            onApplyResult: (formatted) =>
+                              setLab((prev) => ({ ...prev, deltaHNeutInputStr: formatted })),
+                          })
+                        }
+                        className="w-10 h-10 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                      >
+                        <Calculator className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </label>
+                </div>
 
-                <label className="space-y-1 block">
-                  <span className="text-xs font-extrabold text-slate-800">
-                    {isAr ? (
-                      <>
-                        ΔH للذوبان (ماص للحرارة ·{' '}
-                        <span dir="ltr" className="inline-block font-lab-mono">
-                          kJ/mol
-                        </span>
-                        )
-                      </>
-                    ) : (
-                      'ΔH_sol Endothermic (kJ/mol, use +)'
-                    )}
-                  </span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    data-testid="thermo-input-sol"
-                    dir="ltr"
-                    placeholder="+25.70"
-                    value={lab.deltaHSolInputStr}
-                    onChange={(e) => setLab((prev) => ({ ...prev, deltaHSolInputStr: e.target.value }))}
-                    className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white font-lab-mono text-sm font-bold text-slate-900"
+                <div className="space-y-2">
+                  <InlineCalcCoach
+                    mode={labMode}
+                    lang={lang}
+                    testId="thermo-sol-coach"
+                    title={{
+                      ar: 'مدرّب ΔH_sol (ماص)',
+                      en: 'ΔH_sol Coach (Endothermic)',
+                    }}
+                    formula="ΔH = −(m·c·ΔT + C_cal·ΔT) / n"
+                    defaultExpanded={formulaOpen}
+                    steps={[
+                      {
+                        label: { ar: 'المعطيات المقاسة', en: 'Measured terms' },
+                        expression: `m=${DISS_SOLUTION_MASS_G.toFixed(1)} g · C_cal=${evaluation.usedCcal.toFixed(1)} J/°C`,
+                      },
+                      {
+                        label: { ar: 'مولات NH₄NO₃ الذائبة', en: 'Moles dissolved' },
+                        expression: 'n = 0.1000 mol',
+                      },
+                      {
+                        label: { ar: 'تفاعل ماص للحرارة (ΔT سالب) ⇒ إشارة موجبة (+)', en: 'Endothermic (ΔT < 0) ⇒ positive (+) sign' },
+                        expression: `ΔH_sol ≈ +${Math.abs(evaluation.computedDeltaHSolKj).toFixed(2)} kJ/mol`,
+                      },
+                    ]}
+                    contextValues={[
+                      { label: 'm', value: DISS_SOLUTION_MASS_G.toFixed(1) },
+                      { label: 'c', value: String(WATER_SPECIFIC_HEAT) },
+                      { label: 'C_cal', value: evaluation.usedCcal.toFixed(1) },
+                      { label: 'n', value: '0.1000' },
+                    ]}
+                    onOpenCalculator={(vals, targetLabel) =>
+                      diagCtx?.openCalculator({
+                        contextValues: vals,
+                        applyTargetLabel: targetLabel,
+                        onApplyResult: (formatted) =>
+                          setLab((prev) => ({ ...prev, deltaHSolInputStr: formatted })),
+                      })
+                    }
                   />
-                </label>
+                  <label className="space-y-1 block">
+                    <span className="text-xs font-extrabold text-slate-800">
+                      {isAr ? (
+                        <>
+                          ΔH للذوبان (ماص للحرارة ·{' '}
+                          <span dir="ltr" className="inline-block font-lab-mono">
+                            kJ/mol
+                          </span>
+                          )
+                        </>
+                      ) : (
+                        'ΔH_sol Endothermic (kJ/mol, use +)'
+                      )}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        data-testid="thermo-input-sol"
+                        dir="ltr"
+                        placeholder="+25.70"
+                        value={lab.deltaHSolInputStr}
+                        onChange={(e) => setLab((prev) => ({ ...prev, deltaHSolInputStr: e.target.value }))}
+                        className="flex-1 h-10 px-3 rounded-xl border border-slate-300 bg-white font-lab-mono text-sm font-bold text-slate-900"
+                      />
+                      <button
+                        type="button"
+                        data-testid="thermo-calc-sol-btn"
+                        aria-label={isAr ? 'آلة حاسبة' : 'Calculator'}
+                        onClick={() =>
+                          diagCtx?.openCalculator({
+                            contextValues: calcContextValues,
+                            applyTargetLabel: { ar: 'ΔH_sol', en: 'ΔH_sol' },
+                            onApplyResult: (formatted) =>
+                              setLab((prev) => ({ ...prev, deltaHSolInputStr: formatted })),
+                          })
+                        }
+                        className="w-10 h-10 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                      >
+                        <Calculator className="w-4 h-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </label>
+                </div>
               </div>
 
               <div className="flex justify-end">
@@ -2213,19 +2356,19 @@ export const CalorimetryThermochemistryLab: React.FC<
                   >
                     {evaluation.passed
                       ? isAr
-                        ? 'مطابق للمواصفة · PASS'
+                        ? 'مطابق للمواصفة'
                         : 'QC PASS'
                       : isAr
-                        ? 'خارج المواصفة · FAIL'
+                        ? 'خارج المواصفة'
                         : 'QC FAIL'}
                   </span>
                   <span className="text-xs font-bold text-slate-600">
                     {isAr ? (
                       <>
                         حدود القبول:{' '}
-                        <span dir="ltr" className="inline-block font-lab-mono">
+                        <ChemText className="font-lab-mono">
                           ±{THERMO_QC_TOLERANCE_PCT.toFixed(1)}%
-                        </span>
+                        </ChemText>
                       </>
                     ) : (
                       `Acceptance Tolerance: ±${THERMO_QC_TOLERANCE_PCT.toFixed(1)}%`
@@ -2263,6 +2406,52 @@ export const CalorimetryThermochemistryLab: React.FC<
               lang={lang}
               hintsUsedCount={diagCtx?.hintsUsedCount ?? 0}
               comparisonCards={autopsyCards}
+              workedCalculations={
+                (!evaluation.neutInSpec || !evaluation.solInSpec) && (
+                  <>
+                    {!evaluation.neutInSpec && (
+                      <InlineCalcCoach
+                        mode={labMode}
+                        lang={lang}
+                        forceShowPostSubmit
+                        defaultExpanded
+                        testId="thermo-autopsy-neut-coach"
+                        title={{
+                          ar: 'مراجعة حساب ΔH_neut',
+                          en: 'Worked ΔH_neut Calculation',
+                        }}
+                        formula="ΔH = −(m·c·ΔT + C_cal·ΔT) / n"
+                        steps={[
+                          {
+                            label: { ar: 'القيمة الحرارية الصحيحة (طارد)', en: 'Expected exothermic value' },
+                            expression: `C_cal=${evaluation.usedCcal.toFixed(1)} · n=${NEUT_MOLES.toFixed(4)} ⇒ ${evaluation.computedDeltaHNeutKj.toFixed(2)} kJ/mol`,
+                          },
+                        ]}
+                      />
+                    )}
+                    {!evaluation.solInSpec && (
+                      <InlineCalcCoach
+                        mode={labMode}
+                        lang={lang}
+                        forceShowPostSubmit
+                        defaultExpanded
+                        testId="thermo-autopsy-sol-coach"
+                        title={{
+                          ar: 'مراجعة حساب ΔH_sol',
+                          en: 'Worked ΔH_sol Calculation',
+                        }}
+                        formula="ΔH = −(m·c·ΔT + C_cal·ΔT) / n"
+                        steps={[
+                          {
+                            label: { ar: 'القيمة الحرارية الصحيحة (ماص)', en: 'Expected endothermic value' },
+                            expression: `C_cal=${evaluation.usedCcal.toFixed(1)} · n=0.1000 ⇒ +${Math.abs(evaluation.computedDeltaHSolKj).toFixed(2)} kJ/mol`,
+                          },
+                        ]}
+                      />
+                    )}
+                  </>
+                )
+              }
               flawlessTitle={{
                 ar: 'تجربة مسعرية مثالية',
                 en: 'Flawless Calorimetry Execution',

@@ -3,6 +3,7 @@ import { Lock, Sparkles, FlaskConical, Info } from 'lucide-react';
 import type { Language } from '../../types/lab';
 import type { LabRunMode } from '../../types/labDiagnostics';
 import { getPhStripColor } from './qualitativeEngine';
+import { ChemText, renderChemBidi } from '../common/ChemText';
 
 /* -------------------------------------------------------------------------- */
 /* 1. QualitativeTestTubeSVG                                                  */
@@ -1305,22 +1306,26 @@ export const QualRealityBridgeCard: React.FC<QualRealityBridgeCardProps> = ({
               <g transform="translate(56, 14)">
                 <rect x="0" y="0" width="36" height="96" rx="18" fill="#FCE7F3" stroke="#64748B" strokeWidth="1.6" />
                 <rect x="2.5" y="24" width="31" height="70" rx="15" fill="#F472B6" fillOpacity="0.88" />
-                <text x="18" y="114" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#BE185D" direction="ltr">0 °C</text>
+                <text x="18" y="114" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#2563EB" direction="ltr">0 °C</text>
               </g>
               {/* Double arrow */}
               <g transform="translate(160, 62)">
                 <text x="0" y="2" textAnchor="middle" fontSize="22" fontWeight="900" fill="#334155">⇌</text>
                 <text x="0" y="-17" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#DC2626" direction="ltr">+ Cl⁻ / ΔH &gt; 0</text>
-                <text x="0" y="19" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#2563EB" direction="ltr">+ H₂O / Cool</text>
+                <text x="0" y="19" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#2563EB" direction={isAr ? 'rtl' : 'ltr'}>
+                  {isAr ? '+ H₂O / تبريد' : '+ H₂O / Cool'}
+                </text>
               </g>
               {/* Right Tube: Royal blue hot */}
               <g transform="translate(228, 14)">
                 <rect x="0" y="0" width="36" height="96" rx="18" fill="#DBEAFE" stroke="#64748B" strokeWidth="1.6" />
                 <rect x="2.5" y="24" width="31" height="70" rx="15" fill="#1D4ED8" fillOpacity="0.92" />
-                <text x="18" y="114" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#1E40AF" direction="ltr">80 °C</text>
+                <text x="18" y="114" textAnchor="middle" fontSize="9.5" fontWeight="900" fill="#DC2626" direction="ltr">80 °C</text>
               </g>
               <text x="160" y="152" textAnchor="middle" fontSize="9.2" fontWeight="800" fill="#475569" direction="ltr">
-                [Co(H₂O)₆]²⁺ (pink) + 4Cl⁻ ⇌ [CoCl₄]²⁻ (blue) + 6H₂O
+                {isAr
+                  ? '[Co(H₂O)₆]²⁺ (وردي) + 4Cl⁻ ⇌ [CoCl₄]²⁻ (أزرق) + 6H₂O'
+                  : '[Co(H₂O)₆]²⁺ (pink) + 4Cl⁻ ⇌ [CoCl₄]²⁻ (blue) + 6H₂O'}
               </text>
             </svg>
           )}
@@ -1334,20 +1339,15 @@ export const QualRealityBridgeCard: React.FC<QualRealityBridgeCardProps> = ({
         </div>
         <div className="space-y-0.5 min-w-0">
           <div className="flex items-center flex-wrap gap-2">
-            <span className="text-xs font-extrabold text-slate-900">{currentSpot.title[lang]}</span>
-            <span
-              dir="ltr"
-              className="font-lab-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200"
-            >
-              {currentSpot.formula}
+            <span className="text-xs font-extrabold text-slate-900">
+              {renderChemBidi(currentSpot.title[lang], isAr)}
             </span>
+            <ChemText className="font-lab-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">
+              {currentSpot.formula}
+            </ChemText>
           </div>
           <p className="text-xs font-semibold text-slate-600 leading-relaxed">
-            {isAr ? (
-              <span style={{ unicodeBidi: 'plaintext' }}>{currentSpot.desc.ar}</span>
-            ) : (
-              currentSpot.desc.en
-            )}
+            {renderChemBidi(currentSpot.desc[lang], isAr)}
           </p>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ClipboardCheck, GraduationCap } from 'lucide-react';
+import { Calculator, ClipboardCheck, GraduationCap } from 'lucide-react';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useI18n } from '../../i18n/I18nContext';
 import {
@@ -55,6 +55,8 @@ export interface LabModeToggleProps {
   compact?: boolean;
   className?: string;
   testIdPrefix?: string;
+  /** Suppresses the contextual calculator pill when a host header renders its own button */
+  hideCalculatorButton?: boolean;
 }
 
 export function LabModeToggle({
@@ -65,6 +67,7 @@ export function LabModeToggle({
   compact = false,
   className = '',
   testIdPrefix = 'lab-mode-toggle',
+  hideCalculatorButton = false,
 }: LabModeToggleProps) {
   const { lang } = useI18n();
   const isAr = lang === 'ar';
@@ -180,6 +183,29 @@ export function LabModeToggle({
           <span>{examLabel}</span>
         </button>
       </div>
+
+      {!hideCalculatorButton && ctx?.calculatorAvailable && (
+        <button
+          type="button"
+          data-testid={`${testIdPrefix}-calc-btn`}
+          aria-pressed={ctx.calculatorOpen}
+          aria-label={isAr ? 'آلة حاسبة' : 'Calculator'}
+          title={isAr ? 'آلة حاسبة' : 'Calculator'}
+          onClick={() => {
+            labAudio.playClick();
+            ctx.toggleCalculator();
+          }}
+          className={`ms-1 ${
+            compact ? 'w-7 h-7 sm:w-8 sm:h-8' : 'w-8 h-8'
+          } rounded-lg border inline-flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+            ctx.calculatorOpen
+              ? 'border-slate-900 bg-slate-900 text-sky-300'
+              : 'border-slate-200 bg-white hover:bg-slate-100 text-slate-700'
+          }`}
+        >
+          <Calculator className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        </button>
+      )}
 
       {showExamTip &&
         typeof document !== 'undefined' &&

@@ -12,6 +12,7 @@ import {
   type RedoxEvaluationResult,
   type RedoxFlaskOpticalState,
 } from './redoxEngine';
+import { ChemText, renderChemBidi } from '../common/ChemText';
 
 /* -------------------------------------------------------------------------- */
 /* 1. TactileBuretteSVG                                                       */
@@ -1187,7 +1188,7 @@ export const RedoxRealityBridgeCard: React.FC<RedoxRealityBridgeCardProps> = ({
         <div className="flex items-center gap-2">
           <Sparkles className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
           <h3 className="text-sm font-extrabold text-slate-900">
-            {isAr ? 'جسر الواقع المخبري (Reality Bridge)' : 'Laboratory Reality Bridge'}
+            {isAr ? 'جسر الواقع المخبري' : 'Laboratory Reality Bridge'}
           </h3>
         </div>
         {isLocked && (
@@ -1275,27 +1276,7 @@ export const RedoxRealityBridgeCard: React.FC<RedoxRealityBridgeCardProps> = ({
           ))}
         </div>
         <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-950 font-semibold leading-relaxed">
-          {isAr
-            ? spots[activeSpot].body.ar
-                .split(
-                  /(H₂SO₄|MnO₄⁻|Mn²⁺|MnO₂|HCl|Cl₂|KMnO₄|Na₂S₂O₃|I₂|±1\.5%|\+8\.5%|\+4\.5%|0°|1%)/g
-                )
-                .map((part, idx) =>
-                  /^(H₂SO₄|MnO₄⁻|Mn²⁺|MnO₂|HCl|Cl₂|KMnO₄|Na₂S₂O₃|I₂|±1\.5%|\+8\.5%|\+4\.5%|0°|1%)$/.test(
-                    part
-                  ) ? (
-                    <span
-                      key={idx}
-                      dir="ltr"
-                      className="inline-block [unicode-bidi:isolate]"
-                    >
-                      {part}
-                    </span>
-                  ) : (
-                    <React.Fragment key={idx}>{part}</React.Fragment>
-                  )
-                )
-            : spots[activeSpot].body.en}
+          {renderChemBidi(spots[activeSpot].body[lang], isAr)}
         </div>
       </div>
     </section>
@@ -1309,7 +1290,8 @@ export const RedoxRealityBridgeCard: React.FC<RedoxRealityBridgeCardProps> = ({
 export const RedoxPostLabAutopsy: React.FC<{
   result: RedoxEvaluationResult;
   lang: Language;
-}> = ({ result, lang }) => {
+  workedCalculations?: React.ReactNode;
+}> = ({ result, lang, workedCalculations }) => {
   const isAr = lang === 'ar';
   return (
     <section
@@ -1327,7 +1309,7 @@ export const RedoxPostLabAutopsy: React.FC<{
             <h3 className="text-sm font-extrabold text-slate-900">
               {result.passed
                 ? isAr
-                  ? 'اجتياز ضبط الجودة (±1.5%)'
+                  ? <>اجتياز ضبط الجودة (<ChemText className="font-lab-mono">±1.5%</ChemText>)</>
                   : 'QC Passed (±1.5%)'
                 : isAr
                   ? 'تقرير الأخطاء التحليلية'
@@ -1372,7 +1354,7 @@ export const RedoxPostLabAutopsy: React.FC<{
               }`}
             >
               <div className="flex items-center justify-between font-extrabold text-slate-900">
-                <span dir="ltr" className="inline-block [unicode-bidi:isolate]">{row.label}</span>
+                <ChemText>{row.label}</ChemText>
                 <span dir="ltr" className={`font-lab-mono text-[11px] ${ok ? 'text-emerald-700' : 'text-rose-700'}`}>
                   {row.err !== null ? `${row.err > 0 ? '+' : ''}${row.err.toFixed(2)}%` : '—'}
                 </span>
@@ -1385,6 +1367,12 @@ export const RedoxPostLabAutopsy: React.FC<{
           );
         })}
       </div>
+
+      {workedCalculations && (
+        <div data-testid="redox-autopsy-worked-calculations" className="space-y-2">
+          {workedCalculations}
+        </div>
+      )}
 
       {/* Findings list */}
       {result.findings.length > 0 && (

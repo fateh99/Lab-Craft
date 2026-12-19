@@ -3,6 +3,7 @@ import { Flame, Lock, Sparkles, Timer } from 'lucide-react';
 import type { Language } from '../../types/lab';
 import type { LabRunMode } from '../../types/labDiagnostics';
 import type { ArrheniusRegression, KineticsRunId } from './kineticsEngine';
+import { ChemText, renderChemBidi } from '../common/ChemText';
 
 /* -------------------------------------------------------------------------- */
 /* 1. DigitalStopwatchSVG                                                     */
@@ -1231,7 +1232,7 @@ export const KineticsRealityBridgeCard: React.FC<KineticsRealityBridgeCardProps>
       id: 'flash',
       label: { ar: 'لماذا الوميض مفاجئ؟', en: 'Why Instant Flash?' },
       detail: {
-        ar: 'يلتقط أيون الثيوكبريتات \u2066S₂O₃²⁻\u2069 اليود \u2066I₂\u2069 فوراً حال تشكّله؛ لذلك يبقى المحلول شفافاً تماماً حتى يُستهلك آخر جزء منه، عندها يرتبط \u2066I₃⁻\u2069 بالنشا خلال أقل من \u20660.35 s\u2069.',
+        ar: 'يلتقط أيون الثيوكبريتات S₂O₃²⁻ اليود I₂ فوراً حال تشكّله؛ لذلك يبقى المحلول شفافاً تماماً حتى يُستهلك آخر جزء منه، عندها يرتبط I₃⁻ بالنشا خلال أقل من 0.35 s.',
         en: 'Limiting S₂O₃²⁻ instantly reduces nascent I₂ back to I⁻. The flask stays crystal clear until S₂O₃²⁻ hits zero, triggering the sudden blue-black starch–triiodide snap (< 0.35 s).',
       },
     },
@@ -1239,15 +1240,15 @@ export const KineticsRealityBridgeCard: React.FC<KineticsRealityBridgeCardProps>
       id: 'vtotal',
       label: { ar: 'ثبات الحجم الكلي', en: 'Why Constant Total Volume?' },
       detail: {
-        ar: 'عند مضاعفة حجم \u2066KI\u2069 أو \u2066Na₂S₂O₈\u2069 يجب إنقاص الماء المقطّر بالمقدار نفسه ليبقى الحجم الكلي \u206650.0 mL\u2069 ثابتاً، وإلا تتغيّر جميع التراكيز الابتدائية وتنحرف الرتب \u2066m\u2069 و\u2066n\u2069.',
+        ar: 'عند مضاعفة حجم KI أو Na₂S₂O₈ يجب إنقاص الماء المقطّر بالمقدار نفسه ليبقى الحجم الكلي 50.0 mL ثابتاً، وإلا تتغيّر جميع التراكيز الابتدائية وتنحرف الرتب m و n.',
         en: 'Doubling KI or Na₂S₂O₈ requires lowering H₂O by the exact same volume so total volume stays 50.0 mL; otherwise every species dilutes simultaneously and distorts measured reaction orders.',
       },
     },
     {
       id: 'collision',
-      label: { ar: 'قاعدة \u2066+10 °C\u2069 وأرينيوس', en: 'Arrhenius +10 °C Rule' },
+      label: { ar: 'قاعدة +10 °C وأرينيوس', en: 'Arrhenius +10 °C Rule' },
       detail: {
-        ar: 'لطاقة تنشيط \u2066E_a = 52.0 kJ/mol\u2069، كل ارتفاع بمقدار \u2066+10 °C\u2069 يضاعف ثابت السرعة تقريباً (\u20660.0125 → 0.0247 → 0.0467 M⁻¹s⁻¹\u2069) لأن نسبة الجزيئات المتجاوزة للعتبة تزداد أسّياً.',
+        ar: 'لطاقة تنشيط E_a = 52.0 kJ/mol، كل ارتفاع بمقدار +10 °C يضاعف ثابت السرعة تقريباً (0.0125 → 0.0247 → 0.0467 M⁻¹s⁻¹) لأن نسبة الجزيئات المتجاوزة للعتبة تزداد أسّياً.',
         en: 'With E_a = 52.0 kJ/mol, every +10 °C step roughly doubles k(T) (0.0125 → 0.0247 → 0.0467 M⁻¹s⁻¹) because the Boltzmann fraction exceeding E_a rises exponentially.',
       },
     },
@@ -1296,9 +1297,13 @@ export const KineticsRealityBridgeCard: React.FC<KineticsRealityBridgeCardProps>
               : 'Exam Mode locks reference diagrams until submission'}
           </p>
           <p className="text-[11px] font-semibold text-amber-800">
-            {isAr
-              ? 'سلّم الرتب وثابت السرعة \u2066k\u2069 وطاقة التنشيط \u2066E_a\u2069 لفتح جسر الواقع.'
-              : 'Submit reaction orders, k(25 °C), and E_a to unlock kinetics references.'}
+            {isAr ? (
+              <>
+                سلّم الرتب وثابت السرعة <ChemText className="font-lab-mono">k</ChemText> وطاقة التنشيط <ChemText className="font-lab-mono">E_a</ChemText> لفتح جسر الواقع.
+              </>
+            ) : (
+              'Submit reaction orders, k(25 °C), and E_a to unlock kinetics references.'
+            )}
           </p>
         </div>
       ) : (
@@ -1379,13 +1384,13 @@ export const KineticsRealityBridgeCard: React.FC<KineticsRealityBridgeCardProps>
                     : 'bg-white border border-slate-200 text-slate-700 hover:border-sky-300'
                 }`}
               >
-                {h.label[lang]}
+                {renderChemBidi(h.label[lang], isAr)}
               </button>
             ))}
           </div>
 
           <p className="rounded-xl bg-white border border-sky-200 p-3 text-xs font-semibold text-slate-700 leading-relaxed">
-            {currentSpot.detail[lang]}
+            {renderChemBidi(currentSpot.detail[lang], isAr)}
           </p>
         </div>
       )}

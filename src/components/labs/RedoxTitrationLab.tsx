@@ -18,6 +18,7 @@ import {
 import { useI18n } from '../../i18n/I18nContext';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { LabModeToggle } from '../common/LabModeToggle';
+import { ChemText, renderChemBidi } from '../common/ChemText';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
   toLabRunMode,
@@ -37,6 +38,7 @@ import {
   RedoxRealityBridgeCard,
   TactileBuretteSVG,
 } from '../chem/RedoxPrimitives';
+import { InlineCalcCoach } from '../chem/InlineCalcCoach';
 import {
   BUBBLE_PHANTOM_ML,
   BURETTE_CAPACITY_ML,
@@ -94,29 +96,6 @@ const SCENE_TABS: Array<{
   { id: 'scene4', num: '4', ar: 'التقرير', en: 'Report' },
 ];
 
-const LTR_TOKEN_RE =
-  /(KMnO₄|Na₂S₂O₃|Na₂C₂O₄|H₂SO₄|HCl|MnO₄⁻|MnO₂|Mn²⁺|C₂O₄²⁻|CO₂|Fe²⁺|Fe³⁺|I₂|I₃⁻|S₂O₃²⁻|S₄O₆²⁻|Cl⁻|Cl₂|H⁺|V₀|V_f|ΔV|±1\.5%|2:5|1:5|1:2|~?\d+(?:\.\d+)?[\s\u00A0]?(?:mL|°C|M|°|%))/g;
-
-function renderBidiText(raw: string, isAr: boolean): React.ReactNode {
-  if (!isAr) return raw;
-  const parts = raw.split(LTR_TOKEN_RE);
-  return parts.map((part, i) =>
-    LTR_TOKEN_RE.test(part) ? (
-      <span key={i} dir="ltr" className="inline-block [unicode-bidi:isolate]">
-        {part}
-      </span>
-    ) : (
-      <React.Fragment key={i}>{part}</React.Fragment>
-    )
-  );
-}
-
-const ChemIso: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
-    {children}
-  </span>
-);
-
 export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
   muted,
   onToggleMute,
@@ -153,7 +132,6 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
   );
   const [labPadOpen, setLabPadOpen] = useState(false);
   const [logDrawerOpen, setLogDrawerOpen] = useState(false);
-  const [stoichOpen, setStoichOpen] = useState(false);
   const [toast, setToast] = useState<RedoxToast | null>(null);
   const [dropPhase, setDropPhase] = useState(0);
 
@@ -222,7 +200,6 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
     setActiveTool(null);
     setDragPos(null);
     setLogDrawerOpen(false);
-    setStoichOpen(false);
     setToast(null);
     setLab(createInitialRedoxState(runMode));
     diagCtx?.resetDiagnostics();
@@ -290,7 +267,7 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
         funnelTop: { x: 108, y: 16 },
         underTipDock: { x: 58, y: 320 },
         wasteDock: { x: 72, y: 392 },
-        wasteRest: { x: 226, y: 492 },
+        wasteRest: { x: 228, y: 492 },
         hotplate: { x: 294, y: 396 },
         hotplateDock: { x: 299, y: 298 },
         flaskRest: { x: 184, y: 318 },
@@ -300,8 +277,8 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
         shelfTitrant: { x: 46, y: 525 },
         shelfAcid1: { x: 116, y: 525 },
         shelfAcid2: { x: 186, y: 525 },
-        shelfWaste: { x: 262, y: 525 },
-        shelfExtra: { x: 364, y: 525 },
+        shelfWaste: { x: 344, y: 525 },
+        shelfExtra: { x: 344, y: 525 },
       };
     }
     return {
@@ -685,8 +662,8 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
     showToast(
       'success',
       kind === 'v0'
-        ? `تم تسجيل V₀ = \u2066${observed.toFixed(2)} mL\u2069`
-        : `تم تسجيل V_f = \u2066${observed.toFixed(2)} mL\u2069`,
+        ? `تم تسجيل V₀ = ${observed.toFixed(2)} mL`
+        : `تم تسجيل V_f = ${observed.toFixed(2)} mL`,
       kind === 'v0'
         ? `Recorded V₀ = ${observed.toFixed(2)} mL`
         : `Recorded V_f = ${observed.toFixed(2)} mL`
@@ -697,6 +674,47 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
     () => (lab.submitted ? evaluateRedoxLab(lab) : null),
     [lab]
   );
+
+  const dv1Ml = useMemo(
+    () =>
+      lab.s1.v0ObservedMl !== null && lab.s1.vfObservedMl !== null
+        ? Math.max(0, lab.s1.vfObservedMl - lab.s1.v0ObservedMl)
+        : lab.s1.deliveredMl,
+    [lab.s1]
+  );
+  const dv2Ml = useMemo(
+    () =>
+      lab.s2.v0ObservedMl !== null && lab.s2.vfObservedMl !== null
+        ? Math.max(0, lab.s2.vfObservedMl - lab.s2.v0ObservedMl)
+        : lab.s2.deliveredMl,
+    [lab.s2]
+  );
+  const dv3Ml = useMemo(
+    () =>
+      lab.s3.v0ObservedMl !== null && lab.s3.vfObservedMl !== null
+        ? Math.max(0, lab.s3.vfObservedMl - lab.s3.v0ObservedMl)
+        : lab.s3.deliveredMl,
+    [lab.s3]
+  );
+
+  const calcContextValues = useMemo(
+    () => [
+      { label: 'n_MnO4', value: '0.5000' },
+      { label: 'V_aliquot', value: FE2_VOLUME_ML.toFixed(2) },
+      { label: 'Na2S2O3', value: '0.1000' },
+      ...(dv1Ml > 0 ? [{ label: 'ΔV₁', value: dv1Ml.toFixed(2) }] : []),
+      ...(dv2Ml > 0 ? [{ label: 'ΔV₂', value: dv2Ml.toFixed(2) }] : []),
+      ...(dv3Ml > 0 ? [{ label: 'ΔV₃', value: dv3Ml.toFixed(2) }] : []),
+      ...(lab.calcKmno4Str.trim()
+        ? [{ label: 'KMnO4', value: lab.calcKmno4Str.trim() }]
+        : []),
+    ],
+    [dv1Ml, dv2Ml, dv3Ml, lab.calcKmno4Str]
+  );
+
+  useEffect(() => {
+    diagCtx?.setCalculatorContextValues(calcContextValues);
+  }, [diagCtx, calcContextValues]);
 
   const handleSubmitReport = () => {
     labAudio.playSuccess();
@@ -910,9 +928,9 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
               )}
               <span className="hidden sm:inline">{isAr ? 'المكتبة' : 'Library'}</span>
             </button>
-            <div className="flex items-center gap-1 min-w-0">
+            <div className="hidden sm:flex items-center gap-1 min-w-0">
               <FlaskConical className="w-4 h-4 text-purple-700 shrink-0" aria-hidden="true" />
-              <h1 className="hidden sm:block text-sm font-extrabold text-slate-900 whitespace-nowrap truncate">
+              <h1 className="text-sm font-extrabold text-slate-900 whitespace-nowrap truncate">
                 {isAr ? 'معايرة الأكسدة والاختزال' : 'Redox Titration'}
               </h1>
             </div>
@@ -1009,7 +1027,7 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
                   >
                     {t.num}
                   </span>
-                  <span>{renderBidiText(isAr ? t.ar : t.en, isAr)}</span>
+                  <span>{renderChemBidi(isAr ? t.ar : t.en, isAr)}</span>
                 </button>
               );
             })}
@@ -1035,7 +1053,7 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
             <div className="flex items-center gap-1.5 min-w-0">
               <Sparkles className="w-3.5 h-3.5 text-purple-700 shrink-0" aria-hidden="true" />
               <p className="text-[10.5px] sm:text-xs font-extrabold leading-tight">
-                {renderBidiText(isAr ? bannerText.ar : bannerText.en, isAr)}
+                {renderChemBidi(isAr ? bannerText.ar : bannerText.en, isAr)}
               </p>
             </div>
             {lab.scene !== 'scene4' && (
@@ -1062,7 +1080,7 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
                 : 'bg-slate-900 text-white border-slate-950'
           }`}
         >
-          {renderBidiText(toast.text, isAr)}
+          {renderChemBidi(toast.text, isAr)}
         </div>
       )}
 
@@ -1090,7 +1108,7 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
                   }`}
                 >
                   {isAr ? 'تسجيل ' : 'Lock '}
-                  <ChemIso>V₀</ChemIso>
+                  <ChemText>V₀</ChemText>
                 </button>
                 <button
                   type="button"
@@ -1103,7 +1121,7 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
                   }`}
                 >
                   {isAr ? 'تسجيل ' : 'Lock '}
-                  <ChemIso>Vf</ChemIso>
+                  <ChemText>V_f</ChemText>
                 </button>
               </div>
               <div className="flex items-center gap-1 text-[10px] font-extrabold text-slate-600">
@@ -1431,34 +1449,16 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
                 <h2 className="text-sm font-extrabold text-slate-900">
                   {isAr ? 'جدول حجوم المعايرة المسجّلة' : 'Recorded Titration Volumes'}
                 </h2>
-                {runMode === 'guided' && (
-                  <button
-                    type="button"
-                    onClick={() => setStoichOpen((v) => !v)}
-                    className="h-7 px-2.5 rounded-lg border border-purple-200 bg-purple-50 text-purple-800 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
-                  >
-                    <Calculator className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>{isAr ? 'دليل التكافؤ' : 'Stoich Guide'}</span>
-                  </button>
-                )}
               </div>
-
-              {stoichOpen && runMode === 'guided' && (
-                <div className="rounded-xl border border-purple-200 bg-purple-50 px-3 py-2 text-[11px] text-purple-950 font-semibold space-y-1">
-                  <p>{renderBidiText(isAr ? 'تقييس KMnO₄: نسبة 2:5 — n(MnO₄⁻) = 0.5000 mmol → [KMnO₄] = 0.5000 / ΔV₁' : 'KMnO₄ Std (2:5): n(MnO₄⁻) = 0.5000 mmol → [KMnO₄] = 0.5000 / ΔV₁', isAr)}</p>
-                  <p>{renderBidiText(isAr ? 'تقدير Fe²⁺: نسبة 1:5 — [Fe²⁺] = 5 × [KMnO₄] × ΔV₂ / 25.00' : 'Fe²⁺ Assay (1:5): [Fe²⁺] = 5 × [KMnO₄] × ΔV₂ / 25.00', isAr)}</p>
-                  <p>{renderBidiText(isAr ? 'المعايرة اليودية: نسبة 1:2 — [I₂] = (0.1000 × ΔV₃) / (2 × 25.00)' : 'Iodometry (1:2): [I₂] = (0.1000 × ΔV₃) / (2 × 25.00)', isAr)}</p>
-                </div>
-              )}
 
               <div className="overflow-x-auto">
                 <table className="w-full text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 text-slate-600">
                       <th className="py-1.5 text-start font-extrabold">{isAr ? 'التجربة' : 'Run'}</th>
-                      <th className="py-1.5 font-extrabold"><ChemIso>V₀ (mL)</ChemIso></th>
-                      <th className="py-1.5 font-extrabold"><ChemIso>V_f (mL)</ChemIso></th>
-                      <th className="py-1.5 font-extrabold"><ChemIso>ΔV (mL)</ChemIso></th>
+                      <th className="py-1.5 font-extrabold"><ChemText>V₀ (mL)</ChemText></th>
+                      <th className="py-1.5 font-extrabold"><ChemText>V_f (mL)</ChemText></th>
+                      <th className="py-1.5 font-extrabold"><ChemText>ΔV (mL)</ChemText></th>
                     </tr>
                   </thead>
                   <tbody className="font-lab-mono text-[11px]">
@@ -1473,7 +1473,7 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
                       return (
                         <tr key={row.label} className="border-b border-slate-100">
                           <td className="py-1.5 font-sans font-bold text-slate-800">
-                            {renderBidiText(row.label, isAr)}
+                            {renderChemBidi(row.label, isAr)}
                           </td>
                           <td className="py-1.5 text-center" dir="ltr">{v0 !== null ? v0.toFixed(2) : '—'}</td>
                           <td className="py-1.5 text-center" dir="ltr">{vf !== null ? vf.toFixed(2) : '—'}</td>
@@ -1498,6 +1498,22 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
                     label: isAr ? 'تركيز KMnO₄ (M)' : '[KMnO₄] (M)',
                     value: lab.calcKmno4Str,
                     ph: '0.0200',
+                    targetLabel: { ar: 'تركيز KMnO₄', en: '[KMnO₄] (M)' },
+                    formula: '[KMnO₄] = 0.5000 / ΔV₁',
+                    coachTitle: { ar: 'تقييس KMnO₄ (نسبة 2:5)', en: 'KMnO₄ Std (2:5)' },
+                    steps: [
+                      {
+                        label: { ar: 'مولات MnO₄⁻ المكافئة للأوكسالات', en: 'MnO₄⁻ mmol (2:5 ratio)' },
+                        expression: 'n(MnO₄⁻) = 0.5000 mmol',
+                      },
+                      {
+                        label: { ar: 'القسمة على الحجم ΔV₁', en: 'Divide by ΔV₁ (mL)' },
+                        expression:
+                          dv1Ml > 0
+                            ? `0.5000 / ${dv1Ml.toFixed(2)} = ${(0.5 / dv1Ml).toFixed(4)} M`
+                            : '0.5000 / ΔV₁',
+                      },
+                    ],
                     onChange: (v: string) => setLab((p) => ({ ...p, calcKmno4Str: v })),
                   },
                   {
@@ -1505,6 +1521,22 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
                     label: isAr ? 'تركيز Fe²⁺ (M)' : '[Fe²⁺] (M)',
                     value: lab.calcFe2Str,
                     ph: '0.0800',
+                    targetLabel: { ar: 'تركيز Fe²⁺', en: '[Fe²⁺] (M)' },
+                    formula: '[Fe²⁺] = 5 × [KMnO₄] × ΔV₂ / 25.00',
+                    coachTitle: { ar: 'تقدير Fe²⁺ (نسبة 1:5)', en: 'Fe²⁺ Assay (1:5)' },
+                    steps: [
+                      {
+                        label: { ar: 'كل 1 mol برمنغنات يتفاعل مع 5 mol حديد', en: '1:5 molar stoichiometry' },
+                        expression: `5 × [KMnO₄] × ${dv2Ml > 0 ? dv2Ml.toFixed(2) : 'ΔV₂'} / ${FE2_VOLUME_ML.toFixed(2)}`,
+                      },
+                      {
+                        label: { ar: 'القيمة من ΔV₁ وΔV₂ المسجّلين', en: 'Using recorded ΔV₁ & ΔV₂' },
+                        expression:
+                          dv1Ml > 0 && dv2Ml > 0
+                            ? `≈ ${((5 * (0.5 / dv1Ml) * dv2Ml) / FE2_VOLUME_ML).toFixed(4)} M`
+                            : '—',
+                      },
+                    ],
                     onChange: (v: string) => setLab((p) => ({ ...p, calcFe2Str: v })),
                   },
                   {
@@ -1512,22 +1544,74 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
                     label: isAr ? 'تركيز I₂ (M)' : '[I₂] (M)',
                     value: lab.calcI2Str,
                     ph: '0.0400',
+                    targetLabel: { ar: 'تركيز I₂', en: '[I₂] (M)' },
+                    formula: '[I₂] = (0.1000 × ΔV₃) / (2 × 25.00)',
+                    coachTitle: { ar: 'اليودية (نسبة 1:2)', en: 'Iodometry (1:2)' },
+                    steps: [
+                      {
+                        label: { ar: 'كل 1 mol يود يتفاعل مع 2 mol ثيوكبريتات', en: '1:2 molar stoichiometry' },
+                        expression: `(0.1000 × ${dv3Ml > 0 ? dv3Ml.toFixed(2) : 'ΔV₃'}) / (2 × ${I2_VOLUME_ML.toFixed(2)})`,
+                      },
+                      {
+                        label: { ar: 'القيمة من ΔV₃ المسجّل', en: 'Using recorded ΔV₃' },
+                        expression:
+                          dv3Ml > 0
+                            ? `≈ ${((0.1 * dv3Ml) / (2 * I2_VOLUME_ML)).toFixed(4)} M`
+                            : '—',
+                      },
+                    ],
                     onChange: (v: string) => setLab((p) => ({ ...p, calcI2Str: v })),
                   },
                 ].map((inp) => (
-                  <label key={inp.id} className="block space-y-1 text-xs font-extrabold text-slate-700">
-                    <span>{renderBidiText(inp.label, isAr)}</span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      dir="ltr"
-                      data-testid={`redox-input-${inp.id}`}
-                      value={inp.value}
-                      onChange={(e) => inp.onChange(e.target.value)}
-                      placeholder={inp.ph}
-                      className="w-full h-9 px-3 rounded-xl border border-slate-300 font-lab-mono text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                  <div key={inp.id} className="space-y-1.5">
+                    <InlineCalcCoach
+                      mode={contextLabMode}
+                      lang={lang}
+                      testId={`redox-${inp.id}-coach`}
+                      title={inp.coachTitle}
+                      formula={inp.formula}
+                      steps={inp.steps}
+                      contextValues={calcContextValues}
+                      onOpenCalculator={(values, targetLabel) =>
+                        diagCtx?.openCalculator({
+                          contextValues: values,
+                          applyTargetLabel: targetLabel,
+                          onApplyResult: inp.onChange,
+                        })
+                      }
                     />
-                  </label>
+                    <label className="block space-y-1 text-xs font-extrabold text-slate-700">
+                      <span>{renderChemBidi(inp.label, isAr)}</span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          dir="ltr"
+                          data-testid={`redox-input-${inp.id}`}
+                          value={inp.value}
+                          onChange={(e) => inp.onChange(e.target.value)}
+                          placeholder={inp.ph}
+                          className="flex-1 min-w-0 h-9 px-3 rounded-xl border border-slate-300 font-lab-mono text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        />
+                        <button
+                          type="button"
+                          data-testid={`redox-${inp.id}-calc-btn`}
+                          aria-label={isAr ? 'آلة حاسبة' : 'Calculator'}
+                          title={isAr ? 'آلة حاسبة' : 'Calculator'}
+                          onClick={() =>
+                            diagCtx?.openCalculator({
+                              contextValues: calcContextValues,
+                              applyTargetLabel: inp.targetLabel,
+                              onApplyResult: inp.onChange,
+                            })
+                          }
+                          className="w-9 h-9 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                        >
+                          <Calculator className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </label>
+                  </div>
                 ))}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
@@ -1544,7 +1628,71 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
             </section>
 
             {/* Post-Lab Quantitative Autopsy */}
-            {evaluation && <RedoxPostLabAutopsy result={evaluation} lang={lang} />}
+            {evaluation && (
+              <RedoxPostLabAutopsy
+                result={evaluation}
+                lang={lang}
+                workedCalculations={
+                  ((evaluation.errKmno4Pct === null || Math.abs(evaluation.errKmno4Pct) > 1.5) ||
+                    (evaluation.errFe2Pct === null || Math.abs(evaluation.errFe2Pct) > 1.5) ||
+                    (evaluation.errI2Pct === null || Math.abs(evaluation.errI2Pct) > 1.5)) && (
+                    <>
+                      {(evaluation.errKmno4Pct === null || Math.abs(evaluation.errKmno4Pct) > 1.5) && (
+                        <InlineCalcCoach
+                          mode={contextLabMode}
+                          lang={lang}
+                          forceShowPostSubmit
+                          defaultExpanded
+                          testId="redox-autopsy-kmno4-coach"
+                          title={{ ar: 'الحساب الصحيح لتركيز KMnO₄', en: 'Worked [KMnO₄] Calculation' }}
+                          formula="[KMnO₄] = 0.5000 / ΔV₁"
+                          steps={[
+                            {
+                              label: { ar: 'باستخدام حجم التكافؤ المرجعي', en: 'Using true equivalence volume' },
+                              expression: `0.5000 / ${evaluation.veq1Ml.toFixed(2)} = ${evaluation.trueKmno4M.toFixed(4)} M`,
+                            },
+                          ]}
+                        />
+                      )}
+                      {(evaluation.errFe2Pct === null || Math.abs(evaluation.errFe2Pct) > 1.5) && (
+                        <InlineCalcCoach
+                          mode={contextLabMode}
+                          lang={lang}
+                          forceShowPostSubmit
+                          defaultExpanded
+                          testId="redox-autopsy-fe2-coach"
+                          title={{ ar: 'الحساب الصحيح لتركيز Fe²⁺', en: 'Worked [Fe²⁺] Calculation' }}
+                          formula="[Fe²⁺] = 5 × [KMnO₄] × ΔV₂ / 25.00"
+                          steps={[
+                            {
+                              label: { ar: 'باستخدام نسبة التكافؤ 1:5', en: 'Using 1:5 stoichiometry' },
+                              expression: `5 × ${evaluation.trueKmno4M.toFixed(4)} × ${evaluation.veq2Ml.toFixed(2)} / 25.00 = ${evaluation.trueFe2M.toFixed(4)} M`,
+                            },
+                          ]}
+                        />
+                      )}
+                      {(evaluation.errI2Pct === null || Math.abs(evaluation.errI2Pct) > 1.5) && (
+                        <InlineCalcCoach
+                          mode={contextLabMode}
+                          lang={lang}
+                          forceShowPostSubmit
+                          defaultExpanded
+                          testId="redox-autopsy-i2-coach"
+                          title={{ ar: 'الحساب الصحيح لتركيز I₂', en: 'Worked [I₂] Calculation' }}
+                          formula="[I₂] = (0.1000 × ΔV₃) / (2 × 25.00)"
+                          steps={[
+                            {
+                              label: { ar: 'باستخدام نسبة التكافؤ 1:2', en: 'Using 1:2 stoichiometry' },
+                              expression: `(0.1000 × ${evaluation.veq3Ml.toFixed(2)}) / 50.00 = ${evaluation.trueI2M.toFixed(4)} M`,
+                            },
+                          ]}
+                        />
+                      )}
+                    </>
+                  )
+                }
+              />
+            )}
 
             {/* Reality Bridge — STRICTLY rendered inside Scene 4 ONLY (locked until submit in Exam Mode) */}
             <RedoxRealityBridgeCard lang={lang} mode={runMode} submitted={lab.submitted} />
@@ -1578,7 +1726,7 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
                   key={item.name}
                   className="flex items-center justify-between rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-1.5"
                 >
-                  <span className="font-bold text-slate-800">{renderBidiText(item.name, isAr)}</span>
+                  <span className="font-bold text-slate-800">{renderChemBidi(item.name, isAr)}</span>
                   <span dir="ltr" className="font-lab-mono font-extrabold text-slate-900">
                     {`${item.r.v0ObservedMl?.toFixed(2) ?? '—'} → ${item.r.vfObservedMl?.toFixed(2) ?? '—'} mL`}
                   </span>
@@ -1589,9 +1737,9 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
               <span className="inline-flex items-center gap-1">
                 <Flame className="w-3.5 h-3.5 text-amber-600" />
                 {isAr ? `حرارة الساحة الحالية: ` : 'Current temp: '}
-                <ChemIso>{`${Math.round(activeRun.flaskTempC)} °C`}</ChemIso>
+                <ChemText>{`${Math.round(activeRun.flaskTempC)} °C`}</ChemText>
               </span>
-              <ChemIso>{`${OXALATE_VOLUME_ML}/${FE2_VOLUME_ML}/${I2_VOLUME_ML} mL`}</ChemIso>
+              <ChemText>{`${OXALATE_VOLUME_ML}/${FE2_VOLUME_ML}/${I2_VOLUME_ML} mL`}</ChemText>
             </div>
           </div>
         </div>

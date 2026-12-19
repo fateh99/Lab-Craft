@@ -10,6 +10,7 @@ import { getLabPadContentSafe } from '../data/labPadRegistry';
 import { appendUniqueMistake } from '../engine/labDiagnosticsEngine';
 import { createMistakeEntryFromCode } from '../engine/labMistakeCatalog';
 import {
+  shouldShowCalculator,
   toLabMode,
   toLabRunMode,
   type LabId,
@@ -17,6 +18,15 @@ import {
   type LabMode,
   type LabRunMode,
 } from '../types/labDiagnostics';
+import type { LocalizedText } from '../types/lab';
+import type { CalcContextValue } from '../engine/labCalculator';
+import { LabCalculatorDrawer } from '../components/common/LabCalculatorDrawer';
+
+export interface CalculatorOpenOptions {
+  contextValues?: CalcContextValue[];
+  onApplyResult?: ((formatted: string, numericValue: number) => void) | null;
+  applyTargetLabel?: LocalizedText | null;
+}
 
 export interface LabDiagnosticsContextValue {
   labId: LabId | null;
@@ -39,6 +49,13 @@ export interface LabDiagnosticsContextValue {
   markStepsUpToOrderDone: (order: number) => void;
   activeStepId: string | null;
   resetDiagnostics: () => void;
+  /** Shared floating scientific lab calculator controls */
+  calculatorAvailable: boolean;
+  calculatorOpen: boolean;
+  openCalculator: (options?: CalculatorOpenOptions) => void;
+  closeCalculator: () => void;
+  toggleCalculator: (options?: CalculatorOpenOptions) => void;
+  setCalculatorContextValues: (values: CalcContextValue[]) => void;
 }
 
 const LabDiagnosticsContext =
@@ -66,13 +83,28 @@ export function LabDiagnosticsProvider({
   const [completedStepIds, setCompletedStepIds] = useState<string[]>([]);
   const [hintsUsedCount, setHintsUsedCount] = useState<number>(0);
 
+  // Floating scientific calculator state (preserved across active lab interactions)
+  const [calculatorOpen, setCalculatorOpen] = useState(false);
+  const [calcContextValues, setCalcContextValues] = useState<CalcContextValue[]>([]);
+  const [calcOverrideValues, setCalcOverrideValues] = useState<CalcContextValue[] | null>(null);
+  const [calcApplyFn, setCalcApplyFn] = useState<
+    ((formatted: string, numericValue: number) => void) | null
+  >(null);
+  const [calcApplyLabel, setCalcApplyLabel] = useState<LocalizedText | null>(null);
+
   const mode = controlledMode ?? internalMode;
   const labMode: LabMode = toLabMode(mode);
+  const calculatorAvailable = shouldShowCalculator(labId);
 
   useEffect(() => {
     setMistakeLog([]);
     setCompletedStepIds([]);
     setHintsUsedCount(0);
+    setCalculatorOpen(false);
+    setCalcContextValues([]);
+    setCalcOverrideValues(null);
+    setCalcApplyFn(null);
+    setCalcApplyLabel(null);
   }, [labId, resetKey]);
 
   const setMode = useCallback(
@@ -145,6 +177,35 @@ export function LabDiagnosticsProvider({
     setHintsUsedCount(0);
   }, []);
 
+  const openCalculator = useCallback((options?: CalculatorOpenOptions) => {
+    setCalcOverrideValues(options?.contextValues ?? null);
+    setCalcApplyFn(() => options?.onApplyResult ?? null);
+    setCalcApplyLabel(options?.applyTargetLabel ?? null);
+    setCalculatorOpen(true);
+  }, []);
+
+  const closeCalculator = useCallback(() => {
+    setCalculatorOpen(false);
+    setCalcOverrideValues(null);
+    setCalcApplyFn(null);
+    setCalcApplyLabel(null);
+  }, []);
+
+  const toggleCalculator = useCallback((options?: CalculatorOpenOptions) => {
+    setCalculatorOpen((prev) => {
+      if (prev) {
+        setCalcOverrideValues(null);
+        setCalcApplyFn(null);
+        setCalcApplyLabel(null);
+        return false;
+      }
+      setCalcOverrideValues(options?.contextValues ?? null);
+      setCalcApplyFn(() => options?.onApplyResult ?? null);
+      setCalcApplyLabel(options?.applyTargetLabel ?? null);
+      return true;
+    });
+  }, []);
+
   const activeStepId = useMemo(() => {
     const pad = getLabPadContentSafe(labId);
     if (!pad) return null;
@@ -171,6 +232,12 @@ export function LabDiagnosticsProvider({
       markStepsUpToOrderDone,
       activeStepId,
       resetDiagnostics,
+      calculatorAvailable,
+      calculatorOpen,
+      openCalculator,
+      closeCalculator,
+      toggleCalculator,
+      setCalculatorContextValues: setCalcContextValues,
     }),
     [
       labId,
@@ -188,12 +255,26 @@ export function LabDiagnosticsProvider({
       markStepsUpToOrderDone,
       activeStepId,
       resetDiagnostics,
+      calculatorAvailable,
+      calculatorOpen,
+      openCalculator,
+      closeCalculator,
+      toggleCalculator,
     ]
   );
 
   return (
     <LabDiagnosticsContext.Provider value={value}>
       {children}
+      {calculatorAvailable && (
+        <LabCalculatorDrawer
+          open={calculatorOpen}
+          onClose={closeCalculator}
+          contextValues={calcOverrideValues ?? calcContextValues}
+          onApplyResult={calcApplyFn}
+          applyTargetLabel={calcApplyLabel}
+        />
+      )}
     </LabDiagnosticsContext.Provider>
   );
 }

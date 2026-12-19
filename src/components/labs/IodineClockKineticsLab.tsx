@@ -27,11 +27,13 @@ import { useI18n } from '../../i18n/I18nContext';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { shouldShowGuidedAlert } from '../../engine/labDiagnosticsEngine';
 import { LabModeToggle } from '../common/LabModeToggle';
+import { ChemText, renderChemBidi } from '../common/ChemText';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
   ChemPostLabAutopsy,
   type AutopsyComparisonCard,
 } from '../chem/ChemPrimitives';
+import { InlineCalcCoach } from '../chem/InlineCalcCoach';
 import { DigitalThermometerSVG } from '../chem/ThermoPrimitives';
 import {
   ArrheniusPlotSVG,
@@ -528,7 +530,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
       if (labMode === 'training' && flask !== spec.targetFlask) {
         showToast(
           'warning',
-          `اسكب \u2066${spec.formula}\u2069 في الدورق ${spec.targetFlask} فقط.`,
+          `اسكب ${spec.formula} في الدورق ${spec.targetFlask} فقط.`,
           `Pour ${spec.formula} into Flask ${spec.targetFlask} only.`,
           true
         );
@@ -633,7 +635,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
     if (volumes.kiMl <= 0.1 || volumes.s2o8Ml <= 0.1) {
       showToast(
         'warning',
-        'اسكب \u2066KI\u2069 في الدورق A و\u2066Na₂S₂O₈\u2069 في الدورق B أولاً.',
+        'اسكب KI في الدورق A و Na₂S₂O₈ في الدورق B أولاً.',
         'Pour KI into Flask A and Na₂S₂O₈ into Flask B first.',
         false
       );
@@ -644,7 +646,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
       if (volumes.s2o3Ml <= 0.1) {
         showToast(
           'warning',
-          'اسكب \u20665.0 mL\u2069 من \u2066Na₂S₂O₃\u2069 في الدورق A لمنع الوميض الفوري.',
+          'اسكب 5.0 mL من Na₂S₂O₃ في الدورق A لمنع الوميض الفوري.',
           'Pour 5.0 mL Na₂S₂O₃ into Flask A to prevent an instant flash.',
           true
         );
@@ -653,7 +655,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
       if (volumes.starchMl <= 0.1) {
         showToast(
           'warning',
-          'اسكب \u20662.0 mL\u2069 من كاشف النشا في الدورق A لرؤية الوميض الحاد.',
+          'اسكب 2.0 mL من كاشف النشا في الدورق A لرؤية الوميض الحاد.',
           'Pour 2.0 mL Starch into Flask A for a sharp blue-black flash.',
           true
         );
@@ -662,7 +664,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
       if (Math.abs(totalVolMl - TARGET_TOTAL_VOLUME_ML) > 0.6) {
         showToast(
           'warning',
-          `الحجم الكلي \u2066${totalVolMl.toFixed(1)} mL ≠ 50.0 mL\u2069. عدّل حجم الماء.`,
+          `الحجم الكلي ${totalVolMl.toFixed(1)} mL ≠ 50.0 mL. عدّل حجم الماء.`,
           `Total volume is ${totalVolMl.toFixed(1)} mL ≠ 50.0 mL. Adjust water volume.`,
           true
         );
@@ -671,7 +673,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
       if (scene === 'scene3' && Math.abs(liquidTempC - activeRecipe.targetTempC) > 0.9) {
         showToast(
           'warning',
-          `اسحب الدورقين إلى الحمام المائي وانتظر بلوغ \u2066${activeRecipe.targetTempC.toFixed(1)} °C\u2069.`,
+          `اسحب الدورقين إلى الحمام المائي وانتظر بلوغ ${activeRecipe.targetTempC.toFixed(1)} °C.`,
           `Dock both flasks in the bath until T reaches ${activeRecipe.targetTempC.toFixed(1)} °C.`,
           true
         );
@@ -699,7 +701,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
         if (runPhysics.instantFlashNoThiosulfate && labMode === 'training') {
           showToast(
             'warning',
-            'وميض فوري بسبب غياب \u2066Na₂S₂O₃\u2069!',
+            'وميض فوري بسبب غياب Na₂S₂O₃!',
             'Instant blue-black flash due to missing Na₂S₂O₃!',
             true
           );
@@ -779,7 +781,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
       setTrials((prev) => ({ ...prev, [activeRunId]: recorded }));
       showToast(
         'success',
-        `تم تسجيل ${RUN_DISPLAY_LABEL[activeRunId].ar}: \u2066${finalElapsed.toFixed(2)} s\u2069 (\u2066${formatSciRate(recorded.measuredRateMps)} M/s\u2069).`,
+        `تم تسجيل ${RUN_DISPLAY_LABEL[activeRunId].ar}: ${finalElapsed.toFixed(2)} s (${formatSciRate(recorded.measuredRateMps)} M/s).`,
         `Recorded ${RUN_DISPLAY_LABEL[activeRunId].en}: ${finalElapsed.toFixed(2)} s (${formatSciRate(recorded.measuredRateMps)} M/s).`
       );
     }
@@ -932,6 +934,33 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
     [trials, orderM, orderN, k25InputStr, eaInputStr, mode]
   );
 
+  const calcContextValues = useMemo(() => {
+    const r1 = trials.run1;
+    const chips: Array<{ label: string; value: string }> = [
+      { label: 'R', value: '8.314' },
+    ];
+    if (r1) {
+      chips.push(
+        { label: 't₁', value: r1.recordedTimeSec.toFixed(2) },
+        { label: '[I⁻]', value: r1.concIodideM.toFixed(3) },
+        { label: '[S₂O₈²⁻]', value: r1.concPersulfateM.toFixed(3) },
+        { label: 'Δ[S₂O₈²⁻]', value: (0.5 * r1.concThiosulfateM).toFixed(5) },
+        { label: 'k₁', value: r1.measuredK.toFixed(5) }
+      );
+    }
+    if (regression.points.length >= 2) {
+      chips.push(
+        { label: 'slope', value: regression.slope.toFixed(3) },
+        { label: 'E_a', value: regression.eaKjMol.toFixed(2) }
+      );
+    }
+    return chips;
+  }, [trials, regression]);
+
+  useEffect(() => {
+    diagCtx?.setCalculatorContextValues(calcContextValues);
+  }, [diagCtx, calcContextValues]);
+
   const handleSubmit = () => {
     labAudio.playClick();
     setSubmitted(true);
@@ -964,7 +993,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
   const autopsyCards: AutopsyComparisonCard[] = useMemo(
     () => [
       {
-        labelAr: 'ثابت السرعة \u2066k(25 °C)\u2069',
+        labelAr: 'ثابت السرعة k(25 °C)',
         labelEn: 'Rate Constant k(25 °C)',
         targetFormatted: `${K_REF_25C.toFixed(5)} M⁻¹s⁻¹`,
         actualFormatted:
@@ -977,7 +1006,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
           Math.abs(evaluation.studentKErrorPct) <= KINETICS_QC_TOLERANCE_PCT,
       },
       {
-        labelAr: 'طاقة التنشيط \u2066E_a\u2069',
+        labelAr: 'طاقة التنشيط E_a',
         labelEn: 'Activation Energy E_a',
         targetFormatted: `${TRUE_EA_KJ_MOL.toFixed(2)} kJ/mol`,
         actualFormatted:
@@ -993,17 +1022,9 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
     [evaluation]
   );
 
-  // Clean JSX pinned banner content with explicit <bdi dir="ltr"> for formulas/units
+  // Clean JSX pinned banner content with shared <ChemText /> for formulas/units
   const bannerNode = useMemo<React.ReactNode>(() => {
-    const L = (text: string) => (
-      <span
-        dir="ltr"
-        style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
-        className="inline-block font-lab-mono"
-      >
-        {text}
-      </span>
-    );
+    const L = (text: string) => <ChemText className="font-lab-mono">{text}</ChemText>;
 
     if (scene === 'scene4') {
       return isAr ? (
@@ -1378,7 +1399,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
                 : 'bg-sky-50 border-sky-300 text-sky-950'
           }`}
         >
-          {toast.message[lang]}
+          {renderChemBidi(toast.message[lang], isAr, 'font-lab-mono')}
         </div>
       )}
 
@@ -1827,38 +1848,108 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
                 {isAr ? 'اعتماد قانون السرعة ومعاملات أرينيوس' : 'Submit Rate Law & Arrhenius Parameters'}
               </h2>
 
-              {labMode === 'training' && (
-                <div className="rounded-xl border border-sky-200 bg-sky-50/80 overflow-hidden">
-                  <button
-                    type="button"
-                    onClick={() => setFormulaOpen((v) => !v)}
-                    className="w-full px-3 py-2 flex items-center justify-between text-xs font-extrabold text-sky-900 cursor-pointer"
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      <Calculator className="w-3.5 h-3.5" />
-                      {isAr ? 'مساعد المعادلات' : 'Formula Helper'}
-                    </span>
-                    {formulaOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                  </button>
-                  {formulaOpen && (
-                    <div className="px-3 pb-2.5 text-[11px] font-lab-mono text-slate-700 space-y-1" dir="ltr">
-                      <div>Rate = Δ[S₂O₈²⁻] / t₀</div>
-                      <div>k(25°C) = Rate / ([I⁻][S₂O₈²⁻])</div>
-                      <div>E_a (kJ/mol) = -slope × 8.314</div>
-                      {regression.points.length >= 2 && (
-                        <div className="text-sky-800 font-bold">
-                          Fit E_a ≈ {regression.eaKjMol.toFixed(2)} kJ/mol
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+              <div className="space-y-2">
+                <InlineCalcCoach
+                  mode={labMode}
+                  lang={lang}
+                  testId="kinetics-rate-coach"
+                  title={{
+                    ar: 'سرعة التفاعل وثابت السرعة',
+                    en: 'Initial Rate & k(25 °C)',
+                  }}
+                  formula="k(25°C) = (Δ[S₂O₈²⁻] / t₀) / ([I⁻][S₂O₈²⁻])"
+                  defaultExpanded={formulaOpen}
+                  steps={
+                    trials.run1
+                      ? [
+                          {
+                            label: {
+                              ar: 'سرعة التفاعل الابتدائي من التجربة 1',
+                              en: 'Initial rate from Run 1',
+                            },
+                            expression: `Rate = ${(0.5 * trials.run1.concThiosulfateM).toFixed(5)} / ${trials.run1.recordedTimeSec.toFixed(2)} = ${trials.run1.measuredRateMps.toExponential(2)} M/s`,
+                          },
+                          {
+                            label: {
+                              ar: 'القسمة على حاصل التراكيز [I⁻][S₂O₈²⁻]',
+                              en: 'Divide by [I⁻][S₂O₈²⁻]',
+                            },
+                            expression: `k(25°C) ≈ ${trials.run1.measuredK.toFixed(5)} M⁻¹s⁻¹`,
+                          },
+                        ]
+                      : [
+                          {
+                            label: {
+                              ar: 'أكمل التجربة 1 لحساب السرعة الابتدائية',
+                              en: 'Complete Run 1 to populate values',
+                            },
+                            expression: 'Rate = Δ[S₂O₈²⁻] / t₀',
+                          },
+                        ]
+                  }
+                  contextValues={calcContextValues}
+                  onOpenCalculator={(values, targetLabel) =>
+                    diagCtx?.openCalculator({
+                      contextValues: values,
+                      applyTargetLabel: targetLabel,
+                      onApplyResult: (formatted) => setK25InputStr(formatted),
+                    })
+                  }
+                />
+
+                <InlineCalcCoach
+                  mode={labMode}
+                  lang={lang}
+                  testId="kinetics-ea-coach"
+                  title={{
+                    ar: 'طاقة التنشيط من أرينيوس',
+                    en: 'Arrhenius Activation Energy (E_a)',
+                  }}
+                  formula="E_a (kJ/mol) = −slope × 8.314"
+                  defaultExpanded={formulaOpen}
+                  steps={
+                    regression.points.length >= 2
+                      ? [
+                          {
+                            label: {
+                              ar: 'ميل خط ln(k) مقابل 1000/T',
+                              en: 'Slope of ln(k) vs 1000/T',
+                            },
+                            expression: `slope = ${regression.slope.toFixed(3)}`,
+                          },
+                          {
+                            label: {
+                              ar: 'اضرب في −R (8.314) للحصول على kJ/mol',
+                              en: 'Multiply by −R (8.314) for kJ/mol',
+                            },
+                            expression: `E_a = −(${regression.slope.toFixed(3)}) × 8.314 ≈ ${regression.eaKjMol.toFixed(2)} kJ/mol`,
+                          },
+                        ]
+                      : [
+                          {
+                            label: {
+                              ar: 'أكمل تجربتين على الأقل عند حرارتين مختلفتين',
+                              en: 'Complete at least 2 temperatures for the slope',
+                            },
+                            expression: 'E_a = −slope × 8.314',
+                          },
+                        ]
+                  }
+                  contextValues={calcContextValues}
+                  onOpenCalculator={(values, targetLabel) =>
+                    diagCtx?.openCalculator({
+                      contextValues: values,
+                      applyTargetLabel: targetLabel,
+                      onApplyResult: (formatted) => setEaInputStr(formatted),
+                    })
+                  }
+                />
+              </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
-                    {isAr ? 'الرتبة m في \u2066[I⁻]\u2069' : 'Order m in [I⁻]'}
+                    {isAr ? <>الرتبة <ChemText className="font-lab-mono">m</ChemText> في <ChemText className="font-lab-mono">[I⁻]</ChemText></> : 'Order m in [I⁻]'}
                   </label>
                   <div className="flex gap-1">
                     {[0, 1, 2].map((val) => (
@@ -1881,7 +1972,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
-                    {isAr ? 'الرتبة n في \u2066[S₂O₈²⁻]\u2069' : 'Order n in [S₂O₈²⁻]'}
+                    {isAr ? <>الرتبة <ChemText className="font-lab-mono">n</ChemText> في <ChemText className="font-lab-mono">[S₂O₈²⁻]</ChemText></> : 'Order n in [S₂O₈²⁻]'}
                   </label>
                   <div className="flex gap-1">
                     {[0, 1, 2].map((val) => (
@@ -1905,34 +1996,70 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
 
               <div>
                 <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
-                  {isAr ? 'ثابت السرعة \u2066k(25 °C) (M⁻¹s⁻¹)\u2069' : 'Rate Constant k(25 °C) (M⁻¹s⁻¹)'}
+                  {isAr ? <>ثابت السرعة <ChemText className="font-lab-mono">k(25 °C) (M⁻¹s⁻¹)</ChemText></> : 'Rate Constant k(25 °C) (M⁻¹s⁻¹)'}
                 </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  inputMode="decimal"
-                  data-testid="submit-k25-input"
-                  value={k25InputStr}
-                  onChange={(e) => setK25InputStr(e.target.value)}
-                  placeholder="0.00000"
-                  className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white font-lab-mono text-sm font-bold"
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    dir="ltr"
+                    inputMode="decimal"
+                    data-testid="submit-k25-input"
+                    value={k25InputStr}
+                    onChange={(e) => setK25InputStr(e.target.value)}
+                    placeholder="0.00000"
+                    className="flex-1 h-10 px-3 rounded-xl border border-slate-300 bg-white font-lab-mono text-sm font-bold"
+                  />
+                  <button
+                    type="button"
+                    data-testid="kinetics-k25-calc-btn"
+                    aria-label={isAr ? 'آلة حاسبة' : 'Calculator'}
+                    title={isAr ? 'آلة حاسبة' : 'Calculator'}
+                    onClick={() =>
+                      diagCtx?.openCalculator({
+                        contextValues: calcContextValues,
+                        applyTargetLabel: { ar: 'ثابت السرعة k', en: 'k(25 °C)' },
+                        onApplyResult: (formatted) => setK25InputStr(formatted),
+                      })
+                    }
+                    className="w-10 h-10 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <Calculator className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
 
               <div>
                 <label className="block text-[11px] font-extrabold text-slate-700 mb-1">
-                  {isAr ? 'طاقة التنشيط \u2066E_a (kJ/mol)\u2069' : 'Activation Energy E_a (kJ/mol)'}
+                  {isAr ? <>طاقة التنشيط <ChemText className="font-lab-mono">E_a (kJ/mol)</ChemText></> : 'Activation Energy E_a (kJ/mol)'}
                 </label>
-                <input
-                  type="text"
-                  dir="ltr"
-                  inputMode="decimal"
-                  data-testid="submit-ea-input"
-                  value={eaInputStr}
-                  onChange={(e) => setEaInputStr(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full h-10 px-3 rounded-xl border border-slate-300 bg-white font-lab-mono text-sm font-bold"
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    dir="ltr"
+                    inputMode="decimal"
+                    data-testid="submit-ea-input"
+                    value={eaInputStr}
+                    onChange={(e) => setEaInputStr(e.target.value)}
+                    placeholder="0.00"
+                    className="flex-1 h-10 px-3 rounded-xl border border-slate-300 bg-white font-lab-mono text-sm font-bold"
+                  />
+                  <button
+                    type="button"
+                    data-testid="kinetics-ea-calc-btn"
+                    aria-label={isAr ? 'آلة حاسبة' : 'Calculator'}
+                    title={isAr ? 'آلة حاسبة' : 'Calculator'}
+                    onClick={() =>
+                      diagCtx?.openCalculator({
+                        contextValues: calcContextValues,
+                        applyTargetLabel: { ar: 'طاقة التنشيط E_a', en: 'E_a (kJ/mol)' },
+                        onApplyResult: (formatted) => setEaInputStr(formatted),
+                      })
+                    }
+                    className="w-10 h-10 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 inline-flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <Calculator className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
 
               <button
@@ -1967,7 +2094,7 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
                   </p>
                 </div>
                 <div className="text-end" dir="ltr">
-                  <div className="text-[10px] font-bold text-slate-500">SCORE</div>
+                  <div className="text-[10px] font-bold text-slate-500">{isAr ? 'الدرجة' : 'SCORE'}</div>
                   <div data-testid="kinetics-final-score" className="font-lab-mono text-2xl font-black text-slate-900">
                     {evaluation.score}%
                   </div>
@@ -1985,9 +2112,88 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
                   en: 'Flawless Kinetics Execution',
                 }}
                 flawlessDescription={{
-                  ar: 'حققت الرتب الصحيحة (\u2066m=1, n=1\u2069) وقيم \u2066k(25 °C)\u2069 و\u2066E_a\u2069 ضمن هامش ضبط الجودة \u2066±6.0%\u2069.',
+                  ar: 'حققت الرتب الصحيحة (m=1, n=1) وقيم k(25 °C) و E_a ضمن هامش ضبط الجودة ±6.0%.',
                   en: 'Verified exact orders (m=1, n=1) and accurate k(25 °C) & E_a within ±6.0% QC limits.',
                 }}
+                workedCalculations={
+                  ((evaluation.studentKErrorPct === null ||
+                    Math.abs(evaluation.studentKErrorPct) > KINETICS_QC_TOLERANCE_PCT) ||
+                    (evaluation.studentEaErrorPct === null ||
+                      Math.abs(evaluation.studentEaErrorPct) > KINETICS_QC_TOLERANCE_PCT)) && (
+                    <>
+                      {(evaluation.studentKErrorPct === null ||
+                        Math.abs(evaluation.studentKErrorPct) > KINETICS_QC_TOLERANCE_PCT) && (
+                        <InlineCalcCoach
+                          mode={labMode}
+                          lang={lang}
+                          forceShowPostSubmit
+                          defaultExpanded
+                          testId="kinetics-autopsy-k25-coach"
+                          title={{
+                            ar: 'الحساب الصحيح لثابت السرعة k(25 °C)',
+                            en: 'Worked k(25 °C) Calculation',
+                          }}
+                          formula="k(25°C) = (Δ[S₂O₈²⁻] / t₀) / ([I⁻][S₂O₈²⁻])"
+                          steps={[
+                            ...(trials.run1
+                              ? [
+                                  {
+                                    label: {
+                                      ar: 'من بيانات التجربة 1 المسجّلة',
+                                      en: 'From recorded Run 1 data',
+                                    },
+                                    expression: `Rate = ${(0.5 * trials.run1.concThiosulfateM).toFixed(5)} / ${trials.run1.recordedTimeSec.toFixed(2)} = ${trials.run1.measuredRateMps.toExponential(2)} M/s`,
+                                  },
+                                ]
+                              : []),
+                            {
+                              label: {
+                                ar: 'القيمة المرجعية الدقيقة عند 25 °C',
+                                en: 'Reference value at 25 °C',
+                              },
+                              expression: `k(25°C) = ${K_REF_25C.toFixed(5)} M⁻¹s⁻¹`,
+                            },
+                          ]}
+                        />
+                      )}
+                      {(evaluation.studentEaErrorPct === null ||
+                        Math.abs(evaluation.studentEaErrorPct) > KINETICS_QC_TOLERANCE_PCT) && (
+                        <InlineCalcCoach
+                          mode={labMode}
+                          lang={lang}
+                          forceShowPostSubmit
+                          defaultExpanded
+                          testId="kinetics-autopsy-ea-coach"
+                          title={{
+                            ar: 'الحساب الصحيح لطاقة التنشيط E_a',
+                            en: 'Worked E_a Calculation',
+                          }}
+                          formula="E_a = −slope × 8.314 kJ/mol"
+                          steps={[
+                            ...(regression.points.length >= 2
+                              ? [
+                                  {
+                                    label: {
+                                      ar: 'من منحنى أرينيوس التجريبي',
+                                      en: 'From experimental Arrhenius slope',
+                                    },
+                                    expression: `−(${regression.slope.toFixed(3)}) × 8.314 = ${regression.eaKjMol.toFixed(2)} kJ/mol`,
+                                  },
+                                ]
+                              : []),
+                            {
+                              label: {
+                                ar: 'طاقة التنشيط المرجعية',
+                                en: 'Reference activation energy',
+                              },
+                              expression: `E_a = ${TRUE_EA_KJ_MOL.toFixed(2)} kJ/mol`,
+                            },
+                          ]}
+                        />
+                      )}
+                    </>
+                  )
+                }
               />
             </section>
           )}

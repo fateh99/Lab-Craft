@@ -21,6 +21,7 @@ import {
   type ChemEvaluationResult,
 } from './chemEngine';
 import { TOUCH_POINTER_Y_OFFSET_PX } from '../../utils/kineticPointer';
+import { ChemText, renderChemBidi } from '../common/ChemText';
 
 /* -------------------------------------------------------------------------- */
 /* 1. AnalyticalBalanceSVG                                                    */
@@ -1538,6 +1539,8 @@ export interface ChemPostLabAutopsyProps {
   flawlessDescription?: { ar: string; en: string };
   /** Optional number of hints revealed during an Exam Mode attempt */
   hintsUsedCount?: number;
+  /** Optional worked calculation review shown after submission (e.g. for wrong Exam answers) */
+  workedCalculations?: React.ReactNode;
 }
 
 export const ChemPostLabAutopsy: React.FC<ChemPostLabAutopsyProps> = ({
@@ -1548,6 +1551,7 @@ export const ChemPostLabAutopsy: React.FC<ChemPostLabAutopsyProps> = ({
   flawlessTitle,
   flawlessDescription,
   hintsUsedCount = 0,
+  workedCalculations,
 }) => {
   const isAr = lang === 'ar';
   const legacyEval =
@@ -1621,11 +1625,7 @@ export const ChemPostLabAutopsy: React.FC<ChemPostLabAutopsyProps> = ({
           >
             <div className="flex items-center justify-between gap-2 mb-1">
               <span className="text-[11px] font-extrabold text-slate-700">
-                {isAr ? (
-                  <span style={{ unicodeBidi: 'isolate' }}>{card.labelAr}</span>
-                ) : (
-                  card.labelEn
-                )}
+                {isAr ? renderChemBidi(card.labelAr, true) : card.labelEn}
               </span>
               <span
                 dir="ltr"
@@ -1642,16 +1642,16 @@ export const ChemPostLabAutopsy: React.FC<ChemPostLabAutopsyProps> = ({
             <div className="flex items-baseline justify-between text-xs font-bold gap-2">
               <span className="text-slate-500">
                 {isAr ? 'الهدف:' : 'Target:'}{' '}
-                <span dir="ltr" className="inline-block font-lab-mono text-slate-800">
+                <ChemText className="font-lab-mono text-slate-800">
                   {card.targetFormatted}
-                </span>
+                </ChemText>
               </span>
               <span className="text-slate-500">
                 {isAr ? 'الفعلي:' : 'Actual:'}{' '}
                 <span
                   dir="ltr"
                   data-testid={card.actualTestId}
-                  className={`inline-block font-lab-mono font-extrabold ${
+                  className={`inline-block [unicode-bidi:isolate] font-lab-mono font-extrabold ${
                     card.inSpec ? 'text-emerald-700' : 'text-rose-700'
                   }`}
                 >
@@ -1662,6 +1662,12 @@ export const ChemPostLabAutopsy: React.FC<ChemPostLabAutopsyProps> = ({
           </div>
         ))}
       </div>
+
+      {workedCalculations && (
+        <div data-testid="autopsy-worked-calculations" className="space-y-2">
+          {workedCalculations}
+        </div>
+      )}
 
       {/* Zero errors -> Flawless Badge */}
       {evaluation.findings.length === 0 && evaluation.passed ? (
@@ -1815,7 +1821,7 @@ export const ChemRealityBridgeCard: React.FC<ChemRealityBridgeCardProps> = ({
           </div>
           <div>
             <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
-              {isAr ? 'جسر الواقع المخبري (Reality Bridge)' : 'Laboratory Reality Bridge'}
+              {isAr ? 'جسر الواقع المخبري' : 'Laboratory Reality Bridge'}
             </h3>
             <p className="text-[11px] font-semibold text-slate-500">
               {isAr
@@ -1913,7 +1919,7 @@ export const ChemRealityBridgeCard: React.FC<ChemRealityBridgeCardProps> = ({
               </div>
               <p className="text-[11px] font-bold text-slate-800 leading-snug">
                 {isAr
-                  ? 'انظر بمستوى العين (0°) لقاع السطح المقعر وتوقف عن الصب عند ملامسته الخط.'
+                  ? renderChemBidi('انظر بمستوى العين (0°) لقاع السطح المقعر وتوقف عن الصب عند ملامسته الخط.', true)
                   : 'Align eye at 0° with the concave meniscus bottom tangent to the etched ring.'}
               </p>
             </div>
@@ -1972,7 +1978,7 @@ export const ChemRealityBridgeCard: React.FC<ChemRealityBridgeCardProps> = ({
               </div>
               <p className="text-[11px] font-bold text-slate-800 leading-snug">
                 {isAr
-                  ? 'صفّر القارب وأغلق أبواب الهواء؛ CuSO₄·5H₂O نقي غير متميّع ذو كتلة مولية عالية (249.68).'
+                  ? renderChemBidi('صفّر القارب وأغلق أبواب الهواء؛ CuSO₄·5H₂O نقي غير متميّع ذو كتلة مولية عالية (249.68).', true)
                   : 'Tare the boat and shut draft doors; CuSO₄·5H₂O offers high purity & molar mass (249.68).'}
               </p>
             </div>
@@ -1983,13 +1989,13 @@ export const ChemRealityBridgeCard: React.FC<ChemRealityBridgeCardProps> = ({
             {activeHotspot === 'meniscus' ? (
               <p>
                 {isAr
-                  ? 'التقعّر الزجاجي في المحاليل المائية ينشأ عن التلاصق الشعري بين الماء والسيليكا. أي انحراف زاوي عن مستوى العين (0°) يولّد خطأ اختلاف المنظر (Parallax)، وفي الدورق 100 mL يكون خطأ المليمتر الواحد أعلى بـ 2.5 مرة منه في 250 mL.'
+                  ? renderChemBidi('التقعّر الزجاجي في المحاليل المائية ينشأ عن التلاصق الشعري بين الماء والسيليكا. أي انحراف زاوي عن مستوى العين (0°) يولّد خطأ اختلاف المنظر، وفي الدورق 100 mL يكون خطأ المليمتر الواحد أعلى بـ 2.5 مرة منه في 250 mL.', true)
                   : 'Aqueous concave menisci arise from capillary adhesion to borosilicate glass. Viewing above (+15°) or below (-15°) shifts the perceived graduation line (Parallax Error), impacting a 100 mL flask 2.5× more strongly than 250 mL.'}
               </p>
             ) : (
               <p>
                 {isAr
-                  ? 'شروط المادة القياسية الأولية: نقاوة عالية ومعلومة، ثبات في الهواء دون تميّع، وكتلة مولية كبيرة (249.68 g/mol) لتقليل الخطأ النسبي في الميزان التحليلي (±0.1 mg). يجب أيضاً شطف البيكر والقمع مرتين لنقل كل جزيء مذاب.'
+                  ? renderChemBidi('شروط المادة القياسية الأولية: نقاوة عالية ومعلومة، ثبات في الهواء دون تميّع، وكتلة مولية كبيرة (249.68 g/mol) لتقليل الخطأ النسبي في الميزان التحليلي (±0.1 mg). يجب أيضاً شطف البيكر والقمع مرتين لنقل كل جزيء مذاب.', true)
                   : 'Primary Standard criteria require high known purity, non-hygroscopic air stability, and high molar mass (249.68 g/mol) to minimize relative balance uncertainty (±0.1 mg), paired with 2× quantitative beaker/funnel rinsing.'}
               </p>
             )}
