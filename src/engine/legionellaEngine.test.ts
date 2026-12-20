@@ -209,3 +209,35 @@ test('Final evaluator awards 100% pass for clean execution + split confirmation 
   assert.equal(res.passed, true);
   assert.equal(res.deductions.length, 0);
 });
+
+test('Scene 1 pour & vacuum progress cleanly from 0% to 100% using normalized advanceHoldPour and snap >= 99.5%', () => {
+  let s1 = createInitialLegionellaScene1State('hospital-hot-water');
+  s1 = mountMembraneFilter(s1);
+  s1 = lockFiltrationFunnel(s1).state;
+
+  // Simulate RAF frames at 80ms step over 1.2s pour
+  for (let i = 0; i < 20 && s1.waterPouredPct < 100; i += 1) {
+    const nextNorm = Math.min(1, s1.waterPouredPct / 100 + 80 / 1100);
+    const nextPct = nextNorm >= 0.995 ? 100 : nextNorm * 100;
+    const res = advanceWaterPour(s1, nextPct);
+    assert.equal(res.error, undefined);
+    s1 = res.state;
+  }
+  assert.equal(s1.waterPouredPct, 100);
+
+  // Near-complete snap (99.6% -> 100%)
+  let s1Snap = mountMembraneFilter(createInitialLegionellaScene1State('cooling-tower'));
+  s1Snap = lockFiltrationFunnel(s1Snap).state;
+  assert.equal(advanceWaterPour(s1Snap, 99.6).state.waterPouredPct, 100);
+
+  // Vacuum now progresses smoothly to 100% without triggering vacuum-before-sample
+  for (let i = 0; i < 25 && s1.vacuumFilteredPct < 100; i += 1) {
+    const nextNorm = Math.min(1, s1.vacuumFilteredPct / 100 + 80 / 1300);
+    const nextPct = nextNorm >= 0.995 ? 100 : nextNorm * 100;
+    const res = advanceVacuumFiltration(s1, nextPct);
+    assert.equal(res.error, undefined);
+    s1 = res.state;
+  }
+  assert.equal(s1.vacuumFilteredPct, 100);
+});
+

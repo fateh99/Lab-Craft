@@ -304,17 +304,28 @@ export const PagesSalineTubeSvg: React.FC<{
           strokeWidth={1.2}
         />
       )}
-      <rect x={-31} y={-20} width={62} height={22} rx={4} fill="#FFFFFF" stroke="#CCFBF1" strokeWidth={1.2} />
+      <rect x={-35} y={-24} width={70} height={28} rx={4} fill="#FFFFFF" stroke="#CCFBF1" strokeWidth={1.2} />
       <text
         x={0}
-        y={-6}
+        y={-12}
         textAnchor="middle"
-        fontSize="8.8"
+        fontSize="8.2"
         fontWeight="800"
         fill="#0F766E"
-        style={svgDirStyle(isAr ? '10 mL بيج' : '10 mL Page’s')}
+        style={svgDirStyle(isAr ? 'محلول دارئ' : 'Page’s Buffer')}
       >
-        {isAr ? '10 mL بيج' : '10 mL Page’s'}
+        {isAr ? 'محلول دارئ' : 'Page’s Buffer'}
+      </text>
+      <text
+        x={0}
+        y={-1}
+        textAnchor="middle"
+        fontSize="8"
+        fontWeight="800"
+        fill="#0D9488"
+        style={svgTextDir}
+      >
+        10 mL
       </text>
       <text
         x={0}

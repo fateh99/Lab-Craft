@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, ArrowRight, ArrowLeft } from 'lucide-react';
+import { CheckCircle2, Droplets, ArrowRight, ArrowLeft } from 'lucide-react';
 import {
   LEGIONELLA_MATRICES,
   LegionellaMistakeCode,
@@ -135,7 +135,8 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
       const dt = Math.min(80, now - lastTs);
       lastTs = now;
       if (hoverPourRef.current && stateRef.current.waterPouredPct < 100) {
-        const nextPct = advanceHoldPour(stateRef.current.waterPouredPct, dt, 1200);
+        const nextNorm = advanceHoldPour(stateRef.current.waterPouredPct / 100, dt, 1100);
+        const nextPct = nextNorm >= 0.995 ? 100 : Math.min(100, nextNorm * 100);
         const res = advanceWaterPour(stateRef.current, nextPct, isRealistic);
         if (res.error) {
           if (!isRealistic) {
@@ -149,13 +150,16 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
             onMistakeAlert(res.error);
           }
         }
+        stateRef.current = res.state;
         onChangeState(() => res.state);
-        if (nextPct >= 100) {
+        if (res.state.waterPouredPct >= 100) {
           labAudio.playSterileChime();
+          setHoverPour(false);
           onStepFeedbackRef.current(
-            `تم صب ${matrix.volumeFilteredMl} mL داخل القمع! اضغط مع الاستمرار على صمام التفريغ.`,
+            `تم صب \u2066${matrix.volumeFilteredMl} mL\u2069 داخل القمع! اضغط مع الاستمرار على صمام التفريغ.`,
             `${matrix.volumeFilteredMl} mL poured into funnel! Press & hold the Vacuum Valve.`
           );
+          return;
         }
       }
       rafId = requestAnimationFrame(tick);
@@ -175,7 +179,8 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
       const dt = Math.min(80, now - lastTs);
       lastTs = now;
       if (stateRef.current.vacuumFilteredPct < 100) {
-        const nextPct = advanceHoldPour(stateRef.current.vacuumFilteredPct, dt, 1450);
+        const nextNorm = advanceHoldPour(stateRef.current.vacuumFilteredPct / 100, dt, 1300);
+        const nextPct = nextNorm >= 0.995 ? 100 : Math.min(100, nextNorm * 100);
         const res = advanceVacuumFiltration(stateRef.current, nextPct, isRealistic);
         if (res.error) {
           if (!isRealistic) {
@@ -188,12 +193,13 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
             onMistakeAlert(res.error);
           }
         }
+        stateRef.current = res.state;
         onChangeState(() => res.state);
-        if (nextPct >= 100) {
+        if (res.state.vacuumFilteredPct >= 100) {
           labAudio.playSterileChime();
           onStepFeedbackRef.current(
-            'اكتمل الترشيح عبر غشاء 0.2 µm! اسحب القمع لفتحه ثم انقل الغشاء إلى أنبوب Page’s Saline.',
-            '0.2 µm filtration complete! Lift off funnel and transfer membrane to 10 mL Page’s Saline.'
+            'اكتمل الترشيح عبر غشاء \u20660.2 µm\u2069! اسحب القمع لفتحه ثم انقل الغشاء إلى أنبوب المحلول الدارئ (\u206610 mL\u2069).',
+            '0.2 µm filtration complete! Lift off funnel and transfer membrane to 10 mL Page’s Buffer.'
           );
           setHoldingVacuum(false);
           return;
@@ -315,11 +321,35 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
           onMistakeAlert(res.error);
           if (isRealistic) onChangeState(() => res.state);
         } else {
-          labAudio.playCapTwist();
+          stateRef.current = res.state;
           onChangeState(() => res.state);
+          if (res.state.funnelLocked) {
+            labAudio.playCapTwist();
+            onStepFeedbackRef.current(
+              `تم قفل القمع! اسحب قارورة العينة (\u2066${matrix.volumeFilteredMl} mL\u2069) فوق القمع لصب الماء.`,
+              `Funnel locked! Drag the ${matrix.volumeFilteredMl} mL sample bottle over the funnel to pour.`
+            );
+          }
+        }
+      }
+    } else if (dragging === 'bottle') {
+      const funnelMouth = { x: layout.manifold.x, y: layout.manifold.y - 36 };
+      if (stateRef.current.waterPouredPct < 100 && isPointInCircle(dropPos, funnelMouth.x, funnelMouth.y, 76)) {
+        const res = advanceWaterPour(stateRef.current, 100, isRealistic);
+        if (res.error) {
+          if (!isRealistic) labAudio.playError();
+          onMistakeAlert(res.error);
+          if (isRealistic) {
+            stateRef.current = res.state;
+            onChangeState(() => res.state);
+          }
+        } else {
+          stateRef.current = res.state;
+          onChangeState(() => res.state);
+          labAudio.playSterileChime();
           onStepFeedbackRef.current(
-            `تم قفل القمع! اسحب قارورة العينة (${matrix.volumeFilteredMl} mL) فوق القمع لصب الماء.`,
-            `Funnel locked! Drag the ${matrix.volumeFilteredMl} mL sample bottle over the funnel to pour.`
+            `تم صب \u2066${matrix.volumeFilteredMl} mL\u2069 داخل القمع! اضغط مع الاستمرار على صمام التفريغ.`,
+            `${matrix.volumeFilteredMl} mL poured into funnel! Press & hold the Vacuum Valve.`
           );
         }
       }
@@ -422,7 +452,11 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
           }`}
         >
           <span className="flex items-center gap-2">
-            <CheckCircle2 className={`w-4 h-4 shrink-0 ${complete ? 'text-white' : 'text-sky-600'}`} />
+            {complete ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
+            ) : (
+              <Droplets className="w-4 h-4 shrink-0 text-sky-600" />
+            )}
             <span>{cueText}</span>
           </span>
           {complete && (

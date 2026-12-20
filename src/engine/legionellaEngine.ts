@@ -614,7 +614,9 @@ export function advanceWaterPour(
   nextPct: number,
   realisticMode = false
 ): { state: LegionellaScene1State; error?: LegionellaMistakeCode } {
-  const clamped = Math.max(state.waterPouredPct, Math.min(100, nextPct));
+  const safeNext = Number.isFinite(nextPct) ? nextPct : state.waterPouredPct;
+  const rawClamped = Math.max(state.waterPouredPct, Math.min(100, safeNext));
+  const clamped = rawClamped >= 99.5 ? 100 : rawClamped;
   if (!state.membraneMounted || !state.funnelLocked) {
     const next = recordLegionellaMistake(
       realisticMode ? { ...state, waterPouredPct: clamped } : state,
@@ -633,7 +635,9 @@ export function advanceVacuumFiltration(
   nextPct: number,
   realisticMode = false
 ): { state: LegionellaScene1State; error?: LegionellaMistakeCode } {
-  const clamped = Math.max(state.vacuumFilteredPct, Math.min(100, nextPct));
+  const safeNext = Number.isFinite(nextPct) ? nextPct : state.vacuumFilteredPct;
+  const rawClamped = Math.max(state.vacuumFilteredPct, Math.min(100, safeNext));
+  const clamped = rawClamped >= 99.5 ? 100 : rawClamped;
   if (state.waterPouredPct < 100) {
     const next = recordLegionellaMistake(
       realisticMode ? { ...state, vacuumFilteredPct: clamped } : state,
