@@ -12,6 +12,10 @@ import { useI18n } from '../../i18n/I18nContext';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { labAudio } from '../../utils/audio';
 import { clientToSvgPoint } from '../../utils/kineticPointer';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
 import { ImvicTubeVisual } from './ImvicTubeVisual';
 import { BilingualMessage } from '../../utils/bilingualToast';
@@ -270,7 +274,7 @@ export function ImvicTsiScene2Reagents({
   ) => {
     if (getDropsForReagent(reagent) >= REQUIRED_REAGENT_DROPS) return;
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
     labAudio.playClick();
     lastWarnKeyRef.current = null;
@@ -290,7 +294,7 @@ export function ImvicTsiScene2Reagents({
       return;
     }
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
     labAudio.playClick();
     setShakingVp(true);
@@ -334,7 +338,10 @@ export function ImvicTsiScene2Reagents({
     }
   };
 
-  const handleSvgPointerUp = () => {
+  const handleSvgPointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
     if (activeDropper) {
       setActiveDropper(null);
       setDragPos(null);
@@ -453,6 +460,7 @@ export function ImvicTsiScene2Reagents({
         onPointerMove={handleSvgPointerMove}
         onPointerUp={handleSvgPointerUp}
         onPointerCancel={handleSvgPointerUp}
+        onLostPointerCapture={() => handleSvgPointerUp()}
       >
         <defs>
           <linearGradient id="imvicS2RackBg" x1="0" y1="0" x2="0" y2="1">

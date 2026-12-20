@@ -17,6 +17,10 @@ import {
   isPointInCircle,
   isPointInRect,
 } from '../../utils/kineticPointer';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import {
@@ -138,7 +142,7 @@ export function SterilityScene2Inoculation({
     }
 
     const svg = svgRef.current;
-    svg?.setPointerCapture?.(e.pointerId);
+    safeSetPointerCapture(svg, e.pointerId);
     const pt = clientToSvgPoint(svg, e.clientX, e.clientY, e.pointerType, vbW, vbH);
     setActiveDrag({ tool, pointerId: e.pointerId, pos: pt, heldHalf: initialHalf });
     labAudio.playClick();
@@ -196,17 +200,28 @@ export function SterilityScene2Inoculation({
     }
   };
 
+  const resetDrag = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
+    }
+    setActiveDrag(null);
+  };
+
   const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!activeDrag || activeDrag.pointerId !== e.pointerId) return;
-    try {
-      svgRef.current?.releasePointerCapture?.(e.pointerId);
-    } catch {
-      // ignore
-    }
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
+    const dropPt = clientToSvgPoint(
+      svgRef.current,
+      e.clientX,
+      e.clientY,
+      e.pointerType,
+      vbW,
+      vbH
+    );
 
     if (activeDrag.tool === 'forceps' && activeDrag.heldHalf) {
-      const overFtmNow = isPointInRect(activeDrag.pos, ftmDropZone);
-      const overTsbNow = isPointInRect(activeDrag.pos, tsbDropZone);
+      const overFtmNow = isPointInRect(dropPt, ftmDropZone);
+      const overTsbNow = isPointInRect(dropPt, tsbDropZone);
 
       if (activeDrag.heldHalf === 'half-a' && overFtmNow && !state.half1InFtm) {
         labAudio.playLiquidDrop();
@@ -290,7 +305,8 @@ export function SterilityScene2Inoculation({
           preserveAspectRatio="xMidYMid meet"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={handleSvgPointerUp}
-          onPointerCancel={handleSvgPointerUp}
+          onPointerCancel={(e) => resetDrag(e.pointerId)}
+          onLostPointerCapture={() => resetDrag()}
           className="w-full h-full touch-none select-none"
           role="application"
           aria-label={

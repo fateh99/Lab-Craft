@@ -14,6 +14,10 @@ import {
   isPointInCircle,
   isPointInRect,
 } from '../../utils/kineticPointer';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import {
@@ -229,7 +233,7 @@ export function SterilityScene1Filtration({
     }
 
     const svg = svgRef.current;
-    svg?.setPointerCapture?.(e.pointerId);
+    safeSetPointerCapture(svg, e.pointerId);
     const pt = clientToSvgPoint(svg, e.clientX, e.clientY, e.pointerType, vbW, vbH);
     pourCompletedRef.current = false;
     setPourProgress(0);
@@ -280,17 +284,19 @@ export function SterilityScene1Filtration({
     }
   };
 
-  const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!activeDrag || activeDrag.pointerId !== e.pointerId) return;
-    try {
-      svgRef.current?.releasePointerCapture?.(e.pointerId);
-    } catch {
-      // ignore
+  const resetDrag = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
     }
     setActiveDrag(null);
     setPouringTool(null);
     setPourProgress(0);
     labAudio.stopPourLoop();
+  };
+
+  const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!activeDrag || activeDrag.pointerId !== e.pointerId) return;
+    resetDrag(e.pointerId);
   };
 
   // Visual funnel liquid fill (combines committed engine fill + live rising pour animation)
@@ -381,7 +387,8 @@ export function SterilityScene1Filtration({
           preserveAspectRatio="xMidYMid meet"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={handleSvgPointerUp}
-          onPointerCancel={handleSvgPointerUp}
+          onPointerCancel={(e) => resetDrag(e.pointerId)}
+          onLostPointerCapture={() => resetDrag()}
           className="w-full h-full touch-none select-none"
           role="application"
           aria-label={

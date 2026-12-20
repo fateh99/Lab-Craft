@@ -20,6 +20,10 @@ import {
   isPointInRect,
 } from '../../utils/kineticPointer';
 import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
+import {
   PORTRAIT_BENCH_VB,
   ZoneTransform,
   formatSvgTransform,
@@ -173,7 +177,7 @@ export function WaterFiltrationScene1({
   const handleForcepsDown = (e: React.PointerEvent<SVGGElement>) => {
     if (state.membranePlacedOnManifold) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     labAudio.playGlassClink();
     const pt = toSvg(e);
     setActiveDrag('forceps');
@@ -202,6 +206,7 @@ export function WaterFiltrationScene1({
 
   const handleForcepsUp = (e: React.PointerEvent<SVGGElement>) => {
     if (activeDrag !== 'forceps') return;
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
     const pt = toSvg(e);
     const hadFilter = holdingFilter;
     setActiveDrag(null);
@@ -225,7 +230,7 @@ export function WaterFiltrationScene1({
     // Case A: Installing funnel from stand onto manifold base
     if (!state.funnelAssembled) {
       e.preventDefault();
-      e.currentTarget.setPointerCapture(e.pointerId);
+      safeSetPointerCapture(e.currentTarget, e.pointerId);
       labAudio.playClick();
       const pt = toSvg(e);
       setActiveDrag('funnel-install');
@@ -237,7 +242,7 @@ export function WaterFiltrationScene1({
     // Case B: Removing funnel upward after 100 mL filtration is complete
     if (state.sampleFiltered && !state.funnelClampOpen) {
       e.preventDefault();
-      e.currentTarget.setPointerCapture(e.pointerId);
+      safeSetPointerCapture(e.currentTarget, e.pointerId);
       const pt = toSvg(e);
       removeStartYRef.current = pt.y;
       setRemoveDragDy(0);
@@ -278,6 +283,7 @@ export function WaterFiltrationScene1({
 
   const handleFunnelUp = (e: React.PointerEvent<SVGGElement>) => {
     if (activeDrag === 'funnel-install') {
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
       const pt = toSvg(e);
       const overSeat = isPointInRect(pt, funnelSnapRect);
       setActiveDrag(null);
@@ -289,6 +295,7 @@ export function WaterFiltrationScene1({
       return;
     }
     if (activeDrag === 'funnel-remove') {
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
       setRemoveDragDy(0);
       setActiveDrag(null);
       setDragPos(null);
@@ -299,7 +306,7 @@ export function WaterFiltrationScene1({
   const handleBottleDown = (e: React.PointerEvent<SVGGElement>) => {
     if (!state.funnelAssembled || state.samplePoured) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     labAudio.playClick();
     const pt = toSvg(e);
     setActiveDrag('bottle');
@@ -318,7 +325,10 @@ export function WaterFiltrationScene1({
     setPouringActive(overPour && !state.samplePoured);
   };
 
-  const handleBottleUp = () => {
+  const handleBottleUp = (e?: React.PointerEvent<SVGGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
+    }
     if (activeDrag !== 'bottle') return;
     setPouringActive(false);
     setActiveDrag(null);
@@ -893,7 +903,14 @@ export function WaterFiltrationScene1({
               onPointerDown={handleFunnelDown}
               onPointerMove={handleFunnelMove}
               onPointerUp={handleFunnelUp}
-              onPointerCancel={() => {
+              onPointerCancel={(e) => {
+                safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                setActiveDrag(null);
+                setDragPos(null);
+                setHoverTarget(null);
+                setRemoveDragDy(0);
+              }}
+              onLostPointerCapture={() => {
                 setActiveDrag(null);
                 setDragPos(null);
                 setHoverTarget(null);
@@ -1069,6 +1086,7 @@ export function WaterFiltrationScene1({
               onPointerMove={handleBottleMove}
               onPointerUp={handleBottleUp}
               onPointerCancel={handleBottleUp}
+              onLostPointerCapture={() => handleBottleUp()}
               transform={bottleTransform}
               className={
                 state.funnelAssembled && !state.samplePoured
@@ -1278,7 +1296,14 @@ export function WaterFiltrationScene1({
               onPointerDown={handleForcepsDown}
               onPointerMove={handleForcepsMove}
               onPointerUp={handleForcepsUp}
-              onPointerCancel={() => {
+              onPointerCancel={(e) => {
+                safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                setActiveDrag(null);
+                setDragPos(null);
+                setHoldingFilter(false);
+                setHoverTarget(null);
+              }}
+              onLostPointerCapture={() => {
                 setActiveDrag(null);
                 setDragPos(null);
                 setHoldingFilter(false);

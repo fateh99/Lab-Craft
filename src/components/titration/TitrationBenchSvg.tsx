@@ -22,6 +22,10 @@ import {
   distance2D,
   isPointInRect,
 } from '../../utils/kineticPointer';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
 
 export interface TitrationBenchSvgProps {
@@ -223,7 +227,7 @@ export function TitrationBenchSvg({
   ) => {
     e.preventDefault();
     e.stopPropagation();
-    svgRef.current?.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     labAudio.playClick();
     const pt = toSvgPt(e);
     setInteraction({
@@ -239,7 +243,7 @@ export function TitrationBenchSvg({
   const handleStartStopcock = (e: React.PointerEvent<SVGGElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    svgRef.current?.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = toSvgPt(e);
     setInteraction({
       kind: 'stopcock',
@@ -252,7 +256,7 @@ export function TitrationBenchSvg({
   const handleStartFlaskSwirl = (e: React.PointerEvent<SVGGElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    svgRef.current?.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = toSvgPt(e);
     setInteraction({
       kind: 'flask',
@@ -313,8 +317,8 @@ export function TitrationBenchSvg({
   const finishInteraction = (e?: React.PointerEvent<SVGSVGElement>) => {
     const cur = interactionRef.current;
     if (!cur) return;
-    if (e && svgRef.current?.hasPointerCapture(e.pointerId)) {
-      svgRef.current.releasePointerCapture(e.pointerId);
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
     }
     stopSqueezeTimer();
 
@@ -345,6 +349,21 @@ export function TitrationBenchSvg({
       }
     }
 
+    setInteraction(null);
+  };
+
+  const cancelInteraction = (e?: React.PointerEvent<SVGSVGElement>) => {
+    const cur = interactionRef.current;
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    if (!cur) return;
+    stopSqueezeTimer();
+    if (cur.kind === 'stopcock') {
+      onStopcockAngleChange(0);
+    } else if (cur.kind === 'flask') {
+      setFlaskTiltDeg(0);
+    }
     setInteraction(null);
   };
 
@@ -547,7 +566,8 @@ export function TitrationBenchSvg({
         preserveAspectRatio="xMidYMid meet"
         onPointerMove={handleSvgPointerMove}
         onPointerUp={finishInteraction}
-        onPointerCancel={finishInteraction}
+        onPointerCancel={cancelInteraction}
+        onLostPointerCapture={() => cancelInteraction()}
         className="w-full h-full block touch-none select-none"
         role="img"
         aria-label={

@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw, Atom } from 'lucide-react';
 import { parseSdfStructure } from '../../data/scienceTheoryData';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 
 export interface MoleculeViewerProps {
   /** V2000 SDF structure string */
@@ -181,7 +185,7 @@ function CanvasMoleculeFallback({
       data-testid="molecule-canvas-fallback"
       onPointerDown={(e) => {
         dragRef.current = { active: true, x: e.clientX, y: e.clientY };
-        e.currentTarget.setPointerCapture(e.pointerId);
+        safeSetPointerCapture(e.currentTarget, e.pointerId);
       }}
       onPointerMove={(e) => {
         if (!dragRef.current.active) return;
@@ -192,7 +196,15 @@ function CanvasMoleculeFallback({
         dragRef.current.x = e.clientX;
         dragRef.current.y = e.clientY;
       }}
-      onPointerUp={() => {
+      onPointerUp={(e) => {
+        safeReleasePointerCapture(e.currentTarget, e.pointerId);
+        dragRef.current.active = false;
+      }}
+      onPointerCancel={(e) => {
+        safeReleasePointerCapture(e.currentTarget, e.pointerId);
+        dragRef.current.active = false;
+      }}
+      onLostPointerCapture={() => {
         dragRef.current.active = false;
       }}
       style={{ height: `${height}px` }}

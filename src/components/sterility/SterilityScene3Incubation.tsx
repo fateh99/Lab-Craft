@@ -22,6 +22,10 @@ import {
   createTubeInspectTracker,
   isPointInRect,
 } from '../../utils/kineticPointer';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import {
@@ -131,7 +135,7 @@ export function SterilityScene3Incubation({
     e.preventDefault();
     e.stopPropagation();
     const svg = svgRef.current;
-    svg?.setPointerCapture?.(e.pointerId);
+    safeSetPointerCapture(svg, e.pointerId);
     const pt = clientToSvgPoint(svg, e.clientX, e.clientY, e.pointerType, vbW, vbH);
     setDragTube({ tube, pointerId: e.pointerId, pos: pt });
     labAudio.playClick();
@@ -146,7 +150,7 @@ export function SterilityScene3Incubation({
     e.preventDefault();
     e.stopPropagation();
     const svg = svgRef.current;
-    svg?.setPointerCapture?.(e.pointerId);
+    safeSetPointerCapture(svg, e.pointerId);
     const pt = clientToSvgPoint(svg, e.clientX, e.clientY, e.pointerType, vbW, vbH);
     setSwirlingTube({ tube, pointerId: e.pointerId, originX: pt.x });
     labAudio.playGlassClink();
@@ -185,16 +189,28 @@ export function SterilityScene3Incubation({
     }
   };
 
-  const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
-    try {
-      svgRef.current?.releasePointerCapture?.(e.pointerId);
-    } catch {
-      // ignore
+  const resetDrag = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
     }
+    setDragTube(null);
+    setSwirlingTube(null);
+  };
+
+  const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
 
     if (dragTube && dragTube.pointerId === e.pointerId) {
-      const over30Now = isPointInRect(dragTube.pos, chamber30Zone);
-      const over20Now = isPointInRect(dragTube.pos, chamber20Zone);
+      const dropPt = clientToSvgPoint(
+        svgRef.current,
+        e.clientX,
+        e.clientY,
+        e.pointerType,
+        vbW,
+        vbH
+      );
+      const over30Now = isPointInRect(dropPt, chamber30Zone);
+      const over20Now = isPointInRect(dropPt, chamber20Zone);
       if (over30Now) {
         labAudio.playGlassClink();
         onAssignTubeToChamber(dragTube.tube, 'chamber-30-35');
@@ -426,7 +442,8 @@ export function SterilityScene3Incubation({
           preserveAspectRatio="xMidYMid meet"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={handleSvgPointerUp}
-          onPointerCancel={handleSvgPointerUp}
+          onPointerCancel={(e) => resetDrag(e.pointerId)}
+          onLostPointerCapture={() => resetDrag()}
           className="w-full h-full touch-none select-none"
           role="application"
           aria-label={

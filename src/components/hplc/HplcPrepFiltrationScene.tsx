@@ -11,6 +11,10 @@ import {
 } from '../../engine/hplcBenchEngine';
 import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 
 interface HplcPrepFiltrationSceneProps {
   bench: FirstPersonHplcState;
@@ -501,25 +505,16 @@ export function HplcPrepFiltrationScene({
                   onContextMenu={(e) => e.preventDefault()}
                   onPointerDown={(e) => {
                     e.preventDefault();
-                    try {
-                      e.currentTarget.setPointerCapture(e.pointerId);
-                    } catch {
-                      // Synthetic pointer events
-                    }
+                    safeSetPointerCapture(e.currentTarget, e.pointerId);
                     setPouringDiluent(true);
                   }}
                   onPointerUp={(e) => {
-                    try {
-                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                        e.currentTarget.releasePointerCapture(e.pointerId);
-                      }
-                    } catch {
-                      // Ignore
-                    }
+                    safeReleasePointerCapture(e.currentTarget, e.pointerId);
                     setPouringDiluent(false);
                   }}
                   onPointerLeave={() => setPouringDiluent(false)}
                   onPointerCancel={() => setPouringDiluent(false)}
+                  onLostPointerCapture={() => setPouringDiluent(false)}
                   className={`mb-1.5 px-3.5 py-2 rounded-2xl border-2 border-b-4 text-xs font-extrabold inline-flex items-center gap-2 transition-all touch-none select-none ${
                     bench.flaskSolventMl >= 100
                       ? 'bg-emerald-50 border-emerald-300 text-emerald-700 cursor-default'
@@ -552,25 +547,16 @@ export function HplcPrepFiltrationScene({
                       onPointerDown={(e) => {
                         if (bench.flaskSolventMl >= 100) return;
                         e.preventDefault();
-                        try {
-                          e.currentTarget.setPointerCapture(e.pointerId);
-                        } catch {
-                          // Synthetic pointer events
-                        }
+                        safeSetPointerCapture(e.currentTarget, e.pointerId);
                         setPouringDiluent(true);
                       }}
                       onPointerUp={(e) => {
-                        try {
-                          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-                            e.currentTarget.releasePointerCapture(e.pointerId);
-                          }
-                        } catch {
-                          // Ignore
-                        }
+                        safeReleasePointerCapture(e.currentTarget, e.pointerId);
                         setPouringDiluent(false);
                       }}
                       onPointerLeave={() => setPouringDiluent(false)}
                       onPointerCancel={() => setPouringDiluent(false)}
+                      onLostPointerCapture={() => setPouringDiluent(false)}
                       animate={
                         pouringDiluent
                           ? { rotate: -62, x: -24, y: 18 }
@@ -1087,11 +1073,16 @@ export function HplcPrepFiltrationScene({
                         data-testid="pour-flask-funnel-btn"
                         onPointerDown={(e) => {
                           e.preventDefault();
+                          safeSetPointerCapture(e.currentTarget, e.pointerId);
                           setPouringFunnel(true);
                         }}
-                        onPointerUp={() => setPouringFunnel(false)}
+                        onPointerUp={(e) => {
+                          safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                          setPouringFunnel(false);
+                        }}
                         onPointerLeave={() => setPouringFunnel(false)}
                         onPointerCancel={() => setPouringFunnel(false)}
+                        onLostPointerCapture={() => setPouringFunnel(false)}
                         className={`px-3.5 py-2 rounded-2xl border-2 border-b-4 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer touch-none ${
                           pouringFunnel
                             ? 'bg-sky-500 border-sky-700 text-white translate-y-0.5 border-b-2'
@@ -1202,6 +1193,7 @@ export function HplcPrepFiltrationScene({
                       onPointerMove={handlePlungerPointerMove}
                       onPointerUp={handlePlungerPointerUp}
                       onPointerCancel={handlePlungerPointerUp}
+                      onLostPointerCapture={() => endPlungerDrag()}
                       onContextMenu={(e) => e.preventDefault()}
                       className="flex flex-col items-center px-5 pt-2 pb-0.5 -mt-2 cursor-ns-resize touch-none select-none group"
                     >

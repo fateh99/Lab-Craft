@@ -23,6 +23,10 @@ import {
   isPointInRect,
 } from '../../utils/kineticPointer';
 import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
+import {
   PORTRAIT_BENCH_VB,
   ZoneTransform,
   formatSvgTransform,
@@ -119,7 +123,7 @@ export function WaterFiltrationScene2({
   const handleForcepsDown = (e: React.PointerEvent<SVGGElement>) => {
     if (state.membranePlacedOnR2A && remainingBubbles === 0) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     labAudio.playGlassClink();
     const pt = toSvg(e);
     pickedDuringDragRef.current = state.membranePicked;
@@ -191,6 +195,7 @@ export function WaterFiltrationScene2({
 
   const handleForcepsUp = (e: React.PointerEvent<SVGGElement>) => {
     if (activeDrag !== 'forceps') return;
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
     const pt = toSvg(e);
     const carrying = state.membranePicked || pickedDuringDragRef.current;
     const overR2A = isPointInCircle(pt, r2aCenter.x, r2aCenter.y, r2aRadius);
@@ -211,7 +216,7 @@ export function WaterFiltrationScene2({
   const handleLidDown = (e: React.PointerEvent<SVGGElement>) => {
     if (!state.membranePlacedOnR2A || state.dishCovered) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     labAudio.playClick();
     const pt = toSvg(e);
     setActiveDrag('lid');
@@ -232,6 +237,7 @@ export function WaterFiltrationScene2({
 
   const handleLidUp = (e: React.PointerEvent<SVGGElement>) => {
     if (activeDrag !== 'lid') return;
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
     const pt = toSvg(e);
     const overR2A = isPointInCircle(pt, r2aCenter.x, r2aCenter.y, r2aRadius + 18);
     setActiveDrag(null);
@@ -246,7 +252,7 @@ export function WaterFiltrationScene2({
   const handleDishDown = (e: React.PointerEvent<SVGGElement>) => {
     if (!state.dishCovered || state.inIncubator) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     labAudio.playClick();
     const pt = toSvg(e);
     setActiveDrag('dish');
@@ -263,6 +269,7 @@ export function WaterFiltrationScene2({
 
   const handleDishUp = (e: React.PointerEvent<SVGGElement>) => {
     if (activeDrag !== 'dish') return;
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
     const pt = toSvg(e);
     const overIncubator = isPointInRect(pt, incubatorRect);
     setActiveDrag(null);
@@ -271,6 +278,20 @@ export function WaterFiltrationScene2({
     if (overIncubator) {
       onDropInIncubator();
     }
+  };
+
+  const resetActiveDrag = (
+    target?: Element | null,
+    pointerId?: number
+  ) => {
+    if (target && pointerId !== undefined) {
+      safeReleasePointerCapture(target, pointerId);
+    }
+    setActiveDrag(null);
+    setDragPos(null);
+    setHoverZone(null);
+    rollStartXRef.current = null;
+    rollMaxSpanRef.current = 0;
   };
 
   const promptText = !state.membranePicked
@@ -701,7 +722,8 @@ export function WaterFiltrationScene2({
                 onPointerDown={handleDishDown}
                 onPointerMove={handleDishMove}
                 onPointerUp={handleDishUp}
-                onPointerCancel={handleDishUp}
+                onPointerCancel={(e) => resetActiveDrag(e.currentTarget, e.pointerId)}
+                onLostPointerCapture={() => resetActiveDrag()}
                 transform={
                   activeDrag === 'dish' && dragPos
                     ? `translate(${dragPos.x - r2aCenter.x}, ${dragPos.y - r2aCenter.y})`
@@ -921,7 +943,8 @@ export function WaterFiltrationScene2({
                 onPointerDown={handleLidDown}
                 onPointerMove={handleLidMove}
                 onPointerUp={handleLidUp}
-                onPointerCancel={handleLidUp}
+                onPointerCancel={(e) => resetActiveDrag(e.currentTarget, e.pointerId)}
+                onLostPointerCapture={() => resetActiveDrag()}
                 transform={
                   activeDrag === 'lid' && dragPos
                     ? `translate(${dragPos.x - lidHome.x}, ${dragPos.y - lidHome.y})`
@@ -986,11 +1009,8 @@ export function WaterFiltrationScene2({
               onPointerDown={handleForcepsDown}
               onPointerMove={handleForcepsMove}
               onPointerUp={handleForcepsUp}
-              onPointerCancel={() => {
-                setActiveDrag(null);
-                setDragPos(null);
-                setHoverZone(null);
-              }}
+              onPointerCancel={(e) => resetActiveDrag(e.currentTarget, e.pointerId)}
+              onLostPointerCapture={() => resetActiveDrag()}
               transform={
                 activeDrag === 'forceps' && dragPos
                   ? isPortrait
