@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { MISSIONS } from '../data/missions';
+import { getLabById } from '../data/labRegistry';
 import {
   CatalogSubCategory,
   MissionCategory,
@@ -418,12 +419,18 @@ export function MissionDashboard({
             const isComingSoon = access.isComingSoonPreview;
             const thumb = SIMULATION_THUMBNAILS[mission.thumbnailKey];
             const imgBroken = Boolean(failedImages[mission.id]);
+            const registryEntry = getLabById(mission.id);
+            const cardTitle = registryEntry?.title ?? mission.title;
 
             return (
               <article
                 key={`${mission.id}-${filterTransitionKey}`}
                 style={{ animationDelay: `${Math.min(idx, 5) * 28}ms` }}
                 data-testid={`sim-card-${mission.id}`}
+                data-lab-domain={registryEntry?.domain}
+                data-has-full-exam-physics={
+                  registryEntry?.hasFullExamPhysics ? 'true' : 'false'
+                }
                 className={`lc-cat-card-enter tactile-card overflow-hidden flex flex-col justify-between transition-[transform,box-shadow] duration-150 active:scale-[0.98] ${
                   isLocked
                     ? 'bg-slate-50/90 border-slate-200'
@@ -436,7 +443,7 @@ export function MissionDashboard({
                     {!imgBroken ? (
                       <img
                         src={thumb.src}
-                        alt={loc(mission.title)}
+                        alt={loc(cardTitle)}
                         referrerPolicy="no-referrer"
                         loading="lazy"
                         onError={() =>
@@ -518,7 +525,7 @@ export function MissionDashboard({
                     </div>
 
                     <h2 className="text-[15px] font-extrabold text-slate-900 leading-snug mt-1.5 line-clamp-2">
-                      {loc(mission.title)}
+                      {loc(cardTitle)}
                     </h2>
                   </div>
                 </div>
@@ -572,7 +579,7 @@ export function MissionDashboard({
                   <button
                     type="button"
                     data-testid={`sim-info-btn-${mission.id}`}
-                    aria-label={`${t('catalog.infoBtnAria')}: ${loc(mission.title)}`}
+                    aria-label={`${t('catalog.infoBtnAria')}: ${loc(cardTitle)}`}
                     onClick={() => {
                       labAudio.playClick();
                       setDetailMission(mission);

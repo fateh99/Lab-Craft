@@ -7,10 +7,10 @@ import React, {
   useState,
 } from 'react';
 import { getLabPadContentSafe } from '../data/labPadRegistry';
+import { getLabById, type LabRegistryEntry } from '../data/labRegistry';
 import { appendUniqueMistake } from '../engine/labDiagnosticsEngine';
 import { createMistakeEntryFromCode } from '../engine/labMistakeCatalog';
 import {
-  shouldShowCalculator,
   toLabMode,
   toLabRunMode,
   type LabId,
@@ -49,6 +49,10 @@ export interface LabDiagnosticsContextValue {
   markStepsUpToOrderDone: (order: number) => void;
   activeStepId: string | null;
   resetDiagnostics: () => void;
+  /** Central registry entry and derived capability flags */
+  labEntry: LabRegistryEntry | null;
+  mediaGuideAvailable: boolean;
+  hasFullExamPhysics: boolean;
   /** Shared floating scientific lab calculator controls */
   calculatorAvailable: boolean;
   calculatorOpen: boolean;
@@ -94,7 +98,10 @@ export function LabDiagnosticsProvider({
 
   const mode = controlledMode ?? internalMode;
   const labMode: LabMode = toLabMode(mode);
-  const calculatorAvailable = shouldShowCalculator(labId);
+  const labEntry = useMemo(() => getLabById(labId) ?? null, [labId]);
+  const calculatorAvailable = Boolean(labEntry?.hasCalculator);
+  const mediaGuideAvailable = Boolean(labEntry?.hasMediaGuide);
+  const hasFullExamPhysics = Boolean(labEntry?.hasFullExamPhysics);
 
   useEffect(() => {
     setMistakeLog([]);
@@ -232,6 +239,9 @@ export function LabDiagnosticsProvider({
       markStepsUpToOrderDone,
       activeStepId,
       resetDiagnostics,
+      labEntry,
+      mediaGuideAvailable,
+      hasFullExamPhysics,
       calculatorAvailable,
       calculatorOpen,
       openCalculator,
@@ -255,6 +265,9 @@ export function LabDiagnosticsProvider({
       markStepsUpToOrderDone,
       activeStepId,
       resetDiagnostics,
+      labEntry,
+      mediaGuideAvailable,
+      hasFullExamPhysics,
       calculatorAvailable,
       calculatorOpen,
       openCalculator,

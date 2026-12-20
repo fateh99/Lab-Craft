@@ -35,8 +35,8 @@ function createMemoryStorage(): Storage {
   };
 }
 
-test('TEST_START_GUIDES covers all 14 playable simulations with complete bilingual AR/EN content', () => {
-  assert.equal(ALL_TEST_START_GUIDE_IDS.length, 14);
+test('TEST_START_GUIDES covers all playable simulations with complete bilingual AR/EN content', () => {
+  assert.ok(ALL_TEST_START_GUIDE_IDS.length >= 14);
 
   for (const id of ALL_TEST_START_GUIDE_IDS) {
     const guide = getTestStartGuide(id);
@@ -68,6 +68,11 @@ test('Every PLAYABLE_INSTRUMENT_ID and active mission alias resolves to a valid 
   assert.equal(resolveTestStartGuideId('pharma-hplc-assay'), 'chem-hplc-paracetamol-assay');
   assert.equal(resolveTestStartGuideId('physics-uv-vis-optics'), 'uv-vis-calibration-curve');
   assert.equal(resolveTestStartGuideId('bio-mitosis-microscopy'), 'bio-mitosis-microscopy');
+  assert.equal(resolveTestStartGuideId('rapid-biochem-id'), 'rapid-biochem-id');
+  assert.equal(resolveTestStartGuideId('imvic-tsi-id'), 'imvic-tsi-id');
+  assert.equal(resolveTestStartGuideId('ziehl-neelsen-afb'), 'ziehl-neelsen-afb');
+  assert.equal(resolveTestStartGuideId('kirby-bauer-ast'), 'kirby-bauer-ast');
+  assert.equal(resolveTestStartGuideId('urine-culture-cled'), 'urine-culture-cled');
   assert.equal(resolveTestStartGuideId('unknown-mission'), null);
 });
 

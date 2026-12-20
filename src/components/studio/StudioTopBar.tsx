@@ -28,6 +28,8 @@ export interface StudioTopBarProps {
   badgeSlot?: React.ReactNode;
   /** Optional extra button before mute (e.g. Media Guide icon) */
   extraRightSlot?: React.ReactNode;
+  /** Optional Media Guide trigger shown strictly for microbiology/culture-media labs per LAB_REGISTRY */
+  onOpenMediaGuide?: () => void;
   backTestId?: string;
   resetTestId?: string;
   goalTestId?: string;
@@ -52,6 +54,7 @@ export function StudioTopBar({
   onToggleMute,
   badgeSlot,
   extraRightSlot,
+  onOpenMediaGuide,
   backTestId = 'studio-back-btn',
   resetTestId = 'studio-reset-btn',
   goalTestId = 'studio-goal-pill',
@@ -72,7 +75,12 @@ export function StudioTopBar({
 
   return (
     <>
-      <header className="shrink-0 h-13 sm:h-14 px-2.5 sm:px-5 bg-white/85 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between gap-2 z-30">
+      <header
+        data-lab-domain={diagCtx?.labEntry?.domain}
+        data-has-media-guide={diagCtx?.mediaGuideAvailable ? 'true' : 'false'}
+        data-has-full-exam-physics={diagCtx?.hasFullExamPhysics ? 'true' : 'false'}
+        className="shrink-0 h-13 sm:h-14 px-2.5 sm:px-5 bg-white/85 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between gap-2 z-30"
+      >
         {/* Start: Back + Reset + optional badge */}
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <button
@@ -139,6 +147,19 @@ export function StudioTopBar({
             >
               <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="hidden lg:inline">{calcAriaLabel}</span>
+            </button>
+          )}
+          {onOpenMediaGuide && diagCtx?.mediaGuideAvailable && (
+            <button
+              type="button"
+              data-testid="studio-media-guide-btn"
+              onClick={() => {
+                labAudio.playClick();
+                onOpenMediaGuide();
+              }}
+              className="h-9 px-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>{t('header.mediaGuide')}</span>
             </button>
           )}
           {extraRightSlot}

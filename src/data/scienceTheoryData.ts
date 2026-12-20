@@ -366,6 +366,111 @@ export function getMissionScienceSpec(
     };
   }
 
+  if (mission.id === 'rapid-biochem-id') {
+    return {
+      moleculeName: {
+        ar: 'بيروكسيد الهيدروجين (\u2066H₂O₂\u2069) وكاشف \u2066TMPD\u2069',
+        en: 'Hydrogen Peroxide (H₂O₂) & TMPD Oxidase Reagent',
+      },
+      chemicalFormula: '2H₂O₂ → 2H₂O + O₂↑',
+      moleculeRole: {
+        ar: 'يفكّك إنزيم الكاتالاز \u2066H₂O₂\u2069 إلى ماء وفقاعات \u2066O₂\u2069 فورية، بينما يؤكسد السيتوكروم-c أوكسيداز كاشف \u2066TMPD\u2069 إلى أزرق-بنفسجي خلال \u206610 s\u2069.',
+        en: 'Catalase rapidly cleaves H₂O₂ into water and visible O₂ bubbles, while cytochrome c oxidase oxidizes TMPD to deep blue-purple within 10 s.',
+      },
+      sdf: SDF_PYOCYANIN,
+      equationLatex:
+        '\\begin{gathered}2\\,\\mathrm{H_2O_2} \\xrightarrow{\\text{Catalase}} 2\\,\\mathrm{H_2O} + \\mathrm{O_2}\\uparrow\\\\ \\mathrm{TMPD_{\\text{red}}} \\xrightarrow{\\text{Cyt } c\\text{ Oxidase}} \\mathrm{TMPD^+_{\\text{ox}}}\\;(\\text{Blue-Purple})\\end{gathered}',
+      equationCaption: {
+        ar: 'تفاعلا الكاتالاز والأوكسيداز السريعان للتفريق الأولي وفق \u2066CLSI M35-A2\u2069 و\u2066USP <1113>\u2069',
+        en: 'Rapid Catalase and Oxidase reactions for primary screening per CLSI M35-A2 / USP <1113>',
+      },
+    };
+  }
+
+  if (mission.id === 'imvic-tsi-id') {
+    return {
+      moleculeName: {
+        ar: 'التريبتوفان والإندول وراسب كبريتيد الحديد (\u2066FeS\u2069)',
+        en: 'Indole (Tryptophan) & Ferric Sulfide (FeS) / TSI Sugars',
+      },
+      chemicalFormula: 'K/A · A/A · H₂S (FeS↓) · CO₂ / H₂',
+      moleculeRole: {
+        ar: 'تميّز سلسلة \u2066IMViC\u2069 (\u2066Indole / MR / VP / Citrate\u2069) مع وسط \u2066TSI\u2069 ثلاثي السكر أنماط تخمير الغلوكوز واللاكتوز والسكروز وإنتاج \u2066H₂S\u2069 والغاز في الأمعائيات.',
+        en: 'The IMViC battery (Indole / MR / VP / Citrate) paired with Triple Sugar Iron (TSI) differentiates sugar fermentation, gas, and H₂S production in Enterobacteriaceae.',
+      },
+      sdf: SDF_LACTOSE,
+      equationLatex:
+        '\\begin{gathered}\\text{Tryptophan} \\xrightarrow{\\text{Tryptophanase}} \\text{Indole} \\xrightarrow{\\text{Kovac\'s}} \\text{Red Ring}\\\\ \\mathrm{S_2O_3^{2-}} \\xrightarrow{\\mathrm{H_2S}} \\mathrm{FeS}\\downarrow\\;(\\text{Black Butt})\\end{gathered}',
+      equationCaption: {
+        ar: 'تفاعل الإندول مع كاشف كوفاكس وترسّب \u2066FeS\u2069 الأسود في وسط \u2066TSI\u2069 وفق \u2066USP <62>\u2069 و\u2066ISO 21528\u2069',
+        en: "Kovac's Indole ring reaction & black FeS precipitation on TSI agar per USP <62> / ISO 21528",
+      },
+    };
+  }
+
+  if (mission.id === 'ziehl-neelsen-afb') {
+    return {
+      moleculeName: {
+        ar: 'صبغة كاربول فوكسين وأحماض الميكوليك الجدارية',
+        en: 'Carbol Fuchsin & Mycolic Acid Cell Wall',
+      },
+      chemicalFormula: '3% HCl–Ethanol · 60–70 °C',
+      moleculeRole: {
+        ar: 'يلتفّ غلاف أحماض الميكوليك الشمعي حول العصيات المقاومة للحمض (\u2066AFB\u2069)؛ يسمح التسخين اللطيف (\u206660–70 °C\u2069) بدخول الفوكسين القرمزي الذي يقاوم الإزالة بـ\u20663% HCl\u2069-إيثانول.',
+        en: 'Waxy mycolic acids shield acid-fast bacilli (AFB); gentle steaming (60–70 °C) drives Carbol Fuchsin inside so rods resist 3% HCl–ethanol decolorization.',
+      },
+      sdf: SDF_MANNITOL,
+      equationLatex:
+        '\\begin{gathered}\\text{Mycolic Wall} + \\text{Carbol Fuchsin} \\xrightarrow{60\\text{–}70^{\\circ}\\mathrm{C}} \\text{Stable Red Complex}\\\\ \\xrightarrow{3\\%\\,\\mathrm{HCl}\\text{-EtOH}} \\text{AFB: Pink-Red} \\mid \\text{Background: Blue}\\end{gathered}',
+      equationCaption: {
+        ar: 'مقاومة الإزالة اللونية بالحمض–كحول \u20663%\u2069 في صبغة تسيل–نيلسن وفق \u2066WHO / CLSI M48\u2069',
+        en: 'Acid-alcohol fastness (3% HCl–ethanol) in hot Ziehl-Neelsen staining per WHO / CLSI M48',
+      },
+    };
+  }
+
+  if (mission.id === 'kirby-bauer-ast') {
+    return {
+      moleculeName: {
+        ar: 'انتشار المضاد الحيوي في آجار مولر–هنتون (\u2066MHA\u2069)',
+        en: 'Antimicrobial Disk Diffusion in Mueller-Hinton Agar',
+      },
+      chemicalFormula: '0.5 McFarland (~1.5×10⁸ CFU/mL)',
+      moleculeRole: {
+        ar: 'ينتشر المضاد الحيوي شعاعياً من القرص (\u2066≥ 24 mm\u2069 تباعد) لتشكيل تدرّج تركيز؛ يتحدد قطر هالة التثبيط عندما يتعادل التركيز المنتشر مع \u2066MIC\u2069 الحرجة للسلالة.',
+        en: 'Antibiotics diffuse radially from discs (≥ 24 mm apart), forming a concentration gradient where the inhibition zone edge matches the isolate critical MIC.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}D^2 \\propto \\ln\\!\\left(\\frac{M}{\\mathrm{MIC}}\\right), \\quad T = 35^{\\circ}\\mathrm{C}\\;(\\text{18 h})\\\\ \\text{Zone Diameter (mm)} \\;\\Rightarrow\\; \\mathrm{S\\;/\\;I\\;/\\;R}\\;(\\text{CLSI M100})\\end{gathered}',
+      equationCaption: {
+        ar: 'علاقة قطر هالة التثبيط بالتركيز المثبط الأدنى \u2066MIC\u2069 وتصنيف \u2066S / I / R\u2069 وفق \u2066CLSI M02 / M100\u2069',
+        en: 'Inhibition zone diameter relationship to MIC & S / I / R breakpoints per CLSI M02 / M100',
+      },
+    };
+  }
+
+  if (mission.id === 'urine-culture-cled') {
+    return {
+      moleculeName: {
+        ar: 'لاكتوز وسيستين ومؤشّر أزرق البروموثيمول في \u2066CLED\u2069',
+        en: 'Lactose & Bromothymol Blue in CLED Agar',
+      },
+      chemicalFormula: 'CFU/mL = N × 1000 (1 µL) | N × 100 (10 µL)',
+      moleculeRole: {
+        ar: 'يمنع انخفاض الكهارل في \u2066CLED\u2069 زحف المتقلبات (\u2066Proteus\u2069)، بينما تحوّل مخمّرات اللاكتوز الوسط من أخضر-أزرق إلى أصفر لعدّ كمي دقيق وفق معايير \u2066Kass\u2069.',
+        en: 'Electrolyte deficiency in CLED prevents Proteus swarming, while lactose fermentation turns Bromothymol Blue yellow for accurate Kass quantitative CFU/mL counts.',
+      },
+      sdf: SDF_LACTOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{CFU/mL} = N_{\\text{col}} \\times \\frac{1000\\,\\mu\\mathrm{L}}{V_{\\text{loop}}\\,(\\mu\\mathrm{L})}\\\\ \\text{UTI Threshold: } \\ge 10^{5}\\,\\mathrm{CFU/mL}\\;(\\text{Kass})\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة التحويل الكمي للوب المعايَر (\u20661 µL / 10 µL\u2069) وحدّ الدلالة السريرية وفق \u2066ASM / UK SMI B 41\u2069',
+        en: 'Calibrated-loop quantitative CFU/mL conversion (1 µL / 10 µL) & Kass threshold per ASM / UK SMI B 41',
+      },
+    };
+  }
+
   const medium = mission.expectedMedium;
 
   if (medium === 'msa') {

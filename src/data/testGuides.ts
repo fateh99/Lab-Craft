@@ -19,7 +19,12 @@ export type TestStartGuideId =
   | 'calorimetry-thermochemistry'
   | 'iodine-clock-kinetics'
   | 'equilibrium-ksp-qualitative'
-  | 'redox-titration';
+  | 'redox-titration'
+  | 'rapid-biochem-id'
+  | 'imvic-tsi-id'
+  | 'ziehl-neelsen-afb'
+  | 'kirby-bauer-ast'
+  | 'urine-culture-cled';
 
 export type GuideStepIconId =
   | 'flame'
@@ -665,6 +670,211 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Read the top edge for opaque KMnO₄ and the bottom meniscus for clear Na₂S₂O₃ strictly at eye level (0°).',
     },
   },
+  'rapid-biochem-id': {
+    id: 'rapid-biochem-id',
+    title: {
+      ar: 'الاختبارات الكيميائية الحيوية السريعة',
+      en: 'Rapid Biochemical Identification Bench',
+    },
+    objective: {
+      ar: 'تحديد عزلة بكتيرية مجهولة عبر اختبارات الكاتالاز (\u20663% H₂O₂\u2069) والأوكسيداز (\u2066TMPD\u2069) والكوأغيولاز وفق \u2066CLSI M35-A2\u2069 و\u2066USP <1113>\u2069.',
+      en: 'Identify an unknown bacterial isolate using rapid Catalase (3% H₂O₂), Oxidase (TMPD), and Slide Coagulase tests per CLSI M35-A2 and USP <1113>.',
+    },
+    steps: [
+      {
+        icon: 'dropper',
+        ar: 'انقل مستعمرة مجهولة بعود خشبي معقّم وأضف قطرة \u20663% H₂O₂\u2069 لرصد فوران فقاعات \u2066O₂\u2069 الفوري (الكاتالاز).',
+        en: 'Transfer an unknown colony with a sterile wooden stick and add 3% H₂O₂ to check for immediate O₂ bubbling (Catalase).',
+      },
+      {
+        icon: 'drag',
+        ar: 'امسح مستعمرة جديدة بعروة بلاستيكية غير معدنية على شريط \u2066TMPD\u2069 واقرأ اللون خلال \u206610 s\u2069 (الأوكسيداز).',
+        en: 'Smear a fresh colony with a plastic non-metal loop onto the TMPD strip and read color within 10 s (Oxidase).',
+      },
+      {
+        icon: 'pipette',
+        ar: 'استحلِب مستعمرة في قطرة بلازما الأرانب وهزّ الشريحة \u206610 s\u2069 لرصد التكتّل الحبيبي (الكوأغيولاز).',
+        en: 'Emulsify a colony in a drop of Rabbit Plasma and rock the slide for 10 s to observe clumping (Slide Coagulase).',
+      },
+      {
+        icon: 'check',
+        ar: 'طابق النتائج الثلاث في مصفوفة التعريف وأصدِر التشخيص النهائي للعزلة المجهولة.',
+        en: 'Match all three enzyme results against the identification matrix and submit your final isolate diagnosis.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الأدوات والكواشف', en: 'Drag Tools & Reagents' },
+      { id: 'tap-equip', ar: 'اضغط للتنفيذ والقراءة', en: 'Tap to Test & Read' },
+    ],
+    labTip: {
+      ar: 'تجنّب العروة المعدنية مع شريط \u2066TMPD\u2069 لأن الحديد أو النيكروم قد يؤكسد الكاشف ويعطي إيجابية كاذبة.',
+      en: 'Avoid metal loops on the TMPD strip because iron or nichrome can oxidize the reagent and cause false positives.',
+    },
+  },
+  'imvic-tsi-id': {
+    id: 'imvic-tsi-id',
+    title: {
+      ar: 'سلسلة IMViC ووسط TSI للأمعائيات',
+      en: 'IMViC Series & TSI Agar Identification',
+    },
+    objective: {
+      ar: 'تلقيح \u20665\u2069 أنابيب كيميائية حيوية وإضافة كواشفها بالترتيب الصحيح لتمييز الأمعائيات وفق \u2066USP <62>\u2069 و\u2066ISO 21528\u2069.',
+      en: 'Inoculate 5 biochemical tubes and dose reagents in exact order to differentiate Enterobacteriaceae per USP <62> / ISO 21528.',
+    },
+    steps: [
+      {
+        icon: 'flame',
+        ar: 'عقّم العروة والإبرة باللهب حتى الاحمرار واتركهما تبردان هوائياً قبل لمس العزلة.',
+        en: 'Flame the loop and needle until red-hot and allow them to air-cool before touching the isolate.',
+      },
+      {
+        icon: 'drag',
+        ar: 'لقّح أنابيب \u2066Tryptone\u2069 و\u2066MR\u2069 و\u2066VP\u2069 بالعروة، وامسح سطح \u2066Citrate\u2069 المائل، ثم اغرز قعر \u2066TSI\u2069 وامسح سطحه.',
+        en: 'Inoculate Tryptone, MR, and VP broths with the loop, streak Citrate slant only, then stab-and-streak TSI agar.',
+      },
+      {
+        icon: 'dropper',
+        ar: 'بعد الحضن عند \u206635–37 °C\u2069 أضف \u2066Kovac’s\u2069 و\u2066Methyl Red\u2069 ثم \u2066Barritt’s A\u2069 قبل \u2066B\u2069 مع رجّ أنبوب \u2066VP\u2069 للتهوية.',
+        en: "After incubating at 35–37 °C, add Kovac's, Methyl Red, and Barritt's A strictly before B, then shake VP for aeration.",
+      },
+      {
+        icon: 'check',
+        ar: 'اقرأ إشارات \u2066IMViC\u2069 وتغيّرات \u2066TSI\u2069 (\u2066A/A\u2069 أو \u2066K/A\u2069، الغاز، و\u2066H₂S\u2069) لإصدار التشخيص النهائي.',
+        en: 'Interpret the IMViC signs and TSI reactions (A/A or K/A, gas, and H₂S) to submit the final identification.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب العروة والإبرة والقطّارة', en: 'Drag Loop, Needle & Dropper' },
+      { id: 'tap-equip', ar: 'اضغط للتهوية والتكبير', en: 'Tap to Shake & Inspect' },
+    ],
+    labTip: {
+      ar: 'إضافة \u2066Barritt’s B\u2069 قبل \u2066A\u2069 أو إغفال رجّ الأنبوب للتهوية يمنع تكوّن اللون الأحمر في اختبار \u2066VP\u2069.',
+      en: "Adding Barritt's B before A or skipping aeration shaking prevents red color development in the VP test.",
+    },
+  },
+  'ziehl-neelsen-afb': {
+    id: 'ziehl-neelsen-afb',
+    title: {
+      ar: 'صبغة تسيل–نيلسن للعصيات المقاومة للحمض',
+      en: 'Ziehl-Neelsen Acid-Fast (AFB) Staining',
+    },
+    objective: {
+      ar: 'تنفيذ الصبغة الساخنة لعينة بلغم سريرية وفحصها بالعدسة الزيتية \u2066100×\u2069 لتصنيف شدة \u2066AFB\u2069 وفق \u2066WHO / CLSI M48\u2069.',
+      en: 'Perform hot Ziehl-Neelsen staining on sputum and inspect at 100× oil immersion for WHO / CLSI M48 AFB grading.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'افرد الجزء القيحي بمسحة بيضاوية \u20662×1 cm\u2069 ثم ثبّتها بثلاث تمريرات سلسة فوق اللهب دون إحراق.',
+        en: 'Spread a 2×1 cm oval sputum smear and heat-fix with 3 smooth flame passes without scorching.',
+      },
+      {
+        icon: 'flame',
+        ar: 'اغمر الشريحة بكاربول فوكسين \u20661%\u2069 وسخّن بلطف أسفلها للتبخير عند \u206660–70 °C\u2069 دون غليان أو جفاف الصبغة.',
+        en: 'Flood with 1% Carbol Fuchsin and warm gently underneath for steaming (60–70 °C) without boiling or drying.',
+      },
+      {
+        icon: 'dropper',
+        ar: 'أزِل اللون بحمض–كحول \u20663%\u2069 لمدة \u206615–30 s\u2069 ثم اشطف ولوّن بأزرق الميثيلين \u20660.3%\u2069 كصبغة مضادة.',
+        en: 'Decolorize with 3% Acid-Alcohol for 15–30 s, rinse gently, and counterstain with 0.3% Methylene Blue.',
+      },
+      {
+        icon: 'microscope',
+        ar: 'أضف زيت الغمر وافحص بالعدسة \u2066100×\u2069 لعدّ العصيات الوردية-الحمراء وتسجيل درجة \u2066WHO\u2069.',
+        en: 'Add immersion oil and examine under 100× to count pink-red AFB rods and record the WHO smear grade.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الشريحة والصبغات والزيت', en: 'Drag Slide, Stains & Oil' },
+      { id: 'press-hold', ar: 'ثبّت للتسخين والإزالة الموقّتة', en: 'Hold for Timed Heating & Rinse' },
+    ],
+    labTip: {
+      ar: 'غليان كاربول فوكسين أو جفافه على الشريحة يترك ترسّبات حمراء تشبه العصيات وتفسد القراءة المجهرية.',
+      en: 'Boiling or drying Carbol Fuchsin leaves red crystal artifacts on the slide that mimic acid-fast bacilli.',
+    },
+  },
+  'kirby-bauer-ast': {
+    id: 'kirby-bauer-ast',
+    title: {
+      ar: 'حساسية المضادات الحيوية (كيربي–باور)',
+      en: 'Kirby-Bauer Disk Diffusion AST',
+    },
+    objective: {
+      ar: 'تحضير طبقة بكتيرية بمعيار \u20660.5 McFarland\u2069 على \u2066MHA\u2069 وقياس هالات التثبيط لتصنيف \u2066S / I / R\u2069 وفق \u2066CLSI M02 / M100\u2069.',
+      en: 'Create a 0.5 McFarland lawn on MHA and measure inhibition zones for S / I / R classification per CLSI M02 / M100.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'اغمس المسحة العقيمة في معلّق \u20660.5 McFarland\u2069 واعصر الفائض على جدار الأنبوب الداخلي.',
+        en: 'Dip the sterile swab into 0.5 McFarland suspension and express excess liquid against the inner tube wall.',
+      },
+      {
+        icon: 'drag',
+        ar: 'خطّط سطح \u2066MHA\u2069 عبر \u20663\u2069 تمريرات متكاملة مع تدوير الطبق \u206660°\u2069 في كل مرة للحصول على نمو متجانس.',
+        en: 'Streak the MHA plate in 3 confluent passes, rotating 60° between passes for an even bacterial lawn.',
+      },
+      {
+        icon: 'check',
+        ar: 'وزّع أقراص المضادات الأربعة بتباعد \u2066≥ 24 mm\u2069 وعن الحافة \u2066≥ 15 mm\u2069 وثبّتها بلطف قبل الحضن عند \u206635 °C\u2069.',
+        en: 'Place all 4 antibiotic discs with ≥ 24 mm spacing and ≥ 15 mm rim clearance, press gently, and incubate at 35 °C.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'بعد \u206618 h\u2069 قِس قطر كل هالة تثبيط بالمسطرة المليمترية وصنّفها (\u2066S / I / R\u2069) وفق جداول \u2066CLSI\u2069.',
+        en: 'After 18 h, measure each inhibition zone diameter in mm with the ruler and classify S / I / R per CLSI breakpoints.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب المسحة والأقراص والمسطرة', en: 'Drag Swab, Discs & Ruler' },
+      { id: 'tap-equip', ar: 'اضغط لتدوير الطبق وتثبيت الأقراص', en: 'Tap to Rotate & Seat Discs' },
+    ],
+    labTip: {
+      ar: 'احرص على تباعد الأقراص \u2066≥ 24 mm\u2069 حتى لا تتداخل هالات التثبيط وتشوّه قياس القطر الفعلي.',
+      en: 'Maintain ≥ 24 mm disc spacing so adjacent inhibition zones do not merge and distort measured diameters.',
+    },
+  },
+  'urine-culture-cled': {
+    id: 'urine-culture-cled',
+    title: {
+      ar: 'زرع البول الكمي على وسط CLED',
+      en: 'Quantitative Urine Culture on CLED Agar',
+    },
+    objective: {
+      ar: 'الزرع الكمي باللوب المعايَر (\u20661 µL\u2069 أو \u206610 µL\u2069) على \u2066CLED Agar\u2069 وحساب \u2066CFU/mL\u2069 وفق \u2066ASM / UK SMI B 41\u2069.',
+      en: 'Perform quantitative calibrated-loop culture (1 µL or 10 µL) on CLED Agar and calculate CFU/mL per ASM / UK SMI B 41.',
+    },
+    steps: [
+      {
+        icon: 'pipette',
+        ar: 'اختر اللوب المعايَر (\u20661 µL ×1000\u2069 أو \u206610 µL ×100\u2069)، رجّ العينة المغلقة، ثم اغمس اللوب عمودياً \u206690°\u2069 تحت السطح مباشرةً.',
+        en: 'Select the calibrated loop (1 µL ×1000 or 10 µL ×100), mix the closed cup, and dip vertically (90°) just below the meniscus.',
+      },
+      {
+        icon: 'drag',
+        ar: 'ارسم خطاً مركزياً على طبق \u2066CLED\u2069، ثم خطّط عرضياً بكثافة وأدِر الطبق \u206690°\u2069 للتمريرة النهائية.',
+        en: 'Draw a vertical center line on CLED Agar, cross-streak densely, then rotate the plate 90° for the final spread pass.',
+      },
+      {
+        icon: 'check',
+        ar: 'احضن الطبق \u206618–24 h\u2069 عند \u206635–37 °C\u2069 ثم افتح عدّاد المستعمرات المكبّر لإحصاء المستعمرات المنفردة.',
+        en: 'Incubate 18–24 h at 35–37 °C, then open the magnified colony counter to tally discrete colonies.',
+      },
+      {
+        icon: 'chart',
+        ar: 'اضرب العدد بعامل اللوب (\u2066×1000\u2069 أو \u2066×100\u2069) لاستخراج \u2066CFU/mL\u2069 وتصنيف الإنتان البولي وفق معايير \u2066Kass\u2069.',
+        en: 'Multiply by the loop factor (×1000 or ×100) to obtain CFU/mL and issue the Kass clinical interpretation.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب اللوب المعايَر للتخطيط', en: 'Drag Calibrated Loop' },
+      { id: 'tap-equip', ar: 'اضغط للعدّ والتدوير \u206690°\u2069', en: 'Tap to Count & Rotate 90°' },
+    ],
+    labTip: {
+      ar: 'لا تغمر ساق اللوب عميقاً في البول؛ السائل العالق بالساق ينزلق إلى الحلقة ويضخّم حساب \u2066CFU/mL\u2069 زيفاً.',
+      en: 'Never plunge the loop shank deep into urine; clinging fluid drains onto the ring and falsely inflates CFU/mL.',
+    },
+  },
 };
 
 export const ALL_TEST_START_GUIDE_IDS: readonly TestStartGuideId[] = Object.keys(
@@ -691,6 +901,11 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'iodine-clock-kinetics': 'iodine-clock-kinetics',
   'equilibrium-ksp-qualitative': 'equilibrium-ksp-qualitative',
   'redox-titration': 'redox-titration',
+  'rapid-biochem-id': 'rapid-biochem-id',
+  'imvic-tsi-id': 'imvic-tsi-id',
+  'ziehl-neelsen-afb': 'ziehl-neelsen-afb',
+  'kirby-bauer-ast': 'kirby-bauer-ast',
+  'urine-culture-cled': 'urine-culture-cled',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',

@@ -14,12 +14,12 @@ import {
 } from 'lucide-react';
 import { useLabDiagnosticsOptional } from '../context/LabDiagnosticsContext';
 import { getLabPadContent } from '../data/labPadRegistry';
+import { getLabById } from '../data/labRegistry';
 import { useI18n } from '../i18n/I18nContext';
-import {
-  isFullConsequencePhysicsLab,
-  type LabId,
-  type LabPadTabId,
-  type LabRunMode,
+import type {
+  LabId,
+  LabPadTabId,
+  LabRunMode,
 } from '../types/labDiagnostics';
 import { labAudio } from '../utils/audio';
 
@@ -79,9 +79,15 @@ export function UnifiedLabPadModal({
   };
 
   const content = getLabPadContent(labId);
+  const registryEntry = getLabById(labId);
+  const resolvedTitle = registryEntry?.title ?? content.title;
+  const resolvedStandard =
+    registryEntry && registryEntry.standards.length > 0
+      ? registryEntry.standards.join(' / ')
+      : content.standardCode;
   const resolvedMode: LabRunMode = modeProp ?? ctx?.mode ?? 'guided';
   const isExam = resolvedMode === 'realistic';
-  const hasFullPhysics = isFullConsequencePhysicsLab(labId);
+  const hasFullPhysics = Boolean(registryEntry?.hasFullExamPhysics);
   const hintsUsedCount = ctx?.hintsUsedCount ?? revealedHintStepIds.length;
   const completedIds = completedIdsProp ?? ctx?.completedStepIds ?? [];
 
@@ -170,14 +176,14 @@ export function UnifiedLabPadModal({
                 </div>
                 <div className="min-w-0">
                   <h2 className="text-xs sm:text-sm font-extrabold leading-tight truncate">
-                    LabPad · {content.title[lang]}
+                    LabPad · {resolvedTitle[lang]}
                   </h2>
                   <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                     <span
                       dir="ltr"
                       className="font-lab-mono text-[10px] font-bold text-sky-300 truncate"
                     >
-                      {content.standardCode}
+                      {resolvedStandard}
                     </span>
                     <span
                       className={`text-[10px] font-extrabold px-1.5 py-0.5 rounded-md ${

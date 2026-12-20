@@ -14,6 +14,7 @@ import {
   WorkflowEvent,
 } from '../types/lab';
 import { getMediumSpec } from '../data/missions';
+import { getLabById, type LabDomain } from '../data/labRegistry';
 
 export interface SubCategoryOption {
   id: CatalogSubCategory | 'all';
@@ -136,6 +137,7 @@ export function getVisibleSubCategories(
 export interface CatalogFilterParams {
   category?: MissionCategory | 'all';
   discipline?: LabDiscipline | 'all';
+  domain?: LabDomain | 'all';
   subCategory?: CatalogSubCategory | 'all';
   level: SimulationLevel | 'all';
   query: string;
@@ -186,15 +188,28 @@ export function filterSimulations(
       return false;
     }
 
+    const registryEntry = getLabById(mission.id);
+
+    if (
+      params.domain &&
+      params.domain !== 'all' &&
+      registryEntry?.domain !== params.domain
+    ) {
+      return false;
+    }
+
     if (!normalizedQuery) return true;
 
     const searchableFields = [
+      registryEntry?.title.ar ?? mission.title.ar,
+      registryEntry?.title.en ?? mission.title.en,
       mission.title.ar,
       mission.title.en,
       mission.subtitle.ar,
       mission.subtitle.en,
       mission.scientificBrief.ar,
       mission.scientificBrief.en,
+      ...(registryEntry?.standards ?? []),
       ...mission.techniques.flatMap((tech) => [tech.ar, tech.en]),
     ];
 

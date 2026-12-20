@@ -8,10 +8,10 @@ import {
 } from 'lucide-react';
 import { useLabDiagnosticsOptional } from '../context/LabDiagnosticsContext';
 import { useI18n } from '../i18n/I18nContext';
-import {
-  isFullConsequencePhysicsLab,
-  type LabMistakeEntry,
-  type LabRunMode,
+import { getLabById } from '../data/labRegistry';
+import type {
+  LabMistakeEntry,
+  LabRunMode,
 } from '../types/labDiagnostics';
 
 export interface PostLabAutopsyCardProps {
@@ -36,7 +36,7 @@ export function PostLabAutopsyCard({
   const isAr = lang === 'ar';
   const ctx = useLabDiagnosticsOptional();
   const isExam = mode === 'realistic';
-  const hasFullPhysics = isFullConsequencePhysicsLab(ctx?.labId);
+  const hasFullPhysics = Boolean(getLabById(ctx?.labId)?.hasFullExamPhysics);
   const hintsUsedCount = ctx?.hintsUsedCount ?? 0;
 
   const examBadge = isExam ? (

@@ -1,4 +1,9 @@
 import type { LocalizedText } from './lab';
+import {
+  CALCULATOR_LAB_IDS as REGISTRY_CALCULATOR_LAB_IDS,
+  FULL_EXAM_PHYSICS_LAB_IDS as REGISTRY_FULL_EXAM_PHYSICS_LAB_IDS,
+  getLabById,
+} from '../data/labRegistry';
 
 export const ALL_LAB_IDS = [
   'micro-isolation-identification',
@@ -51,18 +56,18 @@ export type LabRunMode = 'guided' | 'realistic';
 /** Standardized user-facing dual-mode union across LabCraft. */
 export type LabMode = 'training' | 'exam';
 
+const KNOWN_LAB_ID_SET: ReadonlySet<string> = new Set<string>(ALL_LAB_IDS);
+
 /**
+ * Compatibility shim derived from `LAB_REGISTRY` (`hasFullExamPhysics`).
  * Labs whose physics/evaluation engines compute real quantitative deviations
  * from every user action/mistake in Exam Mode (Wave-1+ architecture).
  */
-export const FULL_CONSEQUENCE_PHYSICS_LAB_IDS: ReadonlySet<LabId> =
-  new Set<LabId>([
-    'standard-solution-dilution',
-    'calorimetry-thermochemistry',
-    'iodine-clock-kinetics',
-    'equilibrium-ksp-qualitative',
-    'redox-titration',
-  ]);
+export const FULL_CONSEQUENCE_PHYSICS_LAB_IDS: ReadonlySet<LabId> = new Set<LabId>(
+  Array.from(REGISTRY_FULL_EXAM_PHYSICS_LAB_IDS).filter((id): id is LabId =>
+    KNOWN_LAB_ID_SET.has(id)
+  )
+);
 
 export function toLabMode(runMode: LabRunMode): LabMode {
   return runMode === 'realistic' ? 'exam' : 'training';
@@ -75,52 +80,23 @@ export function toLabRunMode(labMode: LabMode): LabRunMode {
 export function isFullConsequencePhysicsLab(
   labId: string | null | undefined
 ): boolean {
-  if (!labId) return false;
-  return FULL_CONSEQUENCE_PHYSICS_LAB_IDS.has(labId as LabId);
+  return Boolean(getLabById(labId)?.hasFullExamPhysics);
 }
 
 /**
- * Labs requiring quantitative calculations (Wave-1 Chemistry + quantitative legacy labs).
+ * Compatibility shim derived from `LAB_REGISTRY` (`hasCalculator`).
  * Qualitative/microscopy-only labs stay excluded so top bars remain clean.
  */
-export const CALCULATOR_LAB_IDS: ReadonlySet<LabId> = new Set<LabId>([
-  // Wave-1 Chemistry labs
-  'standard-solution-dilution',
-  'calorimetry-thermochemistry',
-  'iodine-clock-kinetics',
-  'equilibrium-ksp-qualitative',
-  'redox-titration',
-  // Quantitative legacy Analytical, Pharma QC, Water & Microbiology labs
-  'acid-base-titration',
-  'chem-hplc-paracetamol-assay',
-  'pharma-hplc-assay',
-  'chem-mobile-phase-prep',
-  'usp-dissolution-paddle',
-  'uv-vis-calibration-curve',
-  'physics-uv-vis-optics',
-  'troubleshoot-hplc-gc',
-  'bod5-water-demand',
-  'food-plate-count',
-  'water-membrane-filtration',
-  'sterility-membrane-filtration',
-  'mpn-coliform-detection',
-  'cosmetics-iso21149-enumeration',
-  'cosmetics-iso11930-challenge',
-  'disinfectant-efficacy-en1276',
-  'mic-broth-microdilution',
-  'usp81-well-diffusion',
-  'antimicrobial-effectiveness-test',
-  'sandwich-elisa',
-  'legionella-iso11731',
-  'cleanroom-em-usp1116',
-  'surface-hygiene-swabbing',
-]);
+export const CALCULATOR_LAB_IDS: ReadonlySet<LabId> = new Set<LabId>(
+  Array.from(REGISTRY_CALCULATOR_LAB_IDS).filter((id): id is LabId =>
+    KNOWN_LAB_ID_SET.has(id)
+  )
+);
 
 export function shouldShowCalculator(
   labId: string | null | undefined
 ): boolean {
-  if (!labId) return false;
-  return CALCULATOR_LAB_IDS.has(labId as LabId);
+  return Boolean(getLabById(labId)?.hasCalculator);
 }
 
 export type LabPadTabId = 'overview' | 'missions' | 'theory';

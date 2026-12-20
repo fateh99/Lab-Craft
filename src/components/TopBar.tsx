@@ -18,11 +18,13 @@ import { AccountMenuButton } from './AccountMenuButton';
 import { LabCraftLogo } from './LabCraftLogo';
 import { VoiceNarratorIndicator } from './studio/VoiceNarratorIndicator';
 import { useSlidingIndicator } from '../hooks/useSlidingIndicator';
+import { shouldShowMediaGuide } from '../data/labRegistry';
 
 interface TopBarProps {
   muted: boolean;
   activeView: 'dashboard' | 'mission';
   activeCategory: MissionCategory;
+  activeLabId?: string | null;
   progress: PlayerProgress;
   isAdmin: boolean;
   adminUsername: string | null;
@@ -42,6 +44,7 @@ export function TopBar({
   muted,
   activeView,
   activeCategory,
+  activeLabId,
   progress,
   isAdmin,
   adminUsername,
@@ -56,6 +59,8 @@ export function TopBar({
   onReset,
   onRequestExit,
 }: TopBarProps) {
+  const showMediaGuide =
+    activeView === 'dashboard' || shouldShowMediaGuide(activeLabId);
   const { lang, setLang, t } = useI18n();
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const adminMenuRef = useRef<HTMLDivElement>(null);
@@ -194,16 +199,18 @@ export function TopBar({
             })}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              labAudio.playClick();
-              onOpenMediaGuide();
-            }}
-            className="hidden md:inline-block whitespace-nowrap shrink-0 py-1 text-xs sm:text-sm font-semibold text-slate-600 border-b-2 border-transparent hover:text-slate-900 hover:border-slate-300 transition-[color,transform] duration-150 active:scale-95 cursor-pointer"
-          >
-            {t('header.mediaGuide')}
-          </button>
+          {showMediaGuide && (
+            <button
+              type="button"
+              onClick={() => {
+                labAudio.playClick();
+                onOpenMediaGuide();
+              }}
+              className="hidden md:inline-block whitespace-nowrap shrink-0 py-1 text-xs sm:text-sm font-semibold text-slate-600 border-b-2 border-transparent hover:text-slate-900 hover:border-slate-300 transition-[color,transform] duration-150 active:scale-95 cursor-pointer"
+            >
+              {t('header.mediaGuide')}
+            </button>
+          )}
         </nav>
 
         {/* Zone 3: Mobile keeps Audio, Language & Account Avatar inline; Desktop shows all inline controls */}
