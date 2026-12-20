@@ -23,6 +23,29 @@ export const DISSOLUTION_USP_Q_PCT = 80;
 export const DISSOLUTION_USP_STAGE1_MIN_PCT = 85; // USP <711> Stage 1 (S1): each unit >= Q + 5%
 export const DISSOLUTION_SAMPLE_TARGET_ML = 10.0;
 
+// Pharmacopeial Bench Mode — Phosphate Buffer (pH 5.8) & Analytical Weighing Constants
+export const DISSOLUTION_BUFFER_TARGET_PH = 5.8;
+export const DISSOLUTION_BUFFER_PH_TOLERANCE = 0.05;
+export const DISSOLUTION_SALT_TARGET_G = 6.8;
+export const DISSOLUTION_SALT_TOLERANCE_G = 0.2;
+export const DISSOLUTION_SALT_MAX_G = 9.0;
+export const DISSOLUTION_INITIAL_WATER_PH = 7.0;
+export const DISSOLUTION_DISSOLVED_SALT_PH = 7.2;
+export const DISSOLUTION_ACID_MAX_DROPS = 16;
+
+export type DissolutionBenchMode = 'pharmacopeial' | 'legacy';
+export type DissolutionAcidChoice = 'HCl' | 'H3PO4';
+export type DissolutionSafetyHazardCode = 'water_on_concentrated_acid';
+
+export interface DissolutionSampleLogEntry {
+  id: string;
+  dosageForm: DissolutionDosageFormId;
+  labelAr: string;
+  labelEn: string;
+  massMg: number;
+  recordedAt: string;
+}
+
 /** Extra optical absorbance bias added when inserting an unwiped quartz cuvette */
 export const UV_FINGERPRINT_ABS_ERROR = 0.088;
 
@@ -217,12 +240,35 @@ export interface DissolutionState {
   hplcVialInAutosampler: boolean;
   hplcRunStatus: 'idle' | 'running' | 'complete';
   hplcProgressPct: number; // 0..100
+
+  // Pharmacopeial Bench Mode: Buffer Prep, Acid Adjustment & Safety Hazard
+  benchMode: DissolutionBenchMode;
+  bufferPrepActive: boolean; // True once user engages manual phosphate buffer prep
+  saltWeighedG: number; // 0..9.0 g phosphate salt on balance (target ~6.8 g)
+  saltAddedToVessel: boolean;
+  solventVolumeMl: number; // 0..1000 mL purified water added
+  acidChoice: DissolutionAcidChoice;
+  acidInVesselFirst: boolean; // True if concentrated acid entered dry vessel before water
+  acidDropsAdded: number; // 0..16 drops to lower pH toward 5.80 ± 0.05
+  bufferPh: number;
+  bufferPhVerified: boolean;
+  waterOnAcidHazardTriggered: boolean;
+  waterOnAcidVaporActive: boolean;
+  safetyHazardCount: number;
+  lastHazardCode: DissolutionSafetyHazardCode | null;
+
+  // Pharmacopeial Bench Mode: Analytical Balance Weighing & Pre-Submit Sample Log
+  unitWeighedOnBalance: boolean;
+  balanceReadingMg: number | null;
+  sampleLog: DissolutionSampleLogEntry[];
+  sampleLogNote: string;
 }
 
 export interface CreateDissolutionOptions {
   apparatus?: DissolutionApparatusId;
   dosageForm?: DissolutionDosageFormId;
   formulationType?: DissolutionFormulationTypeId;
+  benchMode?: DissolutionBenchMode;
   /** Preset state ready to jump directly onto the UV-Vis quantification bench (e.g. launching `generic_uv_vis` from Instruments) */
   startAtUvVisBench?: boolean;
 }
@@ -264,6 +310,33 @@ export function createInitialDissolutionState(
       hplcVialInAutosampler: false,
       hplcRunStatus: 'idle',
       hplcProgressPct: 0,
+      benchMode: opts.benchMode ?? 'pharmacopeial',
+      bufferPrepActive: false,
+      saltWeighedG: DISSOLUTION_SALT_TARGET_G,
+      saltAddedToVessel: true,
+      solventVolumeMl: DISSOLUTION_TARGET_VOLUME_ML,
+      acidChoice: 'H3PO4',
+      acidInVesselFirst: false,
+      acidDropsAdded: 7,
+      bufferPh: DISSOLUTION_BUFFER_TARGET_PH,
+      bufferPhVerified: true,
+      waterOnAcidHazardTriggered: false,
+      waterOnAcidVaporActive: false,
+      safetyHazardCount: 0,
+      lastHazardCode: null,
+      unitWeighedOnBalance: true,
+      balanceReadingMg: 612.4,
+      sampleLog: [
+        {
+          id: 'preset-u1',
+          dosageForm: 'tablet',
+          labelAr: 'مضغوطة 500 mg (وحدة 1)',
+          labelEn: 'Tablet 500 mg (Unit 1)',
+          massMg: 612.4,
+          recordedAt: 'Preset',
+        },
+      ],
+      sampleLogNote: '',
     };
   }
 
@@ -296,6 +369,26 @@ export function createInitialDissolutionState(
     hplcVialInAutosampler: false,
     hplcRunStatus: 'idle',
     hplcProgressPct: 0,
+
+    benchMode: opts.benchMode ?? 'pharmacopeial',
+    bufferPrepActive: false,
+    saltWeighedG: 0,
+    saltAddedToVessel: false,
+    solventVolumeMl: 0,
+    acidChoice: 'H3PO4',
+    acidInVesselFirst: false,
+    acidDropsAdded: 0,
+    bufferPh: DISSOLUTION_INITIAL_WATER_PH,
+    bufferPhVerified: false,
+    waterOnAcidHazardTriggered: false,
+    waterOnAcidVaporActive: false,
+    safetyHazardCount: 0,
+    lastHazardCode: null,
+
+    unitWeighedOnBalance: false,
+    balanceReadingMg: null,
+    sampleLog: [],
+    sampleLogNote: '',
   };
 }
 
@@ -348,6 +441,8 @@ export function configureDissolutionTest(
     elapsedMin: 0,
     syringeFillPct: 0,
     sampleWithdrawn: false,
+    unitWeighedOnBalance: false,
+    balanceReadingMg: null,
     ...resetQuantificationFields(state),
   };
 }
@@ -418,8 +513,304 @@ export function adjustPaddleRpm(
   };
 }
 
-export function dropTabletIntoVessel(state: DissolutionState): DissolutionState {
+export function isBufferPhInSpec(ph: number): boolean {
+  return (
+    Math.abs(ph - DISSOLUTION_BUFFER_TARGET_PH) <= DISSOLUTION_BUFFER_PH_TOLERANCE
+  );
+}
+
+export function isSaltMassInSpec(massG: number): boolean {
+  return (
+    Math.abs(massG - DISSOLUTION_SALT_TARGET_G) <= DISSOLUTION_SALT_TOLERANCE_G
+  );
+}
+
+export function getExpectedDosageMassMg(
+  dosageForm: DissolutionDosageFormId,
+  formulationType: DissolutionFormulationTypeId
+): number {
+  if (dosageForm === 'tablet' && formulationType === 'single_api') return 612.4;
+  if (dosageForm === 'capsule' && formulationType === 'single_api') return 594.8;
+  if (dosageForm === 'tablet' && formulationType === 'multi_api') return 688.6;
+  return 732.2;
+}
+
+export function setDissolutionBenchMode(
+  state: DissolutionState,
+  benchMode: DissolutionBenchMode
+): DissolutionState {
+  return {
+    ...state,
+    benchMode,
+  };
+}
+
+/**
+ * Progressive pH model for phosphate salt + concentrated acid adjustment (`HCl` / `H3PO4`).
+ * - Pure water: pH 7.00
+ * - Phosphate salt dissolved in water: pH 7.20
+ * - Each drop of concentrated HCl lowers pH by ~0.28 units (strong monoprotic acid)
+ * - Each drop of concentrated H3PO4 lowers pH by ~0.20 units (controlled buffer adjustment)
+ */
+export function computeBufferPh(
+  saltAddedToVessel: boolean,
+  solventVolumeMl: number,
+  acidChoice: DissolutionAcidChoice,
+  acidDropsAdded: number
+): number {
+  if (solventVolumeMl <= 0 && !saltAddedToVessel && acidDropsAdded === 0) {
+    return DISSOLUTION_INITIAL_WATER_PH;
+  }
+  const basePh = saltAddedToVessel
+    ? DISSOLUTION_DISSOLVED_SALT_PH
+    : DISSOLUTION_INITIAL_WATER_PH;
+  const stepPerDrop = acidChoice === 'HCl' ? 0.28 : 0.2;
+  const rawPh = basePh - acidDropsAdded * stepPerDrop;
+  return Number(Math.max(1.8, Math.min(8.5, rawPh)).toFixed(2));
+}
+
+export function weighPhosphateSaltStep(
+  state: DissolutionState,
+  deltaG: number
+): DissolutionState {
+  if (state.saltAddedToVessel || state.runStatus !== 'idle') return state;
+  const nextG = Math.max(
+    0,
+    Math.min(DISSOLUTION_SALT_MAX_G, Math.round((state.saltWeighedG + deltaG) * 100) / 100)
+  );
+  return {
+    ...state,
+    bufferPrepActive: true,
+    saltWeighedG: nextG,
+  };
+}
+
+export function transferSaltToPrepVessel(state: DissolutionState): DissolutionState {
+  if (state.saltWeighedG < 0.5 || state.saltAddedToVessel) return state;
+  const nextPh = computeBufferPh(
+    true,
+    state.solventVolumeMl,
+    state.acidChoice,
+    state.acidDropsAdded
+  );
+  return {
+    ...state,
+    bufferPrepActive: true,
+    saltAddedToVessel: true,
+    bufferPh: nextPh,
+    bufferPhVerified: false,
+  };
+}
+
+export function selectAcidReagent(
+  state: DissolutionState,
+  acidChoice: DissolutionAcidChoice
+): DissolutionState {
+  const nextPh = computeBufferPh(
+    state.saltAddedToVessel,
+    state.solventVolumeMl,
+    acidChoice,
+    state.acidDropsAdded
+  );
+  return {
+    ...state,
+    bufferPrepActive: true,
+    acidChoice,
+    bufferPh: state.acidDropsAdded > 0 ? nextPh : state.bufferPh,
+    bufferPhVerified: false,
+  };
+}
+
+/**
+ * Adds concentrated acid (`HCl` or `H3PO4`) to the preparation vessel.
+ * - If vessel is dry (`solventVolumeMl < 50 && mediaVolumeMl < 50`), marks `acidInVesselFirst = true`
+ *   so pouring water directly onto it will trigger the realistic exothermic vapor hazard in Exam mode.
+ */
+export function addAcidDropToVessel(
+  state: DissolutionState,
+  acidChoice: DissolutionAcidChoice = state.acidChoice,
+  drops = 1
+): DissolutionState {
+  if (state.runStatus !== 'idle' || state.tabletDropped) return state;
+  const vesselIsDry = state.solventVolumeMl < 50 && state.mediaVolumeMl < 50;
+  const nextDrops = Math.max(
+    0,
+    Math.min(DISSOLUTION_ACID_MAX_DROPS, state.acidDropsAdded + drops)
+  );
+  const nextPh = computeBufferPh(
+    state.saltAddedToVessel,
+    Math.max(state.solventVolumeMl, vesselIsDry ? 0 : state.mediaVolumeMl),
+    acidChoice,
+    nextDrops
+  );
+  return {
+    ...state,
+    bufferPrepActive: true,
+    acidChoice,
+    acidInVesselFirst: state.acidInVesselFirst || vesselIsDry,
+    acidDropsAdded: nextDrops,
+    bufferPh: vesselIsDry ? 1.5 : nextPh,
+    bufferPhVerified: false,
+  };
+}
+
+/**
+ * Progressive purified-water / solvent pouring step in Pharmacopeial Bench Mode.
+ * Detects adding water onto concentrated acid (`acidInVesselFirst`) and triggers the
+ * realistic vapor/mist safety hazard when `isExamMode` is true.
+ */
+export function addSolventToPrepStep(
+  state: DissolutionState,
+  dtSec: number,
+  isExamMode = false
+): DissolutionState {
+  if (state.runStatus !== 'idle' || state.tabletDropped) return state;
+  const clampedDt = Math.max(0, Math.min(0.25, dtSec));
+  const rateMlPerSec =
+    state.solventVolumeMl >= 855 && state.solventVolumeMl <= 925 ? 95 : 300;
+  const nextMl = Math.min(
+    DISSOLUTION_MAX_VOLUME_ML,
+    Math.round((state.solventVolumeMl + clampedDt * rateMlPerSec) * 10) / 10
+  );
+
+  const triggeredHazardNow =
+    state.acidInVesselFirst && !state.waterOnAcidHazardTriggered && isExamMode;
+
+  const nextPh = computeBufferPh(
+    state.saltAddedToVessel,
+    nextMl,
+    state.acidChoice,
+    state.acidDropsAdded
+  );
+
+  return {
+    ...state,
+    bufferPrepActive: true,
+    solventVolumeMl: nextMl,
+    mediaVolumeMl: nextMl,
+    bufferPh: nextPh,
+    bufferPhVerified: false,
+    waterOnAcidHazardTriggered:
+      state.waterOnAcidHazardTriggered || triggeredHazardNow,
+    waterOnAcidVaporActive:
+      state.waterOnAcidVaporActive || triggeredHazardNow,
+    safetyHazardCount: triggeredHazardNow
+      ? state.safetyHazardCount + 1
+      : state.safetyHazardCount,
+    lastHazardCode: triggeredHazardNow
+      ? 'water_on_concentrated_acid'
+      : state.lastHazardCode,
+    acidInVesselFirst: state.acidInVesselFirst && nextMl < 250,
+  };
+}
+
+export function clearAcidHazardVapor(state: DissolutionState): DissolutionState {
+  if (!state.waterOnAcidVaporActive) return state;
+  return {
+    ...state,
+    waterOnAcidVaporActive: false,
+  };
+}
+
+export function verifyBufferPh(state: DissolutionState): DissolutionState {
+  if (state.mediaVolumeMl < 100) return state;
+  return {
+    ...state,
+    bufferPrepActive: true,
+    bufferPhVerified: true,
+  };
+}
+
+export function resetBufferPrep(state: DissolutionState): DissolutionState {
+  if (state.runStatus === 'running') return state;
+  return {
+    ...state,
+    bufferPrepActive: true,
+    saltWeighedG: 0,
+    saltAddedToVessel: false,
+    solventVolumeMl: 0,
+    mediaVolumeMl: 0,
+    degasProgress: 0,
+    degassed: false,
+    acidInVesselFirst: false,
+    acidDropsAdded: 0,
+    bufferPh: DISSOLUTION_INITIAL_WATER_PH,
+    bufferPhVerified: false,
+    waterOnAcidVaporActive: false,
+  };
+}
+
+export function placeDosageUnitOnBalance(state: DissolutionState): DissolutionState {
+  const massMg = getExpectedDosageMassMg(state.dosageForm, state.formulationType);
+  return {
+    ...state,
+    unitWeighedOnBalance: true,
+    balanceReadingMg: massMg,
+  };
+}
+
+export function recordDosageUnitToLog(
+  state: DissolutionState,
+  note = ''
+): DissolutionState {
+  if (!state.unitWeighedOnBalance || state.balanceReadingMg === null) return state;
+  const idx = state.sampleLog.length + 1;
+  const formLabelAr = state.dosageForm === 'capsule' ? 'كبسولة' : 'مضغوطة';
+  const formLabelEn = state.dosageForm === 'capsule' ? 'Capsule' : 'Tablet';
+  const entry: DissolutionSampleLogEntry = {
+    id: `unit-${idx}-${state.dosageForm}`,
+    dosageForm: state.dosageForm,
+    labelAr: `${formLabelAr} · وحدة ${idx}`,
+    labelEn: `${formLabelEn} · Unit ${idx}`,
+    massMg: state.balanceReadingMg,
+    recordedAt: new Date().toISOString().slice(11, 19),
+  };
+  return {
+    ...state,
+    sampleLog: [...state.sampleLog, entry],
+    sampleLogNote: note.trim() ? note.trim() : state.sampleLogNote,
+  };
+}
+
+export function updateSampleLogNote(
+  state: DissolutionState,
+  note: string
+): DissolutionState {
+  return {
+    ...state,
+    sampleLogNote: note,
+  };
+}
+
+export function getDosageDropPrerequisites(state: DissolutionState): {
+  tempOk: boolean;
+  degasOk: boolean;
+  weighedOk: boolean;
+  loggedOk: boolean;
+  allReady: boolean;
+} {
+  const tempOk = isBathTempInSpec(state.bathTempC);
+  const degasOk = state.degassed;
+  const weighedOk = state.unitWeighedOnBalance;
+  const loggedOk = state.sampleLog.length > 0;
+  return {
+    tempOk,
+    degasOk,
+    weighedOk,
+    loggedOk,
+    allReady: tempOk && degasOk && weighedOk && loggedOk,
+  };
+}
+
+export function dropTabletIntoVessel(
+  state: DissolutionState,
+  options?: { enforceChecks?: boolean }
+): DissolutionState {
   if (state.tabletDropped || state.mediaVolumeMl < 200) return state;
+  if (options?.enforceChecks) {
+    const prereq = getDosageDropPrerequisites(state);
+    if (!prereq.allReady) return state;
+  }
   return {
     ...state,
     tabletDropped: true,
@@ -633,7 +1024,9 @@ export type DissolutionFaultCode =
   | 'capsule_floating_paddle'
   | 'uv_not_wiped'
   | 'uv_not_zeroed'
-  | 'not_quantified';
+  | 'not_quantified'
+  | 'buffer_ph_off'
+  | 'water_on_concentrated_acid';
 
 export interface DissolutionEvaluation {
   passed: boolean;
@@ -658,6 +1051,13 @@ export interface DissolutionEvaluation {
   uvFingerprintError: boolean;
   uvUnzeroedError: boolean;
   measuredAbs: number | null;
+  bufferPh: number;
+  bufferPhInSpec: boolean;
+  bufferPhVerified: boolean;
+  waterOnAcidHazardTriggered: boolean;
+  safetyHazardCount: number;
+  unitWeighedOnBalance: boolean;
+  sampleLogCount: number;
   faults: DissolutionFaultCode[];
   primaryFault: DissolutionFaultCode | null;
 }
@@ -906,6 +1306,14 @@ export function evaluateDissolutionRun(
   if (uvFingerprintError) faults.push('uv_not_wiped');
   if (uvUnzeroedError) faults.push('uv_not_zeroed');
 
+  const bufferPhInSpec = isBufferPhInSpec(state.bufferPh);
+  if (state.waterOnAcidHazardTriggered) {
+    faults.push('water_on_concentrated_acid');
+  }
+  if (state.bufferPrepActive && !bufferPhInSpec) {
+    faults.push('buffer_ph_off');
+  }
+
   const bothApisMeetStage1 =
     trueRelease1 >= DISSOLUTION_USP_STAGE1_MIN_PCT &&
     (releaseApi2At30MinPct === null ||
@@ -923,7 +1331,9 @@ export function evaluateDissolutionRun(
     quantificationComplete &&
     routingValid &&
     !uvFingerprintError &&
-    !uvUnzeroedError;
+    !uvUnzeroedError &&
+    !state.waterOnAcidHazardTriggered &&
+    (!state.bufferPrepActive || bufferPhInSpec);
 
   // Deterministic 0..100% accuracy scoring
   let score = 100;
@@ -946,7 +1356,8 @@ export function evaluateDissolutionRun(
   if (!quantificationComplete) score -= 18;
   if (uvFingerprintError) score -= 16;
   if (uvUnzeroedError) score -= 14;
-  // Valid HPLC on Single API still passes cleanly with full scientific validity (small 2% efficiency note only if wanted, or keep 100% when everything else is flawless)
+  if (state.waterOnAcidHazardTriggered) score -= 25;
+  if (state.bufferPrepActive && !bufferPhInSpec) score -= 12;
 
   const accuracyScore = Math.max(0, Math.min(100, Math.round(score)));
   const primaryFault = faults[0] ?? null;
@@ -975,6 +1386,13 @@ export function evaluateDissolutionRun(
     uvFingerprintError,
     uvUnzeroedError,
     measuredAbs: state.uvMeasuredAbs,
+    bufferPh: state.bufferPh,
+    bufferPhInSpec,
+    bufferPhVerified: state.bufferPhVerified,
+    waterOnAcidHazardTriggered: state.waterOnAcidHazardTriggered,
+    safetyHazardCount: state.safetyHazardCount,
+    unitWeighedOnBalance: state.unitWeighedOnBalance,
+    sampleLogCount: state.sampleLog.length,
     faults,
     primaryFault,
   };

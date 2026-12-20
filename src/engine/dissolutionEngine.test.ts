@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   DISSOLUTION_BASKET_TARGET_RPM,
+  DISSOLUTION_BUFFER_TARGET_PH,
   DISSOLUTION_PADDLE_TARGET_RPM,
+  DISSOLUTION_SALT_TARGET_G,
   DISSOLUTION_TARGET_TEMP_C,
   DISSOLUTION_TARGET_VOLUME_ML,
   DISSOLUTION_USP_Q_PCT,
@@ -10,25 +14,40 @@ import {
   DissolutionApparatusId,
   DissolutionDosageFormId,
   DissolutionFormulationTypeId,
+  addAcidDropToVessel,
+  addSolventToPrepStep,
   adjustBathTempC,
   adjustPaddleRpm,
   advanceDegassingStep,
   advanceHplcSeparationProgress,
   buildDissolutionLabPadChecklist,
+  clearAcidHazardVapor,
   createInitialDissolutionState,
   dropTabletIntoVessel,
   evaluateDissolutionRun,
   generateDissolutionChromatogram,
   generateOverlappingUvSpectra,
+  getDosageDropPrerequisites,
   insertAndReadUvSample,
   insertAndZeroUvBlank,
+  isBufferPhInSpec,
+  isSaltMassInSpec,
   loadHplcVialIntoAutosampler,
   lowerPaddleHead,
+  placeDosageUnitOnBalance,
   pourDissolutionMediaStep,
   pullSamplingSyringeByDeltaPct,
+  recordDosageUnitToLog,
+  resetBufferPrep,
   resolveDissolutionBackAction,
+  selectAcidReagent,
   selectAnalyticalInstrument,
+  setDissolutionBenchMode,
   transferAliquotToHplcVial,
+  transferSaltToPrepVessel,
+  updateSampleLogNote,
+  verifyBufferPh,
+  weighPhosphateSaltStep,
   wipeQuartzCuvette,
 } from './dissolutionEngine';
 
@@ -252,3 +271,170 @@ test('Skipping degassing, wrong temp/RPM fail USP <711>, and 4-scene History API
     { type: 'exit_to_dashboard' }
   );
 });
+
+test('Pharmacopeial buffer prep: weigh KH2PO4, transfer, progressive water fill, H3PO4/HCl adjustment, and pH verification', () => {
+  let st = createInitialDissolutionState();
+  st = setDissolutionBenchMode(st, 'pharmacopeial');
+
+  // Cannot transfer tiny salt mass
+  st = weighPhosphateSaltStep(st, 0.3);
+  assert.equal(transferSaltToPrepVessel(st).saltAddedToVessel, false);
+
+  // Weigh target 6.8 g and transfer into prep vessel
+  st = weighPhosphateSaltStep(st, 6.5);
+  assert.equal(st.saltWeighedG, DISSOLUTION_SALT_TARGET_G);
+  assert.equal(isSaltMassInSpec(st.saltWeighedG), true);
+  st = transferSaltToPrepVessel(st);
+  assert.equal(st.saltAddedToVessel, true);
+  assert.equal(st.bufferPrepActive, true);
+  assert.equal(st.bufferPh, 7.2);
+
+  // Fill purified water progressively to 900 mL
+  while (st.solventVolumeMl < DISSOLUTION_TARGET_VOLUME_ML) {
+    st = addSolventToPrepStep(st, 0.2, false);
+  }
+  st = { ...st, solventVolumeMl: DISSOLUTION_TARGET_VOLUME_ML, mediaVolumeMl: DISSOLUTION_TARGET_VOLUME_ML };
+  assert.equal(st.acidInVesselFirst, false);
+
+  // Adjust with 7 drops of H3PO4 -> 7.20 - 1.40 = 5.80 (target pH 5.80 ± 0.05)
+  st = selectAcidReagent(st, 'H3PO4');
+  st = addAcidDropToVessel(st, 'H3PO4', 7);
+  assert.equal(st.bufferPh, DISSOLUTION_BUFFER_TARGET_PH);
+  assert.equal(isBufferPhInSpec(st.bufferPh), true);
+  st = verifyBufferPh(st);
+  assert.equal(st.bufferPhVerified, true);
+
+  // Switching to HCl with 5 drops also lands squarely on pH 5.80 (7.20 - 1.40)
+  let stHcl = createInitialDissolutionState();
+  stHcl = weighPhosphateSaltStep(stHcl, 6.8);
+  stHcl = transferSaltToPrepVessel(stHcl);
+  stHcl = addSolventToPrepStep(stHcl, 0.25, false);
+  stHcl = addSolventToPrepStep(stHcl, 0.25, false);
+  stHcl = addAcidDropToVessel(stHcl, 'HCl', 5);
+  assert.equal(stHcl.bufferPh, 5.8);
+  assert.equal(isBufferPhInSpec(stHcl.bufferPh), true);
+
+  // Out-of-spec buffer pH in active buffer prep penalizes evaluation
+  const offPhRun = runDissolutionWorkflow({});
+  const offPhEval = evaluateDissolutionRun({
+    ...offPhRun,
+    bufferPrepActive: true,
+    bufferPh: 6.6,
+    bufferPhVerified: false,
+  });
+  assert.equal(offPhEval.bufferPhInSpec, false);
+  assert.ok(offPhEval.faults.includes('buffer_ph_off'));
+  assert.ok(offPhEval.accuracyScore < 100);
+});
+
+test('Water-on-concentrated-acid hazard triggers in Exam mode, logs violation & penalizes score, but stays safe/instructive in Training mode', () => {
+  // Exam mode: adding concentrated acid to dry vessel then pouring water triggers vapor + violation
+  let exam = createInitialDissolutionState();
+  exam = addAcidDropToVessel(exam, 'HCl', 3);
+  assert.equal(exam.acidInVesselFirst, true);
+  assert.equal(exam.bufferPh, 1.5);
+
+  exam = addSolventToPrepStep(exam, 0.2, true);
+  assert.equal(exam.waterOnAcidHazardTriggered, true);
+  assert.equal(exam.waterOnAcidVaporActive, true);
+  assert.equal(exam.safetyHazardCount, 1);
+  assert.equal(exam.lastHazardCode, 'water_on_concentrated_acid');
+
+  // Venting vapor clears active plume without erasing the recorded violation
+  exam = clearAcidHazardVapor(exam);
+  assert.equal(exam.waterOnAcidVaporActive, false);
+  assert.equal(exam.waterOnAcidHazardTriggered, true);
+  assert.equal(exam.safetyHazardCount, 1);
+
+  // Score penalty (-25) and failure in evaluation
+  const baseline = runDissolutionWorkflow({});
+  const hazardEval = evaluateDissolutionRun({
+    ...baseline,
+    bufferPrepActive: true,
+    bufferPh: 5.8,
+    bufferPhVerified: true,
+    waterOnAcidHazardTriggered: true,
+    safetyHazardCount: 1,
+    lastHazardCode: 'water_on_concentrated_acid',
+  });
+  assert.equal(hazardEval.passed, false);
+  assert.ok(hazardEval.faults.includes('water_on_concentrated_acid'));
+  assert.equal(hazardEval.accuracyScore, 75);
+
+  // Resetting buffer prep clears prep state and active vapor
+  const reset = resetBufferPrep({ ...exam, waterOnAcidVaporActive: true });
+  assert.equal(reset.saltWeighedG, 0);
+  assert.equal(reset.solventVolumeMl, 0);
+  assert.equal(reset.acidInVesselFirst, false);
+  assert.equal(reset.waterOnAcidVaporActive, false);
+
+  // Training mode: pouring water onto acid does NOT trigger Exam hazard flag or penalty
+  let training = createInitialDissolutionState();
+  training = addAcidDropToVessel(training, 'H3PO4', 2);
+  training = addSolventToPrepStep(training, 0.2, false);
+  assert.equal(training.waterOnAcidHazardTriggered, false);
+  assert.equal(training.waterOnAcidVaporActive, false);
+  assert.equal(training.safetyHazardCount, 0);
+});
+
+test('Analytical balance dosage weighing + inline sample log enforce drop prerequisites only when enforceChecks is enabled', () => {
+  let st = createInitialDissolutionState({
+    apparatus: 'paddle',
+    dosageForm: 'tablet',
+    formulationType: 'single_api',
+  });
+  st = { ...st, mediaVolumeMl: 900 };
+
+  // Prerequisite flags start false (temp 34.5, not degassed, not weighed, not logged)
+  const initialPrereq = getDosageDropPrerequisites(st);
+  assert.equal(initialPrereq.allReady, false);
+  assert.equal(initialPrereq.tempOk, false);
+  assert.equal(initialPrereq.degasOk, false);
+  assert.equal(initialPrereq.weighedOk, false);
+  assert.equal(initialPrereq.loggedOk, false);
+
+  // Enforced drop is blocked until all checks pass
+  assert.equal(dropTabletIntoVessel(st, { enforceChecks: true }).tabletDropped, false);
+
+  // Satisfy temp & degas, weigh & log
+  st = adjustBathTempC(st, 2.5); // 37.0 °C
+  st = advanceDegassingStep(st, 100);
+  assert.equal(dropTabletIntoVessel(st, { enforceChecks: true }).tabletDropped, false);
+
+  st = placeDosageUnitOnBalance(st);
+  assert.equal(st.unitWeighedOnBalance, true);
+  assert.equal(st.balanceReadingMg, 612.4);
+  assert.equal(dropTabletIntoVessel(st, { enforceChecks: true }).tabletDropped, false);
+
+  st = updateSampleLogNote(st, 'Batch #204');
+  st = recordDosageUnitToLog(st, st.sampleLogNote);
+  assert.equal(st.sampleLog.length, 1);
+  assert.equal(st.sampleLog[0].massMg, 612.4);
+  assert.equal(st.sampleLogNote, 'Batch #204');
+
+  const readyPrereq = getDosageDropPrerequisites(st);
+  assert.equal(readyPrereq.allReady, true);
+  st = dropTabletIntoVessel(st, { enforceChecks: true });
+  assert.equal(st.tabletDropped, true);
+
+  // Legacy call without options remains backward compatible
+  const legacy = { ...createInitialDissolutionState(), mediaVolumeMl: 900 };
+  assert.equal(dropTabletIntoVessel(legacy).tabletDropped, true);
+});
+
+test('Dissolution bench scenes use safe pointer capture/release and cancel cleanup helpers', () => {
+  const files = [
+    path.resolve(process.cwd(), 'src/components/dissolution/DissolutionMediaScene.tsx'),
+    path.resolve(process.cwd(), 'src/components/dissolution/DissolutionPaddleScene.tsx'),
+  ];
+  for (const file of files) {
+    const src = fs.readFileSync(file, 'utf8');
+    assert.ok(src.includes('safeSetPointerCapture'), `${path.basename(file)} must use safeSetPointerCapture`);
+    assert.ok(src.includes('safeReleasePointerCapture'), `${path.basename(file)} must use safeReleasePointerCapture`);
+    assert.ok(src.includes('onPointerCancel'), `${path.basename(file)} must handle onPointerCancel`);
+    assert.ok(src.includes('onLostPointerCapture'), `${path.basename(file)} must handle onLostPointerCapture`);
+    assert.equal(/\.setPointerCapture\(/.test(src), false, `${path.basename(file)} must not call raw .setPointerCapture(`);
+    assert.equal(/\.releasePointerCapture\(/.test(src), false, `${path.basename(file)} must not call raw .releasePointerCapture(`);
+  }
+});
+

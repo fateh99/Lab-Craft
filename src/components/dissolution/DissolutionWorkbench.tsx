@@ -9,16 +9,22 @@ import {
   Gauge,
 } from 'lucide-react';
 import {
+  DISSOLUTION_BUFFER_TARGET_PH,
   DISSOLUTION_DURATION_MIN,
   DISSOLUTION_TARGET_TEMP_C,
   DISSOLUTION_TARGET_VOLUME_ML,
+  DissolutionAcidChoice,
   DissolutionAnalyzerId,
+  DissolutionBenchMode,
   DissolutionSceneId,
   DissolutionState,
+  addAcidDropToVessel,
+  addSolventToPrepStep,
   adjustBathTempC,
   adjustPaddleRpm,
   advanceDegassingStep,
   advanceHplcSeparationProgress,
+  clearAcidHazardVapor,
   configureDissolutionTest,
   createInitialDissolutionState,
   dropTabletIntoVessel,
@@ -31,11 +37,19 @@ import {
   isQuantificationComplete,
   loadHplcVialIntoAutosampler,
   lowerPaddleHead,
+  placeDosageUnitOnBalance,
   pourDissolutionMediaStep,
   pullSamplingSyringeByDeltaPct,
+  recordDosageUnitToLog,
+  resetBufferPrep,
   resolveDissolutionBackAction,
+  selectAcidReagent,
   selectAnalyticalInstrument,
+  setDissolutionBenchMode,
   transferAliquotToHplcVial,
+  transferSaltToPrepVessel,
+  verifyBufferPh,
+  weighPhosphateSaltStep,
   wipeQuartzCuvette,
 } from '../../engine/dissolutionEngine';
 import {
@@ -111,6 +125,9 @@ export function DissolutionWorkbench({
   labPadOpenRef.current = labPadOpen;
   showResultRef.current = showResult;
   onExitRef.current = onExit;
+
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const hazardLoggedRef = useRef(false);
 
   const evaluation = useMemo(() => evaluateDissolutionRun(state), [state]);
   const formulation = useMemo(
@@ -392,12 +409,35 @@ export function DissolutionWorkbench({
     stopNarration();
     stopTimers();
     diagnostics?.resetDiagnostics();
+    hazardLoggedRef.current = false;
     setState(createInitialDissolutionState({ startAtUvVisBench }));
     setActiveScene(startAtUvVisBench ? 'quantify' : 'media');
     setViewedProfile(false);
     setShowResult(false);
     setLabPadOpen(false);
   }, [stopTimers, startAtUvVisBench, diagnostics]);
+
+  useEffect(() => {
+    if (state.waterOnAcidHazardTriggered && !hazardLoggedRef.current) {
+      hazardLoggedRef.current = true;
+      logMistakeByCode?.('water-on-concentrated-acid', {
+        severity: 'critical',
+        stepNumber: 1,
+        whatWentWrong: {
+          ar: 'تم صبّ الماء النقي مباشرةً فوق حمض مركز (HCl / H₃PO₄).',
+          en: 'Purified water was poured directly onto concentrated acid (HCl / H₃PO₄).',
+        },
+        whyThisHappened: {
+          ar: 'تفاعل تخفيف الحمض المركز طارد للحرارة بشدة وقد يسبب غلياناً فورياً وأبخرة حارقة.',
+          en: 'Diluting concentrated acid with water added on top releases intense heat, vapor, and splash hazards.',
+        },
+        whatIsCorrect: {
+          ar: 'أضف الماء النقي أولاً ثم أضف الحمض المركز ببطء مع التحريك والتبريد (AAW: Acid into Water).',
+          en: 'Always add purified water first, then carefully add concentrated acid into water with mixing.',
+        },
+      });
+    }
+  }, [state.waterOnAcidHazardTriggered, logMistakeByCode]);
 
   useEffect(() => {
     if (
@@ -516,6 +556,40 @@ export function DissolutionWorkbench({
           : `${evaluation.releaseAt30MinPct.toFixed(1)}%`,
       inSpec: evaluation.uspStage1Pass,
     },
+    ...(state.bufferPrepActive
+      ? [
+          {
+            id: 'buffer_ph',
+            parameter: lang === 'ar' ? 'الأس الهيدروجيني للمحلول (pH)' : 'Buffer Medium pH',
+            target: `${DISSOLUTION_BUFFER_TARGET_PH.toFixed(2)} ± 0.05`,
+            yours: state.bufferPh.toFixed(2),
+            inSpec: evaluation.bufferPhInSpec,
+          },
+        ]
+      : []),
+    ...(state.waterOnAcidHazardTriggered
+      ? [
+          {
+            id: 'acid_safety',
+            parameter: lang === 'ar' ? 'سلامة التخفيف (الحمض/الماء)' : 'Acid Dilution Safety',
+            target: lang === 'ar' ? 'إضافة الحمض للماء' : 'Acid into Water',
+            yours: lang === 'ar' ? 'ماء على حمض مركز!' : 'Water on Acid!',
+            inSpec: false,
+            monoValues: false,
+          },
+        ]
+      : []),
+    ...(state.sampleLog.length > 0
+      ? [
+          {
+            id: 'sample_log',
+            parameter: lang === 'ar' ? 'سجل وزن العينات' : 'Sample Weight Log',
+            target: lang === 'ar' ? '≥ 1 وحدة مسجلة' : '≥ 1 logged unit',
+            yours: `${state.sampleLog.length} (${state.sampleLog[state.sampleLog.length - 1].massMg.toFixed(1)} mg)`,
+            inSpec: true,
+          },
+        ]
+      : []),
   ];
 
   const resultDiagnoses: StudioDiagnosisItem[] = useMemo(() => {
@@ -539,6 +613,34 @@ export function DissolutionWorkbench({
       return items;
     }
 
+    if (evaluation.faults.includes('water_on_concentrated_acid')) {
+      items.push({
+        id: 'water_on_concentrated_acid',
+        severity: 'error',
+        title:
+          lang === 'ar'
+            ? 'مخالفة سلامة حرجة: صب الماء على حمض مركز'
+            : 'Critical Safety Violation: Water onto Concentrated Acid',
+        body:
+          lang === 'ar'
+            ? 'أدى إضافة الماء فوق الحمض المركز (HCl / H₃PO₄) إلى توليد أبخرة طاردة للحرارة. يجب دائماً إضافة الحمض إلى الماء ببطء.'
+            : 'Adding water directly onto concentrated acid (HCl / H₃PO₄) generated exothermic vapor. Always add acid slowly into water.',
+      });
+    }
+    if (evaluation.faults.includes('buffer_ph_off')) {
+      items.push({
+        id: 'buffer_ph_off',
+        severity: 'warning',
+        title:
+          lang === 'ar'
+            ? 'انحراف الأس الهيدروجيني للمحلول الدارئ'
+            : 'Buffer Medium pH Out of Spec',
+        body:
+          lang === 'ar'
+            ? 'يجب ضبط pH محلول الفوسفات عند 5.80 ± 0.05 والتحقق منه قبل بدء اختبار الذوبان.'
+            : 'Phosphate buffer pH must be adjusted and verified at 5.80 ± 0.05 before starting dissolution.',
+      });
+    }
     if (evaluation.faults.includes('capsule_floating_paddle')) {
       items.push({
         id: 'capsule_floating_paddle',
@@ -706,13 +808,40 @@ export function DissolutionWorkbench({
           {activeScene === 'media' && (
             <DissolutionMediaScene
               state={state}
+              isExamMode={isExamMode}
               degassingActive={degassingActive}
               onConfigure={(patch) =>
                 setState((prev) => configureDissolutionTest(prev, patch))
               }
+              onSetBenchMode={(benchMode: DissolutionBenchMode) =>
+                setState((prev) => setDissolutionBenchMode(prev, benchMode))
+              }
               onPourStep={(dt) =>
                 setState((prev) => pourDissolutionMediaStep(prev, dt))
               }
+              onWeighSaltStep={(deltaG) =>
+                setState((prev) => weighPhosphateSaltStep(prev, deltaG))
+              }
+              onTransferSalt={() =>
+                setState((prev) => transferSaltToPrepVessel(prev))
+              }
+              onSelectAcid={(acid: DissolutionAcidChoice) =>
+                setState((prev) => selectAcidReagent(prev, acid))
+              }
+              onAddAcidDrop={(acid: DissolutionAcidChoice, drops = 1) =>
+                setState((prev) => addAcidDropToVessel(prev, acid, drops))
+              }
+              onAddSolventStep={(dt) =>
+                setState((prev) => addSolventToPrepStep(prev, dt, isExamMode))
+              }
+              onVerifyPh={() => setState((prev) => verifyBufferPh(prev))}
+              onDismissVapor={() =>
+                setState((prev) => clearAcidHazardVapor(prev))
+              }
+              onResetBufferPrep={() => {
+                hazardLoggedRef.current = false;
+                setState((prev) => resetBufferPrep(prev));
+              }}
               onStartDegas={handleStartDegas}
               onAdjustTemp={(delta) =>
                 setState((prev) => adjustBathTempC(prev, delta))
@@ -727,8 +856,14 @@ export function DissolutionWorkbench({
               onAdjustRpm={(delta) =>
                 setState((prev) => adjustPaddleRpm(prev, delta))
               }
-              onDropTablet={() =>
-                setState((prev) => dropTabletIntoVessel(prev))
+              onPlaceUnitOnBalance={() =>
+                setState((prev) => placeDosageUnitOnBalance(prev))
+              }
+              onRecordSampleLog={(note) =>
+                setState((prev) => recordDosageUnitToLog(prev, note))
+              }
+              onDropTablet={(opts) =>
+                setState((prev) => dropTabletIntoVessel(prev, opts))
               }
               onLowerPaddle={() => setState((prev) => lowerPaddleHead(prev))}
               onStartRun={handleStartRun}

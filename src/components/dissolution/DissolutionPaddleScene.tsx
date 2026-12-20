@@ -12,14 +12,17 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ClipboardList,
   Gauge,
   Play,
+  Scale,
   Syringe,
 } from 'lucide-react';
 import {
   DISSOLUTION_DURATION_MIN,
   DISSOLUTION_SAMPLE_TARGET_ML,
   DissolutionState,
+  getDosageDropPrerequisites,
   getFormulationProfile,
   getTargetRpmForApparatus,
   isCapsuleFloatingInPaddle,
@@ -27,11 +30,14 @@ import {
 } from '../../engine/dissolutionEngine';
 import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
+import { ChemText } from '../common/ChemText';
 
 interface DissolutionPaddleSceneProps {
   state: DissolutionState;
   onAdjustRpm: (deltaRpm: number) => void;
-  onDropTablet: () => void;
+  onPlaceUnitOnBalance: () => void;
+  onRecordSampleLog: (note?: string) => void;
+  onDropTablet: (options?: { enforceChecks?: boolean }) => void;
   onLowerPaddle: () => void;
   onStartRun: () => void;
   onPullSyringeDelta: (deltaPct: number) => void;
@@ -41,6 +47,8 @@ interface DissolutionPaddleSceneProps {
 export function DissolutionPaddleScene({
   state,
   onAdjustRpm,
+  onPlaceUnitOnBalance,
+  onRecordSampleLog,
   onDropTablet,
   onLowerPaddle,
   onStartRun,
@@ -48,14 +56,20 @@ export function DissolutionPaddleScene({
   onProceedToQuantify,
 }: DissolutionPaddleSceneProps) {
   const { t, lang, isRtl } = useI18n();
+  const isAr = lang === 'ar';
+  const isPharma = state.benchMode === 'pharmacopeial';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
 
   const vesselDropRef = useRef<HTMLDivElement>(null);
+  const balanceDropRef = useRef<HTMLDivElement>(null);
   const [tabletDrag, setTabletDrag] = useState<{
     x: number;
     y: number;
     overVessel: boolean;
+    overBalance: boolean;
   } | null>(null);
+  const [noteInput, setNoteInput] = useState('');
+  const [blockedHint, setBlockedHint] = useState(false);
 
   const syringeDragYRef = useRef<number | null>(null);
 
@@ -76,8 +90,14 @@ export function DissolutionPaddleScene({
     state.tabletDropped && state.paddleLowered && state.runStatus === 'idle';
   const progressNorm = state.elapsedMin / DISSOLUTION_DURATION_MIN;
 
-  const isOverVessel = (clientX: number, clientY: number): boolean => {
-    const rect = vesselDropRef.current?.getBoundingClientRect();
+  const prereq = getDosageDropPrerequisites(state);
+
+  const isOverRect = (
+    el: HTMLDivElement | null,
+    clientX: number,
+    clientY: number
+  ): boolean => {
+    const rect = el?.getBoundingClientRect();
     if (!rect) return false;
     return (
       clientX >= rect.left - 24 &&
@@ -87,6 +107,16 @@ export function DissolutionPaddleScene({
     );
   };
 
+  const tryDropIntoVessel = () => {
+    if (isPharma && !prereq.allReady) {
+      setBlockedHint(true);
+      return;
+    }
+    setBlockedHint(false);
+    labAudio.playLiquidDrop();
+    onDropTablet(isPharma ? { enforceChecks: true } : undefined);
+  };
+
   const handleTabletPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (state.tabletDropped) return;
     e.preventDefault();
@@ -94,7 +124,8 @@ export function DissolutionPaddleScene({
     setTabletDrag({
       x: e.clientX,
       y: e.clientY,
-      overVessel: isOverVessel(e.clientX, e.clientY),
+      overVessel: isOverRect(vesselDropRef.current, e.clientX, e.clientY),
+      overBalance: isOverRect(balanceDropRef.current, e.clientX, e.clientY),
     });
   };
 
@@ -103,18 +134,25 @@ export function DissolutionPaddleScene({
     setTabletDrag({
       x: e.clientX,
       y: e.clientY,
-      overVessel: isOverVessel(e.clientX, e.clientY),
+      overVessel: isOverRect(vesselDropRef.current, e.clientX, e.clientY),
+      overBalance: isOverRect(balanceDropRef.current, e.clientX, e.clientY),
     });
   };
 
   const handleTabletPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     safeReleasePointerCapture(e.currentTarget, e.pointerId);
     if (!tabletDrag) return;
-    const droppedInside = isOverVessel(e.clientX, e.clientY);
+    const droppedBalance = isPharma && isOverRect(balanceDropRef.current, e.clientX, e.clientY);
+    const droppedVessel = isOverRect(vesselDropRef.current, e.clientX, e.clientY);
     setTabletDrag(null);
-    if (droppedInside) {
-      labAudio.playLiquidDrop();
-      onDropTablet();
+    if (droppedBalance) {
+      labAudio.playClick();
+      onPlaceUnitOnBalance();
+      setBlockedHint(false);
+      return;
+    }
+    if (droppedVessel) {
+      tryDropIntoVessel();
     }
   };
 
@@ -205,11 +243,11 @@ export function DissolutionPaddleScene({
   return (
     <div
       data-testid="diss-scene-paddle"
-      className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-2.5 sm:px-6 py-1.5 sm:py-3 flex flex-col items-center justify-between gap-2 overflow-hidden"
+      className="flex-1 min-h-0 w-full max-w-5xl mx-auto px-2 sm:px-5 py-1 sm:py-2 flex flex-col items-center justify-between gap-1.5 overflow-y-auto overscroll-contain sm:overflow-hidden"
     >
-      <div className="flex-1 min-h-0 w-full grid grid-cols-2 sm:grid-cols-12 gap-2 sm:gap-4 items-center">
-        {/* START FLANK: RPM CONTROLLER & DRAGGABLE DOSAGE UNIT DOCK */}
-        <div className="col-span-1 sm:col-span-3 flex flex-col gap-2 sm:gap-3 justify-center">
+      <div className="flex-1 min-h-0 w-full grid grid-cols-2 sm:grid-cols-12 gap-1.5 sm:gap-3 items-center">
+        {/* START FLANK: RPM CONTROLLER & DRAGGABLE DOSAGE UNIT + BALANCE / SAMPLE LOG */}
+        <div className="col-span-1 sm:col-span-3 flex flex-col gap-1.5 sm:gap-2 justify-center">
           {/* Rotary/Tactile RPM Controller */}
           <div
             data-testid="diss-rpm-controller"
@@ -290,8 +328,12 @@ export function DissolutionPaddleScene({
                 onLostPointerCapture={() => setTabletDrag(null)}
                 onClick={() => {
                   if (!tabletDrag) {
-                    labAudio.playLiquidDrop();
-                    onDropTablet();
+                    if (isPharma && !state.unitWeighedOnBalance) {
+                      labAudio.playClick();
+                      onPlaceUnitOnBalance();
+                    } else {
+                      tryDropIntoVessel();
+                    }
                   }
                 }}
                 aria-label={
@@ -299,7 +341,7 @@ export function DissolutionPaddleScene({
                     ? t('dissolution.basketLoadHint')
                     : t('dissolution.tabletDragHint')
                 }
-                className="w-full h-11 rounded-xl bg-sky-50/70 border-2 border-dashed border-sky-400 hover:bg-sky-100/70 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
+                className="w-full h-10 rounded-xl bg-sky-50/70 border-2 border-dashed border-sky-400 hover:bg-sky-100/70 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none"
               >
                 {isCapsule ? (
                   <div className="w-11 h-5 rounded-full overflow-hidden border border-sky-700/40 shadow-sm flex">
@@ -315,7 +357,7 @@ export function DissolutionPaddleScene({
             ) : (
               <div
                 data-testid="diss-tablet-seated"
-                className="w-full h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center gap-1.5 text-[10px] font-extrabold text-emerald-700 px-1.5 text-center"
+                className="w-full h-9 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center gap-1.5 text-[10px] font-extrabold text-emerald-700 px-1.5 text-center"
               >
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span>
@@ -326,15 +368,109 @@ export function DissolutionPaddleScene({
               </div>
             )}
 
-            <span className="text-[9.5px] font-semibold text-slate-500 text-center leading-snug">
+            {/* Analytical Balance Pan & Inline Sample Log (Pharmacopeial Bench Mode) */}
+            {isPharma && (
+              <div
+                ref={balanceDropRef}
+                data-testid="diss-dosage-balance"
+                className={`w-full rounded-xl border p-1.5 space-y-1 transition-colors ${
+                  tabletDrag?.overBalance
+                    ? 'bg-indigo-100 border-indigo-500 ring-2 ring-indigo-300'
+                    : state.unitWeighedOnBalance
+                      ? 'bg-emerald-50/75 border-emerald-300'
+                      : 'bg-slate-50 border-dashed border-slate-300'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1 text-[9.5px] font-extrabold text-slate-700">
+                  <span className="inline-flex items-center gap-1">
+                    <Scale className="w-3 h-3 text-indigo-600 shrink-0" />
+                    <span>{isAr ? 'الميزان التحليلي' : 'Balance'}</span>
+                  </span>
+                  <span
+                    data-testid="diss-dosage-mass-readout"
+                    dir="ltr"
+                    className="font-lab-mono font-extrabold text-slate-900 tabular-nums"
+                  >
+                    {state.balanceReadingMg !== null ? (
+                      <ChemText>{`${state.balanceReadingMg.toFixed(1)} mg`}</ChemText>
+                    ) : (
+                      '— mg'
+                    )}
+                  </span>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <input
+                    type="text"
+                    value={noteInput}
+                    maxLength={60}
+                    onChange={(e) => setNoteInput(e.target.value)}
+                    placeholder={isAr ? 'ملاحظة الدفعة...' : 'Batch note...'}
+                    aria-label={isAr ? 'ملاحظة سجل العينة' : 'Sample log note'}
+                    className="min-w-0 flex-1 h-6 px-1.5 rounded-md border border-slate-200 bg-white text-[9.5px] text-slate-800"
+                  />
+                  <button
+                    type="button"
+                    data-testid="diss-record-log-btn"
+                    disabled={!state.unitWeighedOnBalance}
+                    onClick={() => {
+                      labAudio.playClick();
+                      onRecordSampleLog(noteInput);
+                      setNoteInput('');
+                      setBlockedHint(false);
+                    }}
+                    className="h-6 px-2 rounded-md bg-slate-900 disabled:bg-slate-200 disabled:text-slate-400 text-white text-[9.5px] font-extrabold inline-flex items-center gap-0.5 cursor-pointer shrink-0 whitespace-nowrap"
+                  >
+                    <ClipboardList className="w-3 h-3" />
+                    <span>{isAr ? 'تسجيل' : 'Log'}</span>
+                  </button>
+                </div>
+
+                {state.sampleLog.length > 0 && (
+                  <div
+                    data-testid="diss-sample-log-list"
+                    className="max-h-12 overflow-y-auto space-y-0.5 pt-0.5 border-t border-slate-200/80"
+                  >
+                    {state.sampleLog.slice(-2).map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="flex items-center justify-between text-[9px] font-bold text-emerald-900"
+                      >
+                        <span className="truncate">{isAr ? entry.labelAr : entry.labelEn}</span>
+                        <ChemText className="font-lab-mono shrink-0">{`${entry.massMg.toFixed(1)} mg`}</ChemText>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <span className="text-[9px] sm:text-[9.5px] font-semibold text-slate-500 text-center leading-snug">
               {state.tabletDropped
                 ? isBasket
                   ? t('dissolution.snapBasketHint')
                   : t('dissolution.paddleLoweredBadge')
-                : isBasket
-                  ? t('dissolution.basketLoadHint')
-                  : t('dissolution.tabletDragHint')}
+                : isPharma && !state.unitWeighedOnBalance
+                  ? isAr ? 'اسحب الوحدة للميزان أولاً' : 'Drag unit onto Balance first'
+                  : isPharma && state.sampleLog.length === 0
+                    ? isAr ? 'سجّل الكتلة ثم اسحب للدورق' : 'Log mass, then drag to vessel'
+                    : isBasket
+                      ? t('dissolution.basketLoadHint')
+                      : t('dissolution.tabletDragHint')}
             </span>
+
+            {blockedHint && isPharma && !prereq.allReady && (
+              <div
+                data-testid="diss-prereq-warning"
+                className="w-full rounded-lg bg-amber-50 border border-amber-300 px-1.5 py-1 text-[9px] font-bold text-amber-900 text-center leading-snug"
+              >
+                {isAr ? 'مطلوب قبل الإسقاط: ' : 'Required before drop: '}
+                {!prereq.tempOk && <ChemText>37 °C </ChemText>}
+                {!prereq.degasOk && (isAr ? 'تفريغ · ' : 'Degas · ')}
+                {!prereq.weighedOk && (isAr ? 'وزن · ' : 'Weigh · ')}
+                {!prereq.loggedOk && (isAr ? 'تسجيل' : 'Log')}
+              </div>
+            )}
           </div>
         </div>
 
@@ -346,13 +482,14 @@ export function DissolutionPaddleScene({
             data-apparatus={state.apparatus}
             onClick={() => {
               if (!state.tabletDropped) {
-                labAudio.playLiquidDrop();
-                onDropTablet();
+                tryDropIntoVessel();
               }
             }}
             className={`w-full max-w-md rounded-3xl border-2 p-3 sm:p-4 flex flex-col items-center gap-2 transition-colors shadow-[0_20px_40px_-16px_rgba(15,23,42,0.22)] ${
               tabletDrag?.overVessel
-                ? 'bg-emerald-50/90 border-emerald-500 ring-4 ring-emerald-200/70'
+                ? isPharma && !prereq.allReady
+                  ? 'bg-amber-50/90 border-amber-500 ring-4 ring-amber-200/70'
+                  : 'bg-emerald-50/90 border-emerald-500 ring-4 ring-emerald-200/70'
                 : 'bg-white/95 border-slate-200/95'
             }`}
           >
