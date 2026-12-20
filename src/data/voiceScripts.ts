@@ -2652,6 +2652,63 @@ export const VOICE_SCRIPTS = {
       en: 'Review the autopsy report to check for tip air bubbles, acid choice, starch timing, or parallax error, then retry.',
     },
   },
+  // ==================== ANATOMY & CARDIAC ECG ====================
+  welcome_cardiac_ecg: {
+    id: 'welcome_cardiac_ecg',
+    category: 'welcome',
+    text: {
+      ar: 'مَرْحَبًا بِكَ فِي مُخْتَبَرِ فِسْيُولُوجِيَا القَلْبِ وَتَخْطِيطِ القَلْبِ الكَهْرَبَائِيّ. ثَبِّتِ الأَقْطَابَ وَحَلِّلْ مَوْجَاتِ التَّخْطِيطِ بِدِقَّةٍ.',
+      en: 'Welcome to the Cardiovascular Physiology and ECG Tracing lab. Place the electrodes and analyze the waveform accurately.',
+    },
+  },
+  'ecg-leads': {
+    id: 'ecg-leads',
+    category: 'spotlight',
+    text: {
+      ar: 'ثَبِّتْ أَقْطَابَ الأَطْرَافِ القِيَاسِيَّةِ فِي مَوَاضِعِهَا التَّشْرِيحِيَّةِ الصَّحِيحَةِ لِلحُصُولِ عَلَى إِشَارَةٍ نَقِيَّةٍ.',
+      en: 'Attach the standard limb electrodes to their anatomical sites to obtain a clean ECG signal.',
+    },
+  },
+  'ecg-monitor': {
+    id: 'ecg-monitor',
+    category: 'spotlight',
+    text: {
+      ar: 'رَاقِبْ شَاشَةَ التَّخْطِيطِ لِقِيَاسِ فَتْرَةِ بِي آر وَعَرْضِ كِيُو آر إِس بِالمِلِّي ثَانِيَةِ وَالسِّعَةِ بِالمِلِّي فُولْت.',
+      en: 'Monitor the live trace to measure PR interval and QRS duration in milliseconds and amplitude in millivolts.',
+    },
+  },
+  'ecg-workload': {
+    id: 'ecg-workload',
+    category: 'spotlight',
+    text: {
+      ar: 'فَعِّلْ وَضْعَ الجُهْدِ لِمُقَارَنَةِ مُعَدَّلِ النَّبْضِ وَالنِّتَاجِ القَلْبِيّ مَعَ حَالَةِ الرَّاحَةِ.',
+      en: 'Switch on the exercise workload to compare heart rate and cardiac output against resting values.',
+    },
+  },
+  step_ecg_placed: {
+    id: 'step_ecg_placed',
+    category: 'step-complete',
+    text: {
+      ar: 'مُمْتَازٌ. تَمَّ تَوْصِيلُ الأَقْطَابِ وَيُمْكِنُكَ الآنَ تَحْلِيلُ المَوْجَاتِ القَلْبِيَّةِ.',
+      en: 'Great job! Electrodes are connected and the cardiac waveform is ready for analysis.',
+    },
+  },
+  verdict_ecg_pass: {
+    id: 'verdict_ecg_pass',
+    category: 'verdict',
+    text: {
+      ar: 'أَدَاءٌ مُتَمَيِّزٌ. لَقَدْ فَسَّرْتَ مَوْجَاتِ تَخْطِيطِ القَلْبِ وَفُتُرَاتِهِ بِدِقَّةٍ فِسْيُولُوجِيَّةٍ عَالِيَةٍ.',
+      en: 'Excellent work! You accurately interpreted the ECG waves, intervals, and cardiac output response.',
+    },
+  },
+  verdict_ecg_fail: {
+    id: 'verdict_ecg_fail',
+    category: 'verdict',
+    text: {
+      ar: 'رَاجِعْ مَوَاضِعَ الأَقْطَابِ وَقِيَمَ الفَتَرَاتِ الطَّبِيعِيَّةِ ثُمَّ أَعِدِ التَّقْيِيمَ.',
+      en: 'Review the electrode placements and normal interval bounds, then try the assessment again.',
+    },
+  },
 } as const satisfies Record<string, VoiceScriptEntry>;
 
 export type VoiceCueId = keyof typeof VOICE_SCRIPTS;

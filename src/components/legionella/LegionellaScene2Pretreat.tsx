@@ -16,12 +16,17 @@ import {
 } from '../../engine/legionellaEngine';
 import { Language } from '../../types/lab';
 import {
+  TOUCH_POINTER_Y_OFFSET_PX,
   advanceRubProgress,
-  clientToSvgPoint,
   createRubTracker,
   isPointInCircle,
   Point2D,
 } from '../../utils/kineticPointer';
+import {
+  getSvgPoint,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { labAudio } from '../../utils/audio';
 import {
@@ -221,10 +226,16 @@ export const LegionellaScene2Pretreat: React.FC<LegionellaScene2PretreatProps> =
     onCompleteRef.current();
   };
 
+  const toSvgPt = (e: { clientX: number; clientY: number; pointerType: string }): Point2D =>
+    getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+      offsetY: e.pointerType === 'touch' ? TOUCH_POINTER_Y_OFFSET_PX : 0,
+      viewBox: { x: 0, y: 0, width: vbW, height: vbH },
+    });
+
   const handlePointerDown = (target: DragTarget) => (e: React.PointerEvent<SVGGElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
+    const pt = toSvgPt(e);
     setDragging(target);
     setDragPos(pt);
     if (target === 'spreader') {
@@ -256,7 +267,7 @@ export const LegionellaScene2Pretreat: React.FC<LegionellaScene2PretreatProps> =
 
   const handleSvgMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragging) return;
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    const pt = toSvgPt(e);
     setDragPos(pt);
 
     if (dragging === 'spreader') {
@@ -307,18 +318,27 @@ export const LegionellaScene2Pretreat: React.FC<LegionellaScene2PretreatProps> =
     }
   };
 
-  const handleSvgUp = () => {
+  const resetActiveDrag = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
+    }
+    setDragging(null);
+  };
+
+  const handleSvgUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     if (!dragging) return;
     const s = stateRef.current;
+    const dropPos = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) ? toSvgPt(e) : dragPos;
 
     if (dragging === 'pipette') {
-      const tipPt = { x: dragPos.x, y: dragPos.y + 42 };
+      const tipPt = { x: dropPos.x, y: dropPos.y + 42 };
 
       // Mount / Eject checks
-      if (isPointInCircle(tipPt, layout.tipBox.x, layout.tipBox.y, 52) || isPointInCircle(dragPos, layout.tipBox.x, layout.tipBox.y, 52)) {
+      if (isPointInCircle(tipPt, layout.tipBox.x, layout.tipBox.y, 52) || isPointInCircle(dropPos, layout.tipBox.x, layout.tipBox.y, 52)) {
         labAudio.playClick();
         onChangeState((prev) => mountScene2Tip(prev));
-      } else if (isPointInCircle(tipPt, layout.ejectBin.x, layout.ejectBin.y, 52) || isPointInCircle(dragPos, layout.ejectBin.x, layout.ejectBin.y, 52)) {
+      } else if (isPointInCircle(tipPt, layout.ejectBin.x, layout.ejectBin.y, 52) || isPointInCircle(dropPos, layout.ejectBin.x, layout.ejectBin.y, 52)) {
         labAudio.playClick();
         onChangeState((prev) => ejectScene2Tip(prev));
       } else if (isPointInCircle(tipPt, layout.eluate.x, layout.eluate.y, 46)) {
@@ -432,7 +452,7 @@ export const LegionellaScene2Pretreat: React.FC<LegionellaScene2PretreatProps> =
         onChangeState(() => res.state);
       }
     } else if (dragging === 'heat-tube') {
-      if (isPointInCircle(dragPos, layout.waterBath.x, layout.waterBath.y, 76)) {
+      if (isPointInCircle(dropPos, layout.waterBath.x, layout.waterBath.y, 76)) {
         const res = placeHeatTubeInBath(s, isRealistic);
         if (res.error) {
           if (!isRealistic) labAudio.playError();
@@ -451,7 +471,7 @@ export const LegionellaScene2Pretreat: React.FC<LegionellaScene2PretreatProps> =
       dragging === 'plate-gvpc-heat' ||
       dragging === 'plate-gvpc-acid'
     ) {
-      if (isPointInCircle(dragPos, layout.incubator.x, layout.incubator.y, 88)) {
+      if (isPointInCircle(dropPos, layout.incubator.x, layout.incubator.y, 88)) {
         const plateMap: Record<string, LegionellaPlateId> = {
           'plate-bcye': 'bcye',
           'plate-gvpc-heat': 'gvpc-heat',
@@ -550,7 +570,8 @@ export const LegionellaScene2Pretreat: React.FC<LegionellaScene2PretreatProps> =
           className="w-full h-full block touch-none select-none"
           onPointerMove={handleSvgMove}
           onPointerUp={handleSvgUp}
-          onPointerCancel={handleSvgUp}
+          onPointerCancel={(e) => resetActiveDrag(e.pointerId)}
+          onLostPointerCapture={() => resetActiveDrag()}
         >
           <LegionellaSvgDefs />
           <rect x={0} y={0} width={vbW} height={vbH} fill="#F8FAFC" rx={14} />

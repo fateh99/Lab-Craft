@@ -23,6 +23,11 @@ import {
 import { useI18n } from '../../i18n/I18nContext';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
+import {
+  getSvgPoint,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 
 export interface FoodSerialDilutionSceneProps {
   state: FoodPlateCountState;
@@ -69,6 +74,7 @@ export function FoodSerialDilutionScene({
   const vbW = isPortrait ? PORTRAIT_BENCH_VB.width : DESKTOP_W;
   const vbH = isPortrait ? PORTRAIT_BENCH_VB.height : DESKTOP_H;
 
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const swirlDraggingRef = useRef(false);
   const lastSwirlPtRef = useRef<{ x: number; y: number } | null>(null);
 
@@ -125,31 +131,35 @@ export function FoodSerialDilutionScene({
               ? 'اكتمل حضن 72 ساعة — انتقل إلى المرحلة 3 لاختيار الطبق الصالح وعدّ المستعمرات.'
               : '72-hour incubation complete — open Scene 3 to select the valid plate and count CFU.';
 
+  const toSvgPt = (clientX: number, clientY: number) =>
+    getSvgPoint(svgRef.current, clientX, clientY, {
+      viewBox: { x: 0, y: 0, width: vbW, height: vbH },
+    });
+
   const handleSwirlPointerDown = (e: React.PointerEvent<SVGGElement>) => {
     if (!allPoured || allSwirled) return;
     swirlDraggingRef.current = true;
-    lastSwirlPtRef.current = { x: e.clientX, y: e.clientY };
-    e.currentTarget.setPointerCapture(e.pointerId);
+    lastSwirlPtRef.current = toSvgPt(e.clientX, e.clientY);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
   };
 
   const handleSwirlPointerMove = (e: React.PointerEvent<SVGGElement>) => {
     if (!swirlDraggingRef.current || !lastSwirlPtRef.current || allSwirled) return;
-    const dx = e.clientX - lastSwirlPtRef.current.x;
-    const dy = e.clientY - lastSwirlPtRef.current.y;
+    const pt = toSvgPt(e.clientX, e.clientY);
+    const dx = pt.x - lastSwirlPtRef.current.x;
+    const dy = pt.y - lastSwirlPtRef.current.y;
     const dist = Math.hypot(dx, dy);
     if (dist >= 16) {
-      lastSwirlPtRef.current = { x: e.clientX, y: e.clientY };
+      lastSwirlPtRef.current = pt;
       onSwirlStep(14);
     }
   };
 
-  const handleSwirlPointerUp = (e: React.PointerEvent<SVGGElement>) => {
+  const handleSwirlPointerUp = (e?: React.PointerEvent<SVGGElement>) => {
     swirlDraggingRef.current = false;
     lastSwirlPtRef.current = null;
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // Ignore
+    if (e) {
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
     }
   };
 
@@ -199,6 +209,7 @@ export function FoodSerialDilutionScene({
         className="relative flex-1 min-h-0 rounded-2xl bg-gradient-to-b from-slate-50 via-white to-sky-50/40 border border-slate-200/80 overflow-hidden flex items-center justify-center p-1 sm:p-2"
       >
         <svg
+          ref={svgRef}
           viewBox={`0 0 ${vbW} ${vbH}`}
           direction="ltr"
           className="w-full h-full max-h-full select-none touch-none"
@@ -411,6 +422,8 @@ export function FoodSerialDilutionScene({
                 onPointerDown={handleSwirlPointerDown}
                 onPointerMove={handleSwirlPointerMove}
                 onPointerUp={handleSwirlPointerUp}
+                onPointerCancel={handleSwirlPointerUp}
+                onLostPointerCapture={() => handleSwirlPointerUp()}
                 className={allPoured && !allSwirled ? 'cursor-grab active:cursor-grabbing' : ''}
               >
                 <rect
@@ -849,6 +862,8 @@ export function FoodSerialDilutionScene({
                 onPointerDown={handleSwirlPointerDown}
                 onPointerMove={handleSwirlPointerMove}
                 onPointerUp={handleSwirlPointerUp}
+                onPointerCancel={handleSwirlPointerUp}
+                onLostPointerCapture={() => handleSwirlPointerUp()}
                 className={allPoured && !allSwirled ? 'cursor-grab active:cursor-grabbing' : ''}
               >
                 <rect

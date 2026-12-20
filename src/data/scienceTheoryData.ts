@@ -471,6 +471,510 @@ export function getMissionScienceSpec(
     };
   }
 
+  if (mission.id === 'mic-broth-microdilution') {
+    return {
+      moleculeName: {
+        ar: 'التخفيف التسلسلي الثنائي للمضاد (\u2066Vancomycin / Meropenem\u2069)',
+        en: 'Serial Two-Fold Antimicrobial Dilution (Vancomycin / Meropenem)',
+      },
+      chemicalFormula: 'Cₙ = C₀ / 2ⁿ · 5×10⁵ CFU/mL',
+      moleculeRole: {
+        ar: 'يُخفض التخفيف المتسلسل \u20661:2\u2069 في وسط \u2066CAMHB\u2069 التركيز من \u206632\u2069 إلى \u20660.06 µg/mL\u2069؛ يُعدّ \u2066MIC\u2069 أقل بئر رائق خالٍ من الزرّ الجرثومي بعد الحضن عند \u206635 °C\u2069.',
+        en: 'Two-fold dilution in CAMHB spans 32 to 0.06 µg/mL; the MIC is the lowest crystal-clear well preventing visible button growth at 35 °C.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}C_n = \\frac{C_0}{2^{\\,n-1}}, \\quad C_{\\text{inoc}} = 5 \\times 10^{5}\\,\\mathrm{CFU/mL}\\\\ \\mathrm{MIC} = \\min\\{C_n \\mid \\text{No Visible Growth}\\}\\;(\\text{CLSI M07})\\end{gathered}',
+      equationCaption: {
+        ar: 'متتالية التخفيف الثنائي \u20661:2\u2069 وتعريف \u2066MIC\u2069 وفق \u2066CLSI M07 / M100\u2069',
+        en: 'Two-fold serial dilution progression & MIC definition per CLSI M07 / M100',
+      },
+    };
+  }
+
+  if (mission.id === 'lal-gel-clot') {
+    return {
+      moleculeName: {
+        ar: 'السموم الداخلية (\u2066LPS\u2069) وسلسلة تجلّط الكواغولين (\u2066LAL\u2069)',
+        en: 'Lipopolysaccharide (LPS) Endotoxin & LAL Coagulin Cascade',
+      },
+      chemicalFormula: 'LPS (EU/mL) + LAL → Coagulin Gel',
+      moleculeRole: {
+        ar: 'ينشّط السم الداخلي (\u2066LPS ≥ λ EU/mL\u2069) إنزيم \u2066Factor C\u2069 في محلول الأميبوسيت لتحويل الكواغولوجين إلى جلطة هلامية ثابتة عند القلب \u2066180°\u2069 بعد \u206660 min\u2069 عند \u206637 °C\u2069.',
+        en: 'Endotoxin (LPS ≥ λ EU/mL) activates Factor C in Limulus Amebocyte Lysate to cleave coagulogen into a firm gel clot resisting 180° inversion after 60 min at 37 °C.',
+      },
+      sdf: SDF_MANNITOL,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{LPS}\\;(\\ge \\lambda\\,\\mathrm{EU/mL}) \\xrightarrow{\\text{Factor C}} \\text{Coagulogen} \\rightarrow \\text{Coagulin Gel}\\\\ \\mathrm{MVD} = \\frac{\\mathrm{EL} \\times C_{\\text{prod}}}{\\lambda}\\;(\\text{USP } \\langle 85 \\rangle)\\end{gathered}',
+      equationCaption: {
+        ar: 'آلية تشكّل الجلطة الهلامية ومعادلة أقصى تخفيف مسموح \u2066MVD\u2069 وفق \u2066USP <85>\u2069',
+        en: 'LAL gel-clot activation cascade & Maximum Valid Dilution (MVD) per USP <85>',
+      },
+    };
+  }
+
+  if (mission.id === 'sterility-membrane-filtration') {
+    return {
+      moleculeName: {
+        ar: 'مادة الثيوغليكولات في وسط \u2066FTM\u2069 والوسط المزدوج \u2066TSB\u2069',
+        en: 'Sodium Thioglycollate (FTM) & Tryptic Soy Broth (TSB)',
+      },
+      chemicalFormula: '0.45 µm · FTM (30–35 °C) · TSB (20–25 °C)',
+      moleculeRole: {
+        ar: 'يحتجز غشاء \u20660.45 µm\u2069 الجراثيم بعد شطف المثبّطات بمحلول \u2066Fluid A\u2069؛ يخفض الثيوغليكولات جهد الأكسدة لكشف اللاهوائيات في \u2066FTM\u2069 بينما يدعم \u2066TSB\u2069 الفطريات والهوائيات لمدة \u206614\u2069 يوماً.',
+        en: 'The 0.45 µm filter retains microbes after Fluid A rinse; thioglycollate lowers redox potential for anaerobes in FTM while TSB recovers fungi and aerobes over 14 days.',
+      },
+      sdf: SDF_XYLOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{Pore\\;Size} = 0.45\\,\\mu\\mathrm{m} \\;\\xrightarrow{\\text{Fluid A Rinse}}\\; \\text{Bisect Membrane}\\\\ \\mathrm{FTM}\\;(30\\text{–}35^{\\circ}\\mathrm{C}) + \\mathrm{TSB}\\;(20\\text{–}25^{\\circ}\\mathrm{C}),\\quad t = 14\\,\\mathrm{d}\\end{gathered}',
+      equationCaption: {
+        ar: 'شروط الترشيح الغشائي والحضن المزدوج لمدة \u206614\u2069 يوماً وفق \u2066USP <71>\u2069 و\u2066EP 2.6.1\u2069',
+        en: 'Dual-medium 14-day sterility incubation criteria per USP <71> and EP 2.6.1',
+      },
+    };
+  }
+
+  if (mission.id === 'water-membrane-filtration') {
+    return {
+      moleculeName: {
+        ar: 'الركائز منخفضة المغذيات في وسط \u2066R2A\u2069 للمياه الدوائية',
+        en: 'Low-Nutrient Substrates in R2A Agar (PW / WFI)',
+      },
+      chemicalFormula: 'WFI ≤ 10 CFU/100 mL · 0.45 µm',
+      moleculeRole: {
+        ar: 'صُمّم وسط \u2066R2A\u2069 لاستعادة البكتيريا المائيّة المجهَدة البطيئة النمو بعد ترشيح \u2066100 mL\u2069 عبر غشاء \u20660.45 µm\u2069 الشبكي لمدة \u20665\u2069 أيام عند \u206630–35 °C\u2069.',
+        en: 'R2A agar recovers stressed, slow-growing aquatic bacteria captured from 100 mL samples on a 0.45 µm gridded membrane during 5-day incubation at 30–35 °C.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{Bioburden} = \\frac{N_{\\text{col}}}{V_{\\text{filt}}}\\times 100\\,\\mathrm{mL}\\;\\Big(\\mathrm{CFU/100\\,mL}\\Big)\\\\ \\mathrm{WFI\\;Action\\;Limit} \\le 10\\,\\mathrm{CFU/100\\,mL}\\;(\\text{USP } \\langle 1231 \\rangle)\\end{gathered}',
+      equationCaption: {
+        ar: 'حساب الحمل الميكروبي لمياه الحقن وحدّ الفعل الدستوري وفق \u2066USP <1231>\u2069 و\u2066ISO 9308-1\u2069',
+        en: 'WFI membrane-filtration bioburden calculation & action limit per USP <1231> / ISO 9308-1',
+      },
+    };
+  }
+
+  if (mission.id === 'usp81-well-diffusion') {
+    return {
+      moleculeName: {
+        ar: 'الانتشار الشعاعي للمضاد في آبار الآغار (\u2066Gentamicin / Nystatin\u2069)',
+        en: 'Radial Diffusion in Agar Wells (Gentamicin / Nystatin)',
+      },
+      chemicalFormula: 'D = m·log₁₀(C) + b · 90%–115%',
+      moleculeRole: {
+        ar: 'تُظهر أقطار الهالات حول آبار \u2066Ø 8 mm\u2069 علاقة خطية مع \u2066log₁₀(C)\u2069 للمعايير (\u206610, 20, 40 µg/mL\u2069)، مما يتيح استنباط فعالية العينة \u2066U\u2069 بنسبة مئوية دقيقة.',
+        en: 'Zone diameters around Ø 8 mm wells scale linearly with log₁₀(C) across S1–S3 (10, 20, 40 µg/mL), enabling exact % potency interpolation for Sample U.',
+      },
+      sdf: SDF_PYOCYANIN,
+      equationLatex:
+        '\\begin{gathered}D = m\\,\\log_{10}(C) + b \\;\\Rightarrow\\; C_U = 10^{(D_U - b)/m}\\\\ \\%\\,\\mathrm{Potency} = \\frac{C_U}{C_{\\text{label}}} \\times 100\\in [90\\%,\\,115\\%]\\end{gathered}',
+      equationCaption: {
+        ar: 'المنحنى نصف اللوغاريتمي وحساب نسبة الفعالية وحدود القبول وفق \u2066USP <81>\u2069',
+        en: 'Semi-log standard curve, % potency interpolation & 90%–115% acceptance per USP <81>',
+      },
+    };
+  }
+
+  if (mission.id === 'growth-promotion-test') {
+    return {
+      moleculeName: {
+        ar: 'تأهيل الأوساط المغذية (\u2066TSA / SDA\u2069) ومعدل الاسترداد',
+        en: 'Culture Media Qualification (TSA / SDA % Recovery)',
+      },
+      chemicalFormula: '50% ≤ (N_test / N_ref) × 100 ≤ 200%',
+      moleculeRole: {
+        ar: 'يُثبت اختبار \u2066GPT\u2069 قدرة الدفعة الجديدة على إنماء لقاح منخفض (\u2066≤ 100 CFU / 0.1 mL\u2069) من سلالات \u2066ATCC\u2069 باسترداد \u206650%–200%\u2069 وشاهد سالب عقيم (\u20660 CFU\u2069).',
+        en: 'GPT confirms a new media lot supports low-level ATCC inocula (≤ 100 CFU / 0.1 mL) at 50%–200% recovery vs. a reference lot with a sterile 0 CFU control.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\%\\,\\mathrm{Recovery} = \\frac{N_{\\text{test}}}{N_{\\text{ref}}} \\times 100\\in [50\\%,\\,200\\%]\\\\ N_{\\text{inoc}} \\le 100\\,\\mathrm{CFU},\\quad N_{\\text{NC}} = 0\\,\\mathrm{CFU}\\;(\\text{USP } \\langle 61 \\rangle)\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة نسبة الاسترداد وحدّ القبول الدستوري وفق \u2066USP <61> / USP <71> / ISO 11133\u2069',
+        en: 'GPT % Recovery formula & compendial acceptance window per USP <61> / <71> / ISO 11133',
+      },
+    };
+  }
+
+  if (mission.id === 'antimicrobial-effectiveness-test') {
+    return {
+      moleculeName: {
+        ar: 'معادِل \u2066D/E Neutralizing Broth\u2069 وحركية الاختزال اللوغاريتمي',
+        en: 'D/E Neutralizing Broth & Preservative Log₁₀ Reduction',
+      },
+      chemicalFormula: 'LR = log₁₀(N₀) − log₁₀(Nₜ) · NI ≤ +0.5 log₁₀',
+      moleculeRole: {
+        ar: 'توقف مكوّنات \u2066D/E Broth\u2069 (الليسيثين، \u2066Tween 80\u2069، الثيوكبريتات) فعالية المادة الحافظة لحظياً لمنع السلبية الكاذبة وتقدير \u2066Log₁₀ Reduction\u2069 الحقيقي على مدى \u206628\u2069 يوماً.',
+        en: 'Lecithin, Tween 80, and thiosulfate in D/E Broth instantly quench preservatives to prevent false negatives and measure true 28-day Log₁₀ reduction.',
+      },
+      sdf: SDF_LACTOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{LR}_t = \\log_{10}(N_0) - \\log_{10}(N_t)\\\\ \\mathrm{NI}:\\; \\log_{10}(N_t) - \\log_{10}(N_{\\text{prev}}) \\le +0.5\\;(\\text{USP } \\langle 51 \\rangle)\\end{gathered}',
+      equationCaption: {
+        ar: 'حساب الاختزال اللوغاريتمي وشرط عدم الزيادة (\u2066NI\u2069) خلال \u206628\u2069 يوماً وفق \u2066USP <51>\u2069',
+        en: '28-day Log₁₀ reduction & No Increase (NI ≤ +0.5 log₁₀) criteria per USP <51>',
+      },
+    };
+  }
+
+  if (mission.id === 'cleanroom-em-usp1116') {
+    return {
+      moleculeName: {
+        ar: 'كحول الأيزوبروبيل \u206670% IPA\u2069 ومعدّل الاسترداد \u2066CRR%\u2069',
+        en: '70% Isopropanol (IPA) & Contamination Recovery Rate',
+      },
+      chemicalFormula: 'CRR% = (N_pos / N_total) × 100 · ISO 5 / 7',
+      moleculeRole: {
+        ar: 'يُعتمد مؤشر \u2066CRR%\u2069 لمراقبة انحرافات الغرف النظيفة \u2066ISO 5 / Grade A\u2069 و\u2066ISO 7 / Grade B\u2069، بينما يزيل \u206670% IPA\u2069 بقايا الآغار بعد طبق التلامس \u2066RODAC\u2069 لمنع نمو الميكروبات.',
+        en: 'CRR% trends aseptic control in ISO 5 / Grade A and ISO 7 / Grade B rooms; post-RODAC 70% IPA wiping removes nutrient agar residues to prevent surface regrowth.',
+      },
+      sdf: SDF_MANNITOL,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{CRR\\%} = \\frac{N_{\\text{positive\\;samples}}}{N_{\\text{total\\;samples}}} \\times 100\\;(\\text{USP } \\langle 1116 \\rangle)\\\\ V_{\\text{air}} = 1000\\,\\mathrm{L}\\;(1\\,\\mathrm{m^3}),\\quad \\Delta P \\ge +15\\,\\mathrm{Pa}\\end{gathered}',
+      equationCaption: {
+        ar: 'معدّل استرداد التلوث \u2066CRR%\u2069 وشروط سحب الهواء النشط وفق \u2066USP <1116>\u2069 و\u2066EU GMP Annex 1\u2069',
+        en: 'Contamination Recovery Rate (CRR%) & active air parameters per USP <1116> / EU GMP Annex 1',
+      },
+    };
+  }
+
+  if (mission.id === 'disinfectant-efficacy-en1276') {
+    return {
+      moleculeName: {
+        ar: 'ألبومين المصل البقري (\u2066BSA\u2069) ومعادِل \u2066D/E Broth\u2069',
+        en: 'Bovine Serum Albumin (BSA) Soil & D/E Neutralization',
+      },
+      chemicalFormula: 'R = log₁₀(N₀) − log₁₀(Nₐ) ≥ 5.0 (EN 1276)',
+      moleculeRole: {
+        ar: 'يحاكي \u2066BSA\u2069 العبء العضوي (\u20660.3 g/L\u2069 نظيف / \u20663.0 g/L\u2069 ملوث) خلال تلامس \u20665:00 min\u2069، ويوقف مرق \u2066D/E\u2069 المطهّر فوراً قبل الزرع على \u2066TSA\u2069.',
+        en: 'BSA models organic soiling (0.3 g/L clean / 3.0 g/L dirty) over a 5:00 min contact time, while D/E Broth quenches disinfectant carryover prior to TSA plating.',
+      },
+      sdf: SDF_XYLOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{Log_{10}\\,R} = \\log_{10}(N_0) - \\log_{10}(N_a)\\\\ \\text{EN 1276: } R \\ge 5.0 \\;\\mid\\; \\text{EN 13697: } R \\ge 4.0\\;(316\\mathrm{L})\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة الخفض اللوغاريتمي ومعايير القبول وفق \u2066EN 1276\u2069 و\u2066EN 13697 / USP <1072>\u2069',
+        en: 'Disinfectant Log₁₀ reduction & acceptance thresholds per EN 1276 / EN 13697 / USP <1072>',
+      },
+    };
+  }
+
+  if (mission.id === 'food-plate-count') {
+    return {
+      moleculeName: {
+        ar: 'ماء البيبتون الموقّى (\u2066BPW\u2069) وآغار العدّ الصفائحي (\u2066PCA\u2069)',
+        en: 'Buffered Peptone Water (BPW) & Plate Count Agar (PCA)',
+      },
+      chemicalFormula: 'CFU/g = N_col / (V × d) · 30–300 CFU',
+      moleculeRole: {
+        ar: 'يحفظ \u2066BPW\u2069 حيوية الميكروبات أثناء المجانسة \u20661:10\u2069 (\u206625.0 g + 225 mL\u2069)، ويدعم \u2066PCA\u2069 غير الانتقائي عدّ الهوائيات عند \u206630 °C\u2069 لمدة \u206672 h\u2069.',
+        en: 'BPW preserves microbial viability during 1:10 homogenization (25.0 g + 225 mL), while non-selective PCA enumerates total aerobes over 72 h at 30 °C.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{CFU/g} = \\frac{N_{\\text{col}}}{V_{\\text{plated}} \\cdot d} \\quad (30 \\le N_{\\text{col}} \\le 300)\\\\ \\text{QC Limit} \\le 1.0 \\times 10^{5}\\,\\mathrm{CFU/g}\\;(\\text{ISO 4833-1})\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة التعداد الكلي في الأغذية وحدّ القبول وفق \u2066ISO 6887 / ISO 4833-1 / USP <61>\u2069',
+        en: 'Food aerobic plate count CFU/g equation & QC limit per ISO 6887 / ISO 4833-1 / USP <61>',
+      },
+    };
+  }
+
+  if (mission.id === 'mpn-coliform-detection') {
+    return {
+      moleculeName: {
+        ar: 'مرق \u2066LST\u2069 وتأكيد اللاكتوز بالصفراء الخضراء (\u2066BGLB 2%\u2069)',
+        en: 'Lauryl Sulfate Tryptose (LST) & Brilliant Green Lactose Bile (BGLB 2%)',
+      },
+      chemicalFormula: 'MPN/100 mL · 3×3 Tubes · Gas ≥ 10%',
+      moleculeRole: {
+        ar: 'يكشف مرق \u2066LST\u2069 تخمّر اللاكتوز بإنتاج غاز (\u2066≥ 10%\u2069) في أنبوب درهام، بينما يثبّط \u2066BGLB 2%\u2069 البكتيريا موجبة غرام لاستبعاد الإيجابية الكاذبة عند \u206635 °C\u2069.',
+        en: 'LST detects lactose fermentation gas (≥ 10%) inside Durham tubes, while emerald BGLB 2% inhibits Gram-positive gas formers at 35 °C.',
+      },
+      sdf: SDF_LACTOSE,
+      equationLatex:
+        '\\begin{gathered}\\text{Lactose} \\xrightarrow{\\text{Coliforms}\\;(35^{\\circ}\\mathrm{C})} \\mathrm{Acid} + \\mathrm{CO_2/H_2}\\;(\\ge 10\\%)\\\\ \\mathrm{MPN/100\\,mL} \\leftarrow \\text{Confirmed BGLB Code}\\;(95\\%\\,\\mathrm{CI})\\end{gathered}',
+      equationCaption: {
+        ar: 'آلية كشف غاز اللاكتوز واستخراج دليل \u2066MPN/100 mL\u2069 وفق \u2066ISO 4831 / APHA 9221\u2069',
+        en: 'Durham gas confirmation & 3-tube MPN/100 mL index per ISO 4831 / APHA 9221',
+      },
+    };
+  }
+
+  if (mission.id === 'surface-hygiene-swabbing') {
+    return {
+      moleculeName: {
+        ar: 'ثلاثي فوسفات الأدينوزين (\u2066ATP\u2069) وتفاعل اللوسيفيرين',
+        en: 'ATP Bioluminescence (Luciferin–Luciferase) & D/E Elution',
+      },
+      chemicalFormula: 'ATP + Luciferin + O₂ → Light (RLU)',
+      moleculeRole: {
+        ar: 'يحوّل إنزيم اللوسيفيراز جزيئات \u2066ATP\u2069 العضوية إلى وميض ضوئي يقاس بوحدة \u2066RLU\u2069 خلال \u206615 s\u2069، بينما يقيس الزرع في \u2066D/E\u2069 الحمل الحي بوحدة \u2066CFU/100 cm²\u2069.',
+        en: 'Luciferase converts organic ATP into light measured as RLU within 15 s, while D/E elution culture quantifies viable load in CFU/100 cm².',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{ATP} + \\text{Luciferin} + \\mathrm{O_2} \\xrightarrow{\\text{Luciferase}} h\\nu\\;(\\mathrm{RLU})\\\\ \\mathrm{CFU/cm^2} = \\frac{N_{\\text{col}} \\cdot V_{\\text{elute}}}{V_{\\text{plated}} \\cdot A}\\;(A = 100\\,\\mathrm{cm^2})\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة التوهّج الحيوي \u2066ATP\u2069 والحمل السطحي وفق \u2066ISO 18593\u2069',
+        en: 'ATP bioluminescence (RLU) & ISO 18593 surface CFU/cm² calculation',
+      },
+    };
+  }
+
+  if (mission.id === 'salmonella-detection') {
+    return {
+      moleculeName: {
+        ar: 'ثنائي الإثراء الانتقائي (\u2066RVS / MKTTn\u2069) وراسب \u2066H₂S (FeS)\u2069',
+        en: 'Dual Enrichment (RVS / MKTTn) & XLD FeS (H₂S) Differentiation',
+      },
+      chemicalFormula: 'Absent / 25 g · RVS 41.5 °C · MKTTn 37 °C',
+      moleculeRole: {
+        ar: 'ينعش \u2066BPW\u2069 الخلايا المجهدة قبل الإثراء في \u2066RVS (41.5 °C)\u2069 و\u2066MKTTn (37 °C)\u2069؛ تُؤكّد السالمونيلا على \u2066XLD\u2069 بمستعمرات حمراء ومركز أسود \u2066FeS\u2069 مع \u2066Urea −\u2069 و\u2066LDC +\u2069.',
+        en: 'BPW resuscitates injured cells prior to RVS (41.5 °C) and MKTTn (37 °C); XLD yields red colonies with black FeS centers confirmed by Urea − / LDC +.',
+      },
+      sdf: SDF_XYLOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{S_2O_3^{2-}} \\xrightarrow{\\textit{Salmonella}} \\mathrm{H_2S} \\xrightarrow{\\mathrm{Fe^{3+}}} \\mathrm{FeS}\\downarrow\\;(\\text{Black Center})\\\\ \\text{Spec: Absent / 25 g}\\quad (\\text{TSI K/A } \\mathrm{H_2S^+},\\; \\text{Urea}^-,\\; \\text{LDC}^+)\\end{gathered}',
+      equationCaption: {
+        ar: 'تأكيد السالمونيلا بسياسة الصفر تسامح وفق \u2066ISO 6579-1 / USP <62>\u2069',
+        en: 'Zero-tolerance Absent / 25 g Salmonella confirmation per ISO 6579-1 / USP <62>',
+      },
+    };
+  }
+
+  if (mission.id === 'cosmetics-iso11930-challenge') {
+    return {
+      moleculeName: {
+        ar: 'محايد \u2066Eugon LT 100\u2069 والاختزال اللوغاريتمي (\u2066ISO 11930\u2069)',
+        en: 'Eugon LT 100 Neutralizer & Cosmetic Log Reduction',
+      },
+      chemicalFormula: 'Rₓ = log₁₀(N₀) − log₁₀(Nₓ) · Criterion A / B',
+      moleculeRole: {
+        ar: 'يحيد \u2066Eugon LT 100\u2069 المواد الحافظة عبر \u2066Polysorbate 80\u2069 والليسيثين مع الخرز الزجاجي عند \u2066T0–T28\u2069 لقياس \u2066Rₓ\u2069 وتمييز المعيار \u2066A\u2069 عن \u2066B (Airless)\u2069.',
+        en: 'Eugon LT 100 (Polysorbate 80 + Lecithin + glass beads) quenches cosmetic preservatives across T0–T28 to evaluate Criterion A vs. B (Airless Pump).',
+      },
+      sdf: SDF_MANNITOL,
+      equationLatex:
+        '\\begin{gathered}R_x = \\log_{10}(N_0) - \\log_{10}(N_x)\\quad (x = 7,\\,14,\\,28\\,\\mathrm{d})\\\\ \\text{Inoculum} \\le 1\\%\\;\\mathrm{w/w},\\quad T = 22.5^{\\circ}\\mathrm{C}\\;(\\text{ISO 11930:2019})\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة الاختزال اللوغاريتمي وتصنيف المعيار \u2066A / B\u2069 وفق \u2066ISO 11930:2019\u2069',
+        en: '28-day Log Reduction & Criterion A / B evaluation per ISO 11930:2019',
+      },
+    };
+  }
+
+  if (mission.id === 'cosmetics-iso21149-enumeration') {
+    return {
+      moleculeName: {
+        ar: 'آغار \u2066TSA / SDA + Chloramphenicol\u2069 وحدود \u2066ISO 17516\u2069',
+        en: 'TSA + Neutralizers & SDA + Chloramphenicol (TAMC / TYMC)',
+      },
+      chemicalFormula: 'Cat 1 ≤ 10² CFU/g · Cat 2 ≤ 10³ CFU/g',
+      moleculeRole: {
+        ar: 'يحمي التبريد إلى \u206644–46 °C\u2069 الخلايا عند الصب المصهور في \u2066TSA\u2069 (\u206632.5 °C\u2069) لعدّ \u2066TAMC\u2069 وفي \u2066SDA + Chloramphenicol\u2069 (\u206625 °C\u2069) لعدّ \u2066TYMC\u2069.',
+        en: 'Tempering agar to 44–46 °C prevents thermal shock during Pour-Plate enumeration of TAMC (TSA, 32.5 °C) and TYMC (SDA + Chloramphenicol, 25 °C).',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}N = \\frac{\\sum C}{V \\cdot (n_1 + 0.1\\,n_2) \\cdot d}\\;\\Big(\\mathrm{CFU/g}\\Big)\\\\ \\text{Cat 1} \\le 10^{2}\\;\\mid\\; \\text{Cat 2} \\le 10^{3}\\,\\mathrm{CFU/g}\\;(\\text{ISO 17516})\\end{gathered}',
+      equationCaption: {
+        ar: 'حساب \u2066TAMC\u2069 و\u2066TYMC\u2069 وحدود الفئتين وفق \u2066ISO 21149 / ISO 16212 / ISO 17516\u2069',
+        en: 'TAMC & TYMC Pour-Plate enumeration & Category 1/2 limits per ISO 21149 / 16212 / 17516',
+      },
+    };
+  }
+
+  if (mission.id === 'bod5-water-demand') {
+    return {
+      moleculeName: {
+        ar: 'الأكسجين المذاب (\u2066DO₁ / DO₅\u2069) والأكسدة الحيوية',
+        en: 'Dissolved Oxygen (DO₁ / DO₅) Biochemical Demand',
+      },
+      chemicalFormula: 'BOD₅ = (DO₁ − DO₅) / P · 20 °C (5 d)',
+      moleculeRole: {
+        ar: 'تقيس قراءة \u2066DO₁ − DO₅\u2069 استهلاك الميكروبات للأكسجين خلال \u20665\u2069 أيام في الظلام عند \u206620 °C\u2069؛ يجب أن يبقى \u2066DO₅ ≥ 1.0 mg/L\u2069 و\u2066ΔBlank ≤ 0.20 mg/L\u2069.',
+        en: 'DO₁ − DO₅ quantifies microbial oxygen consumption over 5 dark days at 20 °C, requiring residual DO₅ ≥ 1.0 mg/L and ΔBlank ≤ 0.20 mg/L.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{BOD_5} = \\frac{\\mathrm{DO_1} - \\mathrm{DO_5}}{P}\\;\\Big(\\mathrm{mg/L}\\Big)\\\\ \\Delta\\mathrm{Blank} \\le 0.20,\\quad \\Delta\\mathrm{DO} \\ge 2.0,\\quad \\mathrm{DO_5} \\ge 1.0\\,\\mathrm{mg/L}\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة \u2066BOD₅\u2069 وبوابات الصلاحية الثلاث وفق \u2066APHA 5210B / ISO 5815-1\u2069',
+        en: 'BOD₅ equation & 3-gate APHA 5210B / ISO 5815-1 validity criteria',
+      },
+    };
+  }
+
+  if (mission.id === 'legionella-iso11731') {
+    return {
+      moleculeName: {
+        ar: 'الحمض الأميني \u2066L-Cysteine\u2069 وأملاح الحديد في \u2066BCYE\u2069',
+        en: 'L-Cysteine & Ferric Pyrophosphate in BCYE Charcoal Agar',
+      },
+      chemicalFormula: '0.2 µm · 50 °C / pH 2.2 · CFU/L',
+      moleculeRole: {
+        ar: 'تعتمد الليجيونيلا إلزامياً على \u2066L-Cysteine\u2069 والحديد للنمو على \u2066BCYE\u2069 الفحمي، مما يؤكّد الهوية عند مقارنته بغياب النمو على \u2066BCYE (−Cys)\u2069.',
+        en: 'Legionella strictly requires L-cysteine and iron on charcoal BCYE agar; failure to grow on BCYE (−Cys) confirms its identity.',
+      },
+      sdf: SDF_PYOCYANIN,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{CFU/L} = \\frac{N_{\\text{col}} \\cdot V_{\\text{elute}}}{V_{\\text{plated}} \\cdot V_{\\text{filt}}}\\;\\big(V_{\\text{elute}} = 10\\,\\mathrm{mL}\\big)\\\\ \\text{Confirm: } \\mathrm{BCYE(+Cys)^+} \\;\\wedge\\; \\mathrm{BCYE(-Cys)^-}\\;(\\text{ISO 11731})\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة التركيز بوحدة \u2066CFU/L\u2069 وشرط تأكيد \u2066L-Cysteine\u2069 وفق \u2066ISO 11731\u2069',
+        en: 'ISO 11731 membrane concentration CFU/L equation & L-cysteine confirmation rule',
+      },
+    };
+  }
+
+  if (mission.id === 'sandwich-elisa') {
+    return {
+      moleculeName: {
+        ar: 'ركيزة \u2066TMB\u2069 المؤكسدة بإنزيم \u2066HRP\u2069 وحمض \u2066H₂SO₄\u2069',
+        en: 'TMB Chromogen, HRP Conjugate & 1 M H₂SO₄ Stop Solution',
+      },
+      chemicalFormula: 'OD₄₅₀ ≥ Cut-Off (NC + 0.15)',
+      moleculeRole: {
+        ar: 'يحفّز \u2066HRP\u2069 أكسدة \u2066TMB\u2069 إلى أزرق في الظلام، ثم يوقف \u20661 M H₂SO₄\u2069 التفاعل منتجاً لوناً أصفر يُقرأ كمياً عند طول موجي \u2066450 nm\u2069.',
+        en: 'HRP oxidizes TMB to deep blue in the dark; 1 M H₂SO₄ halts catalysis into bright yellow quantified precisely at 450 nm.',
+      },
+      sdf: SDF_PYOCYANIN,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{TMB} + \\mathrm{H_2O_2} \\xrightarrow{\\text{HRP}} \\text{Blue} \\xrightarrow{\\mathrm{1\\,M\\,H_2SO_4}} \\text{Yellow}\\;(\\lambda = 450\\,\\mathrm{nm})\\\\ \\mathrm{Cut\\text{-}Off} = \\overline{\\mathrm{OD}}_{\\mathrm{NC}} + 0.15\\;(\\text{USP } \\langle 1103 \\rangle)\\end{gathered}',
+      equationCaption: {
+        ar: 'التفاعل اللوني لإليزا الشطيري عند \u2066450 nm\u2069 ومعادلة العتبة وفق \u2066USP <1103> / ISO 15189\u2069',
+        en: 'Sandwich ELISA 450 nm colorimetric cascade & Cut-Off rule per USP <1103> / ISO 15189',
+      },
+    };
+  }
+
+  if (mission.id === 'anatomy-cardiac-ecg') {
+    return {
+      moleculeName: {
+        ar: 'جهد الفعل القلبي وموجات \u2066P-QRS-T\u2069',
+        en: 'Cardiac Action Potential & P-QRS-T Waveform',
+      },
+      chemicalFormula: 'PR: 120–200 ms · QRS < 120 ms · mV',
+      moleculeRole: {
+        ar: 'تمثّل موجة \u2066P\u2069 إزالة استقطاب الأذينين، ومركّب \u2066QRS\u2069 إزالة استقطاب البطينين، بينما تعكس \u2066T\u2069 إعادة استقطاب البطينين بجهد يُقاس بالملي فولت (\u2066mV\u2069).',
+        en: 'The P wave tracks atrial depolarization, QRS reflects ventricular depolarization, and T represents ventricular repolarization in mV vs. ms.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{CO} = \\mathrm{HR} \\times \\mathrm{SV}\\;\\Big(\\mathrm{L/min}\\Big), \\quad \\mathrm{HR} = \\frac{60000}{\\mathrm{RR\\,(ms)}}\\\\ \\mathrm{PR} \\in [120,\\,200]\\,\\mathrm{ms},\\quad \\mathrm{QRS} < 120\\,\\mathrm{ms}\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة النتاج القلبي وحساب النبض من فترة \u2066RR\u2069 والحدود الفسيولوجية لـ \u2066ECG\u2069',
+        en: 'Cardiac output equation, RR-derived heart rate & normal ECG interval bounds',
+      },
+    };
+  }
+
+  if (mission.id === 'micro-gram-stain') {
+    return {
+      moleculeName: {
+        ar: 'معقّد بنفسج الكريستال واليود (\u2066CV–I\u2069) والببتيدوغليكان',
+        en: 'Crystal Violet–Iodine (CV–I) Complex & Peptidoglycan Wall',
+      },
+      chemicalFormula: 'CV⁺ + I₃⁻ → CV–I (95% EtOH · 100× Oil)',
+      moleculeRole: {
+        ar: 'تحتفظ شبكة الببتيدوغليكان السميكة في موجبات غرام بمعقّد \u2066CV–I\u2069 البنفسجي أمام إزالة اللون بـ\u206695% Ethanol\u2069، بينما تُصبغ سالبات غرام بالسفرانين الوردي وتُفحص بالعدسة الزيتية \u2066100×\u2069.',
+        en: 'Thick Gram-positive peptidoglycan traps the purple CV–I complex during 95% ethanol decolorization, whereas thin-walled Gram-negative cells take up pink safranin viewed under 100× oil immersion.',
+      },
+      sdf: SDF_PYOCYANIN,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{CV^+} + \\mathrm{I_3^-} \\rightarrow [\\mathrm{CV\\text{-}I}]\\;(\\text{Trapped in Gram}^+)\\\\ \\mathrm{Gram}^+: \\text{Purple} \\;\\mid\\; \\mathrm{Gram}^-: \\text{Pink-Red}\\;(100\\times\\,\\text{Oil})\\end{gathered}',
+      equationCaption: {
+        ar: 'آلية التمييز الكيميائي لصبغة غرام وقراءة العدسة الزيتية \u2066100×\u2069',
+        en: 'Differential Gram CV–I retention mechanism & 100× oil immersion imaging',
+      },
+    };
+  }
+
+  if (mission.id === 'chem-hplc-paracetamol-assay') {
+    return {
+      moleculeName: {
+        ar: 'الباراسيتامول (\u2066Acetaminophen, C₈H₉NO₂\u2069)',
+        en: 'Paracetamol / Acetaminophen (C₈H₉NO₂)',
+      },
+      chemicalFormula: 'C₈H₉NO₂ (151.16 g/mol · 0.45 µm · C18)',
+      moleculeRole: {
+        ar: 'مادة فعالة دوائية تُفصل على عمود \u2066C18\u2069 بعد ترشيح العينة عبر \u20660.45 µm\u2069؛ تُحسب الفعالية المئوية من نسبة مساحة القمة إلى المعيار القياسي وفق \u2066USP\u2069.',
+        en: 'Analgesic API quantified on a C18 reversed-phase column after 0.45 µm filtration; % assay scales linearly with sample-to-standard peak area ratio per USP.',
+      },
+      sdf: SDF_PYOCYANIN,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{\\%\\,Assay} = \\frac{A_{\\text{spl}}}{A_{\\text{std}}} \\times \\frac{C_{\\text{std}}}{C_{\\text{spl}}} \\times P_{\\text{std}}\\\\ \\mathrm{RSD} \\le 2.0\\%,\\quad T \\le 2.0\\;(\\text{USP System Suitability})\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة الفحص الكمي للباراسيتامول ومعايير ملاءمة نظام \u2066HPLC\u2069 وفق \u2066USP\u2069',
+        en: 'Quantitative Paracetamol HPLC assay & USP system suitability thresholds',
+      },
+    };
+  }
+
+  if (mission.id === 'chem-mobile-phase-prep') {
+    return {
+      moleculeName: {
+        ar: 'طور متحرك \u2066MeOH / H₂O (60:40)\u2069 ومحلول منظم (\u2066pH 6.8\u2069)',
+        en: 'Methanol / Water (60:40) Mobile Phase & pH 6.8 Buffer',
+      },
+      chemicalFormula: '60 mL CH₃OH + 40 mL H₂O · pH 6.8 ± 0.1',
+      moleculeRole: {
+        ar: 'تضبط النسبة الحجمية \u206660:40\u2069 قطبية الطور المتحرك لاستقرار زمن الاحتجاز (\u2066RT\u2069)، بينما يمنع ضبط \u2066pH 6.8 ± 0.1\u2069 تذبذب تأين التحاليل ويزيل التكهف قبل الحقن.',
+        en: 'The 60:40 v/v ratio tunes mobile-phase polarity for reproducible retention time, while pH 6.8 ± 0.1 stabilizes analyte ionization with bubble-free mixing (< 1000 RPM).',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{pH} = \\mathrm{p}K_a + \\log_{10}\\!\\left(\\frac{[\\mathrm{A^-}]}{[\\mathrm{HA}]}\\right) = 6.8 \\pm 0.1\\\\ \\phi_{\\mathrm{MeOH}} = \\frac{60\\,\\mathrm{mL}}{100\\,\\mathrm{mL}} = 60\\%\\;\\mathrm{v/v}\\;(< 1000\\,\\mathrm{RPM})\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة هندرسون–هاسلبالخ للطور المنظم ونسبة الميثانول الحجمية \u206660:40\u2069',
+        en: 'Henderson-Hasselbalch buffer tuning & 60:40 v/v methanol mobile-phase composition',
+      },
+    };
+  }
+
+  if (mission.id === 'usp-dissolution-paddle') {
+    return {
+      moleculeName: {
+        ar: 'حركية الانحلال الدوائي (\u2066USP <711>\u2069 · \u2066Q = 80%\u2069)',
+        en: 'USP <711> Dissolution Kinetics (Apparatus 1 & 2)',
+      },
+      chemicalFormula: '900 mL · 37.0 °C · 50 / 100 RPM',
+      moleculeRole: {
+        ar: 'يحاكي وسط الفوسفات المنزوع الغازات (\u2066900 mL, pH 5.8, 37.0 °C\u2069) الإطلاق في الجسم؛ يُوجَّه التحليل إلى \u2066UV-Vis\u2069 للمادة الواحدة أو \u2066HPLC\u2069 لفصل المادتين ومنع تداخل الأطياف.',
+        en: 'Degassed pH 5.8 phosphate media (900 mL, 37.0 °C) simulates in-vivo release; aliquots route to UV-Vis (single API) or HPLC (multi-API separation) against Q = 80%.',
+      },
+      sdf: SDF_MANNITOL,
+      equationLatex:
+        '\\begin{gathered}\\%\\,Q_t = \\frac{A_t \\cdot V_{\\text{media}}}{A_{\\text{std}} \\cdot D_{\\text{label}}} \\times C_{\\text{std}} \\times 100\\\\ \\mathrm{d}M/\\mathrm{d}t = \\frac{D\\,A}{h}\\,(C_s - C_b)\\;(\\text{Noyes–Whitney})\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة نويز–ويتني ونسبة الانحلال المئوية وفق \u2066USP <711>\u2069 (\u2066App. 1 / 2\u2069)',
+        en: 'Noyes-Whitney dissolution law & % Q calculation per USP <711>',
+      },
+    };
+  }
+
+  if (mission.id === 'acid-base-titration') {
+    return {
+      moleculeName: {
+        ar: 'تعادل الحمض والقاعدة (\u2066HCl + NaOH\u2069)',
+        en: 'Strong Acid-Base Neutralization (HCl + NaOH)',
+      },
+      chemicalFormula: 'HCl + NaOH → NaCl + H₂O · C₁V₁ = C₂V₂',
+      moleculeRole: {
+        ar: 'تعتمد المعايرة الحجمية بالسحاحة (\u2066±0.05 mL\u2069) على تحوّل كاشف \u2066pH\u2069 عند نقطة التكافؤ (\u2066pH ≈ 7.0\u2069) لحساب المولارية المجهولة بدقة.',
+        en: 'Burette volumetric titration (±0.05 mL) detects equivalence (pH ≈ 7.0) via Phenolphthalein, Bromothymol Blue, or Methyl Orange to compute unknown molarity.',
+      },
+      sdf: SDF_LACTOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{HCl} + \\mathrm{NaOH} \\rightarrow \\mathrm{NaCl} + \\mathrm{H_2O}\\\\ C_1 V_1 = C_2 V_2 \\;\\Rightarrow\\; C_{\\text{unk}} = \\frac{C_{\\text{tit}}\\,V_{\\text{eq}}}{V_{\\text{analyte}}}\\end{gathered}',
+      equationCaption: {
+        ar: 'معادلة التعادل وقانون حساب المولارية المجهولة بقراءة التقعّر (\u20660.05 mL\u2069)',
+        en: 'Acid-base neutralization & molarity calculation at the 0.05 mL meniscus endpoint',
+      },
+    };
+  }
+
   const medium = mission.expectedMedium;
 
   if (medium === 'msa') {

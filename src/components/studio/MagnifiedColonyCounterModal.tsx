@@ -10,6 +10,11 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
+import {
+  getSvgPoint,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 
 export interface MagnifiedColonyItem {
   id: string;
@@ -155,14 +160,9 @@ export function MagnifiedColonyCounterModal({
   const clientToSvgCoord = (clientX: number, clientY: number) => {
     const svg = svgRef.current;
     if (!svg) return null;
-    const rect = svg.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return null;
-    const nx = (clientX - rect.left) / rect.width;
-    const ny = (clientY - rect.top) / rect.height;
-    return {
-      x: vbX + nx * span,
-      y: vbY + ny * span,
-    };
+    return getSvgPoint(svg, clientX, clientY, {
+      viewBox: { x: vbX, y: vbY, width: span, height: span },
+    });
   };
 
   const tryToggleNearestColony = (clientX: number, clientY: number) => {
@@ -197,7 +197,7 @@ export function MagnifiedColonyCounterModal({
 
   const handleStagePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     dragStateRef.current = {
       pointerId: e.pointerId,
       startClientX: e.clientX,
@@ -219,20 +219,31 @@ export function MagnifiedColonyCounterModal({
     }
 
     if (zoom > 1 && drag.moved && svgRef.current) {
-      const rect = svgRef.current.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        const dxSvg = (dxPx / rect.width) * span;
-        const dySvg = (dyPx / rect.height) * span;
-        setPan({
-          x: Math.max(-maxPan, Math.min(maxPan, drag.startPanX - dxSvg)),
-          y: Math.max(-maxPan, Math.min(maxPan, drag.startPanY - dySvg)),
-        });
-      }
+      const startPt = getSvgPoint(svgRef.current, drag.startClientX, drag.startClientY, {
+        viewBox: { x: vbX, y: vbY, width: span, height: span },
+      });
+      const currPt = getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+        viewBox: { x: vbX, y: vbY, width: span, height: span },
+      });
+      const dxSvg = currPt.x - startPt.x;
+      const dySvg = currPt.y - startPt.y;
+      setPan({
+        x: Math.max(-maxPan, Math.min(maxPan, drag.startPanX - dxSvg)),
+        y: Math.max(-maxPan, Math.min(maxPan, drag.startPanY - dySvg)),
+      });
     }
+  };
+
+  const clearDragState = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
+    }
+    dragStateRef.current = null;
   };
 
   const handleStagePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     const drag = dragStateRef.current;
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     if (!drag || drag.pointerId !== e.pointerId) return;
     dragStateRef.current = null;
 
@@ -330,9 +341,8 @@ export function MagnifiedColonyCounterModal({
               onPointerDown={handleStagePointerDown}
               onPointerMove={handleStagePointerMove}
               onPointerUp={handleStagePointerUp}
-              onPointerCancel={() => {
-                dragStateRef.current = null;
-              }}
+              onPointerCancel={(e) => clearDragState(e.pointerId)}
+              onLostPointerCapture={() => clearDragState()}
               className={`w-full h-full select-none touch-none ${
                 zoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'
               }`}

@@ -24,7 +24,26 @@ export type TestStartGuideId =
   | 'imvic-tsi-id'
   | 'ziehl-neelsen-afb'
   | 'kirby-bauer-ast'
-  | 'urine-culture-cled';
+  | 'urine-culture-cled'
+  | 'mic-broth-microdilution'
+  | 'lal-gel-clot'
+  | 'sterility-membrane-filtration'
+  | 'water-membrane-filtration'
+  | 'usp81-well-diffusion'
+  | 'growth-promotion-test'
+  | 'antimicrobial-effectiveness-test'
+  | 'cleanroom-em-usp1116'
+  | 'disinfectant-efficacy-en1276'
+  | 'food-plate-count'
+  | 'mpn-coliform-detection'
+  | 'surface-hygiene-swabbing'
+  | 'salmonella-detection'
+  | 'cosmetics-iso11930-challenge'
+  | 'cosmetics-iso21149-enumeration'
+  | 'bod5-water-demand'
+  | 'legionella-iso11731'
+  | 'sandwich-elisa'
+  | 'anatomy-cardiac-ecg';
 
 export type GuideStepIconId =
   | 'flame'
@@ -875,6 +894,785 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Never plunge the loop shank deep into urine; clinging fluid drains onto the ring and falsely inflates CFU/mL.',
     },
   },
+  'mic-broth-microdilution': {
+    id: 'mic-broth-microdilution',
+    title: {
+      ar: 'التركيز المثبّط الأصغري MIC (صفيحة 96 بئراً)',
+      en: 'MIC Broth Microdilution (96-Well Plate)',
+    },
+    objective: {
+      ar: 'تحديد أقل تركيز مثبّط للمضاد الحيوي (\u2066MIC\u2069) عبر تخفيف متسلسل \u20661:2\u2069 في وسط \u2066CAMHB\u2069 وفق \u2066CLSI M07 / M100\u2069.',
+      en: 'Determine the Minimum Inhibitory Concentration (MIC) via 1:2 serial dilution in CAMHB per CLSI M07 / M100.',
+    },
+    steps: [
+      {
+        icon: 'pipette',
+        ar: 'عبّئ وسط \u2066CAMHB\u2069 (\u206650 µL\u2069 في \u2066A2–A11\u2069 و\u2066100 µL\u2069 في \u2066A12 SC\u2069) ثم أضف \u2066100 µL\u2069 من المضاد \u20662×\u2069 إلى \u2066A1\u2069.',
+        en: 'Dispense CAMHB (50 µL in A2–A11, 100 µL in A12 SC), then load 100 µL of 2× antibiotic stock into A1.',
+      },
+      {
+        icon: 'drag',
+        ar: 'نفّذ التخفيف المتسلسل \u20661:2\u2069 (\u2066A1 → A10\u2069) مع \u20663\u2069 ضخّات مزج وتخلّص من آخر \u206650 µL\u2069 من \u2066A10\u2069 في النفايات دون لمس \u2066A11 GC\u2069.',
+        en: 'Perform 1:2 serial dilution (A1 → A10) with 3× mixing pumps, discarding the final 50 µL from A10 into waste (never A11 GC).',
+      },
+      {
+        icon: 'dropper',
+        ar: 'أضف \u206650 µL\u2069 من اللقاح المعايَر إلى \u2066A11\u2069 و\u2066A10 → A1\u2069 (بتركيز نهائي \u20665×10⁵ CFU/mL\u2069) واختم الصفيحة قبل الحضن عند \u206635 °C\u2069.',
+        en: 'Add 50 µL standardized inoculum to A11 and A10 → A1 (final 5×10⁵ CFU/mL), seal the plate, and incubate at 35 °C.',
+      },
+      {
+        icon: 'check',
+        ar: 'تحقق من صلاحية الشاهدين (\u2066GC +\u2069 و\u2066SC −\u2069) ثم حدّد أقل بئر رائق (\u2066MIC\u2069) بمرآة القراءة السفلية وتصنيف \u2066S / I / R\u2069.',
+        en: 'Verify control validity (GC +, SC −), identify the lowest clear MIC well with the dark-field mirror, and classify S / I / R.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الماصة والأطراف العقيمة', en: 'Drag Pipette & Sterile Tips' },
+      { id: 'tap-equip', ar: 'اضغط للضخّ والمزج والقراءة', en: 'Tap to Dispense, Mix & Read' },
+    ],
+    labTip: {
+      ar: 'احمِ بئر الشاهد المعقّم \u2066A12 SC\u2069 من اللقاح وتخلّص من آخر \u206650 µL\u2069 من \u2066A10\u2069 كي لا يتسرّب المضاد إلى \u2066A11 GC\u2069.',
+      en: 'Keep sterility control A12 SC uninoculated and discard the last 50 µL from A10 so antibiotic never enters growth control A11 GC.',
+    },
+  },
+  'lal-gel-clot': {
+    id: 'lal-gel-clot',
+    title: {
+      ar: 'السموم الداخلية البكتيرية (LAL Gel-Clot)',
+      en: 'Bacterial Endotoxins Test (LAL Gel-Clot)',
+    },
+    objective: {
+      ar: 'كشف السموم الداخلية البكتيرية بوحدة \u2066EU/mL\u2069 في دواء حقني باستخدام كاشف \u2066LAL\u2069 وفق \u2066USP <85>\u2069 و\u2066EP 2.6.14\u2069.',
+      en: 'Screen parenteral drug lots for bacterial endotoxins (EU/mL) using LAL Gel-Clot reagent per USP <85> and EP 2.6.14.',
+    },
+    steps: [
+      {
+        icon: 'pipette',
+        ar: 'ركّب أطرافاً جديدة خالية من البيروجينات لكل أنبوب لمنع تلوث الشاهد السالب (\u2066NC\u2069).',
+        en: 'Mount a fresh pyrogen-free tip for each tube to prevent cross-contaminating the Negative Control (NC).',
+      },
+      {
+        icon: 'dropper',
+        ar: 'انقل \u2066100 µL\u2069 من ماء \u2066LRW (NC)\u2069 ومعيار \u2066CSE 2λ (PC)\u2069 والعينة مع \u2066100 µL\u2069 من كاشف \u2066LAL\u2069.',
+        en: 'Dispense 100 µL of LRW (NC), CSE 2λ (PC), and Injectable Sample plus 100 µL LAL Reagent into each tube.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'احضن الحامل لمدة \u206660 min\u2069 عند \u206637.0 ± 1.0 °C\u2069 دون أي اهتزاز يحطّم شبكة الكواغولين.',
+        en: 'Incubate the rack undisturbed for 60 min at 37.0 ± 1.0 °C so fragile coagulin gel forms intact.',
+      },
+      {
+        icon: 'check',
+        ar: 'اقلب كل أنبوب \u2066180°\u2069 بلطف؛ تحقق من ثبات \u2066PC (+)\u2069 وسيولة \u2066NC (−)\u2069 ثم أصدِر قرار المطابقة.',
+        en: 'Gently invert each tube 180°; confirm PC (+) solid clot and NC (−) liquid before issuing the USP <85> verdict.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الماصة والأنابيب للحاضنة', en: 'Drag Pipette & Tubes to Rack' },
+      { id: 'tap-equip', ar: 'اضغط لتبديل الطرف وقلب \u2066180°\u2069', en: 'Tap to Swap Tip & Invert 180°' },
+    ],
+    labTip: {
+      ar: 'أي اهتزاز خلال حضن الـ \u206660 min\u2069 يكسّر خثرة الكواغولين ويعطي نتيجة سالبة كاذبة رغم وجود سموم تتجاوز \u2066λ EU/mL\u2069.',
+      en: 'Any vibration during the 60 min incubation shears the coagulin clot and causes false-negative results above λ EU/mL.',
+    },
+  },
+  'sterility-membrane-filtration': {
+    id: 'sterility-membrane-filtration',
+    title: {
+      ar: 'اختبار العقامة بالترشيح الغشائي',
+      en: 'Sterility Testing — Membrane Filtration',
+    },
+    objective: {
+      ar: 'التحقق من خلو دفعة حقنية من الجراثيم الهوائية واللاهوائية والفطريات عبر غشاء \u20660.45 µm\u2069 وفق \u2066USP <71>\u2069.',
+      en: 'Verify parenteral batch sterility against aerobic, anaerobic, and fungal growth using 0.45 µm filtration per USP <71>.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'عقّم سدادة القارورة بمسحة \u206670% IPA\u2069 ثم اسكب العينة ورشّحها بالتفريغ عبر غشاء \u20660.45 µm\u2069.',
+        en: 'Swab the vial septum with 70% IPA, then vacuum-filter the injectable sample through a 0.45 µm membrane.',
+      },
+      {
+        icon: 'flask',
+        ar: 'اشطف الغشاء بمحلول \u2066Fluid A\u2069 لمعادلة وإزالة أي بقايا مثبّطة أو مضادات حيوية.',
+        en: 'Rinse the membrane with sterile Fluid A to neutralize and wash away antimicrobial residues.',
+      },
+      {
+        icon: 'drag',
+        ar: 'انقل الغشاء بملقط معقّم واشطره بمقص معقّم إلى نصفين داخل وسطي \u2066FTM\u2069 و\u2066TSB\u2069.',
+        en: 'Transfer the membrane with sterile forceps and bisect it with sterile scissors into FTM and TSB broths.',
+      },
+      {
+        icon: 'check',
+        ar: 'احضن \u2066FTM\u2069 عند \u206630–35 °C\u2069 و\u2066TSB\u2069 عند \u206620–25 °C\u2069 لمدة \u206614\u2069 يوماً وافحص العكارة أمام لوحة التباين.',
+        en: 'Incubate FTM (30–35 °C) and TSB (20–25 °C) for 14 days, then inspect turbidity against the contrast card.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب المسحة والقارورة والغشاء', en: 'Drag Swab, Vial & Membrane' },
+      { id: 'tap-equip', ar: 'اضغط لتشغيل التفريغ والفحص', en: 'Tap for Vacuum & Inspection' },
+    ],
+    labTip: {
+      ar: 'تجاهل شطف \u2066Fluid A\u2069 يبقي آثار المادة الحافظة على الغشاء ويمنع نمو الملوثات (سلبية كاذبة خطيرة).',
+      en: 'Skipping the Fluid A rinse leaves preservative residues on the filter, suppressing real contaminants (false negative).',
+    },
+  },
+  'water-membrane-filtration': {
+    id: 'water-membrane-filtration',
+    title: {
+      ar: 'الترشيح الغشائي للمياه الدوائية (PW/WFI)',
+      en: 'Pharmaceutical Water Membrane Filtration',
+    },
+    objective: {
+      ar: 'فحص \u2066100 mL\u2069 من مياه الحقن (\u2066WFI\u2069) على وسط \u2066R2A\u2069 لمطابقة حد \u2066≤ 10 CFU/100 mL\u2069 وفق \u2066USP <1231>\u2069.',
+      en: 'Test 100 mL Water for Injection (WFI) on R2A agar to verify ≤ 10 CFU/100 mL per USP <1231>.',
+    },
+    steps: [
+      {
+        icon: 'flask',
+        ar: 'عقّم حافة القمع الزجاجي ثم اسكب \u2066100 mL\u2069 من عينة \u2066WFI\u2069 وشغّل مضخة التفريغ.',
+        en: 'Sanitize the funnel rim, pour 100 mL of the WFI sample, and turn ON the vacuum pump.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'أطفئ مضخة التفريغ قبل فتح المشبك لحماية غشاء \u20660.45 µm\u2069 الشبكي من التمزّق.',
+        en: 'Switch the vacuum pump OFF before releasing the clamp to prevent tearing the 0.45 µm gridded filter.',
+      },
+      {
+        icon: 'drag',
+        ar: 'التقط الغشاء بملقط مسطّح معقّم ودحرجه بلطف دون فقاعات هوائية فوق سطح \u2066R2A\u2069.',
+        en: 'Pick up the membrane with sterile flat-tip forceps and roll it bubble-free onto low-nutrient R2A agar.',
+      },
+      {
+        icon: 'chart',
+        ar: 'بعد الحضن \u20665\u2069 أيام عند \u206630–35 °C\u2069 عدّ المستعمرات على الشبكة وقارن بالحد \u2066≤ 10 CFU/100 mL\u2069.',
+        en: 'After 5-day incubation at 30–35 °C, count colonies on the grid and compare against ≤ 10 CFU/100 mL.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب العينة والملقط والغشاء', en: 'Drag Sample, Forceps & Filter' },
+      { id: 'tap-equip', ar: 'اضغط على المضخة وشبكة العدّ', en: 'Tap Pump & Grid Counter' },
+    ],
+    labTip: {
+      ar: 'أي فقاعة هواء محبوسة تحت الغشاء تمنع وصول المغذيات من وسط \u2066R2A\u2069 وتسبّب نقصاً في العدّ الحيوي.',
+      en: 'Trapped air bubbles beneath the membrane block R2A nutrient diffusion and cause artificially low colony counts.',
+    },
+  },
+  'usp81-well-diffusion': {
+    id: 'usp81-well-diffusion',
+    title: {
+      ar: 'معايرة فعالية المضادات (آبار الآغار USP <81>)',
+      en: 'Antibiotic Potency — Agar Well Diffusion',
+    },
+    objective: {
+      ar: 'قياس فعالية دفعة دوائية عبر \u20664\u2069 آبار (\u2066Ø 8 mm\u2069) وبناء المنحنى \u2066D = m·log₁₀(C) + b\u2069 للتحقق من \u206690%–115%\u2069.',
+      en: 'Assay batch potency across 4 wells (Ø 8 mm) and plot D = m·log₁₀(C) + b to confirm 90%–115% per USP <81>.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'احفر \u20664\u2069 آبار متناظرة (\u2066Ø 8 mm\u2069) بثاقب الفلين المعقّم وتخلّص من سدادات الآغار في النفايات.',
+        en: 'Punch 4 symmetric Ø 8 mm wells with the sterile cork borer and discard each agar plug in waste.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'املأ الآبار بـ \u2066100 µL\u2069 من \u2066S1 (10)\u2069 و\u2066S2 (20)\u2069 و\u2066S3 (40 µg/mL)\u2069 والعينة \u2066U\u2069 مع تبديل الطرف لكل قارورة.',
+        en: 'Load 100 µL of S1 (10), S2 (20), S3 (40 µg/mL), and Sample U into wells using a fresh sterile tip per vial.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'احضن الطبق (\u206635 °C\u2069 للجرثومي أو \u206630 °C\u2069 للفطري) ثم قِس أقطار الهالات الأربع بالمسطرة المليمترية.',
+        en: 'Incubate (35 °C antibacterial or 30 °C antifungal), then measure all 4 inhibition zone diameters in mm.',
+      },
+      {
+        icon: 'chart',
+        ar: 'ارسم المنحنى نصف اللوغاريتمي واستخرج \u2066% Potency\u2069 لإصدار قرار \u2066PASS\u2069 أو \u2066OOS FAIL\u2069 (\u206690%–115%\u2069).',
+        en: 'Plot the semi-log calibration curve and calculate % Potency to issue PASS or OOS FAIL (90%–115%).',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الثاقب والماصة والمسطرة', en: 'Drag Borer, Pipette & Ruler' },
+      { id: 'tap-equip', ar: 'اضغط لتعبئة الآبار والحساب', en: 'Tap to Dose Wells & Plot' },
+    ],
+    labTip: {
+      ar: 'بدّل الطرف العقيم بين كل تركيز قياسي والعينة \u2066U\u2069 لمنع تلوث التراكيز المنخفضة وانهيار خطية \u2066log₁₀(C)\u2069.',
+      en: 'Always swap sterile tips between standards and Sample U to prevent carryover that ruins log₁₀(C) linearity.',
+    },
+  },
+  'growth-promotion-test': {
+    id: 'growth-promotion-test',
+    title: {
+      ar: 'اختبار إنماء الأوساط الغذائية (GPT)',
+      en: 'Growth Promotion Test of Culture Media (GPT)',
+    },
+    objective: {
+      ar: 'تأهيل دفعات أوساط \u2066TSA / SDA\u2069 بلقاح \u2066≤ 100 CFU / 0.1 mL\u2069 والتحقق من استرداد \u206650%–200%\u2069 وفق \u2066USP <61> / ISO 11133\u2069.',
+      en: 'Qualify new TSA / SDA media lots with ≤ 100 CFU / 0.1 mL and verify 50%–200% recovery per USP <61> / ISO 11133.',
+    },
+    steps: [
+      {
+        icon: 'pipette',
+        ar: 'اختر مسار \u2066TSA\u2069 أو \u2066SDA\u2069 ولقّح طبق الاختبار والدفعة المرجعية بـ \u20660.1 mL (≤ 100 CFU)\u2069 دون لمس الشاهد السالب.',
+        en: 'Select TSA or SDA and pipette 0.1 mL (≤ 100 CFU) onto Test and Control plates while keeping Negative Control uninoculated.',
+      },
+      {
+        icon: 'drag',
+        ar: 'وزّع اللقاح بالتساوي بناشر \u2066L\u2069 معقّم منفصل لكل طبق لتفادي ترحيل التلوث.',
+        en: 'Distribute the inoculum evenly using a fresh sterile L-spreader per plate to avoid cross-contamination.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'احضن الأطباق الثلاثة عند \u206630–35 °C\u2069 (\u2066TSA\u2069) أو \u206620–25 °C\u2069 (\u2066SDA\u2069) ثم افحصها على عدّاد كيبيك.',
+        en: 'Incubate all 3 plates at 30–35 °C (TSA) or 20–25 °C (SDA), then inspect them on the Quebec Colony Counter.',
+      },
+      {
+        icon: 'chart',
+        ar: 'احسب نسبة الاسترداد (\u206650%–200%\u2069) وتأكد من \u20660 CFU\u2069 في الشاهد السالب قبل الإفراج عن الدفعة.',
+        en: 'Calculate % recovery (50%–200%) and verify 0 CFU on the negative control before releasing the batch.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الماصة وناشر L والأطباق', en: 'Drag Pipette, Spreader & Plates' },
+      { id: 'tap-equip', ar: 'اضغط للعدّ على عدّاد كيبيك', en: 'Tap to Count on Quebec Grid' },
+    ],
+    labTip: {
+      ar: 'نمو مستعمرة واحدة على الشاهد السالب يلغي صلاحية اختبار \u2066GPT\u2069 فوراً ويستوجب التحقيق في العقامة.',
+      en: 'Even a single colony on the Negative Control invalidates the GPT run and requires sterility investigation.',
+    },
+  },
+  'antimicrobial-effectiveness-test': {
+    id: 'antimicrobial-effectiveness-test',
+    title: {
+      ar: 'فعالية المواد الحافظة (AET · USP <51>)',
+      en: 'Antimicrobial Effectiveness Testing (AET)',
+    },
+    objective: {
+      ar: 'تقييم كفاءة المادة الحافظة خلال \u206628\u2069 يوماً بحجم لقاح \u2066≤ 1%\u2069 ومعادلة \u2066D/E Broth\u2069 وحساب \u2066Log₁₀ Reduction\u2069 وفق \u2066USP <51>\u2069.',
+      en: 'Evaluate 28-day preservative efficacy using ≤ 1% inoculum, D/E Broth neutralization, and Log₁₀ reduction per USP <51>.',
+    },
+    steps: [
+      {
+        icon: 'pipette',
+        ar: 'لقّح عبوتي المنتج (\u206620 mL\u2069) بـ \u20660.1 mL (≤ 1%)\u2069 من \u2066P. aeruginosa\u2069 و\u2066C. albicans\u2069 ثم رجّ للمجانسة.',
+        en: 'Inoculate two 20 mL bottles with 0.1 mL (≤ 1%) of P. aeruginosa and C. albicans, then shake to homogenize.',
+      },
+      {
+        icon: 'flask',
+        ar: 'في الأيام \u20660 / 7 / 14 / 28\u2069 اسحب \u20661.0 mL\u2069 وعادِل المادة الحافظة في مرق \u2066D/E Broth\u2069 قبل الزرع.',
+        en: 'On Days 0, 7, 14, and 28, transfer 1.0 mL into D/E Neutralizing Broth and swirl before plating.',
+      },
+      {
+        icon: 'drag',
+        ar: 'ازرع العينات المعادَلة على أطباق \u2066TSA / SDA\u2069 واحضنها لاستخراج تعداد البقاء بوحدة \u2066CFU/mL\u2069.',
+        en: 'Plate neutralized samples onto TSA / SDA agar and incubate to obtain survivor counts in CFU/mL.',
+      },
+      {
+        icon: 'chart',
+        ar: 'احسب \u2066Log₁₀(N₀) − Log₁₀(Nₜ)\u2069 وتأكد من شرط عدم الزيادة (\u2066NI ≤ +0.5 log₁₀\u2069) وفق \u2066USP <51>\u2069.',
+        en: 'Compute Log₁₀(N₀) − Log₁₀(Nₜ) and verify No Increase (NI ≤ +0.5 log₁₀) per USP <51> Category 1/3.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الماصة والعبوات إلى D/E', en: 'Drag Pipette & Bottles to D/E' },
+      { id: 'tap-equip', ar: 'اضغط للرجّ وقراءة المنحنى', en: 'Tap to Swirl & Inspect Curve' },
+    ],
+    labTip: {
+      ar: 'الزرع المباشر دون معادلة في \u2066D/E Broth\u2069 يرحّل المادة الحافظة إلى الآغار ويعطي \u2066Log₁₀ Reduction\u2069 مضخّماً زيفاً.',
+      en: 'Plating directly without D/E Broth carries preservative onto agar and falsely inflates Log₁₀ reduction.',
+    },
+  },
+  'cleanroom-em-usp1116': {
+    id: 'cleanroom-em-usp1116',
+    title: {
+      ar: 'المراقبة البيئية للغرف النظيفة',
+      en: 'Cleanroom Environmental Monitoring',
+    },
+    objective: {
+      ar: 'تنفيذ طرق المراقبة الأربع في \u2066ISO 5 / Grade A\u2069 و\u2066ISO 7 / Grade B\u2069 وحساب \u2066CRR%\u2069 وفق \u2066USP <1116>\u2069 و\u2066EU GMP Annex 1\u2069.',
+      en: 'Run all 4 viable monitoring methods in ISO 5 / Grade A & ISO 7 / Grade B and evaluate CRR% per USP <1116> / Annex 1.',
+    },
+    steps: [
+      {
+        icon: 'gauge',
+        ar: 'ركّب طبق \u2066TSA\u2069 في ساحبة الهواء النشط لسحب \u20661000 L (1 m³)\u2069 ثم عرّض الطبق الترسيبي \u20664 h\u2069 دون قطع \u2066First Air\u2069.',
+        en: 'Seat a TSA plate in the active air sampler for 1000 L (1 m³), then expose a 4 h settle plate without blocking First Air.',
+      },
+      {
+        icon: 'drag',
+        ar: 'اضغط طبق \u2066RODAC\u2069 المحدّب عمودياً بثبات دون مسح جانبي، ثم امسح بقايا الآغار فوراً بمسحة \u206670% IPA\u2069.',
+        en: 'Press the convex RODAC plate straight down steadily (no smearing), then immediately wipe residual agar with 70% IPA.',
+      },
+      {
+        icon: 'check',
+        ar: 'نفّذ بصمة الأصابع الخمسة للقفازات قبل التعقيم، ثم احضن الأطباق تسلسلياً (\u206630–35 °C → 20–25 °C\u2069).',
+        en: 'Complete the 5-finger glove print before sanitizing, then incubate plates sequentially (30–35 °C → 20–25 °C).',
+      },
+      {
+        icon: 'chart',
+        ar: 'عدّ المستعمرات في الحقل المظلم واحسب \u2066CRR%\u2069 مقارنة بحدود \u2066Annex 1\u2069 لإصدار قرار \u2066CAPA\u2069.',
+        en: 'Count colonies under dark-field lighting, calculate USP <1116> CRR% vs. Annex 1 limits, and issue your CAPA decision.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الأطباق ومسحة 70% IPA', en: 'Drag Plates & 70% IPA Wipe' },
+      { id: 'press-hold', ar: 'ثبّت لضغط RODAC وبصمة القفاز', en: 'Hold for RODAC & Glove Print' },
+    ],
+    labTip: {
+      ar: 'احمِ مسار الهواء الأولي (\u2066First Air\u2069) ولا تمرّر يدك فوق القوارير المفتوحة أو الطبق الترسيبي أبداً.',
+      en: 'Protect unidirectional First Air and never pass your hand directly above open sterile vials or settle plates.',
+    },
+  },
+  'disinfectant-efficacy-en1276': {
+    id: 'disinfectant-efficacy-en1276',
+    title: {
+      ar: 'كفاءة المطهّرات (EN 1276 / EN 13697)',
+      en: 'Disinfectant Efficacy Testing (EN 1276 / 13697)',
+    },
+    objective: {
+      ar: 'التحقق من الخفض اللوغاريتمي (\u2066≥ 5.0 Log₁₀\u2069 أو \u2066≥ 4.0 Log₁₀\u2069) بعد تلامس \u20665:00 min\u2069 ومعادلة \u2066D/E Broth\u2069 وفق \u2066EN 1276 / USP <1072>\u2069.',
+      en: 'Verify Log₁₀ reduction (≥ 5.0 or ≥ 4.0 Log₁₀) after a 5:00 min contact time and D/E neutralization per EN 1276 / USP <1072>.',
+    },
+    steps: [
+      {
+        icon: 'flask',
+        ar: 'أضف المادة المتداخلة \u2066BSA\u2069 (\u20660.3 g/L\u2069 نظيف أو \u20663.0 g/L\u2069 ملوث) ثم لقّح سلالة \u2066ATCC\u2069 مع ترك شاهد الماء الصلب دون مطهّر.',
+        en: 'Apply Clean (0.3 g/L) or Dirty (3.0 g/L) BSA soil and ATCC inoculum while keeping the Hard Water Control untreated.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'عرّض العينة أو قرص \u2066316L\u2069 للمطهّر والتزم بدقة بنافذة التلامس \u20665:00 min\u2069.',
+        en: 'Expose the suspension or 316L stainless-steel carrier to the disinfectant for the exact 5:00 min contact window.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'انقل فوراً إلى مرق التعادل \u2066D/E Broth\u2069 مع الخرز الزجاجي والرجّ لإيقاف فعل المطهّر فوراً.',
+        en: 'Transfer immediately into D/E Neutralizing Broth with glass beads and shake to quench residual disinfectant.',
+      },
+      {
+        icon: 'chart',
+        ar: 'ازرع على \u2066TSA\u2069 واحسب \u2066Log₁₀ R = Log₁₀(N₀) − Log₁₀(Nₐ)\u2069 وتحقق من سمّية المعادِل لإصدار القرار.',
+        en: 'Plate onto TSA, calculate Log₁₀ R = Log₁₀(N₀) − Log₁₀(Nₐ), validate neutralizer non-toxicity, and issue the verdict.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الكواشف وأقراص 316L', en: 'Drag Reagents & 316L Coupons' },
+      { id: 'tap-equip', ar: 'اضغط للمؤقّت والرجّ والعدّ', en: 'Tap Timer, Shaker & Counter' },
+    ],
+    labTip: {
+      ar: 'تأخير النقل إلى مرق \u2066D/E\u2069 بعد الدقيقة \u20665:00\u2069 يمدّد زمن التلامس ويعطي كفاءة قتل أعلى من الواقع.',
+      en: 'Delaying transfer to D/E Broth beyond 5:00 min extends contact time and artificially overstates kill efficacy.',
+    },
+  },
+  'food-plate-count': {
+    id: 'food-plate-count',
+    title: {
+      ar: 'التعداد الميكروبي للأغذية (PCA Pour-Plate)',
+      en: 'Food Serial Dilution & Plate Count',
+    },
+    objective: {
+      ar: 'مجانسة \u206625.0 g\u2069 في \u2066225 mL BPW\u2069 (\u20661:10\u2069) وإجراء تخفيفات \u206610⁻¹ → 10⁻⁴\u2069 لحساب \u2066CFU/g\u2069 وفق \u2066ISO 6887 / ISO 4833-1\u2069.',
+      en: 'Homogenize 25.0 g in 225 mL BPW (1:10) and run 10⁻¹ → 10⁻⁴ dilutions to compute CFU/g per ISO 6887 / ISO 4833-1.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'صفّر الميزان، وزّن \u206625.0 g\u2069 من العينة مع \u2066225 mL BPW\u2069 ثم جانِسها \u206660 s\u2069 في المجانس المجدافي.',
+        en: 'Tare the balance, weigh 25.0 g into 225 mL BPW, and blend for 60 s in the paddle homogenizer.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'حضّر التخفيفات العشرية \u206610⁻²\u2069 حتى \u206610⁻⁴\u2069 بتبديل الطرف العقيم في كل خطوة مع الـ \u2066Vortex\u2069.',
+        en: 'Prepare 10⁻² to 10⁻⁴ serial dilutions with a fresh sterile tip at each step and vortex thoroughly.',
+      },
+      {
+        icon: 'flask',
+        ar: 'صبّ آغار \u2066PCA\u2069 المصهور (\u206645 °C\u2069)، دوّره بشكل رقم \u20668\u2069، واحضنه \u206672 h\u2069 عند \u206630 °C\u2069.',
+        en: 'Pour molten PCA (45 °C), swirl gently in a figure-8 pattern, and incubate 72 h at 30 °C.',
+      },
+      {
+        icon: 'chart',
+        ar: 'اختر الطبق الصالح إحصائياً (\u206630–300 CFU\u2069) واحسب \u2066CFU/g\u2069 لمقارنته بالحد \u2066≤ 1.0×10⁵ CFU/g\u2069.',
+        en: 'Select the statistically valid plate (30–300 CFU) and calculate CFU/g vs. the ≤ 1.0×10⁵ CFU/g limit.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب العينة والماصة وآغار PCA', en: 'Drag Sample, Pipette & PCA' },
+      { id: 'tap-equip', ar: 'اضغط للتصفير والخلط والعدّ', en: 'Tap to Tare, Vortex & Count' },
+    ],
+    labTip: {
+      ar: 'تجاهل أطباق \u2066TNTC\u2069 (\u2066> 300\u2069) و\u2066TFTC\u2069 (\u2066< 30\u2069)؛ اعتمد فقط الطبق ضمن \u206630–300 CFU\u2069 لحساب \u2066CFU/g\u2069 موثوق.',
+      en: 'Exclude TNTC (> 300) and TFTC (< 30) plates; use only the 30–300 CFU range for reliable CFU/g math.',
+    },
+  },
+  'mpn-coliform-detection': {
+    id: 'mpn-coliform-detection',
+    title: {
+      ar: 'كشف القولونيات بالعدد الأكثر احتمالاً (MPN)',
+      en: 'MPN Coliform Detection (3×3 Dilution)',
+    },
+    objective: {
+      ar: 'تقدير القولونيات بوحدة \u2066MPN/100 mL\u2069 باستخدام تخفيف \u20663×3\u2069 وأنابيب درهام وتأكيد \u2066BGLB 2%\u2069 وفق \u2066ISO 4831 / APHA 9221\u2069.',
+      en: 'Estimate coliforms in MPN/100 mL via 3×3 dilutions, Durham tubes, and BGLB 2% confirmation per ISO 4831 / APHA 9221.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'اطرد فقاعة الهواء المسبقة من أنابيب درهام المقلوبة قبل التلقيح لتفادي الإيجابية الكاذبة للغاز.',
+        en: 'Expel any pre-existing air bubble from inverted Durham tubes before inoculation to avoid false gas positives.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'لقّح \u20663×3\u2069 أنابيب \u2066LST\u2069 (بوسط \u20662× LST\u2069 لعينة \u206610 mL\u2069 ماء) بأطراف منفصلة ثم احضنها عند \u206635 °C\u2069.',
+        en: 'Inoculate 3×3 LST tubes (using 2× LST for 10 mL water aliquots) with fresh tips, then incubate at 35 °C.',
+      },
+      {
+        icon: 'flame',
+        ar: 'عقّم العروة باللهب وانقل الأنابيب العكرة ذات غاز \u2066≥ 10%\u2069 إلى مرق \u2066BGLB 2%\u2069 للتأكيد.',
+        en: 'Flame-sterilize the loop and transfer turbid tubes with ≥ 10% Durham gas into selective BGLB 2% broth.',
+      },
+      {
+        icon: 'chart',
+        ar: 'سجّل الرمز الثلاثي المؤكّد واستخرج دليل \u2066MPN/100 mL\u2069 وفاصل الثقة \u206695%\u2069 لإصدار القرار.',
+        en: 'Record the confirmed 3-digit code and look up the MPN/100 mL index and 95% confidence interval.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الماصة والعروة للأنابيب', en: 'Drag Pipette & Loop to Tubes' },
+      { id: 'tap-equip', ar: 'اضغط للعدسة المكبّرة وطرد الهواء', en: 'Tap Lens & Expel Bubble' },
+    ],
+    labTip: {
+      ar: 'استخدم مرق \u20662× LST\u2069 لعينة \u206610 mL\u2069 ماء؛ فالوسط العادي \u20661×\u2069 يخفّف المغذيات بشكل مفرط ويضعف نمو القولونيات.',
+      en: 'Always use double-strength 2× LST for 10 mL water; 1× broth over-dilutes nutrients and suppresses coliform growth.',
+    },
+  },
+  'surface-hygiene-swabbing': {
+    id: 'surface-hygiene-swabbing',
+    title: {
+      ar: 'مسح نظافة الأسطح وقياس ATP (ISO 18593)',
+      en: 'Surface Hygiene Swabbing & ATP Test',
+    },
+    objective: {
+      ar: 'تقييم نظافة أسطح الفولاذ \u2066316L / 304\u2069 بإطار \u206610×10 cm\u2069 عبر قراءة \u2066RLU\u2069 أو حساب \u2066CFU/100 cm²\u2069 وفق \u2066ISO 18593\u2069.',
+      en: 'Verify 316L / 304 stainless-steel hygiene across a 10×10 cm frame via instant ATP (RLU) or ISO 18593 CFU/100 cm².',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'ثبّت إطار \u206610×10 cm (100 cm²)\u2069 وامسح السطح بثلاثة مسارات متقاطعة (أفقي، عمودي، قطري) بزاوية \u206630°\u2069.',
+        en: 'Seat the 10×10 cm (100 cm²) template and swab in 3 cross-hatch passes (horizontal, vertical, diagonal) at 30°.',
+      },
+      {
+        icon: 'dropper',
+        ar: 'في مسار \u2066ATP\u2069 اكسر صمام الكاشف، اعصر ورجّ \u20665 s\u2069، ثم اقرأ قيمة \u2066RLU\u2069 بالجهاز خلال \u206615 s\u2069.',
+        en: 'For ATP, snap the Luciferin–Luciferase valve, squeeze, shake 5 s, and read RLU within 15 s.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'في مسار الزرع فرّغ المسحة في \u206610 mL\u2069 مرق تعادل \u2066D/E\u2069 وازرع \u20661.0 mL\u2069 على \u2066TSA / PCA\u2069.',
+        en: 'For Culture, elute the swab in 10 mL D/E neutralizer and spread-plate 1.0 mL onto TSA / PCA.',
+      },
+      {
+        icon: 'chart',
+        ar: 'عدّ المستعمرات واحسب \u2066CFU/100 cm²\u2069 أو قارن \u2066RLU\u2069 بحدود \u2066GMP / HACCP\u2069 لإصدار قرار \u2066CAPA\u2069.',
+        en: 'Count colonies and compute CFU/100 cm² or evaluate RLU against GMP / HACCP limits to issue CAPA.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الإطار والمسحة والناشر', en: 'Drag Frame, Swab & Spreader' },
+      { id: 'tap-equip', ar: 'اضغط لكسر الصمام والقراءة', en: 'Tap to Snap Valve & Read' },
+    ],
+    labTip: {
+      ar: 'لا تلمس خارج إطار \u206610×10 cm\u2069 أثناء المسح لأن أي زيادة في المساحة تضخّم قراءة \u2066RLU\u2069 و\u2066CFU/100 cm²\u2069 زيفاً.',
+      en: 'Keep every swab stroke strictly inside the 10×10 cm frame so measured RLU and CFU/100 cm² remain accurate.',
+    },
+  },
+  'salmonella-detection': {
+    id: 'salmonella-detection',
+    title: {
+      ar: 'كشف السالمونيلا (ISO 6579-1 / USP <62>)',
+      en: 'Salmonella spp. Detection (ISO 6579-1)',
+    },
+    objective: {
+      ar: 'كشف نوعي بسياسة الصفر تسامح (\u2066Absent / 25 g\u2069) عبر الإثراء المزدوج و\u2066XLD\u2069 وتأكيد \u2066TSI / Urea / LDC\u2069.',
+      en: 'Zero-tolerance detection (Absent / 25 g) using dual enrichment, XLD agar, and TSI / Urea / LDC confirmation.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'وزّن \u206625.0 g\u2069 من العينة مع \u2066225 mL BPW\u2069 (\u20661:10\u2069) وجانِسها ثم احضنها \u206618 h\u2069 عند \u206637 °C\u2069.',
+        en: 'Weigh 25.0 g into 225 mL BPW (1:10), homogenize, and pre-enrich for 18 h at 37 °C.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'انقل \u20660.1 mL\u2069 إلى \u2066RVS (41.5 °C)\u2069 و\u20661.0 mL\u2069 إلى \u2066MKTTn (37 °C)\u2069 بعد تعليق راسب \u2066CaCO₃\u2069.',
+        en: 'Transfer 0.1 mL into RVS (41.5 °C) and 1.0 mL into MKTTn (37 °C) after suspending CaCO₃ sediment.',
+      },
+      {
+        icon: 'flame',
+        ar: 'عقّم العروة وخطّط وسط \u2066XLD\u2069 بحثاً عن مستعمرات حمراء بمركز أسود (\u2066H₂S / FeS\u2069).',
+        en: 'Flame the loop and streak XLD agar to screen for red colonies with black H₂S (FeS) centers.',
+      },
+      {
+        icon: 'check',
+        ar: 'أكّد المشتبه بها بشريط \u2066TSI / Urea / LDC\u2069 لاستبعاد \u2066Proteus\u2069 وإصدار قرار \u2066Absent / 25 g\u2069.',
+        en: 'Confirm suspects via TSI / Urea / LDC to exclude Proteus and issue the Absent / 25 g verdict.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب العينة والماصة والعروة', en: 'Drag Sample, Pipette & Loop' },
+      { id: 'tap-equip', ar: 'اضغط للعدسة المكبّرة والتأكيد', en: 'Tap Lens & Confirm Strip' },
+    ],
+    labTip: {
+      ar: 'احذر نقل \u20661.0 mL\u2069 إلى \u2066RVS\u2069؛ الحجم الصحيح هو \u20660.1 mL\u2069 فقط عند \u206641.5 °C\u2069 لحفظ الانتقائية.',
+      en: 'Never transfer 1.0 mL into RVS; strictly pipette 0.1 mL at 41.5 °C to preserve selective recovery.',
+    },
+  },
+  'cosmetics-iso11930-challenge': {
+    id: 'cosmetics-iso11930-challenge',
+    title: {
+      ar: 'اختبار التحدّي لمستحضرات التجميل (ISO 11930)',
+      en: 'Cosmetics Challenge Test (ISO 11930:2019)',
+    },
+    objective: {
+      ar: 'تقييم فعالية الحفظ لمدة \u206628\u2069 يوماً بحجم لقاح \u2066≤ 1%\u2069 وتحييد \u2066Eugon LT 100\u2069 للتمييز بين المعيار \u2066A\u2069 و\u2066B\u2069.',
+      en: 'Evaluate 28-day preservative efficacy (≤ 1% inoculum, Eugon LT 100 neutralization) for Criterion A vs. B.',
+    },
+    steps: [
+      {
+        icon: 'pipette',
+        ar: 'لقّح عبوتي المستحضر (\u206620 g / 20 mL\u2069) بـ \u2066200 µL (≤ 1%)\u2069 من سلالات التحدّي ثم جانِس بلطف.',
+        en: 'Inoculate 20 g / 20 mL cosmetic jars with 200 µL (≤ 1%) of challenge strains and homogenize gently.',
+      },
+      {
+        icon: 'flask',
+        ar: 'عند \u2066T0 / T7 / T14 / T28\u2069 انقل \u20661 g\u2069 إلى \u20669 mL Eugon LT 100\u2069 ورجّه بالخرز الزجاجي للتحييد.',
+        en: 'At T0, T7, T14, and T28, transfer 1 g into 9 mL Eugon LT 100 and shake with glass beads to neutralize.',
+      },
+      {
+        icon: 'drag',
+        ar: 'ازرع على أطباق \u2066TSA / SDA\u2069 واحضنها وفق نظام \u206622.5 °C\u2069 لاستخراج أعداد البقاء \u2066CFU/g\u2069.',
+        en: 'Spread-plate onto TSA / SDA and incubate under the 22.5 °C 28-day regimen to quantify CFU/g.',
+      },
+      {
+        icon: 'chart',
+        ar: 'احسب \u2066Rₓ = log₁₀(N₀) − log₁₀(Nₓ)\u2069 وحدّد المعيار \u2066A\u2069 أو \u2066B (Airless)\u2069 أو إعادة الصياغة.',
+        en: 'Compute Rₓ = log₁₀(N₀) − log₁₀(Nₓ) and classify Criterion A, Criterion B (Airless), or reformulation.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الماصة والملوق والأطباق', en: 'Drag Pipette, Spatula & Plates' },
+      { id: 'tap-equip', ar: 'اضغط للتحييد وقرص الحاضنة', en: 'Tap Neutralizer & Dial' },
+    ],
+    labTip: {
+      ar: 'تجنّب رجّ الشامبو بعنف؛ الإرغاء المفرط يحبس الخلايا ويُضعف دقة أخذ عينة \u2066T0–T28\u2069.',
+      en: 'Avoid vigorous shaking of shampoo; excess foaming traps microbes and distorts T0–T28 aliquot accuracy.',
+    },
+  },
+  'cosmetics-iso21149-enumeration': {
+    id: 'cosmetics-iso21149-enumeration',
+    title: {
+      ar: 'العدّ الميكروبي للتجميل (ISO 21149 / 16212)',
+      en: 'Cosmetics Enumeration (TAMC / TYMC)',
+    },
+    objective: {
+      ar: 'تعيين \u2066TAMC\u2069 و\u2066TYMC\u2069 بالصب المصهور (\u206645 °C\u2069) بعد التحييد بـ \u2066Eugon LT 100\u2069 ومطابقة حدود \u2066ISO 17516\u2069.',
+      en: 'Enumerate TAMC and TYMC via 45 °C pour-plate after Eugon LT 100 neutralization against ISO 17516 limits.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'زن \u20661.0 g\u2069 في \u20669 mL Eugon LT 100\u2069 مع الكريات الزجاجية ورجّ لتحييد المواد الحافظة ثم حضّر تخفيف \u206610⁻²\u2069.',
+        en: 'Weigh 1.0 g into 9 mL Eugon LT 100 with glass beads, vortex to neutralize, and prepare the 10⁻² dilution.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'اخفض حرارة الحمام المائي من \u206658 °C\u2069 إلى \u206644–46 °C\u2069 لحماية الخلايا من الصدمة الحرارية.',
+        en: 'Cool the molten-agar water bath from 58 °C to 44–46 °C to prevent thermal shock before pouring.',
+      },
+      {
+        icon: 'flask',
+        ar: 'صبّ \u2066TSA\u2069 (\u206632.5 °C\u2069) و\u2066SDA + Chloramphenicol\u2069 (\u206625 °C\u2069) وحرّك برفق بحركة رقم \u20668\u2069.',
+        en: 'Pour TSA + Neutralizers (32.5 °C) and SDA + Chloramphenicol (25 °C), swirling gently in a figure-8.',
+      },
+      {
+        icon: 'chart',
+        ar: 'احسب \u2066TAMC + TYMC\u2069 بوحدة \u2066CFU/g\u2069 وقارنها بالفئة \u20661 (≤ 10²)\u2069 أو الفئة \u20662 (≤ 10³)\u2069.',
+        en: 'Calculate TAMC + TYMC in CFU/g and compare against Category 1 (≤ 10²) or Category 2 (≤ 10³).',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الماصة والأطباق والآغار', en: 'Drag Pipette, Plates & Agar' },
+      { id: 'tap-equip', ar: 'اضغط لضبط الحرارة والعدّ', en: 'Tap Bath Dial & Counter' },
+    ],
+    labTip: {
+      ar: 'صبّ الآغار عند \u206658 °C\u2069 يقتل الخلايا الخضرية فوراً ويعطي عدّاً صفرياً مضلّلاً رغم وجود تلوث حقيقي.',
+      en: 'Pouring agar at 58 °C heat-kills vegetative microbes and produces falsely low zero-CFU results.',
+    },
+  },
+  'bod5-water-demand': {
+    id: 'bod5-water-demand',
+    title: {
+      ar: 'الطلب البيوكيميائي للأكسجين (BOD₅)',
+      en: '5-Day Biochemical Oxygen Demand (BOD₅)',
+    },
+    objective: {
+      ar: 'قياس \u2066BOD₅\u2069 بوحدة \u2066mg/L\u2069 عبر \u2066DO₁\u2069 و\u2066DO₅\u2069 والحضن المظلم عند \u206620 °C\u2069 وفق \u2066APHA 5210B / ISO 5815-1\u2069.',
+      en: 'Measure BOD₅ (mg/L) from initial DO₁ and 5-day dark 20 °C DO₅ per APHA 5210B / ISO 5815-1.',
+    },
+    steps: [
+      {
+        icon: 'gauge',
+        ar: 'افحص وعادِل حموضة العينة إلى \u2066pH 7.0 ± 0.3\u2069، ثم أضف حجم العينة \u2066Vₛ\u2069 داخل قارورة \u2066Sample\u2069 فقط.',
+        en: 'Neutralize sample pH to 7.0 ± 0.3, then dispense sample volume Vₛ into the Sample bottle only.',
+      },
+      {
+        icon: 'flask',
+        ar: 'املأ قارورتي \u2066300 mL\u2069 بماء التخفيف المُهوّى دون فقاعات، واقرأ الأكسجين الأولي \u2066DO₁ (mg/L)\u2069.',
+        en: 'Fill both 300 mL bottles bubble-free with aerated dilution water and record initial DO₁ (mg/L).',
+      },
+      {
+        icon: 'check',
+        ar: 'املأ الختم المائي حول السدادة، ضع أغطية التبخر، واحضن في الظلام (\u20660 lux\u2069) عند \u206620 °C\u2069 لمدة \u20665\u2069 أيام.',
+        en: 'Fill the flared-collar water seal, add evaporation caps, and incubate 5 days in darkness (0 lux) at 20 °C.',
+      },
+      {
+        icon: 'chart',
+        ar: 'قِس \u2066DO₅\u2069، دقّق بوابات الصلاحية الثلاث (\u2066ΔBlank ≤ 0.20\u2069، نقص \u2066≥ 2.0\u2069، متبقٍ \u2066≥ 1.0 mg/L\u2069)، واحسب \u2066BOD₅\u2069.',
+        en: 'Measure DO₅, audit all 3 validity gates (blank ≤ 0.20, depletion ≥ 2.0, residual ≥ 1.0 mg/L), and compute BOD₅.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب المجس وماء التخفيف والأغطية', en: 'Drag Probe, Water & Caps' },
+      { id: 'tap-equip', ar: 'اضغط لقفل قراءة DO₁ و DO₅', en: 'Tap to Lock DO₁ & DO₅' },
+    ],
+    labTip: {
+      ar: 'وجود فقاعة هواء تحت السدادة أو تعريض القارورة للضوء يفسد \u2066DO₅\u2069 عبر دخول \u2066O₂\u2069 أو البناء الضوئي للطحالب.',
+      en: 'Any trapped air bubble or light exposure corrupts DO₅ via atmospheric O₂ ingress or algal photosynthesis.',
+    },
+  },
+  'legionella-iso11731': {
+    id: 'legionella-iso11731',
+    title: {
+      ar: 'كشف الليجيونيلا (ISO 11731)',
+      en: 'Legionella Detection & Enumeration',
+    },
+    objective: {
+      ar: 'تركيز \u2066100–1000 mL\u2069 عبر غشاء \u20660.2 µm\u2069 وتأكيد اعتمادية \u2066L-Cysteine\u2069 لحساب \u2066CFU/L\u2069 وفق \u2066ISO 11731\u2069.',
+      en: 'Concentrate 100–1000 mL via 0.2 µm filtration and confirm L-cysteine dependency in CFU/L per ISO 11731.',
+    },
+    steps: [
+      {
+        icon: 'flask',
+        ar: 'رشّح العينة عبر غشاء \u20660.2 µm\u2069 ثم أعد تعليق الخلايا في \u206610 mL\u2069 محلول \u2066Page’s Saline\u2069.',
+        en: 'Filter the sample through a 0.2 µm membrane and elute retained cells into 10 mL Page’s Saline.',
+      },
+      {
+        icon: 'flame',
+        ar: 'طبّق المعالجة الحرارية (\u206650 °C / 30 min\u2069) والحمضية (\u2066pH 2.2 / 5 min\u2069) لتثبيط الفلورا المرافقة.',
+        en: 'Apply 50 °C heat (30 min) and HCl–KCl pH 2.2 acid (5 min) pretreatments to suppress background flora.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'ازرع \u20660.1 mL\u2069 على أطباق \u2066BCYE / GVPC\u2069 الفحمية واحضنها في صندوق رطب عند \u206636 °C\u2069.',
+        en: 'Plate 0.1 mL onto charcoal BCYE and GVPC agar and incubate in a humidified chamber at 36 °C.',
+      },
+      {
+        icon: 'check',
+        ar: 'افحص مظهر الزجاج المصنفر بالإضاءة المائلة وأكّد النمو على \u2066BCYE (+Cys)\u2069 وغيابه على \u2066(−Cys)\u2069 لحساب \u2066CFU/L\u2069.',
+        en: 'Check ground-glass colonies under oblique light, confirm BCYE (+Cys) vs. (−Cys), and report CFU/L.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الغشاء والماصة والأطباق', en: 'Drag Filter, Pipette & Plates' },
+      { id: 'tap-equip', ar: 'اضغط للإضاءة المائلة والتأكيد', en: 'Tap Oblique Light & Confirm' },
+    ],
+    labTip: {
+      ar: 'نمو المستعمرة على \u2066BCYE −Cys\u2069 ينفي كونها ليجيونيلا لأن الأخيرة تعتمد إلزامياً على \u2066L-Cysteine\u2069.',
+      en: 'Colony growth on cysteine-free BCYE (−Cys) rules out Legionella, which strictly requires L-cysteine.',
+    },
+  },
+  'sandwich-elisa': {
+    id: 'sandwich-elisa',
+    title: {
+      ar: 'اختبار الإليزا الشطيري (Sandwich ELISA)',
+      en: 'Sandwich ELISA Immunoassay',
+    },
+    objective: {
+      ar: 'كشف المستضد المستهدف بتفاعل \u2066HRP / TMB\u2069 وقراءة \u2066OD 450 nm\u2069 مقابل \u2066Cut-Off = NC + 0.15\u2069 وفق \u2066USP <1103> / ISO 15189\u2069.',
+      en: 'Detect target antigen via HRP / TMB colorimetry and read OD 450 nm vs. Cut-Off = NC + 0.15 per USP <1103> / ISO 15189.',
+    },
+    steps: [
+      {
+        icon: 'pipette',
+        ar: 'وزّع \u2066100 µL\u2069 من الشاهد السالب (\u2066NC\u2069) والموجب (\u2066PC\u2069) وعينة المريض (\u2066S\u2069) مع تبديل الطرف لكل كاشف.',
+        en: 'Dispense 100 µL of NC, PC, and Patient Sample (S), swapping to a fresh sterile tip for every reagent.',
+      },
+      {
+        icon: 'dropper',
+        ar: 'أضف مركّب \u2066HRP\u2069 واحضن عند \u206637 °C\u2069، ثم نفّذ \u20663\u2069 دورات غسيل كاملة لإزالة الأجسام غير المرتبطة.',
+        en: 'Add HRP-conjugate, incubate at 37 °C, and perform 3 full wash cycles to clear unbound antibody.',
+      },
+      {
+        icon: 'flask',
+        ar: 'أضف ركيزة \u2066TMB\u2069 في الظلام (أزرق) ثم أوقف التفاعل بمحلول \u20661 M H₂SO₄\u2069 ليتحول فورياً إلى أصفر ساطع.',
+        en: 'Add TMB substrate in the dark (deep blue), then stop with 1 M H₂SO₄ for an instant bright yellow shift.',
+      },
+      {
+        icon: 'chart',
+        ar: 'اقرأ الامتصاصية عند \u2066450 nm\u2069 وقارن العينة بالعتبة \u2066Cut-Off = NC + 0.15\u2069 لإصدار النتيجة.',
+        en: 'Read absorbance at 450 nm and compare Sample OD against Cut-Off = NC + 0.15 to issue the verdict.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الماصة والأطراف والكواشف', en: 'Drag Pipette, Tips & Reagents' },
+      { id: 'tap-equip', ar: 'اضغط للغسيل وقارئ 450 nm', en: 'Tap Washer & 450 nm Reader' },
+    ],
+    labTip: {
+      ar: 'تجاهل دورات الغسيل الـ \u20663\u2069 يبقي إنزيم \u2066HRP\u2069 حراً في الآبار ويرفع \u2066OD 450 nm\u2069 إلى إيجابية كاذبة.',
+      en: 'Skipping the 3× wash leaves unbound HRP in wells, driving falsely elevated OD 450 nm background.',
+    },
+  },
+  'anatomy-cardiac-ecg': {
+    id: 'anatomy-cardiac-ecg',
+    title: {
+      ar: 'فسيولوجيا القلب وتخطيط ECG',
+      en: 'Cardiovascular Physiology & ECG',
+    },
+    objective: {
+      ar: 'وضع أقطاب التخطيط الكهربائي وتحليل موجات \u2066P-QRS-T\u2069 وزمن \u2066PR (120–200 ms)\u2069 والسعة (\u2066mV\u2069) أثناء الراحة والجهد.',
+      en: 'Place standard ECG electrodes and analyze P-QRS-T waves, PR interval (120–200 ms), and amplitude (mV) at rest and exercise.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'ثبّت أقطاب الأطراف القياسية في مواضعها التشريحية الدقيقة لضمان تتبّع واضح دون تشويش.',
+        en: 'Attach the standard limb electrodes to their anatomical sites for a clean, low-artifact ECG trace.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'سجّل التخطيط أثناء الراحة وراقب موجة \u2066P\u2069 ومركّب \u2066QRS\u2069 وموجة \u2066T\u2069 بوحدتي \u2066ms\u2069 و\u2066mV\u2069.',
+        en: 'Record the resting trace and observe P wave, QRS complex, and T wave in ms and mV.',
+      },
+      {
+        icon: 'chart',
+        ar: 'فعّل وضع الجهد لمقارنة معدل النبض (\u2066BPM\u2069) وزمن \u2066PR\u2069 وتغيّر النتاج القلبي (\u2066L/min\u2069).',
+        en: 'Enable sympathetic exercise load to compare heart rate (BPM), PR interval, and cardiac output (L/min).',
+      },
+      {
+        icon: 'check',
+        ar: 'اربط كل موجة كهربائية بحدثها الميكانيكي (انقباض أذيني/بطيني) وأنهِ التقييم الفسيولوجي.',
+        en: 'Map each electrical deflection to its mechanical cardiac event and complete the physiology assessment.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الأقطاب إلى مواضعها', en: 'Drag Electrodes to Sites' },
+      { id: 'tap-equip', ar: 'اضغط للقياس ومقارنة الجهد', en: 'Tap Monitor & Workload' },
+    ],
+    labTip: {
+      ar: 'يتراوح زمن \u2066PR\u2069 الطبيعي بين \u2066120–200 ms\u2069؛ أمّا عرض \u2066QRS\u2069 الطبيعي فأقل من \u2066120 ms\u2069.',
+      en: 'Normal PR interval spans 120–200 ms, while a normal QRS duration stays below 120 ms.',
+    },
+  },
 };
 
 export const ALL_TEST_START_GUIDE_IDS: readonly TestStartGuideId[] = Object.keys(
@@ -906,6 +1704,25 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'ziehl-neelsen-afb': 'ziehl-neelsen-afb',
   'kirby-bauer-ast': 'kirby-bauer-ast',
   'urine-culture-cled': 'urine-culture-cled',
+  'mic-broth-microdilution': 'mic-broth-microdilution',
+  'lal-gel-clot': 'lal-gel-clot',
+  'sterility-membrane-filtration': 'sterility-membrane-filtration',
+  'water-membrane-filtration': 'water-membrane-filtration',
+  'usp81-well-diffusion': 'usp81-well-diffusion',
+  'growth-promotion-test': 'growth-promotion-test',
+  'antimicrobial-effectiveness-test': 'antimicrobial-effectiveness-test',
+  'cleanroom-em-usp1116': 'cleanroom-em-usp1116',
+  'disinfectant-efficacy-en1276': 'disinfectant-efficacy-en1276',
+  'food-plate-count': 'food-plate-count',
+  'mpn-coliform-detection': 'mpn-coliform-detection',
+  'surface-hygiene-swabbing': 'surface-hygiene-swabbing',
+  'salmonella-detection': 'salmonella-detection',
+  'cosmetics-iso11930-challenge': 'cosmetics-iso11930-challenge',
+  'cosmetics-iso21149-enumeration': 'cosmetics-iso21149-enumeration',
+  'bod5-water-demand': 'bod5-water-demand',
+  'legionella-iso11731': 'legionella-iso11731',
+  'sandwich-elisa': 'sandwich-elisa',
+  'anatomy-cardiac-ecg': 'anatomy-cardiac-ecg',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',

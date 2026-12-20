@@ -42,7 +42,8 @@ export type SpotlightTourId =
   | 'calorimetry-thermochemistry'
   | 'iodine-clock-kinetics'
   | 'equilibrium-ksp-qualitative'
-  | 'redox-titration';
+  | 'redox-titration'
+  | 'anatomy-cardiac-ecg';
 
 export interface SpotlightStep {
   id: string;
@@ -2001,6 +2002,47 @@ export const SPOTLIGHT_TOURS: Readonly<
       },
     ],
   },
+  'anatomy-cardiac-ecg': {
+    id: 'anatomy-cardiac-ecg',
+    steps: [
+      {
+        id: 'ecg-leads',
+        target: 'ecg-leads',
+        title: {
+          ar: '1. تثبيت أقطاب الأطراف',
+          en: '1. Place Limb Electrodes',
+        },
+        instruction: {
+          ar: 'اسحب الأقطاب إلى مواضعها التشريحية القياسية للحصول على تخطيط \u2066ECG\u2069 صافٍ دون تشويش.',
+          en: 'Drag the electrodes to their standard anatomical sites to capture a clean, low-artifact ECG trace.',
+        },
+      },
+      {
+        id: 'ecg-monitor',
+        target: 'ecg-monitor',
+        title: {
+          ar: '2. تحليل موجات P-QRS-T',
+          en: '2. Analyze P-QRS-T Waves',
+        },
+        instruction: {
+          ar: 'راقب الشاشة وقِس فترة \u2066PR (120–200 ms)\u2069 وعرض \u2066QRS (< 120 ms)\u2069 والسعة بوحدة \u2066mV\u2069.',
+          en: 'Inspect the monitor to measure PR interval (120–200 ms), QRS width (< 120 ms), and amplitude in mV.',
+        },
+      },
+      {
+        id: 'ecg-workload',
+        target: 'ecg-workload',
+        title: {
+          ar: '3. مقارنة الراحة والجهد',
+          en: '3. Compare Rest vs. Exercise',
+        },
+        instruction: {
+          ar: 'فعّل وضع الجهد لملاحظة ارتفاع معدل النبض (\u2066BPM\u2069) والنتاج القلبي (\u2066L/min\u2069).',
+          en: 'Toggle the sympathetic exercise load to observe heart rate (BPM) and cardiac output (L/min) changes.',
+        },
+      },
+    ],
+  },
 };
 
 export const ALL_SPOTLIGHT_TOUR_IDS: readonly SpotlightTourId[] = Object.keys(
@@ -2051,6 +2093,7 @@ const SPOTLIGHT_ALIAS_MAP: Readonly<Record<string, SpotlightTourId>> = {
   'iodine-clock-kinetics': 'iodine-clock-kinetics',
   'equilibrium-ksp-qualitative': 'equilibrium-ksp-qualitative',
   'redox-titration': 'redox-titration',
+  'anatomy-cardiac-ecg': 'anatomy-cardiac-ecg',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',

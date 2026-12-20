@@ -11,6 +11,8 @@
  *   - Hit-testing helpers (`isPointInCircle`, `isPointInRect`, `distance2D`)
  */
 
+import { getSvgPoint } from './svgInteraction';
+
 export const TOUCH_POINTER_Y_OFFSET_PX = -24;
 
 export interface Point2D {
@@ -52,35 +54,10 @@ export function clientToSvgPoint(
   viewBoxWidth: number,
   viewBoxHeight: number
 ): Point2D {
-  const adjusted = applyTouchPointerOffset(clientX, clientY, pointerType);
-  if (!svg) {
-    return { x: viewBoxWidth / 2, y: viewBoxHeight / 2 };
-  }
-
-  // Prefer native SVG CTM when available for exact letterbox + transform mapping
-  const ctm = svg.getScreenCTM?.();
-  if (ctm && ctm.a !== 0 && ctm.d !== 0) {
-    const inv = ctm.inverse();
-    return {
-      x: adjusted.x * inv.a + adjusted.y * inv.c + inv.e,
-      y: adjusted.x * inv.b + adjusted.y * inv.d + inv.f,
-    };
-  }
-
-  // Fallback for environments where getScreenCTM() is unavailable
-  const rect = svg.getBoundingClientRect();
-  if (rect.width <= 0 || rect.height <= 0) {
-    return { x: viewBoxWidth / 2, y: viewBoxHeight / 2 };
-  }
-  const scale = Math.min(rect.width / viewBoxWidth, rect.height / viewBoxHeight);
-  const renderedW = viewBoxWidth * scale;
-  const renderedH = viewBoxHeight * scale;
-  const offsetX = rect.left + (rect.width - renderedW) / 2;
-  const offsetY = rect.top + (rect.height - renderedH) / 2;
-  return {
-    x: (adjusted.x - offsetX) / scale,
-    y: (adjusted.y - offsetY) / scale,
-  };
+  return getSvgPoint(svg, clientX, clientY, {
+    offsetY: pointerType === 'touch' ? TOUCH_POINTER_Y_OFFSET_PX : 0,
+    viewBox: { x: 0, y: 0, width: viewBoxWidth, height: viewBoxHeight },
+  });
 }
 
 export function distance2D(a: Point2D, b: Point2D): number {

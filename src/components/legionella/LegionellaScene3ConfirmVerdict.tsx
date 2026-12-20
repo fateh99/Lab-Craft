@@ -18,12 +18,17 @@ import {
 } from '../../engine/legionellaEngine';
 import { Language } from '../../types/lab';
 import {
+  TOUCH_POINTER_Y_OFFSET_PX,
   advanceRubProgress,
-  clientToSvgPoint,
   createRubTracker,
   isPointInCircle,
   Point2D,
 } from '../../utils/kineticPointer';
+import {
+  getSvgPoint,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { labAudio } from '../../utils/audio';
 import {
@@ -119,10 +124,22 @@ export const LegionellaScene3ConfirmVerdict: React.FC<LegionellaScene3ConfirmVer
     }));
   };
 
+  const toMainSvgPt = (e: { clientX: number; clientY: number; pointerType: string }): Point2D =>
+    getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+      offsetY: e.pointerType === 'touch' ? TOUCH_POINTER_Y_OFFSET_PX : 0,
+      viewBox: { x: 0, y: 0, width: vbW, height: vbH },
+    });
+
+  const toLatexSvgPt = (e: { clientX: number; clientY: number; pointerType: string }): Point2D =>
+    getSvgPoint(latexSvgRef.current, e.clientX, e.clientY, {
+      offsetY: e.pointerType === 'touch' ? TOUCH_POINTER_Y_OFFSET_PX : 0,
+      viewBox: { x: 0, y: 0, width: 300, height: 92 },
+    });
+
   const handleLoopDown = (e: React.PointerEvent<SVGGElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
+    const pt = toMainSvgPt(e);
     setDraggingLoop(true);
     setLoopPos(pt);
     plusTrackerRef.current = createRubTracker();
@@ -131,7 +148,7 @@ export const LegionellaScene3ConfirmVerdict: React.FC<LegionellaScene3ConfirmVer
 
   const handleSvgMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!draggingLoop) return;
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    const pt = toMainSvgPt(e);
     setLoopPos(pt);
     const loopTip = { x: pt.x, y: pt.y + 34 };
 
@@ -183,7 +200,10 @@ export const LegionellaScene3ConfirmVerdict: React.FC<LegionellaScene3ConfirmVer
     }
   };
 
-  const finishLoop = () => {
+  const finishLoop = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
+    }
     setDraggingLoop(false);
     setHighlightHalf(null);
   };
@@ -191,20 +211,27 @@ export const LegionellaScene3ConfirmVerdict: React.FC<LegionellaScene3ConfirmVer
   // Latex SG1 Dropper drag
   const handleDropperDown = (e: React.PointerEvent<SVGGElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const pt = clientToSvgPoint(latexSvgRef.current, e.clientX, e.clientY, e.pointerType, 300, 92);
+    safeSetPointerCapture(latexSvgRef.current, e.pointerId);
+    const pt = toLatexSvgPt(e);
     setDraggingDropper(true);
     setDropperPos(pt);
   };
 
   const handleLatexMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!draggingDropper) return;
-    const pt = clientToSvgPoint(latexSvgRef.current, e.clientX, e.clientY, e.pointerType, 300, 92);
+    const pt = toLatexSvgPt(e);
     setDropperPos(pt);
     if (!stateRef.current.latexAgglutinationTested && isPointInCircle(pt, 95, 46, 38)) {
       labAudio.playLiquidDrop();
       onChangeState((prev) => ({ ...prev, latexAgglutinationTested: true }));
     }
+  };
+
+  const finishDropper = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(latexSvgRef.current, pointerId);
+    }
+    setDraggingDropper(false);
   };
 
   const activeLoopPos = draggingLoop ? loopPos : loopHome;
@@ -285,8 +312,9 @@ export const LegionellaScene3ConfirmVerdict: React.FC<LegionellaScene3ConfirmVer
                   className="w-full h-auto block touch-none select-none"
                   style={{ minHeight: '220px' }}
                   onPointerMove={handleSvgMove}
-                  onPointerUp={finishLoop}
-                  onPointerCancel={finishLoop}
+                  onPointerUp={(e) => finishLoop(e.pointerId)}
+                  onPointerCancel={(e) => finishLoop(e.pointerId)}
+                  onLostPointerCapture={() => finishLoop()}
                 >
                   <LegionellaSvgDefs />
                   <rect x={0} y={0} width={vbW} height={vbH} fill="#F8FAFC" rx={12} />
@@ -469,8 +497,9 @@ export const LegionellaScene3ConfirmVerdict: React.FC<LegionellaScene3ConfirmVer
                 direction="ltr"
                 className="w-full h-auto block touch-none select-none bg-slate-50 rounded-xl"
                 onPointerMove={handleLatexMove}
-                onPointerUp={() => setDraggingDropper(false)}
-                onPointerCancel={() => setDraggingDropper(false)}
+                onPointerUp={(e) => finishDropper(e.pointerId)}
+                onPointerCancel={(e) => finishDropper(e.pointerId)}
+                onLostPointerCapture={() => finishDropper()}
               >
                 <rect x={16} y={14} width={160} height={64} rx={8} fill="#1E293B" stroke="#475569" strokeWidth={1.6} />
                 <circle cx={95} cy={46} r={24} fill="#0F172A" stroke="#94A3B8" strokeWidth={1.5} />

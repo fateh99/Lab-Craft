@@ -73,6 +73,25 @@ test('Every PLAYABLE_INSTRUMENT_ID and active mission alias resolves to a valid 
   assert.equal(resolveTestStartGuideId('ziehl-neelsen-afb'), 'ziehl-neelsen-afb');
   assert.equal(resolveTestStartGuideId('kirby-bauer-ast'), 'kirby-bauer-ast');
   assert.equal(resolveTestStartGuideId('urine-culture-cled'), 'urine-culture-cled');
+  assert.equal(resolveTestStartGuideId('mic-broth-microdilution'), 'mic-broth-microdilution');
+  assert.equal(resolveTestStartGuideId('lal-gel-clot'), 'lal-gel-clot');
+  assert.equal(resolveTestStartGuideId('sterility-membrane-filtration'), 'sterility-membrane-filtration');
+  assert.equal(resolveTestStartGuideId('water-membrane-filtration'), 'water-membrane-filtration');
+  assert.equal(resolveTestStartGuideId('usp81-well-diffusion'), 'usp81-well-diffusion');
+  assert.equal(resolveTestStartGuideId('growth-promotion-test'), 'growth-promotion-test');
+  assert.equal(resolveTestStartGuideId('antimicrobial-effectiveness-test'), 'antimicrobial-effectiveness-test');
+  assert.equal(resolveTestStartGuideId('cleanroom-em-usp1116'), 'cleanroom-em-usp1116');
+  assert.equal(resolveTestStartGuideId('disinfectant-efficacy-en1276'), 'disinfectant-efficacy-en1276');
+  assert.equal(resolveTestStartGuideId('food-plate-count'), 'food-plate-count');
+  assert.equal(resolveTestStartGuideId('mpn-coliform-detection'), 'mpn-coliform-detection');
+  assert.equal(resolveTestStartGuideId('surface-hygiene-swabbing'), 'surface-hygiene-swabbing');
+  assert.equal(resolveTestStartGuideId('salmonella-detection'), 'salmonella-detection');
+  assert.equal(resolveTestStartGuideId('cosmetics-iso11930-challenge'), 'cosmetics-iso11930-challenge');
+  assert.equal(resolveTestStartGuideId('cosmetics-iso21149-enumeration'), 'cosmetics-iso21149-enumeration');
+  assert.equal(resolveTestStartGuideId('bod5-water-demand'), 'bod5-water-demand');
+  assert.equal(resolveTestStartGuideId('legionella-iso11731'), 'legionella-iso11731');
+  assert.equal(resolveTestStartGuideId('sandwich-elisa'), 'sandwich-elisa');
+  assert.equal(resolveTestStartGuideId('anatomy-cardiac-ecg'), 'anatomy-cardiac-ecg');
   assert.equal(resolveTestStartGuideId('unknown-mission'), null);
 });
 

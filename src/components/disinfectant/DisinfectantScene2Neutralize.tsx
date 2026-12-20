@@ -18,14 +18,19 @@ import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import {
   RockTrackerState,
   RubTrackerState,
+  TOUCH_POINTER_Y_OFFSET_PX,
   advanceAlternatingRock,
   advanceRubProgress,
-  clientToSvgPoint,
   createRockTracker,
   createRubTracker,
   isPointInCircle,
   Point2D,
 } from '../../utils/kineticPointer';
+import {
+  getSvgPoint,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { labAudio } from '../../utils/audio';
 import {
   ContactTimerDialSvg,
@@ -244,10 +249,16 @@ export const DisinfectantScene2Neutralize: React.FC<DisinfectantScene2Neutralize
     };
   }, []);
 
+  const toSvgPt = (e: { clientX: number; clientY: number; pointerType: string }): Point2D =>
+    getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+      offsetY: e.pointerType === 'touch' ? TOUCH_POINTER_Y_OFFSET_PX : 0,
+      viewBox: { x: 0, y: 0, width: vbW, height: vbH },
+    });
+
   const startDrag = (item: DragItem, e: React.PointerEvent<SVGGElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
+    const pt = toSvgPt(e);
     setDragging(item);
     setDragPos(pt);
     if (item === 'de-shake') {
@@ -260,7 +271,7 @@ export const DisinfectantScene2Neutralize: React.FC<DisinfectantScene2Neutralize
 
   const handleSvgMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragging) return;
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    const pt = toSvgPt(e);
     setDragPos(pt);
     const cur = stateRef.current;
 
@@ -327,12 +338,22 @@ export const DisinfectantScene2Neutralize: React.FC<DisinfectantScene2Neutralize
     }
   };
 
-  const handleSvgUp = () => {
+  const cancelActiveDrag = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
+    }
+    setHoldingCoupon(false);
+    setDragging(null);
+  };
+
+  const handleSvgUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     if (!dragging) return;
     const cur = stateRef.current;
+    const dropPos = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) ? toSvgPt(e) : dragPos;
 
     if (dragging === 'forceps' && isSurface) {
-      const tip = { x: dragPos.x, y: dragPos.y + 14 };
+      const tip = { x: dropPos.x, y: dropPos.y + 14 };
       if (holdingCoupon) {
         // Check if dropped onto D/E Neutralizing Broth
         if (isPointInCircle(tip, layout.deTube.x, layout.deTube.y, 58)) {
@@ -563,7 +584,8 @@ export const DisinfectantScene2Neutralize: React.FC<DisinfectantScene2Neutralize
           viewBox={`0 0 ${vbW} ${vbH}`}
           onPointerMove={handleSvgMove}
           onPointerUp={handleSvgUp}
-          onPointerCancel={handleSvgUp}
+          onPointerCancel={(e) => cancelActiveDrag(e.pointerId)}
+          onLostPointerCapture={() => cancelActiveDrag()}
           className="w-full h-full max-w-5xl touch-none select-none rounded-2xl border border-slate-200 bg-white shadow-sm"
         >
           <DisinfectantSvgDefs />

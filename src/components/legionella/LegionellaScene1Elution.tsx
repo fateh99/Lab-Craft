@@ -15,13 +15,18 @@ import {
 } from '../../engine/legionellaEngine';
 import { Language } from '../../types/lab';
 import {
+  TOUCH_POINTER_Y_OFFSET_PX,
   advanceAlternatingRock,
   advanceHoldPour,
-  clientToSvgPoint,
   createRockTracker,
   isPointInCircle,
   Point2D,
 } from '../../utils/kineticPointer';
+import {
+  getSvgPoint,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { labAudio } from '../../utils/audio';
 import {
@@ -230,10 +235,16 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
     onCompleteRef.current();
   };
 
+  const toSvgPt = (e: { clientX: number; clientY: number; pointerType: string }): Point2D =>
+    getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+      offsetY: e.pointerType === 'touch' ? TOUCH_POINTER_Y_OFFSET_PX : 0,
+      viewBox: { x: 0, y: 0, width: vbW, height: vbH },
+    });
+
   const handlePointerDown = (target: DragTarget) => (e: React.PointerEvent<SVGGElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
+    const pt = toSvgPt(e);
     setDragging(target);
     setDragPos(pt);
     if (target === 'eluate-tube') {
@@ -243,7 +254,7 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
 
   const handleSvgMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragging) return;
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    const pt = toSvgPt(e);
     setDragPos(pt);
 
     if (dragging === 'bottle') {
@@ -270,14 +281,25 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
     }
   };
 
-  const handleSvgUp = () => {
+  const resetActiveDrag = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
+    }
+    setHoldingVacuum(false);
+    setHoverPour(false);
+    setDragging(null);
+  };
+
+  const handleSvgUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     if (holdingVacuum) setHoldingVacuum(false);
     if (!dragging) return;
+    const dropPos = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) ? toSvgPt(e) : dragPos;
 
     const manifoldCenter = { x: layout.manifold.x, y: layout.manifold.y + 25 };
 
     if (dragging === 'membrane-supply') {
-      if (isPointInCircle(dragPos, manifoldCenter.x, manifoldCenter.y, 72)) {
+      if (isPointInCircle(dropPos, manifoldCenter.x, manifoldCenter.y, 72)) {
         labAudio.playGlassClink();
         onChangeState((prev) => mountMembraneFilter(prev));
         onStepFeedbackRef.current(
@@ -286,7 +308,7 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
         );
       }
     } else if (dragging === 'funnel-stand') {
-      if (isPointInCircle(dragPos, layout.manifold.x, layout.manifold.y, 78)) {
+      if (isPointInCircle(dropPos, layout.manifold.x, layout.manifold.y, 78)) {
         const res = lockFiltrationFunnel(stateRef.current, isRealistic);
         if (res.error) {
           if (!isRealistic) labAudio.playError();
@@ -302,7 +324,7 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
         }
       }
     } else if (dragging === 'manifold-funnel') {
-      if (isPointInCircle(dragPos, layout.funnelStand.x, layout.funnelStand.y, 80) || dragPos.y > layout.trayY - 20) {
+      if (isPointInCircle(dropPos, layout.funnelStand.x, layout.funnelStand.y, 80) || dropPos.y > layout.trayY - 20) {
         const res = removeFiltrationFunnel(stateRef.current, isRealistic);
         if (res.error) {
           if (!isRealistic) labAudio.playError();
@@ -318,7 +340,7 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
         }
       }
     } else if (dragging === 'manifold-membrane') {
-      if (isPointInCircle(dragPos, layout.eluateTube.x, layout.eluateTube.y, 78)) {
+      if (isPointInCircle(dropPos, layout.eluateTube.x, layout.eluateTube.y, 78)) {
         const res = transferMembraneToEluate(stateRef.current, isRealistic);
         if (res.error) {
           if (!isRealistic) labAudio.playError();
@@ -422,7 +444,8 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
           className="w-full h-full block touch-none select-none"
           onPointerMove={handleSvgMove}
           onPointerUp={handleSvgUp}
-          onPointerCancel={handleSvgUp}
+          onPointerCancel={(e) => resetActiveDrag(e.pointerId)}
+          onLostPointerCapture={() => resetActiveDrag()}
         >
           <LegionellaSvgDefs />
           <rect x={0} y={0} width={vbW} height={vbH} fill="#F8FAFC" rx={14} />
@@ -574,12 +597,19 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
             transform={`translate(${layout.vacuumValve.x}, ${layout.vacuumValve.y})`}
             onPointerDown={(e) => {
               e.stopPropagation();
-              e.currentTarget.setPointerCapture?.(e.pointerId);
+              safeSetPointerCapture(e.currentTarget, e.pointerId);
               labAudio.playClick();
               setHoldingVacuum(true);
             }}
-            onPointerUp={() => setHoldingVacuum(false)}
-            onPointerCancel={() => setHoldingVacuum(false)}
+            onPointerUp={(e) => {
+              safeReleasePointerCapture(e.currentTarget, e.pointerId);
+              setHoldingVacuum(false);
+            }}
+            onPointerCancel={(e) => {
+              safeReleasePointerCapture(e.currentTarget, e.pointerId);
+              setHoldingVacuum(false);
+            }}
+            onLostPointerCapture={() => setHoldingVacuum(false)}
             style={{ cursor: 'pointer' }}
             filter="url(#legSoftShadow)"
           >

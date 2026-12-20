@@ -18,7 +18,12 @@ import {
 } from '../../engine/disinfectantEngine';
 import { Language } from '../../types/lab';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
-import { clientToSvgPoint, isPointInCircle, Point2D } from '../../utils/kineticPointer';
+import { TOUCH_POINTER_Y_OFFSET_PX, isPointInCircle, Point2D } from '../../utils/kineticPointer';
+import {
+  getSvgPoint,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { labAudio } from '../../utils/audio';
 import {
   DisinfectantSvgDefs,
@@ -197,10 +202,16 @@ export const DisinfectantScene1Challenge: React.FC<DisinfectantScene1ChallengePr
     };
   }, []);
 
+  const toSvgPt = (e: { clientX: number; clientY: number; pointerType: string }): Point2D =>
+    getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+      offsetY: e.pointerType === 'touch' ? TOUCH_POINTER_Y_OFFSET_PX : 0,
+      viewBox: { x: 0, y: 0, width: vbW, height: vbH },
+    });
+
   const handlePipetteDown = (e: React.PointerEvent<SVGGElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
+    const pt = toSvgPt(e);
     setDragging('pipette');
     setDragPos(pt);
   };
@@ -208,15 +219,15 @@ export const DisinfectantScene1Challenge: React.FC<DisinfectantScene1ChallengePr
   const handleCouponDown = (e: React.PointerEvent<SVGGElement>) => {
     if (!isSurface || !state.inoculumInTest || state.couponDriedPct >= 99) return;
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
+    const pt = toSvgPt(e);
     setDragging('coupon-dryer');
     setDragPos(pt);
   };
 
   const handleSvgMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragging) return;
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    const pt = toSvgPt(e);
     setDragPos(pt);
 
     if (dragging === 'coupon-dryer') {
@@ -230,12 +241,22 @@ export const DisinfectantScene1Challenge: React.FC<DisinfectantScene1ChallengePr
     }
   };
 
-  const handleSvgUp = () => {
+  const cancelActiveDrag = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
+    }
+    setHoverDryZone(false);
+    setDragging(null);
+  };
+
+  const handleSvgUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     if (!dragging) return;
+    const dropPos = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) ? toSvgPt(e) : dragPos;
 
     if (dragging === 'pipette') {
-      const tipX = dragPos.x;
-      const tipY = dragPos.y + (state.hasFreshTip ? 46 : 24);
+      const tipX = dropPos.x;
+      const tipY = dropPos.y + (state.hasFreshTip ? 46 : 24);
       const hitPt = { x: tipX, y: tipY };
       const cur = stateRef.current;
 
@@ -436,7 +457,8 @@ export const DisinfectantScene1Challenge: React.FC<DisinfectantScene1ChallengePr
           viewBox={`0 0 ${vbW} ${vbH}`}
           onPointerMove={handleSvgMove}
           onPointerUp={handleSvgUp}
-          onPointerCancel={handleSvgUp}
+          onPointerCancel={(e) => cancelActiveDrag(e.pointerId)}
+          onLostPointerCapture={() => cancelActiveDrag()}
           className="w-full h-full max-w-5xl touch-none select-none rounded-2xl border border-slate-200 bg-white shadow-sm"
         >
           <DisinfectantSvgDefs />

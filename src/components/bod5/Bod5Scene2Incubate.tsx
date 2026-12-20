@@ -15,7 +15,17 @@ import {
 } from '../../engine/bod5Engine';
 import { Language } from '../../types/lab';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
-import { clientToSvgPoint, isPointInCircle, isPointInRect, Point2D } from '../../utils/kineticPointer';
+import {
+  TOUCH_POINTER_Y_OFFSET_PX,
+  isPointInCircle,
+  isPointInRect,
+  Point2D,
+} from '../../utils/kineticPointer';
+import {
+  getSvgPoint,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { labAudio } from '../../utils/audio';
 import {
   Bod300BottleSvg,
@@ -307,10 +317,16 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
     }
   };
 
+  const toSvgPt = (e: { clientX: number; clientY: number; pointerType: string }): Point2D =>
+    getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+      offsetY: e.pointerType === 'touch' ? TOUCH_POINTER_Y_OFFSET_PX : 0,
+      viewBox: { x: 0, y: 0, width: vbW, height: vbH },
+    });
+
   const startDrag = (item: DragItem) => (e: React.PointerEvent<SVGGElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
+    const pt = toSvgPt(e);
     setDragItem(item);
     setDragPos(pt);
     if (item === 'dial') {
@@ -334,7 +350,7 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
 
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragItem) return;
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    const pt = toSvgPt(e);
     setDragPos(pt);
 
     const blankNeck = { x: layout.blankBottle.x, y: layout.blankBottle.y + 30 };
@@ -409,15 +425,23 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
     }
   };
 
-  const finishDrag = () => {
-    if (!dragItem) return;
-    const item = dragItem;
-    const pos = dragPos;
+  const resetDrag = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
+    }
     setDragItem(null);
     setProbeHoverBottle(null);
     setProbeHoldPct(0);
     setWashHoverBottle(null);
     dialLastAngleRef.current = null;
+  };
+
+  const finishDrag = (e: React.PointerEvent<SVGSVGElement>) => {
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
+    if (!dragItem) return;
+    const item = dragItem;
+    const pos = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) ? toSvgPt(e) : dragPos;
+    resetDrag();
 
     const blankNeck = { x: layout.blankBottle.x, y: layout.blankBottle.y + 24 };
     const sampleNeck = { x: layout.sampleBottle.x, y: layout.sampleBottle.y + 24 };
@@ -519,7 +543,8 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
           className="w-full h-full block touch-none select-none"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
+          onPointerCancel={(e) => resetDrag(e.pointerId)}
+          onLostPointerCapture={() => resetDrag()}
         >
           <Bod5SvgDefs />
 

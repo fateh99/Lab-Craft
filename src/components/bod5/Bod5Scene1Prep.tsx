@@ -13,7 +13,12 @@ import {
 } from '../../engine/bod5Engine';
 import { Language } from '../../types/lab';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
-import { clientToSvgPoint, isPointInCircle, Point2D } from '../../utils/kineticPointer';
+import { TOUCH_POINTER_Y_OFFSET_PX, isPointInCircle, Point2D } from '../../utils/kineticPointer';
+import {
+  getSvgPoint,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { labAudio } from '../../utils/audio';
 import {
   AeratedCarboySvg,
@@ -269,10 +274,16 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
     }
   })();
 
+  const toSvgPt = (e: { clientX: number; clientY: number; pointerType: string }): Point2D =>
+    getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+      offsetY: e.pointerType === 'touch' ? TOUCH_POINTER_Y_OFFSET_PX : 0,
+      viewBox: { x: 0, y: 0, width: vbW, height: vbH },
+    });
+
   const startToolDrag = (tool: DragTool) => (e: React.PointerEvent<SVGGElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
+    const pt = toSvgPt(e);
     setActiveTool(tool);
     setDragPos(pt);
     setSiphonTarget(null);
@@ -281,7 +292,7 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
 
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!activeTool) return;
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    const pt = toSvgPt(e);
     setDragPos(pt);
 
     const beakerCenter = { x: layout.beaker.x, y: layout.beaker.y + 42 };
@@ -314,10 +325,20 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
     }
   };
 
-  const finishDrag = () => {
+  const cancelActiveDrag = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
+    }
+    setActiveTool(null);
+    setSiphonTarget(null);
+    setDropperOverBeaker(false);
+  };
+
+  const finishDrag = (e: React.PointerEvent<SVGSVGElement>) => {
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     if (!activeTool) return;
     const tool = activeTool;
-    const pos = dragPos;
+    const pos = Number.isFinite(e.clientX) && Number.isFinite(e.clientY) ? toSvgPt(e) : dragPos;
     const currentSiphonTarget = siphonTarget;
 
     setActiveTool(null);
@@ -417,7 +438,8 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
           className="w-full h-full block touch-none select-none"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
+          onPointerCancel={(e) => cancelActiveDrag(e.pointerId)}
+          onLostPointerCapture={() => cancelActiveDrag()}
         >
           <Bod5SvgDefs />
 

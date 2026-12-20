@@ -11,7 +11,12 @@ import {
   uncapDay5Bottle,
 } from '../../engine/bod5Engine';
 import { Language } from '../../types/lab';
-import { clientToSvgPoint, isPointInCircle, Point2D } from '../../utils/kineticPointer';
+import { TOUCH_POINTER_Y_OFFSET_PX, isPointInCircle, Point2D } from '../../utils/kineticPointer';
+import {
+  getSvgPoint,
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { labAudio } from '../../utils/audio';
 import {
   Bod300BottleSvg,
@@ -106,17 +111,23 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
     onChangeState((prev) => uncapDay5Bottle(prev, bottle));
   };
 
+  const toSvgPt = (e: { clientX: number; clientY: number; pointerType: string }): Point2D =>
+    getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+      offsetY: e.pointerType === 'touch' ? TOUCH_POINTER_Y_OFFSET_PX : 0,
+      viewBox: { x: 0, y: 0, width: vbW, height: vbH },
+    });
+
   const handleProbeDown = (e: React.PointerEvent<SVGGElement>) => {
     e.stopPropagation();
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
+    const pt = toSvgPt(e);
     setDraggingProbe(true);
     setProbePos(pt);
   };
 
   const handleSvgMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!draggingProbe) return;
-    const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY, e.pointerType, vbW, vbH);
+    const pt = toSvgPt(e);
     setProbePos(pt);
     const tip = { x: pt.x, y: pt.y + 62 };
     if (state.blankUncapped && isPointInCircle(tip, blankCoords.x, blankCoords.y + 38, 48)) {
@@ -128,7 +139,10 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
     }
   };
 
-  const finishProbe = () => {
+  const finishProbe = (pointerId?: number) => {
+    if (pointerId !== undefined) {
+      safeReleasePointerCapture(svgRef.current, pointerId);
+    }
     setDraggingProbe(false);
     setHoverBottle(null);
     setHoldPct(0);
@@ -172,8 +186,9 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
                 className="w-full h-auto block touch-none select-none"
                 style={{ minHeight: '210px' }}
                 onPointerMove={handleSvgMove}
-                onPointerUp={finishProbe}
-                onPointerCancel={finishProbe}
+                onPointerUp={(e) => finishProbe(e.pointerId)}
+                onPointerCancel={(e) => finishProbe(e.pointerId)}
+                onLostPointerCapture={() => finishProbe()}
               >
                 <Bod5SvgDefs />
                 <rect x={0} y={0} width={vbW} height={vbH} fill="#F8FAFC" rx={10} />
