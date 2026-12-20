@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { Flame } from 'lucide-react';
 import { Language } from '../../types/lab';
 import { ZN_SPECIMENS, ZnState } from '../../engine/ziehlNeelsenEngine';
@@ -113,7 +117,7 @@ export const ZnScene1SmearFix: React.FC<ZnScene1SmearFixProps> = ({
       );
       return;
     }
-    svgRef.current?.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = toSvg(e);
     setDragging(target);
     setDragPos(pt);
@@ -206,11 +210,11 @@ export const ZnScene1SmearFix: React.FC<ZnScene1SmearFixProps> = ({
     }
   };
 
-  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!dragging) return;
-    if (svgRef.current?.hasPointerCapture(e.pointerId)) {
-      svgRef.current.releasePointerCapture(e.pointerId);
+  const handlePointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
     }
+    if (!dragging) return;
     setDragging(null);
     setDragPos(null);
     insideFlameRef.current = false;
@@ -280,6 +284,7 @@ export const ZnScene1SmearFix: React.FC<ZnScene1SmearFixProps> = ({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={() => handlePointerUp()}
         >
           <defs>
             <linearGradient id="znBenchBg" x1="0" y1="0" x2="0" y2="1">

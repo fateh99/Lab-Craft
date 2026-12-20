@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -134,11 +138,7 @@ export function DissolutionHplcBench({
   const handleSyringePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (state.hplcVialFilled || isDispensing) return;
     e.preventDefault();
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic events without active pointerId
-    }
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     setDraggingSyringe(true);
     setSyringePos({ x: e.clientX, y: e.clientY });
     setOverVialZone(isPointInsideRef(vialDropRef, e.clientX, e.clientY));
@@ -153,11 +153,7 @@ export function DissolutionHplcBench({
 
   const handleSyringePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!draggingSyringe) return;
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // Ignore
-    }
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
     const droppedOnVial = isPointInsideRef(vialDropRef, e.clientX, e.clientY);
     setDraggingSyringe(false);
     setSyringePos(null);
@@ -179,11 +175,7 @@ export function DissolutionHplcBench({
   const handleVialPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!state.hplcVialFilled || state.hplcVialInAutosampler) return;
     e.preventDefault();
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore
-    }
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     setDraggingVial(true);
     setVialPos({ x: e.clientX, y: e.clientY });
     setOverSlotZone(isPointInsideRef(slotDropRef, e.clientX, e.clientY));
@@ -198,11 +190,7 @@ export function DissolutionHplcBench({
 
   const handleVialPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!draggingVial) return;
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // Ignore
-    }
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
     const droppedOnSlot = isPointInsideRef(slotDropRef, e.clientX, e.clientY);
     setDraggingVial(false);
     setVialPos(null);
@@ -296,7 +284,13 @@ export function DissolutionHplcBench({
                 onPointerDown={handleSyringePointerDown}
                 onPointerMove={handleSyringePointerMove}
                 onPointerUp={handleSyringePointerUp}
-                onPointerCancel={() => {
+                onPointerCancel={(e) => {
+                  safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                  setDraggingSyringe(false);
+                  setSyringePos(null);
+                  setOverVialZone(false);
+                }}
+                onLostPointerCapture={() => {
                   setDraggingSyringe(false);
                   setSyringePos(null);
                   setOverVialZone(false);
@@ -402,7 +396,13 @@ export function DissolutionHplcBench({
                   onPointerDown={handleVialPointerDown}
                   onPointerMove={handleVialPointerMove}
                   onPointerUp={handleVialPointerUp}
-                  onPointerCancel={() => {
+                  onPointerCancel={(e) => {
+                    safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                    setDraggingVial(false);
+                    setVialPos(null);
+                    setOverSlotZone(false);
+                  }}
+                  onLostPointerCapture={() => {
                     setDraggingVial(false);
                     setVialPos(null);
                     setOverSlotZone(false);

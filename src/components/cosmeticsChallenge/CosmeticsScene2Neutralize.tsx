@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
 import {
   BENCH_KINGDOMS,
@@ -233,7 +237,18 @@ export function CosmeticsScene2Neutralize({
     }
   };
 
-  const handlePointerUp = () => {
+  const cancelPointer = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    setDragTool('none');
+    setTubeShakeX(0);
+    lastPtRef.current = null;
+    dialDragStartRef.current = null;
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     if (dragTool === 'dial' && dialDragStartRef.current && nextTp && curAssay.platedAndLogged) {
       // Allow crisp rotary click-turn when unlocked
       onAdvanceDial(nextTp);
@@ -300,7 +315,8 @@ export function CosmeticsScene2Neutralize({
           className="w-full h-full max-h-full touch-none select-none rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-100 via-white to-slate-100 shadow-inner"
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          onPointerCancel={cancelPointer}
+          onLostPointerCapture={() => cancelPointer()}
         >
           {/* Active Assay Hero Bench */}
           <rect
@@ -371,7 +387,7 @@ export function CosmeticsScene2Neutralize({
             onPointerDown={(e) => {
               if (!curAssay.sampleTransferredToNeutralizer || curAssay.neutralized) return;
               e.stopPropagation();
-              svgRef.current?.setPointerCapture?.(e.pointerId);
+              safeSetPointerCapture(svgRef.current, e.pointerId);
               const pt = toSvgPt(e);
               setDragTool('tube');
               setDragPos(pt);
@@ -416,7 +432,7 @@ export function CosmeticsScene2Neutralize({
             onPointerDown={(e) => {
               if (!curAssay.platedAndLogged || !nextTp) return;
               e.stopPropagation();
-              svgRef.current?.setPointerCapture?.(e.pointerId);
+              safeSetPointerCapture(svgRef.current, e.pointerId);
               const pt = toSvgPt(e);
               setDragTool('dial');
               dialDragStartRef.current = { x: pt.x, y: pt.y };
@@ -578,7 +594,7 @@ export function CosmeticsScene2Neutralize({
                 style={{ cursor: 'grab' }}
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  svgRef.current?.setPointerCapture?.(e.pointerId);
+                  safeSetPointerCapture(svgRef.current, e.pointerId);
                   const pt = toSvgPt(e);
                   setDragTool('spreader');
                   setDragPos(pt);
@@ -632,7 +648,7 @@ export function CosmeticsScene2Neutralize({
                 style={{ cursor: 'grab' }}
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  svgRef.current?.setPointerCapture?.(e.pointerId);
+                  safeSetPointerCapture(svgRef.current, e.pointerId);
                   const pt = toSvgPt(e);
                   setDragTool('pipette');
                   setDragPos(pt);

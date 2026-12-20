@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   AlertTriangle,
@@ -523,7 +527,7 @@ export function LalEndotoxinWorkbench({
   // Tactile drag of prepared rack onto incubator bay in Scene 1
   const handleRackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!allPrepared || state.scene !== 'setup') return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     setDraggingRack(true);
     rackDragStartRef.current = { x: e.clientX, y: e.clientY };
     setRackDragOffset({ x: 0, y: 0 });
@@ -537,7 +541,17 @@ export function LalEndotoxinWorkbench({
     });
   };
 
+  const handleRackPointerCancel = (e?: React.PointerEvent<HTMLDivElement>) => {
+    if (e) {
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
+    }
+    setDraggingRack(false);
+    setRackDragOffset({ x: 0, y: 0 });
+    rackDragStartRef.current = null;
+  };
+
   const handleRackPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
     if (!draggingRack) return;
     setDraggingRack(false);
     setRackDragOffset({ x: 0, y: 0 });
@@ -603,7 +617,7 @@ export function LalEndotoxinWorkbench({
   const handleTubeInvertPointerDown = (
     e: React.PointerEvent<HTMLDivElement>
   ) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     invertDragRef.current = {
       startY: e.clientY,
       startAngle: state.tubes[activeTubeId].inversionAngleDeg,
@@ -628,7 +642,10 @@ export function LalEndotoxinWorkbench({
     setState((prev) => setTubeInversionAngle(prev, activeTubeId, nextAngle));
   };
 
-  const handleTubeInvertPointerUp = () => {
+  const handleTubeInvertPointerUp = (e?: React.PointerEvent<HTMLDivElement>) => {
+    if (e) {
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
+    }
     invertDragRef.current = null;
   };
 
@@ -895,6 +912,8 @@ export function LalEndotoxinWorkbench({
                 onPointerDown={handleRackPointerDown}
                 onPointerMove={handleRackPointerMove}
                 onPointerUp={handleRackPointerUp}
+                onPointerCancel={handleRackPointerCancel}
+                onLostPointerCapture={() => handleRackPointerCancel()}
                 style={
                   draggingRack
                     ? {
@@ -1190,7 +1209,7 @@ export function LalEndotoxinWorkbench({
                     onPointerDown={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
-                      e.currentTarget.setPointerCapture(e.pointerId);
+                      safeSetPointerCapture(e.currentTarget, e.pointerId);
                       const adj = applyTouchPointerOffset(e.clientX, e.clientY, e.pointerType);
                       labAudio.playClick();
                       setPipetteDrag({ pointerId: e.pointerId, x: adj.x, y: adj.y });
@@ -1202,11 +1221,7 @@ export function LalEndotoxinWorkbench({
                     }}
                     onPointerUp={(e) => {
                       if (!pipetteDrag || pipetteDrag.pointerId !== e.pointerId) return;
-                      try {
-                        e.currentTarget.releasePointerCapture(e.pointerId);
-                      } catch {
-                        // ignore
-                      }
+                      safeReleasePointerCapture(e.currentTarget, e.pointerId);
                       const adj = applyTouchPointerOffset(e.clientX, e.clientY, e.pointerType);
                       const hit = (testId: string) => {
                         const el = document.querySelector(`[data-testid="${testId}"]`);
@@ -1243,7 +1258,11 @@ export function LalEndotoxinWorkbench({
                       }
                       setPipetteDrag(null);
                     }}
-                    onPointerCancel={() => setPipetteDrag(null)}
+                    onPointerCancel={(e) => {
+                      safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                      setPipetteDrag(null);
+                    }}
+                    onLostPointerCapture={() => setPipetteDrag(null)}
                     className="h-11 px-3 rounded-xl bg-slate-900 text-sky-300 border-2 border-sky-400/70 flex items-center gap-2 shrink-0 relative cursor-grab active:cursor-grabbing touch-none shadow-sm"
                   >
                     <Droplets className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -1669,6 +1688,8 @@ export function LalEndotoxinWorkbench({
                 onPointerDown={handleTubeInvertPointerDown}
                 onPointerMove={handleTubeInvertPointerMove}
                 onPointerUp={handleTubeInvertPointerUp}
+                onPointerCancel={handleTubeInvertPointerUp}
+                onLostPointerCapture={() => handleTubeInvertPointerUp()}
                 className="flex-1 min-h-0 w-full flex items-center justify-center relative touch-none cursor-ns-resize"
               >
                 <div

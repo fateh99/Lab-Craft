@@ -1,4 +1,8 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import {
   USP81_DISPENSE_VOL_UL,
@@ -121,11 +125,7 @@ export function Usp81Scene2Pipetting({
   );
 
   const safeCapture = (pointerId: number) => {
-    try {
-      svgRef.current?.setPointerCapture(pointerId);
-    } catch {
-      // Ignore synthetic/canceled pointers
-    }
+    safeSetPointerCapture(svgRef.current, pointerId);
   };
 
   const toSvgPt = useCallback(
@@ -264,11 +264,18 @@ export function Usp81Scene2Pipetting({
     setDrag({ kind: 'pipette', pos: pt });
   };
 
+  const handleCancelDrag = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    setDrag(null);
+  };
+
   const handleFinishDrag = (e?: React.PointerEvent<SVGSVGElement>) => {
     const cur = dragRef.current;
     if (!cur) return;
-    if (e && svgRef.current?.hasPointerCapture(e.pointerId)) {
-      svgRef.current.releasePointerCapture(e.pointerId);
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
     }
 
     if (cur.kind === 'pipette') {
@@ -425,7 +432,8 @@ export function Usp81Scene2Pipetting({
           preserveAspectRatio="xMidYMid meet"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={handleFinishDrag}
-          onPointerCancel={handleFinishDrag}
+          onPointerCancel={handleCancelDrag}
+          onLostPointerCapture={() => handleCancelDrag()}
           className="w-full h-full block touch-none select-none"
           role="img"
           aria-label={

@@ -1,4 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { CheckCircle2, Eye, Focus, Move } from 'lucide-react';
 import { Language } from '../../types/lab';
 import {
@@ -98,7 +102,7 @@ export const ZnScene3Microscopy: React.FC<ZnScene3MicroscopyProps> = ({
         );
         return;
       }
-      prepSvgRef.current?.setPointerCapture(e.pointerId);
+      safeSetPointerCapture(prepSvgRef.current, e.pointerId);
       const pt = toSvg(e);
       setPrepDrag(target);
       setPrepDragPos(pt);
@@ -117,12 +121,18 @@ export const ZnScene3Microscopy: React.FC<ZnScene3MicroscopyProps> = ({
       }
     };
 
+    const handlePrepCancel = (e?: React.PointerEvent<SVGSVGElement>) => {
+      if (e) {
+        safeReleasePointerCapture(prepSvgRef.current, e.pointerId);
+      }
+      setPrepDrag(null);
+      setPrepDragPos(null);
+    };
+
     const handlePrepUp = (e: React.PointerEvent<SVGSVGElement>) => {
       if (!prepDrag) return;
       const pt = toSvg(e);
-      if (prepSvgRef.current?.hasPointerCapture(e.pointerId)) {
-        prepSvgRef.current.releasePointerCapture(e.pointerId);
-      }
+      safeReleasePointerCapture(prepSvgRef.current, e.pointerId);
 
       if (prepDrag === 'slide') {
         const overStage =
@@ -164,7 +174,8 @@ export const ZnScene3Microscopy: React.FC<ZnScene3MicroscopyProps> = ({
             data-testid="zn-scene3-prep-svg"
             onPointerMove={handlePrepMove}
             onPointerUp={handlePrepUp}
-            onPointerCancel={handlePrepUp}
+            onPointerCancel={handlePrepCancel}
+            onLostPointerCapture={() => handlePrepCancel()}
           >
             <defs>
               <linearGradient id="znGlassGrad" x1="0" y1="0" x2="0" y2="1">
@@ -443,7 +454,7 @@ export const ZnScene3Microscopy: React.FC<ZnScene3MicroscopyProps> = ({
   // Sub-Phase 3B: Interactive 100x Oil-Immersion Optical Field + Fine Focus + WHO Verdict
   // -------------------------------------------------------------------------
   const handleFieldPointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     panStartRef.current = {
       clientX: e.clientX,
       clientY: e.clientY,
@@ -459,15 +470,15 @@ export const ZnScene3Microscopy: React.FC<ZnScene3MicroscopyProps> = ({
     onPanField(panStartRef.current.panX + dx * 0.9, panStartRef.current.panY + dy * 0.9);
   };
 
-  const handleFieldPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (panStartRef.current && e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+  const handleFieldPointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
     }
     panStartRef.current = null;
   };
 
   const handleFocusPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     focusStartRef.current = {
       clientY: e.clientY,
       startFocus: state.focusValue,
@@ -480,9 +491,9 @@ export const ZnScene3Microscopy: React.FC<ZnScene3MicroscopyProps> = ({
     onAdjustFocus(focusStartRef.current.startFocus + dy * 0.45);
   };
 
-  const handleFocusPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (focusStartRef.current && e.currentTarget.hasPointerCapture(e.pointerId)) {
-      e.currentTarget.releasePointerCapture(e.pointerId);
+  const handleFocusPointerUp = (e?: React.PointerEvent<HTMLDivElement>) => {
+    if (e) {
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
     }
     focusStartRef.current = null;
   };
@@ -528,6 +539,7 @@ export const ZnScene3Microscopy: React.FC<ZnScene3MicroscopyProps> = ({
               onPointerMove={handleFieldPointerMove}
               onPointerUp={handleFieldPointerUp}
               onPointerCancel={handleFieldPointerUp}
+              onLostPointerCapture={() => handleFieldPointerUp()}
             >
               <defs>
                 <radialGradient id="znCondenserGlow" cx="50%" cy="50%" r="55%">
@@ -702,6 +714,7 @@ export const ZnScene3Microscopy: React.FC<ZnScene3MicroscopyProps> = ({
               onPointerMove={handleFocusPointerMove}
               onPointerUp={handleFocusPointerUp}
               onPointerCancel={handleFocusPointerUp}
+              onLostPointerCapture={() => handleFocusPointerUp()}
               className="relative w-14 h-[196px] sm:h-[240px] rounded-2xl bg-slate-800 border-2 border-slate-600 shadow-inner touch-none select-none cursor-ns-resize flex flex-col items-center justify-between py-2 overflow-hidden"
             >
               {/* Optimal Focus Green Zone Band */}

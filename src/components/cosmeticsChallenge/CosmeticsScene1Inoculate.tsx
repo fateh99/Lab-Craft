@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
 import {
   BENCH_KINGDOMS,
@@ -272,7 +276,19 @@ export function CosmeticsScene1Inoculate({
     }
   };
 
-  const handleSvgPointerUp = () => {
+  const cancelSvgPointer = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    setDragKind('none');
+    setActiveBottle(null);
+    setBottleTilt({ bacteria: 0, yeast: 0, mold: 0 });
+    lastPtRef.current = null;
+    lidStartRef.current = null;
+  };
+
+  const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     if (dragKind === 'lid' && lidStartRef.current) {
       // Gentle tap/click also opens lid if user tapped directly on the lid
       onToggleLid(lidStartRef.current.kingdom, true);
@@ -314,7 +330,8 @@ export function CosmeticsScene1Inoculate({
           className="w-full h-full max-h-full touch-none select-none rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-100 via-white to-slate-100 shadow-inner"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={handleSvgPointerUp}
-          onPointerCancel={handleSvgPointerUp}
+          onPointerCancel={cancelSvgPointer}
+          onLostPointerCapture={() => cancelSvgPointer()}
         >
           {/* Bench top zone divider */}
           <rect
@@ -366,7 +383,7 @@ export function CosmeticsScene1Inoculate({
                 style={{ cursor: !jar.lidOpen || (!isCream && jar.inoculated && !jar.homogenized) ? 'grab' : 'default' }}
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                  safeSetPointerCapture(svgRef.current, e.pointerId);
                   const pt = toSvgPt(e);
                   if (!jar.lidOpen) {
                     setDragKind('lid');
@@ -511,7 +528,7 @@ export function CosmeticsScene1Inoculate({
                   style={{ cursor: 'grab' }}
                   onPointerDown={(e) => {
                     e.stopPropagation();
-                    svgRef.current?.setPointerCapture?.(e.pointerId);
+                    safeSetPointerCapture(svgRef.current, e.pointerId);
                     const pt = toSvgPt(e);
                     setDragKind('spatula');
                     setDragPos(pt);
@@ -566,7 +583,7 @@ export function CosmeticsScene1Inoculate({
                 style={{ cursor: 'grab' }}
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  svgRef.current?.setPointerCapture?.(e.pointerId);
+                  safeSetPointerCapture(svgRef.current, e.pointerId);
                   const pt = toSvgPt(e);
                   setDragKind('pipette');
                   setDragPos(pt);

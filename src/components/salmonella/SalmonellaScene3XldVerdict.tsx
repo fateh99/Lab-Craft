@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
+import {
   AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
@@ -231,7 +235,10 @@ export function SalmonellaScene3XldVerdict({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
     setDragTool(null);
     setDragPos(null);
     lastStreakPtRef.current = null;
@@ -355,6 +362,7 @@ export function SalmonellaScene3XldVerdict({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             onPointerCancel={handlePointerUp}
+            onLostPointerCapture={() => handlePointerUp()}
             data-testid="salmonella-scene3-svg"
             className="w-full h-full max-w-[960px] select-none touch-none"
           >
@@ -407,7 +415,7 @@ export function SalmonellaScene3XldVerdict({
                 onPointerDown={(e) => {
                   if (state.xldStreaked && !state.xldIncubated && !isIncubating) {
                     e.stopPropagation();
-                    e.currentTarget.setPointerCapture(e.pointerId);
+                    safeSetPointerCapture(svgRef.current, e.pointerId);
                     setDragTool('plate');
                     setDragPos(toSvg(e));
                   } else if (state.xldIncubated) {
@@ -711,7 +719,7 @@ export function SalmonellaScene3XldVerdict({
                 onPointerDown={(e) => {
                   if (state.xldStreaked) return;
                   e.stopPropagation();
-                  e.currentTarget.setPointerCapture(e.pointerId);
+                  safeSetPointerCapture(svgRef.current, e.pointerId);
                   setDragTool('loop');
                   setDragPos(toSvg(e));
                 }}

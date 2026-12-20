@@ -1,4 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { Language } from '../../types/lab';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
@@ -205,7 +209,7 @@ export const MpnScene1Presumptive: React.FC<MpnScene1PresumptiveProps> = ({
     if (target === 'bubble_tube' && !bubbleTube) return;
     e.preventDefault();
     e.stopPropagation();
-    svgRef.current?.setPointerCapture?.(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = clientToSvgPoint(e.clientX, e.clientY, e.pointerType);
     setDragging(target);
     setDragPos(pt);
@@ -279,14 +283,21 @@ export const MpnScene1Presumptive: React.FC<MpnScene1PresumptiveProps> = ({
     }
   };
 
+  const cancelPointer = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    updateHoldTarget(null);
+    setDragging(null);
+    setDragPos(null);
+    setBubbleSwipeDy(0);
+    dragStartRef.current = null;
+  };
+
   const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragging) return;
     e.preventDefault();
-    try {
-      svgRef.current?.releasePointerCapture?.(e.pointerId);
-    } catch {
-      // ignore
-    }
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     const pt = dragPos ?? clientToSvgPoint(e.clientX, e.clientY, e.pointerType);
 
     if (dragging === 'bubble_tube' && bubbleTube) {
@@ -449,7 +460,8 @@ export const MpnScene1Presumptive: React.FC<MpnScene1PresumptiveProps> = ({
           data-testid="mpn-scene1-svg"
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          onPointerCancel={cancelPointer}
+          onLostPointerCapture={() => cancelPointer()}
         >
           <defs>
             <linearGradient id="mpnBenchGrad" x1="0" y1="0" x2="0" y2="1">

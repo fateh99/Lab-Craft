@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import {
   USP81_STOCK_VOLUME_ML,
@@ -147,11 +151,7 @@ export function Usp81Scene1Weighing({
   );
 
   const safeCapture = (pointerId: number) => {
-    try {
-      svgRef.current?.setPointerCapture(pointerId);
-    } catch {
-      // Ignore synthetic pointer capture rejections
-    }
+    safeSetPointerCapture(svgRef.current, pointerId);
   };
 
   const toSvgPt = useCallback(
@@ -315,11 +315,22 @@ export function Usp81Scene1Weighing({
     setDrag({ kind: cur.kind, pos: pt });
   };
 
+  const handleCancelDrag = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    lastSwirlPtRef.current = null;
+    setFlaskTiltDeg(0);
+    setPouringStream(false);
+    setPowderFalling(false);
+    setDrag(null);
+  };
+
   const handleFinishDrag = (e?: React.PointerEvent<SVGSVGElement>) => {
     const cur = dragRef.current;
     if (!cur) return;
-    if (e && svgRef.current?.hasPointerCapture(e.pointerId)) {
-      svgRef.current.releasePointerCapture(e.pointerId);
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
     }
 
     if (cur.kind === 'boat') {
@@ -401,7 +412,8 @@ export function Usp81Scene1Weighing({
           preserveAspectRatio="xMidYMid meet"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={handleFinishDrag}
-          onPointerCancel={handleFinishDrag}
+          onPointerCancel={handleCancelDrag}
+          onLostPointerCapture={() => handleCancelDrag()}
           className="w-full h-full max-h-full touch-none select-none rounded-3xl bg-white/95 border border-slate-200/90 shadow-sm"
           role="img"
           aria-label={

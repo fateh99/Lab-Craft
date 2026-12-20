@@ -1,4 +1,8 @@
 import React, { useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -86,7 +90,7 @@ export function DissolutionPaddleScene({
   const handleTabletPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (state.tabletDropped) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     setTabletDrag({
       x: e.clientX,
       y: e.clientY,
@@ -104,6 +108,7 @@ export function DissolutionPaddleScene({
   };
 
   const handleTabletPointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    safeReleasePointerCapture(e.currentTarget, e.pointerId);
     if (!tabletDrag) return;
     const droppedInside = isOverVessel(e.clientX, e.clientY);
     setTabletDrag(null);
@@ -117,7 +122,7 @@ export function DissolutionPaddleScene({
   const handleSyringeDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (!isComplete) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(e.currentTarget, e.pointerId);
     syringeDragYRef.current = e.clientY;
   };
 
@@ -131,11 +136,21 @@ export function DissolutionPaddleScene({
     }
   };
 
-  const handleSyringeUp = () => {
+  const handleSyringeUp = (e?: React.PointerEvent<HTMLButtonElement>) => {
+    if (e) {
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
+    }
     if (syringeDragYRef.current !== null) {
       syringeDragYRef.current = null;
       labAudio.playLiquidDrop();
     }
+  };
+
+  const handleSyringeCancel = (e?: React.PointerEvent<HTMLButtonElement>) => {
+    if (e) {
+      safeReleasePointerCapture(e.currentTarget, e.pointerId);
+    }
+    syringeDragYRef.current = null;
   };
 
   const sampledMl = (state.syringeFillPct / 100) * DISSOLUTION_SAMPLE_TARGET_ML;
@@ -268,7 +283,11 @@ export function DissolutionPaddleScene({
                 onPointerDown={handleTabletPointerDown}
                 onPointerMove={handleTabletPointerMove}
                 onPointerUp={handleTabletPointerUp}
-                onPointerCancel={() => setTabletDrag(null)}
+                onPointerCancel={(e) => {
+                  safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                  setTabletDrag(null);
+                }}
+                onLostPointerCapture={() => setTabletDrag(null)}
                 onClick={() => {
                   if (!tabletDrag) {
                     labAudio.playLiquidDrop();
@@ -755,7 +774,8 @@ export function DissolutionPaddleScene({
               onPointerDown={handleSyringeDown}
               onPointerMove={handleSyringeMove}
               onPointerUp={handleSyringeUp}
-              onPointerCancel={handleSyringeUp}
+              onPointerCancel={handleSyringeCancel}
+              onLostPointerCapture={() => handleSyringeCancel()}
               onClick={() => {
                 if (isComplete && state.syringeFillPct < 100) {
                   labAudio.playLiquidDrop();

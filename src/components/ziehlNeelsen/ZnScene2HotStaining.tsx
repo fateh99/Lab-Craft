@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { Language } from '../../types/lab';
 import {
   ZN_DECOLOR_MAX_SEC,
@@ -181,7 +185,7 @@ export const ZnScene2HotStaining: React.FC<ZnScene2HotStainingProps> = ({
 
   const startDrag = (tool: Scene2Tool, e: React.PointerEvent<SVGGElement>) => {
     e.stopPropagation();
-    svgRef.current?.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = toSvg(e);
     draggingRef.current = tool;
     dragPosRef.current = pt;
@@ -202,11 +206,11 @@ export const ZnScene2HotStaining: React.FC<ZnScene2HotStainingProps> = ({
     setDragPos(pt);
   };
 
-  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!draggingRef.current) return;
-    if (svgRef.current?.hasPointerCapture(e.pointerId)) {
-      svgRef.current.releasePointerCapture(e.pointerId);
+  const handlePointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
     }
+    if (!draggingRef.current) return;
     draggingRef.current = null;
     dragPosRef.current = null;
     lastMovePtRef.current = null;
@@ -474,6 +478,7 @@ export const ZnScene2HotStaining: React.FC<ZnScene2HotStainingProps> = ({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={() => handlePointerUp()}
         >
           <defs>
             <linearGradient id="znBench2Bg" x1="0" y1="0" x2="0" y2="1">

@@ -1,4 +1,8 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import {
   Usp81DilutionSource,
@@ -144,11 +148,7 @@ export function Usp81Scene2Dilution({
   }, [isPortrait]);
 
   const safeCapture = (pointerId: number) => {
-    try {
-      svgRef.current?.setPointerCapture(pointerId);
-    } catch {
-      // Ignore synthetic pointer errors
-    }
+    safeSetPointerCapture(svgRef.current, pointerId);
   };
 
   const toSvgPt = useCallback(
@@ -300,11 +300,18 @@ export function Usp81Scene2Dilution({
     setDragPos(pt);
   };
 
+  const handleCancelDrag = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    setDragPos(null);
+  };
+
   const handleFinishDrag = (e?: React.PointerEvent<SVGSVGElement>) => {
     const cur = dragPosRef.current;
     if (!cur) return;
-    if (e && svgRef.current?.hasPointerCapture(e.pointerId)) {
-      svgRef.current.releasePointerCapture(e.pointerId);
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
     }
     tryPipetteInteractions(cur, true);
     setDragPos(null);
@@ -342,7 +349,8 @@ export function Usp81Scene2Dilution({
           preserveAspectRatio="xMidYMid meet"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={handleFinishDrag}
-          onPointerCancel={handleFinishDrag}
+          onPointerCancel={handleCancelDrag}
+          onLostPointerCapture={() => handleCancelDrag()}
           className="w-full h-full max-h-full touch-none select-none rounded-3xl bg-white/95 border border-slate-200/90 shadow-sm"
           role="img"
           aria-label={

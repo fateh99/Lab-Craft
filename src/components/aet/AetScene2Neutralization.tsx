@@ -1,4 +1,8 @@
 import React, { useMemo, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { Language } from '../../types/lab';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { PORTRAIT_BENCH_VB } from '../../utils/responsiveSvgLayout';
@@ -120,7 +124,7 @@ export const AetScene2Neutralization: React.FC<AetScene2NeutralizationProps> = (
     if (target === 'dial' && !canTurnDial) return;
     e.preventDefault();
     e.stopPropagation();
-    svgRef.current?.setPointerCapture?.(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = clientToSvgPoint(e.clientX, e.clientY, e.pointerType);
     setDragging(target);
     if (target === 'dial') {
@@ -210,14 +214,20 @@ export const AetScene2Neutralization: React.FC<AetScene2NeutralizationProps> = (
     setDragPos(pt);
   };
 
+  const cancelPointer = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    setDragging(null);
+    setDragPos(null);
+    setDialAngleOverride(null);
+    lastMotionRef.current = null;
+  };
+
   const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragging) return;
     e.preventDefault();
-    try {
-      svgRef.current?.releasePointerCapture?.(e.pointerId);
-    } catch {
-      // Ignore if capture already released
-    }
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
 
     const pt = dragPos ?? clientToSvgPoint(e.clientX, e.clientY, e.pointerType);
 
@@ -386,7 +396,8 @@ export const AetScene2Neutralization: React.FC<AetScene2NeutralizationProps> = (
           data-testid="aet-scene2-svg"
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          onPointerCancel={cancelPointer}
+          onLostPointerCapture={() => cancelPointer()}
         >
           <defs>
             <linearGradient id="aetS2Bg" x1="0" y1="0" x2="0" y2="1">

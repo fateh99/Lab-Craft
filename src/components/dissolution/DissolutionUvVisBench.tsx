@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
+import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -309,11 +313,7 @@ export function DissolutionUvVisBench({
   // ================= POINTER HANDLERS =================
 
   const safeCapturePointer = (pointerId: number) => {
-    try {
-      svgRef.current?.setPointerCapture(pointerId);
-    } catch {
-      // Ignore synthetic or already-canceled pointer IDs
-    }
+    safeSetPointerCapture(svgRef.current, pointerId);
   };
 
   const handleStartTissue = (e: React.PointerEvent<SVGGElement>) => {
@@ -435,11 +435,18 @@ export function DissolutionUvVisBench({
     }
   };
 
+  const cancelDrag = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    setDrag(null);
+  };
+
   const finishDrag = (e?: React.PointerEvent<SVGSVGElement>) => {
     const cur = dragRef.current;
     if (!cur) return;
-    if (e && svgRef.current?.hasPointerCapture(e.pointerId)) {
-      svgRef.current.releasePointerCapture(e.pointerId);
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
     }
 
     if (cur.kind === 'lid') {
@@ -738,7 +745,8 @@ export function DissolutionUvVisBench({
           preserveAspectRatio="xMidYMid meet"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={finishDrag}
-          onPointerCancel={finishDrag}
+          onPointerCancel={cancelDrag}
+          onLostPointerCapture={() => cancelDrag()}
           className="w-full h-full block touch-none select-none"
           role="img"
           aria-label={

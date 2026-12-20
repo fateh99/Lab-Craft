@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import {
   BPW_VOLUME_ML,
@@ -191,7 +195,10 @@ export function SalmonellaScene1PreEnrichment({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
     setDragTool(null);
     setDragPos(null);
     setBagTiltDeg(0);
@@ -319,6 +326,7 @@ export function SalmonellaScene1PreEnrichment({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={() => handlePointerUp()}
           data-testid="salmonella-scene1-svg"
           className="w-full h-full max-w-[960px] select-none touch-none"
         >
@@ -730,7 +738,7 @@ export function SalmonellaScene1PreEnrichment({
               // Allow dragging if not yet on balance, OR once 25 g is weighed (for homogenizing & incubating)
               if (state.bagOnBalance && !state.weightConfirmed) return;
               e.stopPropagation();
-              e.currentTarget.setPointerCapture(e.pointerId);
+              safeSetPointerCapture(svgRef.current, e.pointerId);
               rockRef.current = createRockTracker();
               setDragTool('bag');
               setDragPos(toSvg(e));
@@ -813,7 +821,7 @@ export function SalmonellaScene1PreEnrichment({
               })`}
               onPointerDown={(e) => {
                 e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
+                safeSetPointerCapture(svgRef.current, e.pointerId);
                 setDragTool('scoop');
                 setDragPos(toSvg(e));
               }}

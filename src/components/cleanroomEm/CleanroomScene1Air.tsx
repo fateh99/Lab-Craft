@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight, CheckCircle2, Wind } from 'lucide-react';
 import {
   CLEANROOM_ZONES,
@@ -205,7 +209,7 @@ export function CleanroomScene1Air({
 
   const beginDrag = (item: DragItem, e: React.PointerEvent) => {
     e.stopPropagation();
-    svgRef.current?.setPointerCapture?.(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = toSvgPt(e);
     dragStartRef.current = pt;
     setDragPos(pt);
@@ -244,7 +248,10 @@ export function CleanroomScene1Air({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
     if (sensorHeld) {
       setSensorHeld(false);
     }
@@ -329,6 +336,7 @@ export function CleanroomScene1Air({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={() => handlePointerUp()}
         >
           <CleanroomSvgDefs />
 
@@ -468,7 +476,7 @@ export function CleanroomScene1Air({
             }}
             onSensorDown={(e) => {
               e.stopPropagation();
-              svgRef.current?.setPointerCapture?.(e.pointerId);
+              safeSetPointerCapture(svgRef.current, e.pointerId);
               if (state.activePlateSeated && state.samplerHeadLocked && !state.airSampleDone) {
                 setSensorHeld(true);
               } else if (!state.airSampleDone) {

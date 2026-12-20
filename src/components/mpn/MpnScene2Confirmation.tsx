@@ -1,4 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { CheckCircle2, Eye, X } from 'lucide-react';
 import { Language } from '../../types/lab';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
@@ -178,7 +182,7 @@ export const MpnScene2Confirmation: React.FC<MpnScene2ConfirmationProps> = ({
     if (target === 'bglb_rack' && !canDragBglbRack) return;
     e.preventDefault();
     e.stopPropagation();
-    svgRef.current?.setPointerCapture?.(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = clientToSvgPoint(e.clientX, e.clientY, e.pointerType);
     setDragging(target);
     setDragPos(pt);
@@ -200,14 +204,19 @@ export const MpnScene2Confirmation: React.FC<MpnScene2ConfirmationProps> = ({
     }
   };
 
+  const cancelPointer = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    setInFlame(false);
+    setDragging(null);
+    setDragPos(null);
+  };
+
   const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragging) return;
     e.preventDefault();
-    try {
-      svgRef.current?.releasePointerCapture?.(e.pointerId);
-    } catch {
-      // ignore
-    }
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     const pt = dragPos ?? clientToSvgPoint(e.clientX, e.clientY, e.pointerType);
 
     if (dragging === 'loop') {
@@ -366,7 +375,8 @@ export const MpnScene2Confirmation: React.FC<MpnScene2ConfirmationProps> = ({
           data-testid="mpn-scene2-svg"
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          onPointerCancel={cancelPointer}
+          onLostPointerCapture={() => cancelPointer()}
         >
           <defs>
             <linearGradient id="mpnS2Bg" x1="0" y1="0" x2="0" y2="1">
@@ -1130,7 +1140,7 @@ export const MpnScene2Confirmation: React.FC<MpnScene2ConfirmationProps> = ({
                 <div
                   className="relative w-full h-48 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
                   onPointerDown={(e) => {
-                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                    safeSetPointerCapture(e.currentTarget, e.pointerId);
                     lensDragStartXRef.current = e.clientX;
                   }}
                   onPointerMove={(e) => {
@@ -1138,7 +1148,15 @@ export const MpnScene2Confirmation: React.FC<MpnScene2ConfirmationProps> = ({
                     const dx = e.clientX - lensDragStartXRef.current;
                     setLensTiltDeg(Math.max(-28, Math.min(28, dx * 0.35)));
                   }}
-                  onPointerUp={() => {
+                  onPointerUp={(e) => {
+                    safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                    lensDragStartXRef.current = null;
+                  }}
+                  onPointerCancel={(e) => {
+                    safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                    lensDragStartXRef.current = null;
+                  }}
+                  onLostPointerCapture={() => {
                     lensDragStartXRef.current = null;
                   }}
                 >

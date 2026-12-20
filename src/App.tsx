@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import {
   EvaluationResult,
   MissionCategory,
@@ -25,43 +25,117 @@ import { PwaUpdateBanner } from './components/PwaUpdateBanner';
 import { MissionDashboard } from './components/MissionDashboard';
 import { InstrumentsCatalogView } from './components/InstrumentsCatalogView';
 import { MediaReferenceModal } from './components/MediaReferenceModal';
-import { FreeformWorkbench } from './components/FreeformWorkbench';
-import { HplcWorkbench } from './components/hplc/HplcWorkbench';
-import { MobilePhaseWorkbench } from './components/mobilePhase/MobilePhaseWorkbench';
-import { MicroscopeWorkbench } from './components/microscope/MicroscopeWorkbench';
-import { PcrGelWorkbench } from './components/pcr/PcrGelWorkbench';
-import { DissolutionWorkbench } from './components/dissolution/DissolutionWorkbench';
-import { TitrationWorkbench } from './components/titration/TitrationWorkbench';
-import { MitosisWorkbench } from './components/mitosis/MitosisWorkbench';
-import { UvVisWorkbench } from './components/uvvis/UvVisWorkbench';
-import { LalEndotoxinWorkbench } from './components/lal/LalEndotoxinWorkbench';
-import { SterilityWorkbench } from './components/sterility/SterilityWorkbench';
-import { WaterFiltrationWorkbench } from './components/waterFiltration/WaterFiltrationWorkbench';
-import { SandwichElisaWorkbench } from './components/elisa/SandwichElisaWorkbench';
-import { RapidBiochemWorkbench } from './components/biochem/RapidBiochemWorkbench';
-import { FoodPlateCountWorkbench } from './components/food/FoodPlateCountWorkbench';
-import { KirbyBauerWorkbench } from './components/kirbyBauer/KirbyBauerWorkbench';
-import { Usp81Workbench } from './components/usp81/Usp81Workbench';
-import { ImvicTsiWorkbench } from './components/imvicTsi/ImvicTsiWorkbench';
-import { ZnWorkbench } from './components/ziehlNeelsen/ZnWorkbench';
-import { GptWorkbench } from './components/gpt/GptWorkbench';
-import { AetWorkbench } from './components/aet/AetWorkbench';
-import { MpnWorkbench } from './components/mpn/MpnWorkbench';
-import { SurfaceHygieneWorkbench } from './components/surfaceHygiene/SurfaceHygieneWorkbench';
-import { SalmonellaWorkbench } from './components/salmonella/SalmonellaWorkbench';
-import { UrineCledWorkbench } from './components/urineCled/UrineCledWorkbench';
-import { MicMicrodilutionWorkbench } from './components/micMicrodilution/MicMicrodilutionWorkbench';
-import { CosmeticsChallengeWorkbench } from './components/cosmeticsChallenge/CosmeticsChallengeWorkbench';
-import { CleanroomEmWorkbench } from './components/cleanroomEm/CleanroomEmWorkbench';
-import { CosmeticsEnumWorkbench } from './components/cosmeticsEnum/CosmeticsEnumWorkbench';
-import { Bod5Workbench } from './components/bod5/Bod5Workbench';
-import { DisinfectantWorkbench } from './components/disinfectant/DisinfectantWorkbench';
-import { LegionellaWorkbench } from './components/legionella/LegionellaWorkbench';
-import { StandardSolutionDilutionLab } from './components/labs/StandardSolutionDilutionLab';
-import { CalorimetryThermochemistryLab } from './components/labs/CalorimetryThermochemistryLab';
-import { IodineClockKineticsLab } from './components/labs/IodineClockKineticsLab';
-import { EquilibriumKspQualitativeLab } from './components/labs/EquilibriumKspQualitativeLab';
-import { RedoxTitrationLab } from './components/labs/RedoxTitrationLab';
+const FreeformWorkbench = lazy(() =>
+  import('./components/FreeformWorkbench').then((m) => ({ default: m.FreeformWorkbench }))
+);
+const HplcWorkbench = lazy(() =>
+  import('./components/hplc/HplcWorkbench').then((m) => ({ default: m.HplcWorkbench }))
+);
+const MobilePhaseWorkbench = lazy(() =>
+  import('./components/mobilePhase/MobilePhaseWorkbench').then((m) => ({ default: m.MobilePhaseWorkbench }))
+);
+const MicroscopeWorkbench = lazy(() =>
+  import('./components/microscope/MicroscopeWorkbench').then((m) => ({ default: m.MicroscopeWorkbench }))
+);
+const PcrGelWorkbench = lazy(() =>
+  import('./components/pcr/PcrGelWorkbench').then((m) => ({ default: m.PcrGelWorkbench }))
+);
+const DissolutionWorkbench = lazy(() =>
+  import('./components/dissolution/DissolutionWorkbench').then((m) => ({ default: m.DissolutionWorkbench }))
+);
+const TitrationWorkbench = lazy(() =>
+  import('./components/titration/TitrationWorkbench').then((m) => ({ default: m.TitrationWorkbench }))
+);
+const MitosisWorkbench = lazy(() =>
+  import('./components/mitosis/MitosisWorkbench').then((m) => ({ default: m.MitosisWorkbench }))
+);
+const UvVisWorkbench = lazy(() =>
+  import('./components/uvvis/UvVisWorkbench').then((m) => ({ default: m.UvVisWorkbench }))
+);
+const LalEndotoxinWorkbench = lazy(() =>
+  import('./components/lal/LalEndotoxinWorkbench').then((m) => ({ default: m.LalEndotoxinWorkbench }))
+);
+const SterilityWorkbench = lazy(() =>
+  import('./components/sterility/SterilityWorkbench').then((m) => ({ default: m.SterilityWorkbench }))
+);
+const WaterFiltrationWorkbench = lazy(() =>
+  import('./components/waterFiltration/WaterFiltrationWorkbench').then((m) => ({ default: m.WaterFiltrationWorkbench }))
+);
+const SandwichElisaWorkbench = lazy(() =>
+  import('./components/elisa/SandwichElisaWorkbench').then((m) => ({ default: m.SandwichElisaWorkbench }))
+);
+const RapidBiochemWorkbench = lazy(() =>
+  import('./components/biochem/RapidBiochemWorkbench').then((m) => ({ default: m.RapidBiochemWorkbench }))
+);
+const FoodPlateCountWorkbench = lazy(() =>
+  import('./components/food/FoodPlateCountWorkbench').then((m) => ({ default: m.FoodPlateCountWorkbench }))
+);
+const KirbyBauerWorkbench = lazy(() =>
+  import('./components/kirbyBauer/KirbyBauerWorkbench').then((m) => ({ default: m.KirbyBauerWorkbench }))
+);
+const Usp81Workbench = lazy(() =>
+  import('./components/usp81/Usp81Workbench').then((m) => ({ default: m.Usp81Workbench }))
+);
+const ImvicTsiWorkbench = lazy(() =>
+  import('./components/imvicTsi/ImvicTsiWorkbench').then((m) => ({ default: m.ImvicTsiWorkbench }))
+);
+const ZnWorkbench = lazy(() =>
+  import('./components/ziehlNeelsen/ZnWorkbench').then((m) => ({ default: m.ZnWorkbench }))
+);
+const GptWorkbench = lazy(() =>
+  import('./components/gpt/GptWorkbench').then((m) => ({ default: m.GptWorkbench }))
+);
+const AetWorkbench = lazy(() =>
+  import('./components/aet/AetWorkbench').then((m) => ({ default: m.AetWorkbench }))
+);
+const MpnWorkbench = lazy(() =>
+  import('./components/mpn/MpnWorkbench').then((m) => ({ default: m.MpnWorkbench }))
+);
+const SurfaceHygieneWorkbench = lazy(() =>
+  import('./components/surfaceHygiene/SurfaceHygieneWorkbench').then((m) => ({ default: m.SurfaceHygieneWorkbench }))
+);
+const SalmonellaWorkbench = lazy(() =>
+  import('./components/salmonella/SalmonellaWorkbench').then((m) => ({ default: m.SalmonellaWorkbench }))
+);
+const UrineCledWorkbench = lazy(() =>
+  import('./components/urineCled/UrineCledWorkbench').then((m) => ({ default: m.UrineCledWorkbench }))
+);
+const MicMicrodilutionWorkbench = lazy(() =>
+  import('./components/micMicrodilution/MicMicrodilutionWorkbench').then((m) => ({ default: m.MicMicrodilutionWorkbench }))
+);
+const CosmeticsChallengeWorkbench = lazy(() =>
+  import('./components/cosmeticsChallenge/CosmeticsChallengeWorkbench').then((m) => ({ default: m.CosmeticsChallengeWorkbench }))
+);
+const CleanroomEmWorkbench = lazy(() =>
+  import('./components/cleanroomEm/CleanroomEmWorkbench').then((m) => ({ default: m.CleanroomEmWorkbench }))
+);
+const CosmeticsEnumWorkbench = lazy(() =>
+  import('./components/cosmeticsEnum/CosmeticsEnumWorkbench').then((m) => ({ default: m.CosmeticsEnumWorkbench }))
+);
+const Bod5Workbench = lazy(() =>
+  import('./components/bod5/Bod5Workbench').then((m) => ({ default: m.Bod5Workbench }))
+);
+const DisinfectantWorkbench = lazy(() =>
+  import('./components/disinfectant/DisinfectantWorkbench').then((m) => ({ default: m.DisinfectantWorkbench }))
+);
+const LegionellaWorkbench = lazy(() =>
+  import('./components/legionella/LegionellaWorkbench').then((m) => ({ default: m.LegionellaWorkbench }))
+);
+const StandardSolutionDilutionLab = lazy(() =>
+  import('./components/labs/StandardSolutionDilutionLab').then((m) => ({ default: m.StandardSolutionDilutionLab }))
+);
+const CalorimetryThermochemistryLab = lazy(() =>
+  import('./components/labs/CalorimetryThermochemistryLab').then((m) => ({ default: m.CalorimetryThermochemistryLab }))
+);
+const IodineClockKineticsLab = lazy(() =>
+  import('./components/labs/IodineClockKineticsLab').then((m) => ({ default: m.IodineClockKineticsLab }))
+);
+const EquilibriumKspQualitativeLab = lazy(() =>
+  import('./components/labs/EquilibriumKspQualitativeLab').then((m) => ({ default: m.EquilibriumKspQualitativeLab }))
+);
+const RedoxTitrationLab = lazy(() =>
+  import('./components/labs/RedoxTitrationLab').then((m) => ({ default: m.RedoxTitrationLab }))
+);
 import { SafetyBriefingModal } from './components/SafetyBriefingModal';
 import { ComingSoonPreviewModal } from './components/ComingSoonPreviewModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
@@ -112,6 +186,25 @@ function loadProgress(): PlayerProgress {
 function loadPpeDone(skipPpe: boolean): boolean {
   if (skipPpe) return true;
   return safeStorageGet(getSafeLocalStorage(), PPE_STORAGE_KEY) === '1';
+}
+
+function WorkbenchLoadingFallback() {
+  const { lang } = useI18n();
+  return (
+    <div
+      data-testid="workbench-loading-fallback"
+      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+      className="h-[100dvh] w-full flex flex-col items-center justify-center gap-3 bg-slate-50 text-slate-700 px-4"
+    >
+      <div
+        className="w-9 h-9 rounded-full border-3 border-slate-200 border-t-sky-600 animate-spin"
+        aria-hidden="true"
+      />
+      <p className="text-sm font-bold tracking-tight text-center">
+        {lang === 'ar' ? 'جاري تجهيز المختبر…' : 'Preparing lab bench…'}
+      </p>
+    </div>
+  );
 }
 
 function LabCraftShell({
@@ -1883,7 +1976,9 @@ function LabCraftShell({
           data-testid="lab-workspace-mode-shell"
           className="contents"
         >
-          {renderActiveView()}
+          <Suspense fallback={<WorkbenchLoadingFallback />}>
+            {renderActiveView()}
+          </Suspense>
         </div>
       </LabDiagnosticsProvider>
       <PwaUpdateBanner

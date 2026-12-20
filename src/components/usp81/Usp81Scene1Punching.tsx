@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import {
   USP81_MIN_RIM_CLEARANCE_MM,
@@ -252,11 +256,7 @@ export function Usp81Scene1Punching({
   ]);
 
   const safeCapture = (pointerId: number) => {
-    try {
-      svgRef.current?.setPointerCapture(pointerId);
-    } catch {
-      // Ignore synthetic/canceled pointers
-    }
+    safeSetPointerCapture(svgRef.current, pointerId);
   };
 
   const toSvgPt = useCallback(
@@ -287,11 +287,19 @@ export function Usp81Scene1Punching({
     setBorerPos(pt);
   };
 
+  const handleCancelDrag = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    setBorerPos(null);
+    setPunchProgress(0);
+  };
+
   const handleFinishDrag = (e?: React.PointerEvent<SVGSVGElement>) => {
     const cur = borerPosRef.current;
     if (!cur) return;
-    if (e && svgRef.current?.hasPointerCapture(e.pointerId)) {
-      svgRef.current.releasePointerCapture(e.pointerId);
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
     }
 
     if (state.borerCarryingPlugFor !== null && isPointInRect(cur, layout.wasteDish)) {
@@ -357,7 +365,8 @@ export function Usp81Scene1Punching({
           preserveAspectRatio="xMidYMid meet"
           onPointerMove={handlePointerMove}
           onPointerUp={handleFinishDrag}
-          onPointerCancel={handleFinishDrag}
+          onPointerCancel={handleCancelDrag}
+          onLostPointerCapture={() => handleCancelDrag()}
           className="w-full h-full block touch-none select-none"
           role="img"
           aria-label={

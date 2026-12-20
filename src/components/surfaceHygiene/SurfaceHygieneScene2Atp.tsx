@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight, CheckCircle2, Zap } from 'lucide-react';
 import {
   SURFACE_INDUSTRIES,
@@ -113,7 +117,7 @@ export function SurfaceHygieneScene2Atp({
   const handleSwabReinsertDown = (e: React.PointerEvent<SVGGElement>) => {
     if (state.atpSwabReinserted) return;
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = toSvg(e);
     setDragMode('swab-reinsert');
     setDragPos(pt);
@@ -122,7 +126,7 @@ export function SurfaceHygieneScene2Atp({
   const handleBulbPointerDown = (e: React.PointerEvent<SVGGElement>) => {
     if (!state.atpSwabReinserted || state.atpReagentDispensed) return;
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = toSvg(e);
     startPtRef.current = pt;
     if (!state.atpValveSnapped) {
@@ -139,7 +143,7 @@ export function SurfaceHygieneScene2Atp({
     // Allow tube grab for shaking (after dispense) or dragging into luminometer
     if (!state.atpReagentDispensed) return;
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = toSvg(e);
     startPtRef.current = pt;
     rockRef.current = createRockTracker();
@@ -150,7 +154,7 @@ export function SurfaceHygieneScene2Atp({
   const handleLidPointerDown = (e: React.PointerEvent<SVGGElement>) => {
     if (state.luminometerMeasuring || state.luminometerReadingDone) return;
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     startPtRef.current = toSvg(e);
     setDragMode('lid-swipe');
   };
@@ -219,7 +223,19 @@ export function SurfaceHygieneScene2Atp({
     }
   };
 
-  const handlePointerUp = () => {
+  const cancelPointer = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    setDragMode(null);
+    setDragPos(null);
+    setBulbBendDeg(0);
+    setTubeTiltDeg(0);
+    startPtRef.current = null;
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     if (dragMode === 'lid-swipe' && startPtRef.current) {
       // Also support clean gentle flip tap-pull on lid hinge for mobile ergonomics
       onSetLidOpen(!state.luminometerLidOpen);
@@ -349,7 +365,8 @@ export function SurfaceHygieneScene2Atp({
           preserveAspectRatio="xMidYMid meet"
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          onPointerCancel={cancelPointer}
+          onLostPointerCapture={() => cancelPointer()}
           data-testid="surface-scene2-atp-svg"
           className="w-full h-full max-w-[960px] select-none touch-none"
         >

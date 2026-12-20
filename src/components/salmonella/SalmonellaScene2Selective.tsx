@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { SalmonellaState } from '../../engine/salmonellaIsoEngine';
 import { useI18n } from '../../i18n/I18nContext';
@@ -252,7 +256,10 @@ export function SalmonellaScene2Selective({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
     setDragTool(null);
     setDragPos(null);
     setMkttnTiltDeg(0);
@@ -390,6 +397,7 @@ export function SalmonellaScene2Selective({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={() => handlePointerUp()}
           data-testid="salmonella-scene2-svg"
           className="w-full h-full max-w-[960px] select-none touch-none"
         >
@@ -579,7 +587,7 @@ export function SalmonellaScene2Selective({
               onPointerDown={(e) => {
                 if (!state.rvsInoculated || state.rvsInIncubator) return;
                 e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
+                safeSetPointerCapture(svgRef.current, e.pointerId);
                 setDragTool('rvs');
                 setDragPos(toSvg(e));
               }}
@@ -635,7 +643,7 @@ export function SalmonellaScene2Selective({
               onPointerDown={(e) => {
                 if (!state.mkttnInoculated || state.mkttnInIncubator) return;
                 e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
+                safeSetPointerCapture(svgRef.current, e.pointerId);
                 rockRef.current = createRockTracker();
                 setDragTool('mkttn');
                 setDragPos(toSvg(e));
@@ -876,7 +884,7 @@ export function SalmonellaScene2Selective({
               onPointerDown={(e) => {
                 if (state.rvsInoculated && state.mkttnInoculated && !state.tipAttached) return;
                 e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
+                safeSetPointerCapture(svgRef.current, e.pointerId);
                 setDragTool('pipette');
                 setDragPos(toSvg(e));
               }}

@@ -6,6 +6,8 @@ import {
   Check,
   Copy,
   Delete,
+  Maximize2,
+  Minimize2,
   X,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
@@ -60,18 +62,24 @@ export const LabCalculatorDrawer: React.FC<LabCalculatorDrawerProps> = ({
   const [errorKind, setErrorKind] = useState<'syntax' | 'domain' | 'divzero' | null>(null);
   const [justEvaluated, setJustEvaluated] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
+  const [minimized, setMinimized] = useState<boolean>(false);
+
+  const closeDrawer = useCallback(() => {
+    setMinimized(false);
+    onClose();
+  }, [onClose]);
 
   // Close gracefully with Escape key
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        onClose();
+        closeDrawer();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, onClose]);
+  }, [open, closeDrawer]);
 
   const appendToken = useCallback(
     (token: string, isOperator = false) => {
@@ -201,8 +209,8 @@ export const LabCalculatorDrawer: React.FC<LabCalculatorDrawerProps> = ({
     if (errorKind) return;
     labAudio.playSuccess();
     onApplyResult(formattedToApply, valueToApply);
-    onClose();
-  }, [onApplyResult, expr, justEvaluated, ans, errorKind, lastNumeric, resultText, onClose]);
+    closeDrawer();
+  }, [onApplyResult, expr, justEvaluated, ans, errorKind, lastNumeric, resultText, closeDrawer]);
 
   if (!open || typeof document === 'undefined') return null;
 
@@ -223,6 +231,57 @@ export const LabCalculatorDrawer: React.FC<LabCalculatorDrawerProps> = ({
     { label: 'ANS', aria: 'previous answer', onClick: () => appendToken('ANS'), testId: 'calc-key-ans' },
   ];
 
+  if (minimized) {
+    return createPortal(
+      <div
+        className="fixed inset-x-0 bottom-0 z-[95] pointer-events-none flex justify-end px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-4 sm:pb-4"
+        dir={isAr ? 'rtl' : 'ltr'}
+      >
+        <div
+          role="region"
+          aria-label={isAr ? 'الآلة الحاسبة المصغّرة' : 'Minimized Calculator'}
+          data-testid={`${testId}-minimized`}
+          className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-slate-700 bg-slate-900/95 backdrop-blur-md text-white shadow-xl pl-2.5 pr-1.5 py-1.5"
+        >
+          <Calculator className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+          <span
+            dir="ltr"
+            className="font-lab-mono text-xs font-extrabold text-emerald-300 max-w-[110px] truncate"
+          >
+            {errorKind ? ERROR_COPY[errorKind][lang] : livePreview && livePreview.ok ? livePreview.formatted : resultText}
+          </span>
+          <button
+            type="button"
+            data-testid="calc-restore-btn"
+            onClick={() => {
+              labAudio.playClick();
+              setMinimized(false);
+            }}
+            aria-label={isAr ? 'توسيع الآلة الحاسبة' : 'Expand calculator'}
+            title={isAr ? 'توسيع الآلة الحاسبة' : 'Expand calculator'}
+            className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+          >
+            <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            data-testid="calc-close-btn"
+            onClick={() => {
+              labAudio.playClick();
+              closeDrawer();
+            }}
+            aria-label={isAr ? 'إغلاق الآلة الحاسبة' : 'Close calculator'}
+            title={isAr ? 'إغلاق الآلة الحاسبة' : 'Close calculator'}
+            className="w-7 h-7 rounded-full bg-white/10 hover:bg-rose-500/80 text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </div>,
+      document.body
+    );
+  }
+
   return createPortal(
     <div
       className="fixed inset-x-0 bottom-0 z-[95] pointer-events-none flex justify-center sm:justify-end sm:px-4 sm:pb-4"
@@ -233,7 +292,7 @@ export const LabCalculatorDrawer: React.FC<LabCalculatorDrawerProps> = ({
         aria-modal="false"
         aria-label={isAr ? 'آلة حاسبة علمية مخبرية' : 'Scientific Lab Calculator'}
         data-testid={testId}
-        className="pointer-events-auto w-full sm:w-[356px] rounded-t-2xl sm:rounded-2xl border border-slate-300 bg-white/98 backdrop-blur-md shadow-2xl overflow-hidden flex flex-col max-h-[60dvh] sm:max-h-[82dvh]"
+        className="pointer-events-auto w-full sm:w-[356px] rounded-t-2xl sm:rounded-2xl border border-slate-300 bg-white/98 backdrop-blur-md shadow-2xl overflow-hidden flex flex-col max-h-[52dvh] sm:max-h-[82dvh]"
       >
         {/* Compact Header */}
         <div className="shrink-0 px-3 py-1.5 bg-slate-900 text-white flex items-center justify-between gap-2">
@@ -243,18 +302,34 @@ export const LabCalculatorDrawer: React.FC<LabCalculatorDrawerProps> = ({
               {isAr ? 'آلة حاسبة علمية' : 'Scientific Calculator'}
             </span>
           </div>
-          <button
-            type="button"
-            data-testid="calc-close-btn"
-            onClick={() => {
-              labAudio.playClick();
-              onClose();
-            }}
-            aria-label={isAr ? 'إغلاق الآلة الحاسبة' : 'Close calculator'}
-            className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer shrink-0"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="calc-minimize-btn"
+              onClick={() => {
+                labAudio.playClick();
+                setMinimized(true);
+              }}
+              aria-label={isAr ? 'تصغير الآلة الحاسبة' : 'Minimize calculator'}
+              title={isAr ? 'تصغير الآلة الحاسبة' : 'Minimize calculator'}
+              className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              data-testid="calc-close-btn"
+              onClick={() => {
+                labAudio.playClick();
+                closeDrawer();
+              }}
+              aria-label={isAr ? 'إغلاق الآلة الحاسبة' : 'Close calculator'}
+              title={isAr ? 'إغلاق الآلة الحاسبة' : 'Close calculator'}
+              className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 text-white inline-flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         {/* Live Lab Numbers Strip (tappable chips inserting exact measured values) */}
@@ -358,7 +433,7 @@ export const LabCalculatorDrawer: React.FC<LabCalculatorDrawerProps> = ({
         {/* Keypad (STRICTLY LTR) */}
         <div
           dir="ltr"
-          className="p-1.5 bg-slate-100 space-y-1 select-none overflow-y-auto"
+          className="p-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] sm:pb-1.5 bg-slate-100 space-y-1 select-none overflow-y-auto"
         >
           {/* Compact Scientific Row */}
           <div className="grid grid-cols-4 gap-1">

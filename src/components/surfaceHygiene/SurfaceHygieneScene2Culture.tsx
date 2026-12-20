@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight, CheckCircle2, Microscope, RotateCcw, X } from 'lucide-react';
 import {
   SURFACE_INDUSTRIES,
@@ -228,7 +232,10 @@ export function SurfaceHygieneScene2Culture({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
     setDragTool(null);
     setDragPos(null);
     setTubeTiltDeg(0);
@@ -349,6 +356,7 @@ export function SurfaceHygieneScene2Culture({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={() => handlePointerUp()}
           data-testid="surface-scene2-culture-svg"
           className="w-full h-full max-w-[960px] select-none touch-none"
         >
@@ -402,7 +410,7 @@ export function SurfaceHygieneScene2Culture({
               onPointerDown={(e) => {
                 if (!state.swabInNeutralizer || state.neutralizerMixed) return;
                 e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
+                safeSetPointerCapture(svgRef.current, e.pointerId);
                 rockRef.current = createRockTracker();
                 setDragTool('tube');
                 setDragPos(toSvg(e));
@@ -503,7 +511,7 @@ export function SurfaceHygieneScene2Culture({
               onPointerDown={(e) => {
                 if (state.culturePlateSpread && !state.culturePlateIncubated && !isIncubatingAnim) {
                   e.stopPropagation();
-                  e.currentTarget.setPointerCapture(e.pointerId);
+                  safeSetPointerCapture(svgRef.current, e.pointerId);
                   setDragTool('plate');
                   setDragPos(toSvg(e));
                 } else if (state.culturePlateIncubated) {
@@ -716,7 +724,7 @@ export function SurfaceHygieneScene2Culture({
                 transform={`translate(${renderSwabPos.x}, ${renderSwabPos.y})`}
                 onPointerDown={(e) => {
                   e.stopPropagation();
-                  e.currentTarget.setPointerCapture(e.pointerId);
+                  safeSetPointerCapture(svgRef.current, e.pointerId);
                   setDragTool('swab');
                   setDragPos(toSvg(e));
                 }}
@@ -766,7 +774,7 @@ export function SurfaceHygieneScene2Culture({
               onPointerDown={(e) => {
                 if (state.culturePlateInoculated && !state.cultureTipAttached) return;
                 e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
+                safeSetPointerCapture(svgRef.current, e.pointerId);
                 setDragTool('pipette');
                 setDragPos(toSvg(e));
               }}
@@ -808,7 +816,7 @@ export function SurfaceHygieneScene2Culture({
               onPointerDown={(e) => {
                 if (state.culturePlateSpread) return;
                 e.stopPropagation();
-                e.currentTarget.setPointerCapture(e.pointerId);
+                safeSetPointerCapture(svgRef.current, e.pointerId);
                 swirlRef.current = createSwirlTracker();
                 setDragTool('spreader');
                 setDragPos(toSvg(e));

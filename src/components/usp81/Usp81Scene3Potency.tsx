@@ -1,5 +1,9 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
+import {
   CheckCircle2,
   Maximize2,
   Minus,
@@ -85,11 +89,7 @@ function InteractiveWellPlateWithRuler({
   const rulerHeightPx = 34;
 
   const safeCapture = (pointerId: number) => {
-    try {
-      svgRef.current?.setPointerCapture(pointerId);
-    } catch {
-      // Ignore synthetic/canceled pointers
-    }
+    safeSetPointerCapture(svgRef.current, pointerId);
   };
 
   const toSvgPt = useCallback(
@@ -133,11 +133,11 @@ function InteractiveWellPlateWithRuler({
     }
   };
 
-  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!dragRef.current) return;
-    if (svgRef.current?.hasPointerCapture(e.pointerId)) {
-      svgRef.current.releasePointerCapture(e.pointerId);
+  const handlePointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
     }
+    if (!dragRef.current) return;
     setDrag(null);
   };
 
@@ -195,6 +195,7 @@ function InteractiveWellPlateWithRuler({
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
+        onLostPointerCapture={() => handlePointerUp()}
         className="w-full h-full block touch-none select-none"
         role="img"
         aria-label={

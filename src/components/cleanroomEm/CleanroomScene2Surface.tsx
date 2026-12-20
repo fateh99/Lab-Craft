@@ -1,4 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight, CheckCircle2, Hand, Sparkles } from 'lucide-react';
 import {
   CLEANROOM_ZONES,
@@ -193,7 +197,7 @@ export function CleanroomScene2Surface({
 
   const beginDrag = (mode: DragMode, e: React.PointerEvent) => {
     e.stopPropagation();
-    svgRef.current?.setPointerCapture?.(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = toSvgPt(e);
     dragStartRef.current = pt;
     lastScrubPtRef.current = pt;
@@ -247,7 +251,10 @@ export function CleanroomScene2Surface({
     }
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
     if (dragMode === 'none') return;
     const pt = dragPos;
 
@@ -336,6 +343,7 @@ export function CleanroomScene2Surface({
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerUp}
+          onLostPointerCapture={() => handlePointerUp()}
         >
           <CleanroomSvgDefs />
 

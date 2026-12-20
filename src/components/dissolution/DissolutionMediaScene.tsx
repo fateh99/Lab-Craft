@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
+import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
@@ -268,13 +272,21 @@ export function DissolutionMediaScene({
             data-testid="diss-pour-btn"
             onPointerDown={(e) => {
               e.preventDefault();
+              safeSetPointerCapture(e.currentTarget, e.pointerId);
               startPour();
             }}
-            onPointerUp={stopPour}
+            onPointerUp={(e) => {
+              safeReleasePointerCapture(e.currentTarget, e.pointerId);
+              stopPour();
+            }}
             onPointerLeave={() => {
               if (pouring) stopPour();
             }}
-            onPointerCancel={stopPour}
+            onPointerCancel={(e) => {
+              safeReleasePointerCapture(e.currentTarget, e.pointerId);
+              stopPour();
+            }}
+            onLostPointerCapture={() => stopPour()}
             onKeyDown={(e) => {
               if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
                 e.preventDefault();

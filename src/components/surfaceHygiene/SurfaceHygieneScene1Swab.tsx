@@ -1,4 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  safeReleasePointerCapture,
+  safeSetPointerCapture,
+} from '../../utils/svgInteraction';
 import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react';
 import {
   SURFACE_INDUSTRIES,
@@ -120,7 +124,7 @@ export function SurfaceHygieneScene1Swab({
   const handleTemplatePointerDown = (e: React.PointerEvent<SVGGElement>) => {
     if (state.templatePlaced) return;
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = toSvg(e);
     setDragTool('template');
     setDragPos(pt);
@@ -129,7 +133,7 @@ export function SurfaceHygieneScene1Swab({
   const handleSwabPointerDown = (e: React.PointerEvent<SVGGElement>) => {
     if (state.swabPassPhase === 'done') return;
     e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    safeSetPointerCapture(svgRef.current, e.pointerId);
     const pt = toSvg(e);
     setDragTool('swab');
     setDragPos(pt);
@@ -213,7 +217,17 @@ export function SurfaceHygieneScene1Swab({
     }
   };
 
-  const handlePointerUp = () => {
+  const cancelPointer = (e?: React.PointerEvent<SVGSVGElement>) => {
+    if (e) {
+      safeReleasePointerCapture(svgRef.current, e.pointerId);
+    }
+    setDragTool(null);
+    setDragPos(null);
+    lastSwabPtRef.current = null;
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    safeReleasePointerCapture(svgRef.current, e.pointerId);
     if (dragTool === 'template' && dragPos) {
       const targetCenter = {
         x: targetFrameRect.x + targetFrameRect.width / 2,
@@ -330,7 +344,8 @@ export function SurfaceHygieneScene1Swab({
           preserveAspectRatio="xMidYMid meet"
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
+          onPointerCancel={cancelPointer}
+          onLostPointerCapture={() => cancelPointer()}
           data-testid="surface-scene1-svg"
           className="w-full h-full max-w-[960px] select-none touch-none"
         >
