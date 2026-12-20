@@ -11,7 +11,7 @@ import { ChromatogramCanvas } from './ChromatogramCanvas';
 import { ChromatogramPoint } from '../../engine/hplcEngine';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 
-export type HplcLabPadTab = 'mission' | 'theory' | 'data';
+export type HplcLabPadTab = 'overview' | 'mission' | 'theory' | 'data';
 
 interface HplcLabPadModalProps {
   open: boolean;
@@ -47,10 +47,15 @@ export function HplcLabPadModal({
   const recordedMg = bench.flaskPowderMg > 0 ? bench.flaskPowderMg : bench.foilPowderMg;
 
   const mappedTab: LabPadTabId =
-    activeTab === 'theory' ? 'theory' : 'missions';
+    activeTab === 'overview'
+      ? 'overview'
+      : activeTab === 'theory'
+        ? 'theory'
+        : 'missions';
 
   const handleTabChange = (next: LabPadTabId) => {
-    if (next === 'theory') onChangeTab('theory');
+    if (next === 'overview') onChangeTab('overview');
+    else if (next === 'theory') onChangeTab('theory');
     else onChangeTab('mission');
   };
 

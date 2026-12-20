@@ -13,7 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useLabDiagnosticsOptional } from '../context/LabDiagnosticsContext';
-import { getLabPadContent } from '../data/labPadRegistry';
+import { getLabPadContentSafe } from '../data/labPadRegistry';
 import { getLabById } from '../data/labRegistry';
 import { useI18n } from '../i18n/I18nContext';
 import type {
@@ -78,13 +78,22 @@ export function UnifiedLabPadModal({
     else setInternalTab(next);
   };
 
-  const content = getLabPadContent(labId);
-  const registryEntry = getLabById(labId);
-  const resolvedTitle = registryEntry?.title ?? content.title;
+  const LAB_PAD_ID_ALIAS_MAP: Record<string, LabId> = {
+    'pcr-electrophoresis': 'pcr-gel-electrophoresis',
+    'pcr-gel': 'pcr-gel-electrophoresis',
+  };
+  const resolvedPadKey = LAB_PAD_ID_ALIAS_MAP[String(labId)] ?? labId;
+  const registryEntry = getLabById(resolvedPadKey);
+  const content =
+    getLabPadContentSafe(resolvedPadKey) ??
+    getLabPadContentSafe(registryEntry?.id ?? null);
+  const overviewObj = content?.overview;
+  const missionsList = content?.missions ?? [];
+  const resolvedTitle = registryEntry?.title ?? content?.title ?? { ar: 'المختبر التفاعلي', en: 'Interactive Lab' };
   const resolvedStandard =
     registryEntry && registryEntry.standards.length > 0
       ? registryEntry.standards.join(' / ')
-      : content.standardCode;
+      : content?.standardCode ?? 'SOP';
   const resolvedMode: LabRunMode = modeProp ?? ctx?.mode ?? 'guided';
   const isExam = resolvedMode === 'realistic';
   const hasFullPhysics = Boolean(registryEntry?.hasFullExamPhysics);
@@ -92,9 +101,9 @@ export function UnifiedLabPadModal({
   const completedIds = completedIdsProp ?? ctx?.completedStepIds ?? [];
 
   const firstPendingStepId =
-    content.missions.find((s) => !completedIds.includes(s.id))?.id ?? null;
+    missionsList.find((s) => !completedIds.includes(s.id))?.id ?? null;
   const currentPendingStep =
-    content.missions.find((s) => s.id === firstPendingStepId) ?? null;
+    missionsList.find((s) => s.id === firstPendingStepId) ?? null;
   const isCurrentHintRevealed = currentPendingStep
     ? revealedHintStepIds.includes(currentPendingStep.id)
     : false;
@@ -107,10 +116,10 @@ export function UnifiedLabPadModal({
     ctx?.recordHintUsed();
   };
 
-  const doneCount = content.missions.filter((s) =>
+  const doneCount = missionsList.filter((s) =>
     completedIds.includes(s.id)
   ).length;
-  const totalSteps = content.missions.length;
+  const totalSteps = missionsList.length;
   const progressPct =
     totalSteps > 0 ? Math.round((doneCount / totalSteps) * 100) : 0;
 
@@ -324,20 +333,21 @@ export function UnifiedLabPadModal({
                   <div className="rounded-2xl border border-sky-200 bg-sky-50/80 p-3.5 space-y-1">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span className="text-[11px] font-extrabold text-sky-800">
-                        {content.trackLabel[lang]}
+                        {content?.trackLabel[lang] ?? (isAr ? 'مختبر تفاعلي' : 'Interactive Lab')}
                       </span>
                       <span
                         dir="ltr"
                         className="font-lab-mono text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-white border border-sky-200 text-sky-700"
                       >
-                        {content.standardCode}
+                        {resolvedStandard}
                       </span>
                     </div>
                     <h3 className="text-sm font-extrabold text-slate-900">
                       {isAr ? 'الهدف العلمي للتجربة' : 'Experiment Objective'}
                     </h3>
                     <p className="text-slate-700 font-medium">
-                      {content.overview.objective[lang]}
+                      {overviewObj?.objective[lang] ??
+                        resolvedTitle[lang]}
                     </p>
                   </div>
 
@@ -352,7 +362,10 @@ export function UnifiedLabPadModal({
                       </span>
                     </h3>
                     <p className="text-slate-700 font-medium">
-                      {content.overview.importance[lang]}
+                      {overviewObj?.importance[lang] ??
+                        (isAr
+                          ? 'تطبيق عملي قياسي لمهارات الفحص وضبط الجودة المخبرية.'
+                          : 'Standard hands-on procedure for analytical accuracy and QC verification.')}
                     </p>
                   </div>
 
@@ -367,28 +380,33 @@ export function UnifiedLabPadModal({
                       </span>
                     </h3>
                     <p className="text-slate-700 font-medium">
-                      {content.overview.specimenContext[lang]}
+                      {overviewObj?.specimenContext[lang] ??
+                        (isAr
+                          ? 'عينة اختبار قياسية محضّرة وفق معايير المختبر المرجعية.'
+                          : 'Standard test specimen prepared per laboratory reference SOP.')}
                     </p>
                   </div>
 
-                  <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2">
-                    <h3 className="text-xs font-extrabold text-slate-900">
-                      {isAr ? 'الأدوات والمحاليل الأساسية' : 'Key Bench Equipment & Reagents'}
-                    </h3>
-                    <ul className="space-y-1.5">
-                      {content.overview.keyEquipment.map((item, idx) => (
-                        <li
-                          key={idx}
-                          className="flex items-start gap-2 text-xs text-slate-700 font-semibold"
-                        >
-                          <span className="font-lab-mono text-[11px] font-extrabold text-sky-600 shrink-0">
-                            0{idx + 1}.
-                          </span>
-                          <span>{item[lang]}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  {(overviewObj?.keyEquipment.length ?? 0) > 0 && (
+                    <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2">
+                      <h3 className="text-xs font-extrabold text-slate-900">
+                        {isAr ? 'الأدوات والمحاليل الأساسية' : 'Key Bench Equipment & Reagents'}
+                      </h3>
+                      <ul className="space-y-1.5">
+                        {overviewObj!.keyEquipment.map((item, idx) => (
+                          <li
+                            key={idx}
+                            className="flex items-start gap-2 text-xs text-slate-700 font-semibold"
+                          >
+                            <span className="font-lab-mono text-[11px] font-extrabold text-sky-600 shrink-0">
+                              0{idx + 1}.
+                            </span>
+                            <span>{item[lang]}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -416,7 +434,7 @@ export function UnifiedLabPadModal({
                   </div>
 
                   <ol className="space-y-2">
-                    {content.missions.map((step) => {
+                    {missionsList.map((step) => {
                       const isDone = completedIds.includes(step.id);
                       const isCurrent = !isDone && firstPendingStepId === step.id;
                       const stepTitle = isExam
@@ -505,7 +523,7 @@ export function UnifiedLabPadModal({
               )}
 
               {/* TAB 3: THEORY & COMPENDIAL STANDARDS */}
-              {currentTab === 'theory' && (
+              {currentTab === 'theory' && content && (
                 <div data-testid="labpad-panel-theory" className="space-y-3.5">
                   <section className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 space-y-1.5">
                     <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">

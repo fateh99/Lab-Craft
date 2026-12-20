@@ -10,7 +10,7 @@ import type { LabPadTabId } from '../../types/labDiagnostics';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import { TitrationCurveSvg } from './TitrationCurveSvg';
 
-export type TitrationLabPadTab = 'mission' | 'theory' | 'data';
+export type TitrationLabPadTab = 'overview' | 'mission' | 'theory' | 'data';
 
 interface TitrationLabPadModalProps {
   open: boolean;
@@ -32,10 +32,15 @@ export function TitrationLabPadModal({
   const { t } = useI18n();
 
   const mappedTab: LabPadTabId =
-    activeTab === 'theory' ? 'theory' : 'missions';
+    activeTab === 'overview'
+      ? 'overview'
+      : activeTab === 'theory'
+        ? 'theory'
+        : 'missions';
 
   const handleTabChange = (next: LabPadTabId) => {
-    if (next === 'theory') onChangeTab('theory');
+    if (next === 'overview') onChangeTab('overview');
+    else if (next === 'theory') onChangeTab('theory');
     else onChangeTab('mission');
   };
 

@@ -9,7 +9,7 @@ import type { LabPadTabId } from '../../types/labDiagnostics';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import { DissolutionProfileChartSvg } from './DissolutionProfileScene';
 
-export type DissolutionLabPadTab = 'mission' | 'theory' | 'data';
+export type DissolutionLabPadTab = 'overview' | 'mission' | 'theory' | 'data';
 
 interface DissolutionLabPadModalProps {
   open: boolean;
@@ -36,14 +36,15 @@ export function DissolutionLabPadModal({
   const isAr = lang === 'ar';
 
   const mappedTab: LabPadTabId =
-    activeTab === 'theory'
-      ? 'theory'
-      : activeTab === 'data'
-        ? 'missions'
+    activeTab === 'overview'
+      ? 'overview'
+      : activeTab === 'theory'
+        ? 'theory'
         : 'missions';
 
   const handleTabChange = (next: LabPadTabId) => {
-    if (next === 'theory') onChangeTab('theory');
+    if (next === 'overview') onChangeTab('overview');
+    else if (next === 'theory') onChangeTab('theory');
     else onChangeTab('mission');
   };
 

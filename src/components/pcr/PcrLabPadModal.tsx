@@ -12,7 +12,7 @@ import type { LabId, LabPadTabId } from '../../types/labDiagnostics';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import { UvGelSnapshotSvg } from './PcrGelScene';
 
-export type PcrLabPadTab = 'mission' | 'theory' | 'data';
+export type PcrLabPadTab = 'overview' | 'mission' | 'theory' | 'data';
 
 interface PcrLabPadModalProps {
   open: boolean;
@@ -39,10 +39,15 @@ export function PcrLabPadModal({
   const polarity = getElectrodePolarity(state);
 
   const mappedTab: LabPadTabId =
-    activeTab === 'theory' ? 'theory' : 'missions';
+    activeTab === 'overview'
+      ? 'overview'
+      : activeTab === 'theory'
+        ? 'theory'
+        : 'missions';
 
   const handleTabChange = (next: LabPadTabId) => {
-    if (next === 'theory') onChangeTab('theory');
+    if (next === 'overview') onChangeTab('overview');
+    else if (next === 'theory') onChangeTab('theory');
     else onChangeTab('mission');
   };
 
