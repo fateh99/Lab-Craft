@@ -295,7 +295,7 @@ export function DissolutionProfileScene({
   evaluation,
   onOpenResult,
 }: DissolutionProfileSceneProps) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
 
   const bannerText = (() => {
     if (evaluation.passed) {
@@ -340,6 +340,14 @@ export function DissolutionProfileScene({
         });
       case 'not_quantified':
         return t('dissolution.bannerNotQuantified');
+      case 'water_on_concentrated_acid':
+        return lang === 'ar'
+          ? 'مخالفة سلامة حرجة: تم صبّ الماء مباشرةً فوق حمض مركز (\u2066HCl / H₃PO₄\u2069)، ما ولّد أبخرة طاردة للحرارة. أضف الحمض إلى الماء دائماً.'
+          : 'Critical safety violation: water was poured onto concentrated acid (HCl / H₃PO₄), generating exothermic vapor. Always add acid into water.';
+      case 'buffer_ph_off':
+        return lang === 'ar'
+          ? 'انحراف الأس الهيدروجيني للمحلول الدارئ: اضبط \u2066pH\u2069 عند \u20665.80 ± 0.05\u2069 قبل بدء الانحلال.'
+          : 'Buffer medium pH out of spec: adjust and verify pH at 5.80 ± 0.05 before starting dissolution.';
       default:
         return t('dissolution.bannerNotSampled');
     }
@@ -366,7 +374,7 @@ export function DissolutionProfileScene({
                 dir="ltr"
                 data-testid="diss-release-30-val"
                 className={`font-lab-mono text-base sm:text-lg font-extrabold tabular-nums leading-none mt-0.5 ${
-                  evaluation.passed ? 'text-emerald-600' : 'text-rose-600'
+                  evaluation.releasePctInSpec ? 'text-emerald-600' : 'text-rose-600'
                 }`}
               >
                 {evaluation.releaseApi2At30MinPct !== null

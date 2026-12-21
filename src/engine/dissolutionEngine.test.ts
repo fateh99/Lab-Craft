@@ -438,3 +438,37 @@ test('Dissolution bench scenes use safe pointer capture/release and cancel clean
   }
 });
 
+test('Result modal separates releasePctInSpec (≥ 85%) from acid dilution safety and cleans ((Tablet) formatting', () => {
+  // High release (~94%) WITH water-on-acid hazard: release % passes (✓), safety & overall run fail (✗)
+  const hazardRun = evaluateDissolutionRun({
+    ...runDissolutionWorkflow({}),
+    bufferPrepActive: true,
+    bufferPh: 5.8,
+    bufferPhVerified: true,
+    waterOnAcidHazardTriggered: true,
+    safetyHazardCount: 1,
+    lastHazardCode: 'water_on_concentrated_acid',
+  });
+  assert.ok(hazardRun.releaseAt30MinPct >= 85);
+  assert.equal(hazardRun.releasePctInSpec, true);
+  assert.equal(hazardRun.uspStage1Pass, false);
+  assert.equal(hazardRun.passed, false);
+  assert.ok(hazardRun.faults.includes('water_on_concentrated_acid'));
+
+  // Low release (< 85%) fails releasePctInSpec directly
+  const lowRelease = evaluateDissolutionRun(runDissolutionWorkflow({ degas: false }));
+  assert.ok(lowRelease.releaseAt30MinPct < 85);
+  assert.equal(lowRelease.releasePctInSpec, false);
+
+  // Workbench binds release30 row to releasePctInSpec, keeps acid_safety separate, and strips nested (Tablet)
+  const wbSrc = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/dissolution/DissolutionWorkbench.tsx'),
+    'utf8'
+  );
+  assert.ok(wbSrc.includes('inSpec: evaluation.releasePctInSpec'));
+  assert.equal(wbSrc.includes('inSpec: evaluation.uspStage1Pass'), false);
+  assert.ok(wbSrc.includes('inSpec: !state.waterOnAcidHazardTriggered'));
+  assert.equal(wbSrc.includes('(${dosageName})'), false);
+  assert.ok(wbSrc.includes('cleanDosageName'));
+});
+

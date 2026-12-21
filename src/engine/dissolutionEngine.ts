@@ -1031,6 +1031,8 @@ export type DissolutionFaultCode =
 export interface DissolutionEvaluation {
   passed: boolean;
   uspStage1Pass: boolean;
+  /** True when the 30-min dissolved % criterion alone (≥ Q + 5% = 85%) is met for every API */
+  releasePctInSpec: boolean;
   accuracyScore: number; // 0..100
   releaseAt30MinPct: number;
   releaseApi2At30MinPct: number | null;
@@ -1366,6 +1368,7 @@ export function evaluateDissolutionRun(
   return {
     passed,
     uspStage1Pass,
+    releasePctInSpec: bothApisMeetStage1,
     accuracyScore,
     releaseAt30MinPct: reportedRelease1,
     releaseApi2At30MinPct,

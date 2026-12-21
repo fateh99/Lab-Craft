@@ -302,3 +302,67 @@ test('Syringe unlocks dispensing at >= 30% without forcing 100% fill and drains 
   assert.equal(st.vialFilteredWith045, true);
   assert.equal(getRemainingSyringePct(st), 0);
 });
+
+test('selectHplcColumn updates scoring in Exam mode without altering Training mode pass state', async () => {
+  const { selectHplcColumn } = await import('./hplcBenchEngine');
+  const { computeHplcAccuracyScore } = await import('./studioScoring');
+
+  let st = runFullHandsOnPrep({
+    targetMg: 50.0,
+    sonicate: true,
+    attach045Filter: true,
+  });
+  const c18Eval = evaluateFirstPersonHplc(st, { isExamMode: true });
+  const c18Metrics = computeHplcAccuracyScore(st, c18Eval);
+  assert.equal(c18Metrics.columnInSpec, true);
+  assert.equal(c18Metrics.accuracyScore, 100);
+
+  st = selectHplcColumn(st, 'CN');
+  const trainingCn = evaluateFirstPersonHplc(st, { isExamMode: false });
+  assert.equal(trainingCn.passed, true);
+  assert.equal(computeHplcAccuracyScore(st, trainingCn).columnInSpec, false);
+
+  const examCn = evaluateFirstPersonHplc(st, { isExamMode: true });
+  const examCnMetrics = computeHplcAccuracyScore(st, examCn);
+  assert.equal(examCn.passed, false);
+  assert.equal(examCn.faults.includes('column_mismatch'), true);
+  assert.equal(examCnMetrics.accuracyScore, 85);
+});
+
+test('HplcInstrumentScene uses safe pointer capture and clean cancel handlers with slower sample travel', async () => {
+  const { readFileSync } = await import('node:fs');
+  const sceneSrc = readFileSync('src/components/hplc/HplcInstrumentScene.tsx', 'utf8');
+  assert.match(sceneSrc, /safeSetPointerCapture/);
+  assert.match(sceneSrc, /safeReleasePointerCapture/);
+  assert.match(sceneSrc, /onPointerCancel/);
+  assert.match(sceneSrc, /onLostPointerCapture/);
+  assert.equal(/\.setPointerCapture\(/.test(sceneSrc), false);
+
+  const wbSrc = readFileSync('src/components/hplc/HplcWorkbench.tsx', 'utf8');
+  assert.match(wbSrc, /totalDurationMs\s*=\s*result\.overpressureTriggered\s*\?\s*3800\s*:\s*6400/);
+});
+
+test('Both HPLC LabPad entries cover C18, C8, HILIC, RP-HPLC, and NP-HPLC in AR and EN with LTR isolates', async () => {
+  const { PHARMA_CHEM_LAB_PAD } = await import('../data/labPad/pharmaChemLabs');
+
+  for (const id of ['chem-hplc-paracetamol-assay', 'pharma-hplc-assay'] as const) {
+    const entry = PHARMA_CHEM_LAB_PAD[id];
+    const arText = [
+      entry.theory.principle.ar,
+      entry.theory.mechanism.ar,
+      ...entry.theory.pitfalls.map((p) => p.ar),
+    ].join(' ');
+    const enText = [
+      entry.theory.principle.en,
+      entry.theory.mechanism.en,
+      ...entry.theory.pitfalls.map((p) => p.en),
+    ].join(' ');
+
+    for (const token of ['C18', 'C8', 'HILIC', 'RP-HPLC', 'NP-HPLC']) {
+      assert.ok(arText.includes(token), `Missing ${token} in ${id} AR theory`);
+      assert.ok(enText.includes(token), `Missing ${token} in ${id} EN theory`);
+    }
+    assert.ok(arText.includes('\u2066'), `Expected LTR isolate in ${id} AR theory`);
+    assert.ok(arText.includes('\u2069'), `Expected PDI isolate closer in ${id} AR theory`);
+  }
+});

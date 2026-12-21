@@ -140,3 +140,50 @@ test('Analytical balance tare readout and weight classification helpers work acc
   assert.equal(classifyWeighedMass(52.0), 'borderline');
   assert.equal(classifyWeighedMass(55.0), 'over');
 });
+
+test('HPLC column specs provide C18/C8/PFP/HILIC/CN limits, RT shifts, and per-column overpressure thresholds', async () => {
+  const { HPLC_COLUMNS, getHplcColumnSpec } = await import('./hplcEngine');
+  assert.deepEqual(
+    HPLC_COLUMNS.map((c) => c.id),
+    ['C18', 'C8', 'PFP', 'HILIC', 'CN']
+  );
+
+  for (const col of HPLC_COLUMNS) {
+    const wf = buildPerfectWorkflow();
+    wf.columnId = col.id;
+    const clean = evaluateHplcRun(wf, { isExamMode: false });
+    assert.equal(clean.columnId, col.id);
+    assert.equal(clean.columnMaxPressureBar, col.maxPressureBar);
+    assert.equal(clean.peakPressureBar, col.nominalPressureBar);
+    assert.equal(clean.retentionTimeMin, col.rtMin);
+
+    const cloggedWf = buildPerfectWorkflow();
+    cloggedWf.columnId = col.id;
+    cloggedWf.smp.filtered = false;
+    const clogged = evaluateHplcRun(cloggedWf, { isExamMode: true });
+    assert.equal(clogged.overpressureTriggered, true);
+    assert.ok(
+      clogged.peakPressureBar > col.maxPressureBar,
+      `Expected ${col.id} clogged pressure (${clogged.peakPressureBar}) > max (${col.maxPressureBar})`
+    );
+  }
+
+  assert.equal(getHplcColumnSpec('C18').compatibility, 'optimal');
+  assert.equal(getHplcColumnSpec('HILIC').compatibility, 'mismatch');
+  assert.equal(getHplcColumnSpec('CN').compatibility, 'mismatch');
+});
+
+test('Exam mode flags column_mismatch non-blockingly while Training mode stays instructive', () => {
+  const wf = buildPerfectWorkflow();
+  wf.columnId = 'HILIC';
+
+  const training = evaluateHplcRun(wf, { isExamMode: false });
+  assert.equal(training.columnMismatch, true);
+  assert.equal(training.passed, true);
+  assert.equal(training.faults.includes('column_mismatch'), false);
+
+  const exam = evaluateHplcRun(wf, { isExamMode: true });
+  assert.equal(exam.columnMismatch, true);
+  assert.equal(exam.passed, false);
+  assert.equal(exam.faults.includes('column_mismatch'), true);
+});

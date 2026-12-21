@@ -23,6 +23,7 @@ export interface HplcStudioMetrics {
   massInSpec: boolean;
   sonicatedInSpec: boolean;
   filteredInSpec: boolean;
+  columnInSpec: boolean;
   potencyInSpec: boolean;
 }
 
@@ -42,6 +43,7 @@ export function computeHplcAccuracyScore(
     recordedMassMg <= HPLC_IDEAL_WEIGHT_MAX_MG;
   const sonicatedInSpec = bench.sonicated;
   const filteredInSpec = bench.vialFilteredWith045;
+  const columnInSpec = !evaluation.columnMismatch;
   const potencyInSpec =
     !evaluation.overpressureTriggered &&
     evaluation.assayPercent >= 95 &&
@@ -68,10 +70,11 @@ export function computeHplcAccuracyScore(
                 Math.min(1, Math.abs(evaluation.assayPercent - 100) / 30))
           )
         );
+  const columnPenalty = evaluation.faults.includes('column_mismatch') ? 15 : 0;
 
   const accuracyScore = Math.max(
     0,
-    Math.min(100, massScore + sonicationScore + filterScore + potencyScore)
+    Math.min(100, massScore + sonicationScore + filterScore + potencyScore - columnPenalty)
   );
 
   return {
@@ -80,6 +83,7 @@ export function computeHplcAccuracyScore(
     massInSpec,
     sonicatedInSpec,
     filteredInSpec,
+    columnInSpec,
     potencyInSpec,
   };
 }

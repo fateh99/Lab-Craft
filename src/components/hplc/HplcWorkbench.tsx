@@ -7,20 +7,20 @@ import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import {
   FirstPersonHplcState,
+  HplcColumnId,
   HplcEvaluationResult,
-  HPLC_CLOGGED_PRESSURE_BAR,
-  HPLC_NORMAL_PRESSURE_BAR,
-  HPLC_TARGET_RT_MIN,
   advanceFilterPaperFold,
   createInitialFirstPersonHplcState,
   dispenseSyringeIntoVial,
   drawFiltrateIntoSyringe,
   evaluateFirstPersonHplc,
+  getHplcColumnSpec,
   placeConeInFunnel,
   pourFlaskIntoFunnel,
   pourPowderGrainOntoFoil,
   pourSolventIntoFlask,
   scoopPowderWithSpatula,
+  selectHplcColumn,
   toHplcWorkflowLog,
   transferFoilToFlask,
 } from '../../engine/hplcBenchEngine';
@@ -70,6 +70,7 @@ export function HplcWorkbench({
   const diagnostics = useLabDiagnosticsOptional();
   const { logMistakeByCode, markStepDone } = useLabToastAndDiagnostics();
   const resolvedLabId = diagnostics?.labId ?? 'chem-hplc-paracetamol-assay';
+  const isExamMode = diagnostics?.mode === 'realistic';
 
   // Core HPLC physical simulation state
   const [bench, setBench] = useState<FirstPersonHplcState>(() =>
@@ -370,6 +371,22 @@ export function HplcWorkbench({
     });
   }, []);
 
+  const handleSelectColumn = useCallback(
+    (columnId: HplcColumnId) => {
+      if (runStatus === 'running') return;
+      setBench((prev) => selectHplcColumn(prev, columnId));
+      // Clear stale run readout when changing columns so the next injection reflects the new column
+      if (runStatus !== 'idle' || evaluation) {
+        setRunStatus('idle');
+        setChromProgress(0);
+        setLivePressureBar(0);
+        setEvaluation(null);
+        setShowReportSheet(false);
+      }
+    },
+    [runStatus, evaluation]
+  );
+
   const handleLoadVial = useCallback(() => {
     setBench((prev) => ({ ...prev, vialLoadedInHplc: true }));
   }, []);
@@ -385,10 +402,29 @@ export function HplcWorkbench({
       reportTimeoutRef.current = null;
     }
 
-    const result = evaluateFirstPersonHplc(benchRef.current);
+    const activeSpec = getHplcColumnSpec(benchRef.current.selectedColumn);
+    const result = evaluateFirstPersonHplc(benchRef.current, { isExamMode });
     setEvaluation(result);
     if (result.overpressureTriggered) {
       logMistakeByCode?.('unfiltered-hplc-sample');
+    }
+    if (result.faults.includes('column_mismatch')) {
+      logMistakeByCode?.('hplc-column-mismatch', {
+        severity: 'major',
+        stepNumber: 3,
+        whatWentWrong: {
+          ar: `تم الحقن باستخدام عمود \u2066${activeSpec.id} (${activeSpec.mode})\u2069 غير المتوافق مع معايرة \u2066Paracetamol\u2069 المائية.`,
+          en: `Injected using ${activeSpec.id} (${activeSpec.mode}), which is mismatched for the aqueous Paracetamol assay.`,
+        },
+        whyThisHappened: {
+          ar: 'الطور الثابت المختار يضعف استبقاء الدواء ويعرّض القمة للتوسع أو تغيّر زمن الاستبقاء خارج مواصفات \u2066RP-HPLC\u2069.',
+          en: 'The selected stationary phase provides poor retention chemistry for this aqueous assay, broadening peaks and shifting tR.',
+        },
+        whatIsCorrect: {
+          ar: 'اختر عمود طور معكوس \u2066RP-HPLC\u2069 مثل \u2066C18\u2069 (الخيار الأمثل) أو \u2066C8\u2069 / \u2066PFP\u2069 ضمن حد الضغط المسموح.',
+          en: 'Select an RP-HPLC column such as C18 (optimal) or C8/PFP within the column pressure limit.',
+        },
+      });
     }
     if (result.faults.includes('incomplete_dissolution')) {
       logMistakeByCode?.('incomplete-sonication', {
@@ -420,7 +456,8 @@ export function HplcWorkbench({
     setShowReportSheet(false);
 
     const startedAt = performance.now();
-    const totalDurationMs = result.overpressureTriggered ? 1300 : 2400;
+    // Slower sample travel so Autosampler -> Tubing -> Column -> Detector stages are clear on mobile
+    const totalDurationMs = result.overpressureTriggered ? 3800 : 6400;
     let lastPulse = 0;
     let lastEmit = 0;
 
@@ -433,22 +470,25 @@ export function HplcWorkbench({
         lastEmit = now;
         setChromProgress(pct);
         if (result.overpressureTriggered) {
-          setLivePressureBar(
-            Math.round(
-              HPLC_NORMAL_PRESSURE_BAR +
-                pct * (HPLC_CLOGGED_PRESSURE_BAR - HPLC_NORMAL_PRESSURE_BAR)
-            )
-          );
+          const rampStart = activeSpec.nominalPressureBar;
+          const rampTarget = result.peakPressureBar;
+          const pressureCurve = pct < 0.48
+            ? Math.round((pct / 0.48) * rampStart)
+            : Math.round(
+                rampStart + ((pct - 0.48) / 0.52) * (rampTarget - rampStart)
+              );
+          setLivePressureBar(pressureCurve);
         } else {
-          setLivePressureBar(
-            Math.round(
-              HPLC_NORMAL_PRESSURE_BAR + Math.sin(pct * Math.PI * 3) * 3
-            )
-          );
+          const targetP = activeSpec.nominalPressureBar;
+          const pressureVal =
+            pct < 0.25
+              ? Math.round((pct / 0.25) * targetP)
+              : Math.round(targetP + Math.sin(pct * Math.PI * 3) * 3);
+          setLivePressureBar(pressureVal);
         }
       }
 
-      if (now - lastPulse > 420 && pct < 0.94) {
+      if (now - lastPulse > 560 && pct < 0.94) {
         lastPulse = now;
         labAudio.playHplcPumpPulse();
       }
@@ -492,7 +532,7 @@ export function HplcWorkbench({
     };
 
     runRafRef.current = requestAnimationFrame(step);
-  }, [lang, runStatus, pushOverlayHistory]);
+  }, [lang, runStatus, isExamMode, pushOverlayHistory, logMistakeByCode]);
 
   const handleReset = useCallback(() => {
     stopNarration();
@@ -602,11 +642,18 @@ export function HplcWorkbench({
         monoValues: false,
       },
       {
+        id: 'column',
+        parameter: lang === 'ar' ? 'العمود الكروماتوغرافي' : 'Column Chemistry',
+        target: 'RP-HPLC (C18 / C8)',
+        yours: `${evaluation.columnId} (${getHplcColumnSpec(evaluation.columnId).mode})`,
+        inSpec: metrics.columnInSpec,
+      },
+      {
         id: 'potency',
         parameter: t('hplcStudio.rowPotency'),
         target: t('hplcStudio.targetPotency'),
         yours: evaluation.overpressureTriggered
-          ? '438 bar!'
+          ? `${evaluation.peakPressureBar} bar!`
           : `${evaluation.assayPercent.toFixed(1)}%`,
         inSpec: metrics.potencyInSpec,
       },
@@ -620,6 +667,19 @@ export function HplcWorkbench({
             severity: 'error',
             title: t('hplc.faultOverpressureTitle'),
             body: t('hplc.faultOverpressureExplain'),
+          };
+        case 'column_mismatch':
+          return {
+            id: code,
+            severity: 'error',
+            title:
+              lang === 'ar'
+                ? 'عمود غير متوافق مع الطريقة'
+                : 'Column Chemistry Mismatch',
+            body:
+              lang === 'ar'
+                ? `تم استخدام \u2066${evaluation.columnId}\u2069 في مقايسة مائية للباراسيتامول؛ يُوصى باستخدام عمود \u2066RP-HPLC (C18 / C8)\u2069 مع الالتزام بحد الضغط \u2066${evaluation.columnMaxPressureBar} bar\u2069.`
+                : `${evaluation.columnId} is unsuitable for this aqueous Paracetamol assay. Select an RP-HPLC column (C18 or C8) within its ${evaluation.columnMaxPressureBar} bar limit.`,
           };
         case 'incomplete_dissolution':
           return {
@@ -661,7 +721,7 @@ export function HplcWorkbench({
       : evaluation.faults.map(faultMap);
 
     return { metrics, rows, diagnoses };
-  }, [bench, evaluation, t]);
+  }, [bench, evaluation, lang, t]);
 
   return (
     <div
@@ -752,6 +812,8 @@ export function HplcWorkbench({
                 runStatus={runStatus}
                 livePressureBar={livePressureBar}
                 evaluation={evaluation}
+                isExamMode={isExamMode}
+                onSelectColumn={handleSelectColumn}
                 onLoadVial={handleLoadVial}
                 onPressRun={handlePressRun}
                 onOpenReport={() => {
@@ -834,6 +896,7 @@ export function HplcWorkbench({
         liveSeries={liveSeries}
         chromProgress={chromProgress}
         overpressureTriggered={runStatus === 'alarm_overpressure'}
+        selectedColumn={bench.selectedColumn}
         onSelectStation={(st) => {
           triggerUnifiedBack();
           goToScene(
@@ -854,7 +917,7 @@ export function HplcWorkbench({
               ? t('hplc.resultPassTitle')
               : t('hplc.resultFailTitle')
           }
-          subtitle={`Rt = ${HPLC_TARGET_RT_MIN.toFixed(2)} min · ${evaluation.peakPressureBar} bar · 254 nm`}
+          subtitle={`${evaluation.columnId} · Rt = ${(evaluation.retentionTimeMin || getHplcColumnSpec(evaluation.columnId).rtMin).toFixed(2)} min · ${evaluation.peakPressureBar}/${evaluation.columnMaxPressureBar} bar · 254 nm`}
           accuracyScore={studioReport.metrics.accuracyScore}
           rows={studioReport.rows}
           diagnoses={studioReport.diagnoses}

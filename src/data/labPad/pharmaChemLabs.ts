@@ -75,12 +75,12 @@ export const PHARMA_CHEM_LAB_PAD = {
     ],
     theory: {
       principle: {
-        ar: 'تعتمد الكروماتوغرافيا السائلة معكوسة الطور (RP-HPLC) على توزيع المادة الفعالة غير القطبية نسبياً بين طور ثابت محب للدهون (C18) وطور متحرك قطبي (ماء/ميثانول) مع قياس الامتصاص عند 243 nm.',
-        en: 'Reversed-Phase HPLC separates analytes by hydrophobic partitioning between a non-polar C18 stationary phase and polar aqueous-organic mobile phase, quantifying UV absorbance at 243 nm.',
+        ar: 'تعتمد الكروماتوغرافيا السائلة معكوسة الطور \u2066(RP-HPLC)\u2069 على توزيع المادة الفعالة غير القطبية نسبياً بين طور ثابت محب للدهون \u2066(C18 / C8 / PFP)\u2069 وطور متحرك قطبي \u2066(H₂O / MeOH)\u2069 مع قياس الامتصاص عند \u2066243 nm / 254 nm\u2069. ويُفضَّل \u2066RP-HPLC\u2069 على الطور العادي \u2066(NP-HPLC)\u2069 في معظم المعايرات الدوائية لتوافقه مع المحاليل المائية، ثباته تجاه الرطوبة، وسهولة ضبط \u2066pH\u2069.',
+        en: 'Reversed-Phase HPLC (RP-HPLC) separates analytes by hydrophobic partitioning between a non-polar stationary phase (C18/C8/PFP) and a polar aqueous-organic mobile phase (H₂O/MeOH), quantifying UV absorbance. RP-HPLC is preferred over Normal-Phase (NP-HPLC) for most pharma assays due to aqueous solubility, moisture stability, pH control, and lower solvent toxicity.',
       },
       mechanism: {
-        ar: 'تتناسب مساحة القمة (Peak Area) خطياً مع تركيز الباراسيتامول؛ وبمقارنة نسبة مساحتي العينة والقياسي نحدد النسبة المئوية الفعلية للدواء.',
-        en: 'Detector peak area scales linearly with concentration; ratioing sample peak area against external reference standard determines exact % Assay.',
+        ar: 'تتناسب مساحة القمة \u2066(Peak Area)\u2069 خطياً مع تركيز الباراسيتامول. يوفّر \u2066C18 (ODS)\u2069 أعلى احتجاز وتكرارية للباراسيتامول، بينما يقصّر \u2066C8 (Octyl)\u2069 زمن الاستبقاء \u2066tR\u2069 ويضيف \u2066PFP\u2069 انتقائية عطرية \u2066(π–π)\u2069. أمّا \u2066HILIC\u2069 فيُختار للمركبات شديدة القطبية بنسبة \u2066ACN > 70%\u2069، ويُستخدم \u2066CN (NP-HPLC)\u2069 في المذيبات العضوية غير القطبية مثل الهكسان.',
+        en: 'Peak area scales linearly with Paracetamol concentration. C18 (ODS) provides optimal retention and reproducibility; C8 (Octyl) lowers retention time (tR) and backpressure; PFP adds aromatic π–π selectivity. By contrast, HILIC targets ultra-polar analytes under high ACN (> 70%) and CN (NP-HPLC) targets non-aqueous normal-phase separations.',
       },
       equations: [
         {
@@ -93,25 +93,33 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
       acceptanceCriteria: [
         {
-          parameter: { ar: 'ملاءمة النظام (%RSD لمساحة 5 حقن قياسية)', en: 'System Suitability Area %RSD' },
+          parameter: { ar: 'ملاءمة النظام (\u2066%RSD\u2069 لمساحة 5 حقن قياسية)', en: 'System Suitability Area %RSD' },
           limit: '≤ 2.0%',
         },
         {
-          parameter: { ar: 'عامل التماثل (Tailing Factor T)', en: 'USP Tailing Factor (T)' },
+          parameter: { ar: 'عامل التماثل \u2066(Tailing Factor T)\u2069', en: 'USP Tailing Factor (T)' },
           limit: '≤ 2.0',
         },
         {
-          parameter: { ar: 'حدود القبول للدواء (% Assay)', en: 'Paracetamol Potency Range' },
+          parameter: { ar: 'العمود المعتمد والحد الأقصى للضغط', en: 'Approved Column & Max Pressure' },
+          limit: 'C18 ≤ 400 bar / C8 ≤ 400 bar',
+        },
+        {
+          parameter: { ar: 'حدود القبول للدواء \u2066(% Assay)\u2069', en: 'Paracetamol Potency Range' },
           limit: '90.0% – 110.0%',
         },
       ],
       pitfalls: [
         {
-          ar: 'حقن عينة دون ترشيح 0.45 µm يتلف عمود الفصل C18 ويرفع الضغط فوق 300 bar.',
-          en: 'Skipping 0.45 µm filtration fouls the C18 guard/analytical column and triggers overpressure.',
+          ar: 'حقن عينة دون ترشيح \u20660.45 µm\u2069 يتلف عمود الفصل \u2066C18\u2069 ويرفع الضغط فوق الحد المسموح \u2066(400 bar)\u2069.',
+          en: 'Skipping 0.45 µm filtration fouls the C18 guard/analytical column and triggers overpressure (> 400 bar).',
         },
         {
-          ar: 'نسيان موازنة خط الأساس أو وجود فقاعات هواء في المضخة يسبّب انجراف القمم وتشوّه %RSD.',
+          ar: 'اختيار عمود \u2066HILIC\u2069 أو \u2066CN (NP-HPLC)\u2069 مع طور متحرك مائي يسبّب ضعف استبقاء واتساع القمة وانحراف \u2066tR\u2069.',
+          en: 'Selecting HILIC or CN (NP-HPLC) with an aqueous methanol mobile phase causes poor retention, peak broadening, and shifted tR.',
+        },
+        {
+          ar: 'نسيان موازنة خط الأساس أو وجود فقاعات هواء في المضخة يسبّب انجراف القمم وتشوّه \u2066%RSD\u2069.',
           en: 'Air bubbles in pump heads cause erratic retention shifts and failing %RSD (> 2.0%).',
         },
       ],
@@ -184,12 +192,12 @@ export const PHARMA_CHEM_LAB_PAD = {
     ],
     theory: {
       principle: {
-        ar: 'تضمن معايير ملاءمة النظام في USP <621> ثبات كفاءة العمود وتماثل القمة قبل قبول أي بيانات كمية في ضبط الجودة الدوائية.',
-        en: 'USP <621> System Suitability validates column plate count, peak symmetry, and injection precision prior to batch potency acceptance.',
+        ar: 'تضمن معايير ملاءمة النظام في \u2066USP <621>\u2069 ثبات كفاءة العمود وتماثل القمة قبل قبول أي بيانات كمية. ويُفضَّل الطور المعكوس \u2066(RP-HPLC)\u2069 على الطور العادي \u2066(NP-HPLC)\u2069 في أغلب المعايرات الدوائية لتوافقه مع المحاليل المائية، استقراره أمام الرطوبة، وسهولة ضبط درجة الحموضة \u2066pH\u2069.',
+        en: 'USP <621> System Suitability validates column plate count, peak symmetry, and injection precision prior to batch acceptance. RP-HPLC is preferred over NP-HPLC in most pharma QC assays for aqueous compatibility, moisture tolerance, pH control, and greener solvent mixtures.',
       },
       mechanism: {
-        ar: 'يعبّر عدد الصفائح النظرية N = 16(tR / W)² عن حدة الفصل، بينما يكشف عامل التماثل T عن تفاعلات السيلانول المتبقية في العمود.',
-        en: 'Theoretical plates N = 16(tR / W)² reflect column efficiency, whereas USP tailing factor T monitors secondary silanol interactions.',
+        ar: 'يعبّر عدد الصفائح النظرية \u2066N = 16(tR / W)²\u2069 عن حدة الفصل. يُختار \u2066C18\u2069 كعمود قياسي للمركبات متوسطة القطبية، \u2066C8\u2069 لتسريع التحليل وتخفيف الضغط، و\u2066PFP\u2069 للمتماكبات العطرية؛ في حين يُخصَّص \u2066HILIC\u2069 للجزيئات شديدة القطبية و\u2066CN (NP-HPLC)\u2069 للفصل في مذيبات غير قطبية.',
+        en: 'Theoretical plates N = 16(tR / W)² reflect column efficiency. Pick C18 as the default RP column, C8 for faster elution and lower backpressure, and PFP for aromatic isomers; reserve HILIC for ultra-polar solutes and CN (NP-HPLC) for non-aqueous lipid/isomer separations.',
       },
       equations: [
         {
@@ -202,12 +210,16 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
       acceptanceCriteria: [
         {
-          parameter: { ar: 'الصفائح النظرية (N)', en: 'Theoretical Plates (N)' },
+          parameter: { ar: 'الصفائح النظرية \u2066(N)\u2069', en: 'Theoretical Plates (N)' },
           limit: '≥ 2,000',
         },
         {
-          parameter: { ar: 'دقة الحقن المتكرر (%RSD)', en: 'Replicate Precision (%RSD)' },
+          parameter: { ar: 'دقة الحقن المتكرر \u2066(%RSD)\u2069', en: 'Replicate Precision (%RSD)' },
           limit: '≤ 2.0%',
+        },
+        {
+          parameter: { ar: 'حد الضغط الأقصى حسب العمود', en: 'Column Max Pressure Limit' },
+          limit: 'C18/C8 ≤ 400 · HILIC ≤ 350 · CN ≤ 300 bar',
         },
         {
           parameter: { ar: 'مواصفة القوة الدوائية', en: 'Potency Specification' },
@@ -216,8 +228,12 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
       pitfalls: [
         {
-          ar: 'قراءة مساحة قمة غير متماثلة (T > 2.0) تؤدي لتقدير خاطئ للفعالية.',
-          en: 'Integrating severely tailed peaks (T > 2.0) distorts baseline area integration.',
+          ar: 'قراءة مساحة قمة غير متماثلة \u2066(T > 2.0)\u2069 أو تشغيل عمود غير متوافق \u2066(HILIC / CN)\u2069 يؤدي لتقدير خاطئ للفعالية.',
+          en: 'Integrating tailed peaks (T > 2.0) or running a mismatched column (HILIC/CN) distorts peak shape and potency accuracy.',
+        },
+        {
+          ar: 'تجاوز حد الضغط المسموح للعمود (خصوصاً \u2066CN ≤ 300 bar\u2069 أو \u2066HILIC ≤ 350 bar\u2069) يتلف الحشوة والفريت.',
+          en: 'Exceeding column pressure limits (notably CN ≤ 300 bar or HILIC ≤ 350 bar) damages frit seals and stationary phase packing.',
         },
       ],
     },

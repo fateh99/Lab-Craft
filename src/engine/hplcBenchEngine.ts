@@ -8,10 +8,13 @@ import {
   HPLC_NORMAL_PRESSURE_BAR,
   HPLC_TARGET_RT_MIN,
   HPLC_TARGET_WEIGHT_MG,
+  HplcColumnId,
+  HplcEvaluateOptions,
   HplcEvaluationResult,
   HplcWorkflowLog,
   createInitialHplcWorkflow,
   evaluateHplcRun,
+  getHplcColumnSpec,
 } from './hplcEngine';
 
 export type FilterFoldStage = 0 | 1 | 2; // 0 = circle, 1 = half-circle, 2 = quarter-cone
@@ -63,6 +66,7 @@ export interface FirstPersonHplcState {
   vialFilteredWith045: boolean;
 
   // Step 7: HPLC Autosampler & Run
+  selectedColumn: HplcColumnId;
   vialLoadedInHplc: boolean;
   hplcRunCount: number;
 }
@@ -93,8 +97,23 @@ export function createInitialFirstPersonHplcState(): FirstPersonHplcState {
     filterEduShown: false,
     vialVolumePct: 0,
     vialFilteredWith045: false,
+    selectedColumn: 'C18',
     vialLoadedInHplc: false,
     hplcRunCount: 0,
+  };
+}
+
+/**
+ * Selects the active analytical HPLC column without resetting prepared sample state.
+ */
+export function selectHplcColumn(
+  state: FirstPersonHplcState,
+  columnId: HplcColumnId
+): FirstPersonHplcState {
+  if (state.selectedColumn === columnId) return state;
+  return {
+    ...state,
+    selectedColumn: columnId,
   };
 }
 
@@ -382,13 +401,15 @@ export function toHplcWorkflowLog(state: FirstPersonHplcState): HplcWorkflowLog 
   wf.airPurged = true;
   wf.stdLoadedInTray = true;
   wf.smpLoadedInTray = state.vialLoadedInHplc;
+  wf.columnId = state.selectedColumn ?? 'C18';
   return wf;
 }
 
 export function evaluateFirstPersonHplc(
-  state: FirstPersonHplcState
+  state: FirstPersonHplcState,
+  options?: HplcEvaluateOptions
 ): HplcEvaluationResult {
-  return evaluateHplcRun(toHplcWorkflowLog(state));
+  return evaluateHplcRun(toHplcWorkflowLog(state), options);
 }
 
 export type HplcPhysicalHintKey =
@@ -445,6 +466,9 @@ export {
   HPLC_NORMAL_PRESSURE_BAR,
   HPLC_TARGET_RT_MIN,
   HPLC_TARGET_WEIGHT_MG,
+  getHplcColumnSpec,
   type ChromatogramPoint,
+  type HplcColumnId,
+  type HplcEvaluateOptions,
   type HplcEvaluationResult,
 };

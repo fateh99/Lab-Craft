@@ -367,7 +367,7 @@ export function DissolutionWorkbench({
         severity: 'critical',
         stepNumber: 1,
         whatWentWrong: {
-          ar: 'انحراف في شروط الوسط أو الهيدروديناميكية (نقص التفريغ/حرارة 37 °C/سرعة RPM).',
+          ar: 'انحراف في شروط الوسط أو الهيدروديناميكية (نقص التفريغ / حرارة \u206637 °C\u2069 / سرعة \u2066RPM\u2069).',
           en: 'Media degassing, 37.0 °C bath temperature, or paddle RPM deviated from USP <711> specification.',
         },
         whyThisHappened: {
@@ -375,7 +375,7 @@ export function DissolutionWorkbench({
           en: 'Dissolved gas bubbles or off-spec bath temperature/RPM alter the diffusion boundary layer around the tablet.',
         },
         whatIsCorrect: {
-          ar: 'فرّغ الوسط 100%، ثبّت الحمام عند 37.0 ± 0.5 °C واضبط سرعة الدوران المطلوبة وفق الدستور.',
+          ar: 'فرّغ الوسط \u2066100%\u2069، ثبّت الحمام عند \u206637.0 ± 0.5 °C\u2069 واضبط سرعة الدوران المطلوبة وفق الدستور.',
           en: 'Degas media 100%, stabilize bath at 37.0 ± 0.5 °C, and set exact compendial RPM.',
         },
       });
@@ -481,6 +481,7 @@ export function DissolutionWorkbench({
     state.dosageForm === 'capsule'
       ? t('dissolution.dosageCapsule')
       : t('dissolution.dosageTablet');
+  const cleanDosageName = dosageName.replace(/\s*\([^)]*\)\s*/g, '').trim();
 
   const targetAnalyzerLabel =
     formulation.recommendedAnalyzer === 'hplc' ? 'HPLC / GC' : 'UV-Vis';
@@ -496,7 +497,7 @@ export function DissolutionWorkbench({
       id: 'apparatus',
       parameter: t('dissolution.rowApparatus'),
       target: recommendedApparatusName,
-      yours: `${apparatusName} (${dosageName})`,
+      yours: `${apparatusName} · ${cleanDosageName}`,
       inSpec: evaluation.apparatusAppropriate,
       monoValues: false,
     },
@@ -554,7 +555,7 @@ export function DissolutionWorkbench({
         evaluation.releaseApi2At30MinPct !== null
           ? `${evaluation.releaseAt30MinPct.toFixed(1)}% / ${evaluation.releaseApi2At30MinPct.toFixed(1)}%`
           : `${evaluation.releaseAt30MinPct.toFixed(1)}%`,
-      inSpec: evaluation.uspStage1Pass,
+      inSpec: evaluation.releasePctInSpec,
     },
     ...(state.bufferPrepActive
       ? [
@@ -567,14 +568,20 @@ export function DissolutionWorkbench({
           },
         ]
       : []),
-    ...(state.waterOnAcidHazardTriggered
+    ...(state.bufferPrepActive || state.waterOnAcidHazardTriggered
       ? [
           {
             id: 'acid_safety',
             parameter: lang === 'ar' ? 'سلامة التخفيف (الحمض/الماء)' : 'Acid Dilution Safety',
             target: lang === 'ar' ? 'إضافة الحمض للماء' : 'Acid into Water',
-            yours: lang === 'ar' ? 'ماء على حمض مركز!' : 'Water on Acid!',
-            inSpec: false,
+            yours: state.waterOnAcidHazardTriggered
+              ? lang === 'ar'
+                ? 'ماء على حمض مركز!'
+                : 'Water on Acid!'
+              : lang === 'ar'
+                ? 'آمن (الحمض للماء)'
+                : 'Safe (Acid to Water)',
+            inSpec: !state.waterOnAcidHazardTriggered,
             monoValues: false,
           },
         ]

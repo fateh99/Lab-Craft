@@ -1,5 +1,142 @@
 export type HplcVialKind = 'std' | 'smp';
 
+export type HplcColumnId = 'C18' | 'C8' | 'PFP' | 'HILIC' | 'CN';
+
+export type HplcColumnMode = 'RP-HPLC' | 'HILIC' | 'NP-HPLC';
+
+export type HplcColumnCompatibility = 'optimal' | 'acceptable' | 'mismatch';
+
+export interface HplcColumnSpec {
+  id: HplcColumnId;
+  label: string;
+  mode: HplcColumnMode;
+  dimensions: string;
+  nominalPressureBar: number;
+  maxPressureBar: number;
+  rtMin: number;
+  compatibility: HplcColumnCompatibility;
+  composition: { ar: string; en: string };
+  whyUsed: { ar: string; en: string };
+  whenToPick: { ar: string; en: string };
+}
+
+export const HPLC_COLUMNS: readonly HplcColumnSpec[] = [
+  {
+    id: 'C18',
+    label: 'C18 (ODS)',
+    mode: 'RP-HPLC',
+    dimensions: '150 × 4.6 mm, 5 µm',
+    nominalPressureBar: 142,
+    maxPressureBar: 400,
+    rtMin: 4.2,
+    compatibility: 'optimal',
+    composition: {
+      ar: 'سيليكا مرتبطة بسلاسل أوكتاديسيل كربونية \u2066(C18H37)\u2069 غير قطبية ومغطاة النهايات (End-capped).',
+      en: 'End-capped silica bonded with non-polar octadecyl (C18) alkyl chains.',
+    },
+    whyUsed: {
+      ar: 'العمود القياسي الأكثر ثباتاً وتكرارية لمعظم المعايرات الدوائية في \u2066RP-HPLC\u2069.',
+      en: 'Workhorse reversed-phase column offering strong retention and reproducibility for pharma assays.',
+    },
+    whenToPick: {
+      ar: 'الخيار الأول للأدوية متوسطة القطبية أو المحبة للدهون مثل \u2066Paracetamol\u2069 في أطوار مائية/ميثانولية.',
+      en: 'First choice for moderately polar to lipophilic small-molecule APIs (including Paracetamol).',
+    },
+  },
+  {
+    id: 'C8',
+    label: 'C8 (Octyl)',
+    mode: 'RP-HPLC',
+    dimensions: '150 × 4.6 mm, 5 µm',
+    nominalPressureBar: 122,
+    maxPressureBar: 400,
+    rtMin: 3.1,
+    compatibility: 'acceptable',
+    composition: {
+      ar: 'سيليكا مرتبطة بسلاسل أوكتيل كربونية أقصر \u2066(C8H17)\u2069 ذات كراهية مائية أقل من \u2066C18\u2069.',
+      en: 'Silica bonded with shorter octyl (C8) alkyl chains, slightly less hydrophobic than C18.',
+    },
+    whyUsed: {
+      ar: 'يقلل زمن الاستبقاء \u2066(tR)\u2069 والضغط الخلفي عند تحليل مركبات شديدة الكراهية للماء.',
+      en: 'Reduces retention time (tR) and backpressure for strongly hydrophobic analytes.',
+    },
+    whenToPick: {
+      ar: 'مناسب كبديل أسرع في \u2066RP-HPLC\u2069 أو للمركبات التي تتأخر كثيراً على \u2066C18\u2069.',
+      en: 'Pick for faster RP-HPLC runs or very lipophilic APIs/peptides that retain too strongly on C18.',
+    },
+  },
+  {
+    id: 'PFP',
+    label: 'PFP',
+    mode: 'RP-HPLC',
+    dimensions: '150 × 4.6 mm, 3.5 µm',
+    nominalPressureBar: 158,
+    maxPressureBar: 380,
+    rtMin: 3.8,
+    compatibility: 'acceptable',
+    composition: {
+      ar: 'سيليكا مرتبطة بمجموعات خماسي فلوروفينيل \u2066(Pentafluorophenyl)\u2069 تجمع التفاعل \u2066π–π\u2069 والقطبية.',
+      en: 'Pentafluorophenyl-bonded silica providing dipole, π–π, and shape selectivity.',
+    },
+    whyUsed: {
+      ar: 'يفصل المتماكبات الموضعية والمركبات العطرية والمهلجنة بدقة انتقائية أعلى.',
+      en: 'Separates positional isomers, aromatic rings, and halogenated drugs with orthogonal selectivity.',
+    },
+    whenToPick: {
+      ar: 'يُستخدم عند فشل \u2066C18\u2069 في فصل قمم متقاربة لمركبات عطرية أو أمينية قطبية.',
+      en: 'Select when C18 cannot resolve closely eluting aromatic isomers or basic polar impurities.',
+    },
+  },
+  {
+    id: 'HILIC',
+    label: 'HILIC',
+    mode: 'HILIC',
+    dimensions: '150 × 4.6 mm, 3 µm',
+    nominalPressureBar: 168,
+    maxPressureBar: 350,
+    rtMin: 2.3,
+    compatibility: 'mismatch',
+    composition: {
+      ar: 'طور ثابت قطبي محب للماء (سيليكا غير معدّلة أو أميد/زويتريون) يحتجز طبقة مائية سطحية.',
+      en: 'Polar hydrophilic stationary phase (bare silica, amide, or zwitterionic) with a water-rich surface layer.',
+    },
+    whyUsed: {
+      ar: 'يحتجز الجزيئات شديدة القطبية التي تخرج مبكراً مع الفراغ في \u2066RP-HPLC\u2069 باستخدام نسبة عضوية عالية \u2066(ACN > 70%)\u2069.',
+      en: 'Retains highly polar, ionic analytes that elute near the void volume in RP-HPLC using high-organic mobile phases.',
+    },
+    whenToPick: {
+      ar: 'للأحماض الأمينية والسكريات والأدوية شديدة القطبية؛ غير متوافق مع طور مائي غني في مقايسة \u2066Paracetamol\u2069.',
+      en: 'Pick for very polar bases, sugars, or metabolites; mismatched for aqueous methanol Paracetamol assay.',
+    },
+  },
+  {
+    id: 'CN',
+    label: 'CN (NP)',
+    mode: 'NP-HPLC',
+    dimensions: '150 × 4.6 mm, 5 µm',
+    nominalPressureBar: 112,
+    maxPressureBar: 300,
+    rtMin: 1.9,
+    compatibility: 'mismatch',
+    composition: {
+      ar: 'سيليكا مرتبطة بمجموعات سيانوبروبيل \u2066(–CN)\u2069 متوسطة القطبية، تُستخدم غالباً في الطور العادي \u2066NP-HPLC\u2069.',
+      en: 'Cyanopropyl-bonded silica with polar dipole character, commonly run in Normal-Phase mode.',
+    },
+    whyUsed: {
+      ar: 'يمتاز بالانتقائية للمركبات القطبية في مذيبات عضوية غير قطبية (هكسان/إيزوبروبانول) لكنه حساس للرطوبة.',
+      en: 'Offers dipole selectivity in non-aqueous organic solvents (hexane/IPA) but is moisture-sensitive.',
+    },
+    whenToPick: {
+      ar: 'للشوائب القابلة للذوبان في الدهون والفيتامينات أو المتماكبات الفراغية؛ غير ملائم للمعايرة المائية الحالية.',
+      en: 'Pick for lipid-soluble vitamins or chiral/isomer normal-phase separations; mismatched for this aqueous assay.',
+    },
+  },
+] as const;
+
+export function getHplcColumnSpec(id: HplcColumnId = 'C18'): HplcColumnSpec {
+  return HPLC_COLUMNS.find((col) => col.id === id) ?? HPLC_COLUMNS[0];
+}
+
 export interface HplcPrepTrack {
   kind: HplcVialKind;
   /** Only required for 'smp' (Paracetamol 500 mg tablet crushed in mortar) */
@@ -30,6 +167,7 @@ export interface HplcWorkflowLog {
   smpLoadedInTray: boolean;
   flowRateMlMin: number;
   wavelengthNm: number;
+  columnId?: HplcColumnId;
 }
 
 export interface ChromatogramPoint {
@@ -44,7 +182,13 @@ export type HplcFaultCode =
   | 'incomplete_dissolution'
   | 'oos_over_weighed'
   | 'oos_under_weighed'
-  | 'std_weighing_error';
+  | 'std_weighing_error'
+  | 'column_mismatch';
+
+export interface HplcEvaluateOptions {
+  /** In Exam mode (realistic), column mismatches log a non-blocking violation & fail suitability. */
+  isExamMode?: boolean;
+}
 
 export interface HplcEvaluationResult {
   passed: boolean;
@@ -59,6 +203,11 @@ export interface HplcEvaluationResult {
   tailingFactor: number;
   /** Baseline noise mAU peak-to-peak */
   baselineNoiseMau: number;
+  /** Selected column metadata & limit check */
+  columnId: HplcColumnId;
+  columnMaxPressureBar: number;
+  columnCompatibility: HplcColumnCompatibility;
+  columnMismatch: boolean;
   faults: HplcFaultCode[];
   primaryFault: HplcFaultCode | null;
   chromatogram: ChromatogramPoint[];
@@ -99,6 +248,7 @@ export function createInitialHplcWorkflow(): HplcWorkflowLog {
     smpLoadedInTray: false,
     flowRateMlMin: 1.0,
     wavelengthNm: 254,
+    columnId: 'C18',
   };
 }
 
@@ -173,6 +323,8 @@ export function generateChromatogramSeries(
   steps = 160
 ): ChromatogramPoint[] {
   const points: ChromatogramPoint[] = [];
+  const columnSpec = getHplcColumnSpec(workflow.columnId);
+  const mismatchBroaden = columnSpec.compatibility === 'mismatch' ? 1.45 : 1.0;
 
   const stdWeightRatio = Math.max(0.1, workflow.std.weighedMg / HPLC_TARGET_WEIGHT_MG);
   const smpWeightRatio = Math.max(0.1, workflow.smp.weighedMg / HPLC_TARGET_WEIGHT_MG);
@@ -184,11 +336,11 @@ export function generateChromatogramSeries(
   const stdHeight = 280 * stdWeightRatio * stdDissolution;
   const smpHeight = 280 * smpWeightRatio * smpDissolution;
 
-  const stdSigmaLeft = 0.14;
-  const stdSigmaRight = workflow.std.sonicated ? 0.155 : 0.34;
+  const stdSigmaLeft = 0.14 * mismatchBroaden;
+  const stdSigmaRight = (workflow.std.sonicated ? 0.155 : 0.34) * mismatchBroaden;
 
-  const smpSigmaLeft = 0.14;
-  const smpSigmaRight = workflow.smp.sonicated ? 0.155 : 0.42;
+  const smpSigmaLeft = 0.14 * mismatchBroaden;
+  const smpSigmaRight = (workflow.smp.sonicated ? 0.155 : 0.42) * mismatchBroaden;
 
   for (let i = 0; i <= steps; i++) {
     const t = Number(((i / steps) * HPLC_RUN_DURATION_MIN).toFixed(3));
@@ -204,14 +356,14 @@ export function generateChromatogramSeries(
 
     const stdPeak = computePeakResponse(
       t,
-      HPLC_TARGET_RT_MIN + rtShiftStd,
+      columnSpec.rtMin + rtShiftStd,
       stdHeight,
       stdSigmaLeft,
       stdSigmaRight
     );
     const smpPeak = computePeakResponse(
       t,
-      HPLC_TARGET_RT_MIN + rtShiftSmp,
+      columnSpec.rtMin + rtShiftSmp,
       smpHeight,
       smpSigmaLeft,
       smpSigmaRight
@@ -230,22 +382,39 @@ export function generateChromatogramSeries(
 /**
  * Evaluates a completed (or aborted) HPLC injection from the silent workflow log.
  */
-export function evaluateHplcRun(workflow: HplcWorkflowLog): HplcEvaluationResult {
+export function evaluateHplcRun(
+  workflow: HplcWorkflowLog,
+  options?: HplcEvaluateOptions
+): HplcEvaluationResult {
+  const columnSpec = getHplcColumnSpec(workflow.columnId);
+  const columnMismatch = columnSpec.compatibility === 'mismatch';
+  const isExamMode = Boolean(options?.isExamMode);
   const faults: HplcFaultCode[] = [];
   const unfiltered = !workflow.std.filtered || !workflow.smp.filtered;
 
   if (unfiltered) {
     faults.push('overpressure_unfiltered');
+    if (columnMismatch && isExamMode) {
+      faults.push('column_mismatch');
+    }
+    const cloggedPressureBar =
+      columnSpec.id === 'C18'
+        ? HPLC_CLOGGED_PRESSURE_BAR
+        : columnSpec.maxPressureBar + 38;
     return {
       passed: false,
       overpressureTriggered: true,
-      peakPressureBar: HPLC_CLOGGED_PRESSURE_BAR,
+      peakPressureBar: cloggedPressureBar,
       retentionTimeMin: 0,
       stdPeakArea: 0,
       smpPeakArea: 0,
       assayPercent: 0,
       tailingFactor: 0,
       baselineNoiseMau: 1.4,
+      columnId: columnSpec.id,
+      columnMaxPressureBar: columnSpec.maxPressureBar,
+      columnCompatibility: columnSpec.compatibility,
+      columnMismatch,
       faults,
       primaryFault: 'overpressure_unfiltered',
       chromatogram: generateChromatogramSeries(workflow),
@@ -307,8 +476,17 @@ export function evaluateHplcRun(workflow: HplcWorkflowLog): HplcEvaluationResult
     }
   }
 
+  // In Exam mode, mismatched column chemistry records a non-blocking violation
+  if (columnMismatch && isExamMode) {
+    faults.push('column_mismatch');
+  }
+
   const tailingFactor =
-    workflow.smp.sonicated && workflow.std.sonicated ? 1.08 : 2.34;
+    workflow.smp.sonicated && workflow.std.sonicated
+      ? columnMismatch
+        ? 1.72
+        : 1.08
+      : 2.34;
   const baselineNoiseMau = workflow.airPurged ? 1.2 : 46.5;
 
   const passed =
@@ -318,14 +496,20 @@ export function evaluateHplcRun(workflow: HplcWorkflowLog): HplcEvaluationResult
     passed,
     overpressureTriggered: false,
     peakPressureBar: workflow.airPurged
-      ? HPLC_NORMAL_PRESSURE_BAR
-      : HPLC_NORMAL_PRESSURE_BAR + 26,
-    retentionTimeMin: workflow.airPurged ? HPLC_TARGET_RT_MIN : 4.44,
+      ? columnSpec.nominalPressureBar
+      : columnSpec.nominalPressureBar + 26,
+    retentionTimeMin: workflow.airPurged
+      ? columnSpec.rtMin
+      : Number((columnSpec.rtMin + 0.24).toFixed(2)),
     stdPeakArea,
     smpPeakArea,
     assayPercent,
     tailingFactor,
     baselineNoiseMau,
+    columnId: columnSpec.id,
+    columnMaxPressureBar: columnSpec.maxPressureBar,
+    columnCompatibility: columnSpec.compatibility,
+    columnMismatch,
     faults,
     primaryFault: faults[0] ?? null,
     chromatogram: generateChromatogramSeries(workflow),
