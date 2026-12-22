@@ -46,9 +46,15 @@ import { LabModeToggle } from '../common/LabModeToggle';
 import { PinnedStepBanner } from '../common/PinnedStepBanner';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
+  AlcoholSwabSVG,
+  ButterflyNeedleSVG,
   ElisaRealityBridgeCard,
+  EmptyDashedSlotSVG,
   PhlebotomyArmSVG,
+  SterileGauzeSVG,
+  TourniquetBandSVG,
   VacutainerTubeSVG,
+  getPhysicalDragStyle,
 } from '../molecular/MolecularPrimitives';
 import { PcrRealityBridgeCard } from '../molecular/PcrGelPrimitives';
 import { KaryotypeRealityBridgeCard } from '../molecular/KaryotypePrimitives';
@@ -183,8 +189,9 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
 
   const startDrag = (e: React.PointerEvent<SVGGElement>, kind: IntakeDragKind) => {
     if (!svgRef.current) return;
+    e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY);
+    const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY, { pointerType: e.pointerType });
     setDrag({
       kind,
       x: pt.x,
@@ -197,7 +204,7 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
 
   const onPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!drag || !svgRef.current) return;
-    const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY);
+    const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY, { pointerType: e.pointerType });
     const now = performance.now();
     const dt = Math.max(16, now - drag.lastTs);
     let lastY = drag.lastY;
@@ -730,8 +737,9 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
               <svg
                 ref={svgRef}
                 viewBox="0 0 400 370"
+                direction="ltr"
                 className="w-full h-full select-none touch-none"
-                style={{ touchAction: 'none', userSelect: 'none' }}
+                style={{ touchAction: 'none', userSelect: 'none', direction: 'ltr' }}
                 onPointerMove={onPointerMove}
                 onPointerUp={onPointerUp}
                 onPointerCancel={onPointerUp}
@@ -787,91 +795,93 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
                   })}
                 </g>
 
-                {/* Tool tray: Tourniquet, Alcohol, Needle/Gauze + 3-Tube Vacutainer Rack */}
+                {/* Tool tray: Authentic SVG Phlebotomy Tools + 3-Tube Vacutainer Rack (dashed slot when airborne!) */}
                 <rect x="12" y="204" width="376" height="80" rx="12" fill="#E2E8F0" stroke="#CBD5E1" strokeWidth="1.2" />
 
-                {!journey.tourniquetApplied && (
-                  <g
-                    transform="translate(52, 244)"
-                    style={{ cursor: 'grab' }}
-                    onPointerDown={(e) => startDrag(e, 'tourniquet')}
-                  >
-                    <rect x="-26" y="-16" width="52" height="32" rx="8" fill="#0284C7" stroke="#0C4A6E" strokeWidth="1.4" />
-                    <text x="0" y="3" textAnchor="middle" fontSize="8" fontWeight="800" fill="#FFFFFF">
-                      {isAr ? 'عاصبة' : 'Band'}
-                    </text>
-                  </g>
-                )}
+                {!journey.tourniquetApplied &&
+                  (drag?.kind === 'tourniquet' ? (
+                    <EmptyDashedSlotSVG x={52} y={244} w={50} h={28} rx={8} isAr={isAr} />
+                  ) : (
+                    <TourniquetBandSVG
+                      x={52}
+                      y={244}
+                      scale={0.84}
+                      isAr={isAr}
+                      onPointerDown={(e) => startDrag(e, 'tourniquet')}
+                      testId="journey-tool-tourniquet"
+                    />
+                  ))}
                 {journey.tourniquetApplied && !journey.tourniquetRemoved && (
                   <g
                     transform="translate(112, 98)"
-                    style={{ cursor: 'grab' }}
+                    style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
                     onPointerDown={(e) => startDrag(e, 'tourniquet-remove')}
                   >
                     <rect x="-20" y="-44" width="40" height="88" fill="transparent" />
                   </g>
                 )}
 
-                <g
-                  transform="translate(116, 244)"
-                  opacity={journey.alcoholWiped ? 0.4 : 1}
-                  style={{ cursor: 'grab' }}
-                  onPointerDown={(e) => startDrag(e, 'alcohol')}
-                >
-                  <rect x="-24" y="-16" width="48" height="32" rx="8" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.4" />
-                  <text x="0" y="3" textAnchor="middle" fontSize="7.8" fontWeight="900" fill="#0369A1">
-                    70% EtOH
-                  </text>
-                </g>
-
-                {!journey.needleInserted ? (
-                  <g
-                    transform="translate(180, 244)"
-                    style={{ cursor: 'grab' }}
-                    onPointerDown={(e) => startDrag(e, 'needle')}
-                  >
-                    <rect x="-26" y="-16" width="52" height="32" rx="8" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1.4" />
-                    <text x="0" y="3" textAnchor="middle" fontSize="8" fontWeight="900" fill="#115E59">
-                      {isAr ? 'إبرة' : 'Needle'}
-                    </text>
-                  </g>
+                {drag?.kind === 'alcohol' ? (
+                  <EmptyDashedSlotSVG x={116} y={244} w={38} h={30} rx={6} isAr={isAr} />
                 ) : (
-                  <g
-                    transform="translate(180, 244)"
-                    opacity={journey.gauzeApplied ? 0.45 : 1}
-                    style={{ cursor: 'grab' }}
-                    onPointerDown={(e) => startDrag(e, 'gauze')}
-                  >
-                    <rect x="-24" y="-16" width="48" height="32" rx="8" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.3" strokeDasharray="3 2" />
-                    <text x="0" y="3" textAnchor="middle" fontSize="7.8" fontWeight="800" fill="#334155">
-                      {isAr ? 'شاش' : 'Gauze'}
-                    </text>
-                  </g>
+                  <AlcoholSwabSVG
+                    x={116}
+                    y={244}
+                    scale={0.9}
+                    opacity={journey.alcoholWiped ? 0.4 : 1}
+                    isAr={isAr}
+                    onPointerDown={(e) => startDrag(e, 'alcohol')}
+                    testId="journey-tool-alcohol"
+                  />
                 )}
 
-                {/* 3 Vacutainer Tubes (Drag to hub to draw, or after fill drag to mix / drag down to Room Slot) */}
+                {!journey.needleInserted ? (
+                  drag?.kind === 'needle' ? (
+                    <EmptyDashedSlotSVG x={180} y={244} w={52} h={26} rx={7} isAr={isAr} />
+                  ) : (
+                    <ButterflyNeedleSVG
+                      x={180}
+                      y={244}
+                      scale={0.86}
+                      isAr={isAr}
+                      onPointerDown={(e) => startDrag(e, 'needle')}
+                      testId="journey-tool-needle"
+                    />
+                  )
+                ) : drag?.kind === 'gauze' ? (
+                  <EmptyDashedSlotSVG x={180} y={244} w={36} h={30} rx={6} isAr={isAr} />
+                ) : (
+                  <SterileGauzeSVG
+                    x={180}
+                    y={244}
+                    scale={0.9}
+                    opacity={journey.gauzeApplied ? 0.45 : 1}
+                    isAr={isAr}
+                    onPointerDown={(e) => startDrag(e, 'gauze')}
+                    testId="journey-tool-gauze"
+                  />
+                )}
+
+                {/* 3 Vacutainer Tubes (dashed slot while airborne!) */}
                 {TUBE_ORDER.map((tube, idx) => {
                   const drawn = journey.drawSequence.includes(tube);
                   const tx = 248 + idx * 52;
                   const vacType = TUBE_TO_VAC[tube];
+                  const tubeDragKind = (!drawn ? `draw-${tube}` : `mix-${tube}`) as IntakeDragKind;
+                  if (drag?.kind === tubeDragKind) {
+                    return <EmptyDashedSlotSVG key={tube} x={tx} y={256} w={26} h={52} rx={7} isAr={isAr} />;
+                  }
                   return (
                     <g
                       key={tube}
                       data-testid={`journey-tube-${tube}`}
-                      style={{ cursor: 'grab' }}
-                      onPointerDown={(e) =>
-                        startDrag(
-                          e,
-                          !drawn
-                            ? (`draw-${tube}` as IntakeDragKind)
-                            : (`mix-${tube}` as IntakeDragKind)
-                        )
-                      }
+                      style={getPhysicalDragStyle(false, 'grab')}
+                      onPointerDown={(e) => startDrag(e, tubeDragKind)}
                     >
                       <VacutainerTubeSVG
                         type={vacType}
                         x={tx}
-                        y={244}
+                        y={216}
                         scale={0.62}
                         fillPct={journey.drawnFillPct[tube]}
                         hemolyzed={journey.hemolyzedByTube[tube]}
@@ -893,11 +903,12 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
                   const bx = 24 + rIdx * 124;
                   const assigned = journey.tubeAssignments[room];
                   const ok = assigned === ROOM_REQUIRED_TUBE[room];
+                  const isAirborne = drag?.kind === `assign-${assigned}`;
                   return (
                     <g
                       key={room}
                       transform={`translate(${bx}, 316)`}
-                      style={{ cursor: 'grab' }}
+                      style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
                       onPointerDown={(e) => startDrag(e, `assign-${assigned}` as IntakeDragKind)}
                     >
                       <rect
@@ -910,7 +921,15 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
                         stroke={activeMode === 'training' && !ok ? '#DC2626' : '#CBD5E1'}
                         strokeWidth="1.2"
                       />
-                      <circle cx="15" cy="17" r="7" fill={TUBE_SHORT[assigned].color} stroke="#0F172A" strokeWidth="1" />
+                      <circle
+                        cx="15"
+                        cy="17"
+                        r="7"
+                        fill={isAirborne ? '#F1F5F9' : TUBE_SHORT[assigned].color}
+                        stroke={isAirborne ? '#64748B' : '#0F172A'}
+                        strokeDasharray={isAirborne ? '3 2' : undefined}
+                        strokeWidth="1"
+                      />
                       <text x="28" y="14" fontSize="8" fontWeight="900" fill="#0F172A" fontFamily="ui-monospace, monospace">
                         {room === 'elisa' ? '1. ELISA' : room === 'pcr' ? '2. PCR/Gel' : '3. Karyo'}
                       </text>
@@ -921,14 +940,91 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
                   );
                 })}
 
-                {drag && (
-                  <g pointerEvents="none" transform={`translate(${drag.x}, ${drag.y})`}>
-                    <circle cx="0" cy="0" r="18" fill="rgba(14,165,233,0.18)" stroke="#0284C7" strokeWidth="2" />
+                {/* TOP SVG LAYER: Actual physical dragged object (ZERO generic circle proxy!) */}
+                {drag && drag.kind !== 'tourniquet-remove' && (
+                  <g pointerEvents="none">
+                    {drag.kind === 'tourniquet' && (
+                      <TourniquetBandSVG
+                        x={drag.x}
+                        y={drag.y}
+                        scale={0.92}
+                        dragging
+                        showLabel={false}
+                        tiltDeg={drag.y < 185 && drag.x > 40 && drag.x < 240 ? -10 : 0}
+                        isAr={isAr}
+                      />
+                    )}
+                    {drag.kind === 'alcohol' && (
+                      <AlcoholSwabSVG
+                        x={drag.x}
+                        y={drag.y}
+                        scale={0.96}
+                        dragging
+                        showLabel={false}
+                        tiltDeg={drag.y < 185 && drag.x > 140 && drag.x < 280 ? -14 : 0}
+                        isAr={isAr}
+                      />
+                    )}
+                    {drag.kind === 'needle' && (
+                      <ButterflyNeedleSVG
+                        x={drag.x}
+                        y={drag.y}
+                        scale={0.92}
+                        dragging
+                        showLabel={false}
+                        tiltDeg={drag.x > 160 && drag.x < 280 && drag.y < 185 ? -18 : 0}
+                        isAr={isAr}
+                      />
+                    )}
+                    {drag.kind === 'gauze' && (
+                      <SterileGauzeSVG
+                        x={drag.x}
+                        y={drag.y}
+                        scale={0.95}
+                        dragging
+                        showLabel={false}
+                        tiltDeg={drag.x > 160 && drag.x < 280 && drag.y < 185 ? 8 : 0}
+                        isAr={isAr}
+                      />
+                    )}
+                    {(drag.kind.startsWith('draw-') || drag.kind.startsWith('mix-')) &&
+                      (() => {
+                        const tube = drag.kind.replace(/^(draw|mix)-/, '') as JourneyTubeType;
+                        const vacType = TUBE_TO_VAC[tube];
+                        return (
+                          <g style={getPhysicalDragStyle(true)}>
+                            <VacutainerTubeSVG
+                              type={vacType}
+                              x={drag.x}
+                              y={drag.y - 34}
+                              scale={0.68}
+                              fillPct={journey.drawnFillPct[tube]}
+                              hemolyzed={journey.hemolyzedByTube[tube]}
+                              label={VACUTAINER_TUBES[vacType].capLabel}
+                              rotationDeg={drag.kind.startsWith('draw-') && drag.x > 195 && drag.y < 225 ? -14 : 0}
+                            />
+                          </g>
+                        );
+                      })()}
+                    {drag.kind.startsWith('assign-') &&
+                      (() => {
+                        const tube = drag.kind.replace('assign-', '') as JourneyTubeType;
+                        const vacType = TUBE_TO_VAC[tube];
+                        return (
+                          <g transform={`translate(${drag.x.toFixed(1)}, ${(drag.y - 20).toFixed(1)}) scale(1.06)`} style={getPhysicalDragStyle(true)}>
+                            <rect x="-44" y="-14" width="88" height="28" rx="9" fill="#FFFFFF" stroke={TUBE_SHORT[tube].color} strokeWidth="2" />
+                            <circle cx="-28" cy="0" r="7" fill={TUBE_SHORT[tube].color} stroke="#0F172A" strokeWidth="1" />
+                            <text x="6" y="3.5" textAnchor="middle" fontSize="8" fontWeight="900" fill="#0F172A" fontFamily="ui-monospace, monospace" direction="ltr">
+                              {VACUTAINER_TUBES[vacType].capLabel}
+                            </text>
+                          </g>
+                        );
+                      })()}
                   </g>
                 )}
 
                 <GhostDragCue
-                  active={activeMode === 'training' && cue.active}
+                  active={activeMode === 'training' && cue.active && !drag}
                   from={cue.from}
                   to={cue.to}
                   actionType={cue.actionType}

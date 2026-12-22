@@ -7,10 +7,12 @@ import {
   Calculator,
   CheckCircle2,
   FlaskConical,
+  Minimize2,
   RotateCcw,
   Volume2,
   VolumeX,
   XCircle,
+  ZoomIn,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
@@ -53,16 +55,35 @@ import { LabModeToggle } from '../common/LabModeToggle';
 import { PinnedStepBanner } from '../common/PinnedStepBanner';
 import { InlineCalcCoach } from '../chem/InlineCalcCoach';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
-import { PhlebotomyArmSVG, VacutainerTubeSVG } from '../molecular/MolecularPrimitives';
 import {
+  AlcoholSwabSVG,
+  ButterflyNeedleSVG,
+  EmptyDashedSlotSVG,
+  PhlebotomyArmSVG,
+  SterileGauzeSVG,
+  TourniquetBandSVG,
+  VacutainerTubeSVG,
+  getPhysicalDragStyle,
+} from '../molecular/MolecularPrimitives';
+import {
+  ChromosomeComparisonStrip,
   ChromosomeSVG,
+  CompoundMicroscopeSVG,
   CultureBenchSVG,
+  CultureBloodTubeSVG,
+  CultureFlaskSVG,
+  CulturePhaVialSVG,
+  DropperReagentBottleSVG,
+  GlassMicroscopeSlideSVG,
+  HarvestCauseEffectCard,
   HarvestDropperSVG,
   KaryogramBoardSVG,
+  KaryotypeQuickKeyBar,
   KaryotypeRealityBridgeCard,
   MetaphaseMicroscopeSVG,
   computeKaryogramSlots,
   computeTrayPositions,
+  type HarvestVisualPhase,
   type KaryogramDragState,
 } from '../molecular/KaryotypePrimitives';
 
@@ -115,12 +136,31 @@ type BenchDragKind =
   | 'harv-fixative'
   | 'harv-dropper'
   | 'harv-giemsa'
-  | 'harv-slide';
+  | 'harv-slide'
+  | 'harv-oil'
+  | 'harv-focus';
+
+const S2_ANCHORS = {
+  colcemid: { x: 42, y: 74 },
+  kcl: { x: 42, y: 146 },
+  fixative: { x: 42, y: 218 },
+  giemsa: { x: 42, y: 294 },
+  harvestTube: { x: 118, y: 174 },
+  rulerX: 168,
+  dropZoneOptimal: { x: 204, y: 90 },
+  dropperRest: { x: 158, y: 254 },
+  slideRest: { x: 204, y: 296 },
+  microscopeOrigin: { x: 318, y: 156 },
+  microscopeStage: { x: 303, y: 160 },
+  microscopeOilZone: { x: 302, y: 148 },
+  microscopeFocusKnob: { x: 344, y: 192 },
+  oilBottle: { x: 356, y: 304 },
+} as const;
 
 const SCENE_TABS: Array<{ id: KaryotypeSceneId; num: number; title: LocalizedText }> = [
-  { id: 'scene1', num: 1, title: { ar: 'السحب والزراعة', en: 'Draw & Culture' } },
+  { id: 'scene1', num: 1, title: { ar: 'السحب', en: 'Draw' } },
   { id: 'scene2', num: 2, title: { ar: 'الحصاد والمجهر', en: 'Harvest & Scope' } },
-  { id: 'scene3', num: 3, title: { ar: 'ترتيب الكروموسومات', en: 'Karyotype' } },
+  { id: 'scene3', num: 3, title: { ar: 'الترتيب', en: 'Sort' } },
   { id: 'scene4', num: 4, title: { ar: 'التقرير', en: 'Report' } },
 ];
 
@@ -157,6 +197,12 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
   const [toast, setToast] = useState<{ tone: 'info' | 'ok' | 'warn'; text: string } | null>(null);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 
+  // Interactive Scene 2 compound microscope UI states (kept local so scoring engine is untouched)
+  const [oilApplied, setOilApplied] = useState(false);
+  const [focusPct, setFocusPct] = useState(18);
+  const [fovZoomed, setFovZoomed] = useState(false);
+  const [lastHarvestPhase, setLastHarvestPhase] = useState<HarvestVisualPhase>('idle');
+
   // Pointer drag states
   const benchSvgRef = useRef<SVGSVGElement | null>(null);
   const karyoSvgRef = useRef<SVGSVGElement | null>(null);
@@ -166,6 +212,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
     y: number;
     lastY: number;
     mixFlips: number;
+    moved: boolean;
   } | null>(null);
   const [karyoDrag, setKaryoDrag] = useState<KaryogramDragState | null>(null);
   const pointerDownRef = useRef<{ x: number; y: number; itemId: string; moved: boolean } | null>(null);
@@ -250,6 +297,10 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       })
     );
     setSelectedItemId(null);
+    setOilApplied(false);
+    setFocusPct(18);
+    setFovZoomed(false);
+    setLastHarvestPhase('idle');
   };
 
   const handleCaseSwitch = (caseId: MolecularCaseId) => {
@@ -262,6 +313,10 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       })
     );
     setSelectedItemId(null);
+    setOilApplied(false);
+    setFocusPct(18);
+    setFovZoomed(false);
+    setLastHarvestPhase('idle');
   };
 
   const handleReset = () => {
@@ -276,6 +331,10 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       })
     );
     setSelectedItemId(null);
+    setOilApplied(false);
+    setFocusPct(18);
+    setFovZoomed(false);
+    setLastHarvestPhase('idle');
   };
 
   /* ---------------------------------------------------------------------- */
@@ -288,16 +347,18 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
   ) => {
     const svg = benchSvgRef.current;
     if (!svg) return;
+    e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const pt = getSvgPoint(svg, e.clientX, e.clientY);
-    setBenchDrag({ kind, x: pt.x, y: pt.y, lastY: pt.y, mixFlips: 0 });
+    const pt = getSvgPoint(svg, e.clientX, e.clientY, { pointerType: e.pointerType });
+    setBenchDrag({ kind, x: pt.x, y: pt.y, lastY: pt.y, mixFlips: 0, moved: false });
   };
 
   const onBenchPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!benchDrag || !benchSvgRef.current) return;
-    const pt = getSvgPoint(benchSvgRef.current, e.clientX, e.clientY);
+    const pt = getSvgPoint(benchSvgRef.current, e.clientX, e.clientY, { pointerType: e.pointerType });
     let mixFlips = benchDrag.mixFlips;
     let lastY = benchDrag.lastY;
+    const moved = benchDrag.moved || Math.hypot(pt.x - benchDrag.x, pt.y - benchDrag.y) > 4;
 
     if (benchDrag.kind === 'filled-tube-mix' && Math.abs(pt.y - lastY) >= 24) {
       mixFlips += 1;
@@ -308,7 +369,23 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       }));
       labAudio.playClick();
     }
-    setBenchDrag({ kind: benchDrag.kind, x: pt.x, y: pt.y, lastY, mixFlips });
+
+    if (benchDrag.kind === 'harv-focus') {
+      const dy = lastY - pt.y;
+      if (Math.abs(dy) >= 2) {
+        lastY = pt.y;
+        setFocusPct((prev) => {
+          const next = Math.max(0, Math.min(100, prev + dy * 1.9));
+          if (prev < 80 && next >= 80) {
+            labAudio.playSuccess();
+            setFovZoomed(true);
+          }
+          return next;
+        });
+      }
+    }
+
+    setBenchDrag({ kind: benchDrag.kind, x: pt.x, y: pt.y, lastY, mixFlips, moved });
   };
 
   const onBenchPointerUp = () => {
@@ -407,32 +484,38 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       return;
     }
 
-    // Scene 2: Harvest, Drop Height & G-Banding
-    if (kind === 'harv-colcemid' && x > 95 && x < 225 && y > 110 && y < 250) {
+    // Scene 2: Harvest, Drop Height, G-Banding & Compound Microscope
+    const nearTube =
+      Math.hypot(x - S2_ANCHORS.harvestTube.x, y - S2_ANCHORS.harvestTube.y) < 62;
+    if (kind === 'harv-colcemid' && nearTube) {
       setState((p) => ({ ...p, colcemidAdded: true }));
+      setLastHarvestPhase('colcemid');
       labAudio.playSuccess();
       showToast(isAr ? 'تم إيقاف الخلايا في الطور الاستوائي بـ Colcemid' : 'Cells arrested in metaphase with Colcemid', 'ok');
       return;
     }
-    if (kind === 'harv-kcl' && x > 95 && x < 225 && y > 110 && y < 250) {
+    if (kind === 'harv-kcl' && nearTube) {
       setState((p) => ({ ...p, kclAdded: true }));
+      setLastHarvestPhase('kcl');
       labAudio.playSuccess();
       showToast(isAr ? 'تم الانتفاخ الأسموزي بمحلول 0.075 M KCl' : 'Hypotonic 0.075 M KCl swelling complete', 'ok');
       return;
     }
-    if (kind === 'harv-fixative' && x > 95 && x < 225 && y > 110 && y < 250) {
+    if (kind === 'harv-fixative' && nearTube) {
       setState((p) => ({ ...p, fixativeAdded: true }));
+      setLastHarvestPhase('fixative');
       labAudio.playSuccess();
-      showToast(isAr ? 'تم التثبيت بمحلول Carnoy (3:1)' : "Fixed in Carnoy's (3:1) methanol/acetic acid", 'ok');
+      showToast(isAr ? "تم التثبيت بمحلول Carnoy's (3:1)" : "Fixed in Carnoy's (3:1) methanol/acetic acid", 'ok');
       return;
     }
-    if (kind === 'harv-dropper' && x > 150 && x < 310) {
-      const zone = y <= 145 ? 'optimal' : 'low';
+    if (kind === 'harv-dropper' && x > 140 && x < 268) {
+      const zone = y <= 138 ? 'optimal' : 'low';
       setState((p) => ({
         ...p,
         slideDropped: true,
         dropHeightZone: zone,
       }));
+      setLastHarvestPhase(zone === 'optimal' ? 'dropped-optimal' : 'dropped-low');
       labAudio.playSuccess();
       showToast(
         zone === 'optimal'
@@ -440,21 +523,54 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
             ? 'ارتفاع مثالي (40–60 cm) — انفجرت الخلايا بوضوح!'
             : 'Optimal height (40–60 cm) — clean chromosome burst!'
           : isAr
-          ? 'ارتفاع منخفض! قد تتداخل الصبغيات.'
-          : 'Low drop height! Chromosomes may overlap.',
+          ? 'ارتفاع منخفض (< 25 cm)! قد تتداخل الصبغيات.'
+          : 'Low drop height (< 25 cm)! Chromosomes may overlap.',
         zone === 'optimal' ? 'ok' : 'warn'
       );
       return;
     }
-    if (kind === 'harv-giemsa' && state.slideDropped && x > 150 && x < 310) {
+    if (kind === 'harv-giemsa' && state.slideDropped && x > 140 && x < 276 && y > 220) {
       setState((p) => ({ ...p, trypsinGiemsaDone: true }));
+      setLastHarvestPhase('stained');
       labAudio.playSuccess();
-      showToast(isAr ? 'تم تلوين G-Banding — اسحب الشريحة إلى المجهر' : 'G-banding stained — drag slide to microscope', 'ok');
+      showToast(isAr ? 'تم تلوين G-Band — اسحب الشريحة إلى منصة المجهر' : 'G-band stained — drag slide onto microscope stage', 'ok');
       return;
     }
-    if (kind === 'harv-slide' && x > 220) {
+    if (kind === 'harv-slide' && x > 250 && y < 252) {
       setState((p) => ({ ...p, slideOnMicroscope: true, microscopeInspected: true }));
+      setFocusPct((prev) => Math.max(prev, 18));
       labAudio.playSuccess();
+      showToast(
+        isAr
+          ? 'تم تثبيت الشريحة! أضف زيت الغمر (اختياري) وأدر مقبض البؤرة.'
+          : 'Slide clamped! Add immersion oil (optional) & drag Focus knob.',
+        'ok'
+      );
+      return;
+    }
+    if (kind === 'harv-oil' && state.slideOnMicroscope && Math.hypot(x - S2_ANCHORS.microscopeOilZone.x, y - S2_ANCHORS.microscopeOilZone.y) < 62) {
+      setOilApplied(true);
+      labAudio.playSuccess();
+      showToast(
+        isAr
+          ? 'أُضيف زيت الغمر 100× OIL — أدر مقبض البؤرة للتوضيح'
+          : 'Immersion oil applied — drag Focus knob to sharpen 1000×',
+        'ok'
+      );
+      return;
+    }
+    if (kind === 'harv-focus' && state.slideOnMicroscope && !benchDrag.moved) {
+      // Quick tap on focus knob advances focus smoothly toward sharp 100%
+      setFocusPct((prev) => {
+        const next = Math.min(100, prev + 32);
+        if (prev < 80 && next >= 80) {
+          labAudio.playSuccess();
+          setFovZoomed(true);
+        } else {
+          labAudio.playClick();
+        }
+        return next;
+      });
       return;
     }
   };
@@ -473,7 +589,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
     if (!svg) return;
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
-    const pt = getSvgPoint(svg, e.clientX, e.clientY);
+    const pt = getSvgPoint(svg, e.clientX, e.clientY, { pointerType: e.pointerType });
     pointerDownRef.current = { x: pt.x, y: pt.y, itemId: item.id, moved: false };
     setSelectedItemId(item.id);
     setKaryoDrag({
@@ -486,7 +602,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
 
   const onKaryoPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!karyoDrag || !karyoSvgRef.current) return;
-    const pt = getSvgPoint(karyoSvgRef.current, e.clientX, e.clientY);
+    const pt = getSvgPoint(karyoSvgRef.current, e.clientX, e.clientY, { pointerType: e.pointerType });
     if (pointerDownRef.current && Math.hypot(pt.x - pointerDownRef.current.x, pt.y - pointerDownRef.current.y) > 8) {
       pointerDownRef.current.moved = true;
     }
@@ -680,43 +796,57 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       if (!state.colcemidAdded) {
         return {
           instruction: isAr ? 'اسحب Colcemid لإيقاف الطور الاستوائي' : 'Add Colcemid to arrest metaphase',
-          active: true, from: { x: 46, y: 104 }, to: { x: 146, y: 186 }, actionType: 'drag',
+          active: true, from: S2_ANCHORS.colcemid, to: S2_ANCHORS.harvestTube, actionType: 'drag',
           label: 'Colcemid', stepKey: 'h-col',
         };
       }
       if (!state.kclAdded) {
         return {
           instruction: isAr ? 'اسحب 0.075 M KCl لانتفاخ الخلايا' : 'Add hypotonic 0.075 M KCl',
-          active: true, from: { x: 46, y: 174 }, to: { x: 146, y: 186 }, actionType: 'drag',
-          label: 'KCl', stepKey: 'h-kcl',
+          active: true, from: S2_ANCHORS.kcl, to: S2_ANCHORS.harvestTube, actionType: 'drag',
+          label: '0.075 M KCl', stepKey: 'h-kcl',
         };
       }
       if (!state.fixativeAdded) {
         return {
           instruction: isAr ? "اسحب مثبت Carnoy's (3:1) على الأنبوب" : "Add Carnoy's (3:1) fixative",
-          active: true, from: { x: 46, y: 244 }, to: { x: 146, y: 186 }, actionType: 'drag',
+          active: true, from: S2_ANCHORS.fixative, to: S2_ANCHORS.harvestTube, actionType: 'drag',
           label: "Carnoy's", stepKey: 'h-fix',
         };
       }
       if (!state.slideDropped) {
         return {
           instruction: isAr ? 'ارفع القطّارة فوق 40–60 cm وأسقط على الشريحة' : 'Raise dropper to 40–60 cm zone & drop onto slide',
-          active: true, from: { x: 192, y: 224 }, to: { x: 224, y: 98 }, actionType: 'drag',
+          active: true, from: S2_ANCHORS.dropperRest, to: S2_ANCHORS.dropZoneOptimal, actionType: 'drag',
           label: '40–60 cm', stepKey: 'h-drop',
         };
       }
       if (!state.trypsinGiemsaDone) {
         return {
           instruction: isAr ? 'اسحب صبغة Trypsin + Giemsa لتلوين الشريحة' : 'Apply Trypsin + Giemsa G-band stain',
-          active: true, from: { x: 102, y: 274 }, to: { x: 224, y: 246 }, actionType: 'drag',
+          active: true, from: S2_ANCHORS.giemsa, to: S2_ANCHORS.slideRest, actionType: 'drag',
           label: 'G-Band', stepKey: 'h-giemsa',
         };
       }
       if (!state.slideOnMicroscope) {
         return {
-          instruction: isAr ? 'اسحب الشريحة الملوّنة إلى المجهر 1000×' : 'Drag stained slide onto 1000× microscope',
-          active: true, from: { x: 224, y: 246 }, to: { x: 312, y: 152 }, actionType: 'drag',
-          label: '1000×', stepKey: 'h-scope',
+          instruction: isAr ? 'اسحب الشريحة الملوّنة إلى منصة المجهر' : 'Drag stained slide onto microscope stage clips',
+          active: true, from: S2_ANCHORS.slideRest, to: S2_ANCHORS.microscopeStage, actionType: 'drag',
+          label: isAr ? 'المنصة' : 'Stage', stepKey: 'h-scope',
+        };
+      }
+      if (!oilApplied && focusPct < 80) {
+        return {
+          instruction: isAr ? 'اسحب زيت الغمر فوق الشريحة ثم اضبط البؤرة' : 'Drop immersion oil on slide, then focus knob',
+          active: true, from: S2_ANCHORS.oilBottle, to: S2_ANCHORS.microscopeOilZone, actionType: 'drag',
+          label: '100× OIL', stepKey: 'h-oil',
+        };
+      }
+      if (focusPct < 80) {
+        return {
+          instruction: isAr ? 'اسحب مقبض البؤرة للأعلى لتوضيح الصورة 1000× OIL' : 'Drag Focus knob upward to sharpen 1000× OIL',
+          active: true, from: S2_ANCHORS.microscopeFocusKnob, to: { x: S2_ANCHORS.microscopeFocusKnob.x, y: S2_ANCHORS.microscopeFocusKnob.y - 44 }, actionType: 'drag',
+          label: isAr ? 'توضيح' : 'Focus', stepKey: 'h-focus',
         };
       }
       return {
@@ -745,13 +875,17 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       const needsFlip = first.currentOrientation === 180;
       return {
         instruction: isAr
-          ? `اسحب الصبغيات لأزواجها (${totalPlaced}/${totalChromosomes}) — انقر لقلب 180°`
-          : `Drag chromosomes into pairs (${totalPlaced}/${totalChromosomes}) — tap to flip 180°`,
+          ? needsFlip
+            ? 'الصبغي مقلوب! انقر لتدويره 180° (الذراع p للأعلى)'
+            : `اسحب الصبغي إلى زوجه المطابق (${totalPlaced}/${totalChromosomes})`
+          : needsFlip
+          ? 'Upside-down! Tap to rotate 180° (p-arm up)'
+          : `Drag chromosome into its matching pair (${totalPlaced}/${totalChromosomes})`,
         active: true,
         from: { x: firstEntry.x, y: firstEntry.y },
-        to: targetSlot ? { x: targetSlot.cx, y: targetSlot.cy } : { x: 210, y: 142 },
+        to: targetSlot ? { x: targetSlot.cx, y: targetSlot.cy } : { x: 210, y: 159 },
         actionType: needsFlip ? 'tap' : 'drag',
-        label: needsFlip ? (isAr ? 'اقلب' : 'Flip') : isAr ? 'أفلت' : 'Drop',
+        label: needsFlip ? (isAr ? 'تدوير 180°' : 'Flip 180°') : isAr ? 'أفلت' : 'Drop',
         stepKey: `k-${state.activeGroup}-${first.id}-${first.currentOrientation}`,
       };
     }
@@ -766,7 +900,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       const col = nextGroupIdx % 4;
       const row = Math.floor(nextGroupIdx / 4);
       const tabCx = 14 + col * 99 + 48;
-      const tabCy = 12 + row * 31 + 13;
+      const tabCy = 12 + row * 30 + 13;
       return {
         instruction: isAr
           ? `اكتملت المجموعة! انتقل إلى المجموعة ${nextGrp.label} (${totalPlaced}/${totalChromosomes})`
@@ -791,7 +925,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       label: '',
       stepKey: 'k-all-done',
     };
-  }, [state, isAr, quality.mitoticIndexPct, quality.metaphaseCells, totalPlaced, totalChromosomes]);
+  }, [state, isAr, oilApplied, focusPct, quality.mitoticIndexPct, quality.metaphaseCells, totalPlaced, totalChromosomes]);
 
   const handleSubmitReport = () => {
     setState((p) => ({ ...p, submitted: true }));
@@ -849,7 +983,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
         </button>
         <div className="min-w-0">
           <div className="text-[11px] sm:text-xs font-black text-slate-900 truncate">
-            {isAr ? 'التنميط النووي والكروموسومات' : 'Clinical Karyotyping & G-Banding'}
+            {isAr ? 'التنميط النووي' : 'Clinical Karyotyping & G-Banding'}
           </div>
           <div className="text-[9.5px] font-bold text-slate-500 truncate">
             {currentCase.patientName[lang]} · <span dir="ltr">{currentCase.mrn}</span>
@@ -901,48 +1035,26 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
   );
 
   const renderSceneTabs = () => (
-    <nav className="shrink-0 bg-slate-50 border-b border-slate-200 px-2 py-1 flex items-center justify-between gap-1.5 overflow-x-auto">
-      <div className="flex items-center gap-1 min-w-0">
-        {SCENE_TABS.map((t) => {
-          const active = state.scene === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              data-testid={`karyo-scene-tab-${t.id}`}
-              onClick={() => setState((p) => ({ ...p, scene: t.id }))}
-              className={`h-6 px-2 rounded-full text-[10px] font-extrabold whitespace-nowrap inline-flex items-center gap-1 border cursor-pointer transition-colors ${
-                active
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
-              }`}
-            >
-              <span className="font-mono">{t.num}</span>
-              <span>{t.title[lang]}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Training-only quick case switcher */}
-      {state.mode === 'training' && !fixedCaseId && (
-        <div className="flex items-center gap-1 shrink-0">
-          {KARYOTYPE_TRAINING_CASE_IDS.map((cid) => (
-            <button
-              key={cid}
-              type="button"
-              onClick={() => handleCaseSwitch(cid)}
-              className={`h-6 px-2 rounded-full text-[9.5px] font-bold border cursor-pointer whitespace-nowrap ${
-                state.caseId === cid
-                  ? 'bg-teal-600 text-white border-teal-600'
-                  : 'bg-white text-teal-800 border-teal-200'
-              }`}
-            >
-              {getMolecularCase(cid).karyotype.shortLabel[lang]}
-            </button>
-          ))}
-        </div>
-      )}
+    <nav className="shrink-0 bg-slate-50 border-b border-slate-200 px-1.5 sm:px-2.5 py-1 flex items-center justify-between gap-1">
+      {SCENE_TABS.map((t) => {
+        const active = state.scene === t.id;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            data-testid={`karyo-scene-tab-${t.id}`}
+            onClick={() => setState((p) => ({ ...p, scene: t.id }))}
+            className={`min-w-0 flex-1 h-7 px-1 sm:px-2 rounded-lg text-[10px] font-extrabold whitespace-nowrap inline-flex items-center justify-center gap-0.5 border cursor-pointer transition-colors ${
+              active
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+            }`}
+          >
+            <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono text-[9.5px]">{t.num}.</span>
+            <span className="truncate">{t.title[lang]}</span>
+          </button>
+        );
+      })}
     </nav>
   );
 
@@ -1041,19 +1153,78 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
 
       {/* ---------------- SCENE 1 & SCENE 2 (Tactile SVG Bench) ---------------- */}
       {(state.scene === 'scene1' || state.scene === 'scene2') && (
-        <main className="flex-1 min-h-0 flex items-center justify-center p-1.5 sm:p-3 overflow-hidden">
-          <div className="w-full max-w-3xl h-full max-h-[620px] rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden flex items-center justify-center">
+        <main className="flex-1 min-h-0 flex flex-col items-center justify-between px-1.5 pt-1 pb-1.5 sm:px-3 sm:pt-1.5 gap-1 overflow-hidden">
+          {/* Training-only slim Case Switcher + Scene 2 FOV Zoom Toggle (never inside top tabs!) */}
+          <div className="shrink-0 w-full max-w-[460px] flex items-center justify-between gap-1.5 min-h-[24px]">
+            {state.mode === 'training' && !fixedCaseId ? (
+              <div className="flex items-center gap-1 min-w-0 overflow-x-auto">
+                {KARYOTYPE_TRAINING_CASE_IDS.map((cid) => {
+                  const lbl = getMolecularCase(cid).karyotype.shortLabel[lang];
+                  return (
+                    <button
+                      key={cid}
+                      type="button"
+                      onClick={() => handleCaseSwitch(cid)}
+                      className={`h-6 px-2 rounded-md text-[10px] font-extrabold border cursor-pointer whitespace-nowrap ${
+                        state.caseId === cid
+                          ? 'bg-teal-600 text-white border-teal-600'
+                          : 'bg-white text-teal-800 border-teal-200'
+                      }`}
+                    >
+                      {renderChemBidi(lbl, isAr, 'font-mono')}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <span />
+            )}
+
+            {state.scene === 'scene2' && state.slideOnMicroscope && (
+              <button
+                type="button"
+                data-testid="karyo-fov-toggle"
+                onClick={() => setFovZoomed((v) => !v)}
+                className="h-6 px-2.5 rounded-md border border-sky-600 bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {fovZoomed ? (
+                  <>
+                    <Minimize2 className="w-3 h-3 shrink-0" />
+                    <span>{isAr ? 'المنضدة' : 'Bench'}</span>
+                  </>
+                ) : (
+                  <>
+                    <ZoomIn className="w-3 h-3 shrink-0" />
+                    <span>
+                      {isAr ? (
+                        <>
+                          {'العدسة '}
+                          <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">1000× OIL</span>
+                        </>
+                      ) : (
+                        '1000× OIL View'
+                      )}
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+
+          <div className="w-full max-w-[460px] flex-1 min-h-0 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden flex items-center justify-center">
             <svg
               ref={benchSvgRef}
-              viewBox="0 0 400 350"
+              viewBox="0 0 400 356"
+              preserveAspectRatio="xMidYMid meet"
+              direction="ltr"
               className="w-full h-full select-none touch-none"
-              style={{ touchAction: 'none', userSelect: 'none' }}
+              style={{ touchAction: 'none', userSelect: 'none', direction: 'ltr' }}
               onPointerMove={onBenchPointerMove}
               onPointerUp={onBenchPointerUp}
               onPointerCancel={onBenchPointerUp}
             >
               {/* Soft clinical bench backdrop */}
-              <rect x="0" y="0" width="400" height="350" fill="#F8FAFC" />
+              <rect x="0" y="0" width="400" height="356" fill="#F8FAFC" />
 
               {/* ---- Scene 1A: Phlebotomy ---- */}
               {state.scene === 'scene1' && state.scene1Stage === 'phlebotomy' && (
@@ -1104,22 +1275,22 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                   <rect x="14" y="228" width="372" height="106" rx="14" fill="#E2E8F0" stroke="#CBD5E1" strokeWidth="1.2" />
 
                   {/* Tourniquet tool */}
-                  {!state.tourniquetApplied && (
-                    <g
-                      transform="translate(58, 276)"
-                      style={{ cursor: 'grab' }}
-                      onPointerDown={(e) => startBenchDrag(e, 'tourniquet')}
-                    >
-                      <rect x="-24" y="-14" width="48" height="28" rx="8" fill="#0284C7" stroke="#0C4A6E" strokeWidth="1.5" />
-                      <text x="0" y="3" textAnchor="middle" fontSize="8" fontWeight="800" fill="#FFFFFF">
-                        {isAr ? 'عاصبة' : 'Band'}
-                      </text>
-                    </g>
-                  )}
+                  {!state.tourniquetApplied &&
+                    (benchDrag?.kind === 'tourniquet' ? (
+                      <EmptyDashedSlotSVG x={58} y={276} w={52} h={28} rx={8} isAr={isAr} />
+                    ) : (
+                      <TourniquetBandSVG
+                        x={58}
+                        y={276}
+                        scale={0.86}
+                        isAr={isAr}
+                        onPointerDown={(e) => startBenchDrag(e, 'tourniquet')}
+                      />
+                    ))}
                   {state.tourniquetApplied && !state.tourniquetRemoved && (
                     <g
                       transform="translate(112, 98)"
-                      style={{ cursor: 'grab' }}
+                      style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
                       onPointerDown={(e) => startBenchDrag(e, 'tourniquet-remove')}
                     >
                       <rect x="-20" y="-44" width="40" height="88" rx="6" fill="transparent" />
@@ -1127,71 +1298,77 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                   )}
 
                   {/* 70% Alcohol swab */}
-                  <g
-                    transform="translate(132, 276)"
-                    opacity={state.alcoholWiped ? 0.45 : 1}
-                    style={{ cursor: 'grab' }}
-                    onPointerDown={(e) => startBenchDrag(e, 'alcohol')}
-                  >
-                    <rect x="-22" y="-18" width="44" height="36" rx="8" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.5" />
-                    <text x="0" y="3" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#0369A1">
-                      70% EtOH
-                    </text>
-                  </g>
+                  {benchDrag?.kind === 'alcohol' ? (
+                    <EmptyDashedSlotSVG x={132} y={276} w={38} h={30} rx={6} isAr={isAr} />
+                  ) : (
+                    <AlcoholSwabSVG
+                      x={132}
+                      y={276}
+                      scale={0.9}
+                      opacity={state.alcoholWiped ? 0.45 : 1}
+                      isAr={isAr}
+                      onPointerDown={(e) => startBenchDrag(e, 'alcohol')}
+                    />
+                  )}
 
                   {/* Butterfly needle */}
-                  <g
-                    transform="translate(200, 276)"
-                    opacity={state.needleInserted ? 0.35 : 1}
-                    style={{ cursor: 'grab' }}
-                    onPointerDown={(e) => startBenchDrag(e, 'needle')}
-                  >
-                    <rect x="-22" y="-18" width="44" height="36" rx="8" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1.5" />
-                    <text x="0" y="3" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#115E59">
-                      {isAr ? 'إبرة' : 'Needle'}
-                    </text>
-                  </g>
+                  {benchDrag?.kind === 'needle' ? (
+                    <EmptyDashedSlotSVG x={200} y={276} w={54} h={26} rx={7} isAr={isAr} />
+                  ) : (
+                    <ButterflyNeedleSVG
+                      x={200}
+                      y={276}
+                      scale={0.88}
+                      opacity={state.needleInserted ? 0.35 : 1}
+                      isAr={isAr}
+                      onPointerDown={(e) => startBenchDrag(e, 'needle')}
+                    />
+                  )}
 
                   {/* 3 Vacutainer tubes: Yellow SST, Green Heparin, Purple EDTA */}
-                  {VACUTAINER_ORDER.map((tType, idx) => (
-                    <g
-                      key={tType}
-                      data-testid={`tray-tube-${tType}`}
-                      style={{ cursor: 'grab' }}
-                      onPointerDown={(e) =>
-                        startBenchDrag(
-                          e,
-                          tType === 'sst-yellow'
-                            ? 'tube-sst-yellow'
-                            : tType === 'heparin-green'
-                            ? 'tube-heparin-green'
-                            : 'tube-edta-purple'
-                        )
-                      }
-                    >
-                      <VacutainerTubeSVG
-                        type={tType}
-                        x={248 + idx * 34}
-                        y={282}
-                        scale={0.62}
-                        fillPct={0}
-                        label={VACUTAINER_TUBES[tType].capLabel}
-                      />
-                    </g>
-                  ))}
+                  {VACUTAINER_ORDER.map((tType, idx) => {
+                    const tx = 248 + idx * 34;
+                    const kind =
+                      tType === 'sst-yellow'
+                        ? 'tube-sst-yellow'
+                        : tType === 'heparin-green'
+                        ? 'tube-heparin-green'
+                        : 'tube-edta-purple';
+                    if (benchDrag?.kind === kind) {
+                      return <EmptyDashedSlotSVG key={tType} x={tx} y={294} w={24} h={52} rx={6} isAr={isAr} />;
+                    }
+                    return (
+                      <g
+                        key={tType}
+                        data-testid={`tray-tube-${tType}`}
+                        style={getPhysicalDragStyle(false, 'grab')}
+                        onPointerDown={(e) => startBenchDrag(e, kind)}
+                      >
+                        <VacutainerTubeSVG
+                          type={tType}
+                          x={tx}
+                          y={264}
+                          scale={0.62}
+                          fillPct={0}
+                          label={VACUTAINER_TUBES[tType].capLabel}
+                        />
+                      </g>
+                    );
+                  })}
 
                   {/* Sterile gauze */}
-                  <g
-                    transform="translate(356, 276)"
-                    opacity={state.gauzeApplied ? 0.45 : 1}
-                    style={{ cursor: 'grab' }}
-                    onPointerDown={(e) => startBenchDrag(e, 'gauze')}
-                  >
-                    <rect x="-18" y="-16" width="36" height="32" rx="6" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.4" strokeDasharray="3 2" />
-                    <text x="0" y="3" textAnchor="middle" fontSize="7.4" fontWeight="800" fill="#475569">
-                      {isAr ? 'شاش' : 'Gauze'}
-                    </text>
-                  </g>
+                  {benchDrag?.kind === 'gauze' ? (
+                    <EmptyDashedSlotSVG x={356} y={276} w={36} h={30} rx={6} isAr={isAr} />
+                  ) : (
+                    <SterileGauzeSVG
+                      x={356}
+                      y={276}
+                      scale={0.9}
+                      opacity={state.gauzeApplied ? 0.45 : 1}
+                      isAr={isAr}
+                      onPointerDown={(e) => startBenchDrag(e, 'gauze')}
+                    />
+                  )}
                 </g>
               )}
 
@@ -1205,6 +1382,9 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                     cultureProgressPct={state.cultureProgressPct}
                     cultureComplete={state.cultureComplete}
                     isAr={isAr}
+                    hideBloodTube={benchDrag?.kind === 'culture-blood'}
+                    hidePhaVial={benchDrag?.kind === 'culture-pha'}
+                    hideFlask={benchDrag?.kind === 'culture-flask'}
                     drawnTubeColor={
                       state.drawnTube ? VACUTAINER_TUBES[state.drawnTube].capHex : '#16A34A'
                     }
@@ -1217,7 +1397,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                       width="52"
                       height="96"
                       fill="transparent"
-                      style={{ cursor: 'grab' }}
+                      style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
                       onPointerDown={(e) => startBenchDrag(e, 'culture-blood')}
                     />
                   )}
@@ -1228,7 +1408,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                       width="42"
                       height="70"
                       fill="transparent"
-                      style={{ cursor: 'grab' }}
+                      style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
                       onPointerDown={(e) => startBenchDrag(e, 'culture-pha')}
                     />
                   )}
@@ -1239,141 +1419,514 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                       width="66"
                       height="102"
                       fill="transparent"
-                      style={{ cursor: 'grab' }}
+                      style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
                       onPointerDown={(e) => startBenchDrag(e, 'culture-flask')}
                     />
                   )}
                 </g>
               )}
 
-              {/* ---- Scene 2: Harvest, Slide Drop Ruler, G-Banding & Microscope ---- */}
+              {/* ---- Scene 2: Real Bottles, Slide Drop Ruler, Compound Microscope & Zoomed 1000× OIL Lens ---- */}
               {state.scene === 'scene2' && (
-                <g>
-                  {/* 3 Reagent Bottles on left */}
-                  {[
-                    { kind: 'harv-colcemid' as const, label: 'Colcemid', color: '#7C3AED', y: 98, done: state.colcemidAdded },
-                    { kind: 'harv-kcl' as const, label: '0.075M KCl', color: '#0284C7', y: 168, done: state.kclAdded },
-                    { kind: 'harv-fixative' as const, label: "Carnoy's", color: '#0F766E', y: 238, done: state.fixativeAdded },
-                  ].map((r) => (
-                    <g
-                      key={r.kind}
-                      transform={`translate(46, ${r.y})`}
-                      opacity={r.done ? 0.5 : 1}
-                      style={{ cursor: 'grab' }}
-                      onPointerDown={(e) => startBenchDrag(e, r.kind)}
-                    >
-                      <rect x="-26" y="-22" width="52" height="44" rx="8" fill={r.color} stroke="#0F172A" strokeWidth="1.4" />
-                      <text x="0" y="3" textAnchor="middle" fontSize="8" fontWeight="900" fill="#FFFFFF" fontFamily="ui-monospace, monospace">
-                        {r.label}
-                      </text>
-                      {r.done && (
-                        <text x="0" y="16" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#BBF7D0">
-                          ✓
-                        </text>
-                      )}
-                    </g>
-                  ))}
-
-                  {/* Trypsin + Giemsa Stain Dish */}
-                  <g
-                    transform="translate(102, 294)"
-                    opacity={state.trypsinGiemsaDone ? 0.55 : 1}
-                    style={{ cursor: 'grab' }}
-                    onPointerDown={(e) => startBenchDrag(e, 'harv-giemsa')}
-                  >
-                    <rect x="-38" y="-18" width="76" height="36" rx="8" fill="#6D28D9" stroke="#2E1065" strokeWidth="1.5" />
-                    <text x="0" y="3" textAnchor="middle" fontSize="7.8" fontWeight="900" fill="#FFFFFF">
-                      Trypsin+Giemsa
-                    </text>
-                  </g>
-
-                  {/* Conical Harvest Tube */}
-                  <g transform="translate(142, 186)" data-testid="harvest-tube">
-                    <path d="M -18 -54 L 18 -54 L 16 18 L 0 58 L -16 18 Z" fill="#FFFFFF" stroke="#334155" strokeWidth="2" />
-                    <path
-                      d="M -15 -4 L 15 -4 L 14 18 L 0 54 L -14 18 Z"
-                      fill={state.fixativeAdded ? '#CBD5E1' : state.kclAdded ? '#BAE6FD' : '#FECDD3'}
-                    />
-                    <text x="0" y="-62" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0F172A">
-                      {isAr ? 'أنبوب الحصاد' : 'Cell Pellet'}
-                    </text>
-                  </g>
-
-                  {/* Drop Height Ruler + Chilled Glass Slide */}
+                fovZoomed && state.slideOnMicroscope ? (
+                  /* Full-size crisp 1000× OIL Field-of-View Zoom so chromosomes are big & readable on 390×844 */
                   <g>
-                    <rect x="196" y="48" width="12" height="190" rx="4" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
-                    {/* Optimal 40–60 cm band */}
-                    <rect x="196" y="54" width="12" height="82" rx="3" fill="#BBF7D0" stroke="#16A34A" strokeWidth="1" />
-                    <text x="190" y="96" textAnchor="end" fontSize="7.4" fontWeight="900" fill="#15803D" fontFamily="ui-monospace, monospace">
-                      40–60cm
-                    </text>
-                    <text x="190" y="182" textAnchor="end" fontSize="7.2" fontWeight="800" fill="#B45309" fontFamily="ui-monospace, monospace">
-                      &lt;25cm
-                    </text>
-
-                    {/* Chilled Slide */}
-                    <g
-                      transform="translate(226, 250)"
-                      style={{ cursor: state.slideDropped ? 'grab' : 'default' }}
-                      onPointerDown={(e) => {
-                        if (state.slideDropped) startBenchDrag(e, 'harv-slide');
-                      }}
-                    >
-                      <rect x="-42" y="-12" width="84" height="24" rx="4" fill={state.trypsinGiemsaDone ? '#DDD6FE' : '#E0F2FE'} stroke="#334155" strokeWidth="1.5" />
-                      <text x="0" y="3" textAnchor="middle" fontSize="7.8" fontWeight="800" fill="#0F172A">
-                        {state.trypsinGiemsaDone
-                          ? isAr ? 'شريحة G-Band' : 'G-Band Slide'
-                          : isAr ? 'شريحة مبردة' : 'Chilled Slide'}
+                    <rect x="0" y="0" width="400" height="356" fill="#0F172A" />
+                    <MetaphaseMicroscopeSVG
+                      quality={quality}
+                      caseId={state.caseId}
+                      x={200}
+                      y={166}
+                      radius={116}
+                      isAr={isAr}
+                      hasSlide={state.slideOnMicroscope}
+                      focusPct={focusPct}
+                      oilApplied={oilApplied}
+                    />
+                    <g transform="translate(200, 318)">
+                      <rect
+                        x="-126"
+                        y="-16"
+                        width="252"
+                        height="32"
+                        rx="10"
+                        fill={quality.validSpread ? '#064E3B' : '#7F1D1D'}
+                        stroke={quality.validSpread ? '#10B981' : '#EF4444'}
+                        strokeWidth="1.2"
+                      />
+                      <text
+                        x="0"
+                        y="4"
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontWeight="800"
+                        fill="#FFFFFF"
+                        direction={isAr ? 'rtl' : 'ltr'}
+                        unicodeBidi="plaintext"
+                      >
+                        {quality.validSpread ? (
+                          <tspan direction="ltr" fontFamily="ui-monospace, monospace">
+                            {`${quality.metaphaseCells} / 200  •  MI ${quality.mitoticIndexPct.toFixed(1)}%`}
+                          </tspan>
+                        ) : quality.status === 'no-metaphases-wrong-tube' ? (
+                          isAr ? '0 / 200 — أنبوب خاطئ!' : '0 / 200 — Wrong Tube!'
+                        ) : isAr ? (
+                          'انتشار غير صالح — راجع الخطوات!'
+                        ) : (
+                          'Invalid Spread — Check Steps!'
+                        )}
                       </text>
                     </g>
                   </g>
+                ) : (
+                  <g>
+                    {/* Subtle tabletop shelf strip */}
+                    <rect x="10" y="294" width="380" height="52" rx="12" fill="#E2E8F0" opacity="0.5" />
+                    <rect x="10" y="20" width="66" height="320" rx="12" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.2" />
 
-                  {/* Draggable Pasteur Dropper */}
-                  {!state.slideDropped && (
-                    <g onPointerDown={(e) => startBenchDrag(e, 'harv-dropper')}>
-                      <HarvestDropperSVG
-                        x={benchDrag?.kind === 'harv-dropper' ? benchDrag.x : 186}
-                        y={benchDrag?.kind === 'harv-dropper' ? benchDrag.y : 226}
-                        hasSuspension={state.fixativeAdded || state.kclAdded}
-                        isDragging={benchDrag?.kind === 'harv-dropper'}
+                    {/* 3 Realistic Glass Dropper Reagent Bottles + Coplin Stain Jar (dashed slot while airborne!) */}
+                    {benchDrag?.kind === 'harv-colcemid' ? (
+                      <EmptyDashedSlotSVG x={S2_ANCHORS.colcemid.x} y={S2_ANCHORS.colcemid.y} w={34} h={48} rx={8} label="Colcemid" isAr={false} />
+                    ) : (
+                      <DropperReagentBottleSVG
+                        x={S2_ANCHORS.colcemid.x}
+                        y={S2_ANCHORS.colcemid.y}
+                        label="Colc"
+                        subLabel="Colcemid"
+                        capColor="#7C3AED"
+                        liquidColor="#A78BFA"
+                        tintColor="#F5F3FF"
+                        done={state.colcemidAdded}
+                        highlight={!state.colcemidAdded}
+                        isAr={isAr}
+                        testId="vial-colcemid"
+                        onPointerDown={(e) => startBenchDrag(e, 'harv-colcemid')}
+                      />
+                    )}
+                    {benchDrag?.kind === 'harv-kcl' ? (
+                      <EmptyDashedSlotSVG x={S2_ANCHORS.kcl.x} y={S2_ANCHORS.kcl.y} w={34} h={48} rx={8} label="KCl" isAr={false} />
+                    ) : (
+                      <DropperReagentBottleSVG
+                        x={S2_ANCHORS.kcl.x}
+                        y={S2_ANCHORS.kcl.y}
+                        label="KCl"
+                        subLabel="0.075 M KCl"
+                        capColor="#0284C7"
+                        liquidColor="#7DD3FC"
+                        tintColor="#F0F9FF"
+                        done={state.kclAdded}
+                        highlight={state.colcemidAdded && !state.kclAdded}
+                        isAr={isAr}
+                        testId="vial-kcl"
+                        onPointerDown={(e) => startBenchDrag(e, 'harv-kcl')}
+                      />
+                    )}
+                    {benchDrag?.kind === 'harv-fixative' ? (
+                      <EmptyDashedSlotSVG x={S2_ANCHORS.fixative.x} y={S2_ANCHORS.fixative.y} w={34} h={48} rx={8} label="3:1" isAr={false} />
+                    ) : (
+                      <DropperReagentBottleSVG
+                        x={S2_ANCHORS.fixative.x}
+                        y={S2_ANCHORS.fixative.y}
+                        label="3:1"
+                        subLabel="Carnoy's"
+                        capColor="#0F766E"
+                        liquidColor="#99F6E4"
+                        tintColor="#F0FDFA"
+                        done={state.fixativeAdded}
+                        highlight={state.kclAdded && !state.fixativeAdded}
+                        isAr={isAr}
+                        testId="vial-fixative"
+                        onPointerDown={(e) => startBenchDrag(e, 'harv-fixative')}
+                      />
+                    )}
+                    {benchDrag?.kind === 'harv-giemsa' ? (
+                      <EmptyDashedSlotSVG x={S2_ANCHORS.giemsa.x} y={S2_ANCHORS.giemsa.y} w={42} h={44} rx={8} label="G-Band" isAr={false} />
+                    ) : (
+                      <DropperReagentBottleSVG
+                        x={S2_ANCHORS.giemsa.x}
+                        y={S2_ANCHORS.giemsa.y}
+                        variant="stain-jar"
+                        label="G-Band"
+                        subLabel={isAr ? 'تلوين Giemsa' : 'Trypsin+Giemsa'}
+                        capColor="#4C1D95"
+                        liquidColor="#6D28D9"
+                        tintColor="#EDE9FE"
+                        done={state.trypsinGiemsaDone}
+                        highlight={state.slideDropped && !state.trypsinGiemsaDone}
+                        isAr={isAr}
+                        testId="vial-giemsa"
+                        onPointerDown={(e) => startBenchDrag(e, 'harv-giemsa')}
+                      />
+                    )}
+
+                    {/* Conical 15 mL Harvest Tube */}
+                    <g transform={`translate(${S2_ANCHORS.harvestTube.x}, ${S2_ANCHORS.harvestTube.y})`} data-testid="harvest-tube">
+                      {/* Soft tube collar cap */}
+                      <rect x="-17" y="-60" width="34" height="9" rx="2.5" fill="#0284C7" stroke="#0F172A" strokeWidth="1.2" />
+                      <path d="M -16 -51 L 16 -51 L 14.5 16 L 0 54 L -14.5 16 Z" fill="#FFFFFF" stroke="#334155" strokeWidth="1.8" />
+                      <path
+                        d="M -13.5 -6 L 13.5 -6 L 12.6 16 L 0 49 L -12.6 16 Z"
+                        fill={state.fixativeAdded ? '#CBD5E1' : state.kclAdded ? '#BAE6FD' : state.colcemidAdded ? '#DDD6FE' : '#FECDD3'}
+                      />
+                      {/* Cell pellet button at conical tip */}
+                      <ellipse cx="0" cy="40" rx="5" ry="3.5" fill={state.fixativeAdded ? '#FFFFFF' : '#9F1239'} opacity={state.fixativeAdded ? 0.92 : 0.72} />
+                      {/* Graduations */}
+                      {[-32, -16, 0, 16].map((gy) => (
+                        <line key={gy} x1="-13" y1={gy} x2="-7" y2={gy} stroke="#64748B" strokeWidth="0.9" />
+                      ))}
+                      <text
+                        x="0"
+                        y="-67"
+                        textAnchor="middle"
+                        fontSize="7.6"
+                        fontWeight="800"
+                        fill="#0F172A"
+                        direction={isAr ? 'rtl' : 'ltr'}
+                        unicodeBidi="plaintext"
+                      >
+                        {isAr ? 'أنبوب الحصاد' : 'Cell Pellet'}
+                      </text>
+                    </g>
+
+                    {/* Drop Height Ruler (strictly LTR-isolated height badges!) */}
+                    <g transform={`translate(${S2_ANCHORS.rulerX}, 0)`}>
+                      <rect x="0" y="48" width="10" height="178" rx="4" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
+                      <rect x="0" y="48" width="10" height="86" rx="3" fill="#BBF7D0" stroke="#16A34A" strokeWidth="1" />
+                      {/* Optimal target drop line */}
+                      <line x1="12" y1="90" x2="62" y2="90" stroke="#16A34A" strokeWidth="1" strokeDasharray="3 2" opacity="0.65" />
+                      <text
+                        x="36"
+                        y="62"
+                        textAnchor="middle"
+                        fontSize="7.4"
+                        fontWeight="900"
+                        fill="#15803D"
+                        fontFamily="ui-monospace, monospace"
+                        direction="ltr"
+                      >
+                        40–60 cm
+                      </text>
+                      <text
+                        x="36"
+                        y="182"
+                        textAnchor="middle"
+                        fontSize="7.2"
+                        fontWeight="800"
+                        fill="#B45309"
+                        fontFamily="ui-monospace, monospace"
+                        direction="ltr"
+                      >
+                        &lt; 25 cm
+                      </text>
+                    </g>
+
+                    {/* Translucent Frosted-End Glass Slide (dashed slot while airborne, hidden once clamped on stage) */}
+                    {!state.slideOnMicroscope &&
+                      (benchDrag?.kind === 'harv-slide' ? (
+                        <EmptyDashedSlotSVG x={S2_ANCHORS.slideRest.x} y={S2_ANCHORS.slideRest.y} w={80} h={24} rx={4} isAr={isAr} />
+                      ) : (
+                        <GlassMicroscopeSlideSVG
+                          x={S2_ANCHORS.slideRest.x}
+                          y={S2_ANCHORS.slideRest.y}
+                          dropped={state.slideDropped}
+                          stained={state.trypsinGiemsaDone}
+                          isAr={isAr}
+                          draggable={state.slideDropped}
+                          highlight={state.trypsinGiemsaDone && !state.slideOnMicroscope}
+                          onPointerDown={(e) => {
+                            if (state.slideDropped) startBenchDrag(e, 'harv-slide');
+                          }}
+                        />
+                      ))}
+
+                    {/* Draggable Pasteur Dropper (dashed slot while airborne) */}
+                    {!state.slideDropped &&
+                      (benchDrag?.kind === 'harv-dropper' ? (
+                        <EmptyDashedSlotSVG x={S2_ANCHORS.dropperRest.x} y={S2_ANCHORS.dropperRest.y - 8} w={20} h={50} rx={6} isAr={isAr} />
+                      ) : (
+                        <g style={{ touchAction: 'none', userSelect: 'none' }} onPointerDown={(e) => startBenchDrag(e, 'harv-dropper')}>
+                          <HarvestDropperSVG
+                            x={S2_ANCHORS.dropperRest.x}
+                            y={S2_ANCHORS.dropperRest.y}
+                            hasSuspension={state.fixativeAdded || state.kclAdded}
+                          />
+                        </g>
+                      ))}
+
+                    {/* Real Interactive Brand-Neutral Compound Microscope */}
+                    <CompoundMicroscopeSVG
+                      x={S2_ANCHORS.microscopeOrigin.x}
+                      y={S2_ANCHORS.microscopeOrigin.y}
+                      slidePlaced={state.slideOnMicroscope}
+                      oilApplied={oilApplied}
+                      focusPct={focusPct}
+                      isAr={isAr}
+                      highlightZone={
+                        state.trypsinGiemsaDone && !state.slideOnMicroscope
+                          ? 'stage'
+                          : state.slideOnMicroscope && !oilApplied && focusPct < 80
+                          ? 'oil'
+                          : state.slideOnMicroscope && focusPct < 80
+                          ? 'focus'
+                          : null
+                      }
+                      onFocusPointerDown={(e) => startBenchDrag(e, 'harv-focus')}
+                    />
+
+                    {/* Immersion Oil Dropper Vial right beside Microscope base */}
+                    {benchDrag?.kind === 'harv-oil' ? (
+                      <EmptyDashedSlotSVG x={S2_ANCHORS.oilBottle.x} y={S2_ANCHORS.oilBottle.y} w={30} h={46} rx={8} label="OIL" isAr={false} />
+                    ) : (
+                      <DropperReagentBottleSVG
+                        x={S2_ANCHORS.oilBottle.x}
+                        y={S2_ANCHORS.oilBottle.y}
+                        label="OIL"
+                        subLabel={isAr ? 'زيت غمر' : 'Imm. Oil'}
+                        capColor="#CA8A04"
+                        liquidColor="#FDE047"
+                        tintColor="#FEFCE8"
+                        done={oilApplied}
+                        highlight={state.slideOnMicroscope && !oilApplied && focusPct < 80}
+                        isAr={isAr}
+                        testId="vial-oil"
+                        onPointerDown={(e) => startBenchDrag(e, 'harv-oil')}
+                      />
+                    )}
+
+                    {/* Clean compact status pill ONLY after slide is placed AND focused */}
+                    {state.slideOnMicroscope && focusPct >= 80 && (
+                      <g
+                        transform="translate(204, 304)"
+                        style={{ cursor: 'pointer' }}
+                        onClick={() => setFovZoomed(true)}
+                      >
+                        <rect
+                          x="-66"
+                          y="-14"
+                          width="132"
+                          height="28"
+                          rx="9"
+                          fill={quality.validSpread ? '#ECFDF5' : '#FEF2F2'}
+                          stroke={quality.validSpread ? '#10B981' : '#DC2626'}
+                          strokeWidth="1.2"
+                        />
+                        <text
+                          x="0"
+                          y="-1"
+                          textAnchor="middle"
+                          fontSize="7.4"
+                          fontWeight="900"
+                          fill={quality.validSpread ? '#065F46' : '#991B1B'}
+                          fontFamily="ui-monospace, monospace"
+                          direction="ltr"
+                        >
+                          {quality.validSpread
+                            ? `1000× OIL · MI ${quality.mitoticIndexPct.toFixed(1)}%`
+                            : '0 / 200 · INVALID'}
+                        </text>
+                        <text
+                          x="0"
+                          y="9.5"
+                          textAnchor="middle"
+                          fontSize="6.7"
+                          fontWeight="800"
+                          fill="#0369A1"
+                          direction={isAr ? 'rtl' : 'ltr'}
+                          unicodeBidi="plaintext"
+                        >
+                          {isAr ? 'انقر لتكبير العدسة' : 'Tap to zoom lens'}
+                        </text>
+                      </g>
+                    )}
+                  </g>
+                )
+              )}
+
+              {/* TOP SVG LAYER: Real physical dragged object (ZERO generic circle proxy!) */}
+              {benchDrag && benchDrag.kind !== 'harv-focus' && benchDrag.kind !== 'tourniquet-remove' && (
+                <g pointerEvents="none">
+                  {benchDrag.kind === 'tourniquet' && (
+                    <TourniquetBandSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      scale={0.92}
+                      dragging
+                      showLabel={false}
+                      tiltDeg={benchDrag.y < 185 && benchDrag.x > 40 && benchDrag.x < 240 ? -10 : 0}
+                      isAr={isAr}
+                    />
+                  )}
+                  {benchDrag.kind === 'alcohol' && (
+                    <AlcoholSwabSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      scale={0.95}
+                      dragging
+                      showLabel={false}
+                      tiltDeg={benchDrag.y < 185 && benchDrag.x > 140 && benchDrag.x < 280 ? -14 : 0}
+                      isAr={isAr}
+                    />
+                  )}
+                  {benchDrag.kind === 'needle' && (
+                    <ButterflyNeedleSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      scale={0.92}
+                      dragging
+                      showLabel={false}
+                      tiltDeg={benchDrag.x > 165 && benchDrag.x < 280 && benchDrag.y < 190 ? -18 : 0}
+                      isAr={isAr}
+                    />
+                  )}
+                  {benchDrag.kind === 'gauze' && (
+                    <SterileGauzeSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      scale={0.95}
+                      dragging
+                      showLabel={false}
+                      tiltDeg={benchDrag.x > 160 && benchDrag.x < 280 && benchDrag.y < 190 ? 8 : 0}
+                      isAr={isAr}
+                    />
+                  )}
+                  {(benchDrag.kind === 'tube-sst-yellow' ||
+                    benchDrag.kind === 'tube-heparin-green' ||
+                    benchDrag.kind === 'tube-edta-purple') && (
+                    <g style={getPhysicalDragStyle(true)}>
+                      <VacutainerTubeSVG
+                        type={benchDrag.kind.replace('tube-', '') as VacutainerTubeType}
+                        x={benchDrag.x}
+                        y={benchDrag.y - 32}
+                        scale={0.68}
+                        fillPct={0}
+                        rotationDeg={benchDrag.x > 160 && benchDrag.y < 230 ? -12 : 0}
                       />
                     </g>
                   )}
-
-                  {/* 1000× Oil Microscope Viewport */}
-                  <MetaphaseMicroscopeSVG
-                    quality={quality}
-                    caseId={state.caseId}
-                    x={314}
-                    y={144}
-                    radius={76}
-                    isAr={isAr}
-                  />
-                  {state.slideOnMicroscope && (
-                    <g transform="translate(314, 248)">
-                      <rect x="-74" y="-14" width="148" height="28" rx="8" fill={quality.validSpread ? '#ECFDF5' : '#FEF2F2'} stroke={quality.validSpread ? '#10B981' : '#DC2626'} strokeWidth="1.2" />
-                      <text x="0" y="4" textAnchor="middle" fontSize="7.6" fontWeight="800" fill={quality.validSpread ? '#065F46' : '#991B1B'}>
-                        {quality.validSpread
-                          ? `${quality.metaphaseCells} / 200 · MI ${quality.mitoticIndexPct.toFixed(1)}%`
-                          : quality.status === 'no-metaphases-wrong-tube'
-                          ? '0 / 200 — Wrong Tube!'
-                          : isAr ? 'انتشار غير صالح!' : 'Invalid Spread!'}
-                      </text>
-                    </g>
+                  {benchDrag.kind === 'culture-blood' && (
+                    <CultureBloodTubeSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      drawnTubeColor={state.drawnTube ? VACUTAINER_TUBES[state.drawnTube].capHex : '#16A34A'}
+                      isAr={isAr}
+                      dragging
+                      tiltDeg={benchDrag.x > 110 && benchDrag.x < 235 && benchDrag.y > 150 && benchDrag.y < 290 ? 22 : 0}
+                    />
+                  )}
+                  {benchDrag.kind === 'culture-pha' && (
+                    <CulturePhaVialSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      phaAdded={state.phaAdded}
+                      isAr={isAr}
+                      dragging
+                      tiltDeg={benchDrag.x > 110 && benchDrag.x < 235 && benchDrag.y > 150 && benchDrag.y < 290 ? 22 : 0}
+                    />
+                  )}
+                  {benchDrag.kind === 'culture-flask' && (
+                    <CultureFlaskSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      bloodTransferred={state.bloodTransferred}
+                      phaAdded={state.phaAdded}
+                      cultureComplete={state.cultureComplete}
+                      dragging
+                      tiltDeg={benchDrag.x > 225 && benchDrag.y > 90 ? 10 : 0}
+                    />
+                  )}
+                  {benchDrag.kind === 'harv-colcemid' && (
+                    <DropperReagentBottleSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      label="Colc"
+                      capColor="#7C3AED"
+                      liquidColor="#A78BFA"
+                      tintColor="#F5F3FF"
+                      isAr={isAr}
+                      dragging
+                      tiltDeg={Math.hypot(benchDrag.x - S2_ANCHORS.harvestTube.x, benchDrag.y - S2_ANCHORS.harvestTube.y) < 62 ? 22 : 0}
+                    />
+                  )}
+                  {benchDrag.kind === 'harv-kcl' && (
+                    <DropperReagentBottleSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      label="KCl"
+                      capColor="#0284C7"
+                      liquidColor="#7DD3FC"
+                      tintColor="#F0F9FF"
+                      isAr={isAr}
+                      dragging
+                      tiltDeg={Math.hypot(benchDrag.x - S2_ANCHORS.harvestTube.x, benchDrag.y - S2_ANCHORS.harvestTube.y) < 62 ? 22 : 0}
+                    />
+                  )}
+                  {benchDrag.kind === 'harv-fixative' && (
+                    <DropperReagentBottleSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      label="3:1"
+                      capColor="#0F766E"
+                      liquidColor="#99F6E4"
+                      tintColor="#F0FDFA"
+                      isAr={isAr}
+                      dragging
+                      tiltDeg={Math.hypot(benchDrag.x - S2_ANCHORS.harvestTube.x, benchDrag.y - S2_ANCHORS.harvestTube.y) < 62 ? 22 : 0}
+                    />
+                  )}
+                  {benchDrag.kind === 'harv-giemsa' && (
+                    <DropperReagentBottleSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      variant="stain-jar"
+                      label="G-Band"
+                      capColor="#4C1D95"
+                      liquidColor="#6D28D9"
+                      tintColor="#EDE9FE"
+                      isAr={isAr}
+                      dragging
+                      tiltDeg={benchDrag.x > 140 && benchDrag.x < 276 && benchDrag.y > 220 ? 20 : 0}
+                    />
+                  )}
+                  {benchDrag.kind === 'harv-dropper' && (
+                    <HarvestDropperSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      hasSuspension={state.fixativeAdded || state.kclAdded}
+                      isDragging
+                      tiltDeg={benchDrag.x > 140 && benchDrag.x < 268 ? -8 : 0}
+                    />
+                  )}
+                  {benchDrag.kind === 'harv-slide' && (
+                    <GlassMicroscopeSlideSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      dropped={state.slideDropped}
+                      stained={state.trypsinGiemsaDone}
+                      isAr={isAr}
+                      dragging
+                      showCaption={false}
+                      tiltDeg={benchDrag.x > 250 && benchDrag.y < 252 ? -6 : 0}
+                    />
+                  )}
+                  {benchDrag.kind === 'harv-oil' && (
+                    <DropperReagentBottleSVG
+                      x={benchDrag.x}
+                      y={benchDrag.y}
+                      label="OIL"
+                      capColor="#CA8A04"
+                      liquidColor="#FDE047"
+                      tintColor="#FEFCE8"
+                      isAr={isAr}
+                      dragging
+                      tiltDeg={Math.hypot(benchDrag.x - S2_ANCHORS.microscopeOilZone.x, benchDrag.y - S2_ANCHORS.microscopeOilZone.y) < 62 ? -22 : 0}
+                    />
                   )}
                 </g>
               )}
 
-              {/* Active dragged proxy icon for non-dropper bench items */}
-              {benchDrag && benchDrag.kind !== 'harv-dropper' && (
-                <g pointerEvents="none" transform={`translate(${benchDrag.x}, ${benchDrag.y})`}>
-                  <circle cx="0" cy="0" r="18" fill="rgba(14,165,233,0.18)" stroke="#0284C7" strokeWidth="2" />
-                </g>
-              )}
-
-              {/* Training-ONLY GhostDragCue (strictly null in Exam Mode) */}
+              {/* Training-ONLY GhostDragCue (strictly null in Exam Mode & hides while dragging) */}
               <GhostDragCue
-                active={state.mode === 'training' && cue.active}
+                active={state.mode === 'training' && cue.active && !benchDrag && !(state.scene === 'scene2' && fovZoomed)}
                 from={cue.from}
                 to={cue.to}
                 actionType={cue.actionType}
@@ -1385,18 +1938,28 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
               />
             </svg>
           </div>
+
+          {/* Live Cause → Effect "Why?" Cell Preview Card — Scene 2 Training Mode ONLY! */}
+          {state.scene === 'scene2' && state.mode === 'training' && (
+            <HarvestCauseEffectCard phase={lastHarvestPhase} lang={lang} />
+          )}
         </main>
       )}
 
-      {/* ---------------- SCENE 3 (Full 46/47 Karyogram Board) ---------------- */}
+      {/* ---------------- SCENE 3 (Full 46/47 Karyogram Board + Training Coach) ---------------- */}
       {state.scene === 'scene3' && (
-        <main className="flex-1 min-h-0 flex items-center justify-center p-1 sm:p-2 overflow-hidden">
-          <div className="w-full max-w-xl h-full flex items-center justify-center">
+        <main className="flex-1 min-h-0 flex flex-col items-center justify-between py-1 gap-1 overflow-hidden">
+          {/* Training-ONLY 3-Rule Quick-Key Bar */}
+          {state.mode === 'training' && <KaryotypeQuickKeyBar isAr={isAr} />}
+
+          <div className="w-full max-w-xl flex-1 min-h-0 px-1 flex items-center justify-center">
             <svg
               ref={karyoSvgRef}
               viewBox="0 0 420 520"
-              className="w-full h-full max-h-[82dvh] select-none touch-none"
-              style={{ touchAction: 'none', userSelect: 'none' }}
+              preserveAspectRatio="xMidYMid meet"
+              direction="ltr"
+              className="w-full h-full select-none touch-none"
+              style={{ touchAction: 'none', userSelect: 'none', direction: 'ltr' }}
               onPointerMove={onKaryoPointerMove}
               onPointerUp={onKaryoPointerUp}
               onPointerCancel={onKaryoPointerUp}
@@ -1425,6 +1988,18 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
               />
             </svg>
           </div>
+
+          {/* Training-ONLY Live Selected-Chromosome Comparison Coach */}
+          {state.mode === 'training' && (
+            <ChromosomeComparisonStrip
+              item={
+                selectedItemId
+                  ? state.items.find((it) => it.id === selectedItemId) ?? null
+                  : getGroupChromosomes(state, state.activeGroup).find((it) => !it.placedSlotId) ?? null
+              }
+              isAr={isAr}
+            />
+          )}
         </main>
       )}
 
@@ -1473,11 +2048,13 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
               <div className="rounded-xl bg-slate-50 border border-slate-200 p-2">
                 <div className="text-[10px] font-bold text-slate-500">{isAr ? 'ارتفاع الإسقاط' : 'Drop Height'}</div>
                 <div className="text-xs font-black text-slate-900">
-                  {state.dropHeightZone === 'optimal'
-                    ? '40–60 cm ✓'
-                    : state.dropHeightZone === 'low'
-                    ? '< 25 cm !'
-                    : '—'}
+                  {state.dropHeightZone === 'optimal' ? (
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">40–60 cm ✓</span>
+                  ) : state.dropHeightZone === 'low' ? (
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">&lt; 25 cm !</span>
+                  ) : (
+                    '—'
+                  )}
                 </div>
               </div>
             </div>
@@ -1583,7 +2160,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                         : 'bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
-                    <span dir="ltr" className="font-mono">{opt.label[lang]}</span>
+                    {renderChemBidi(opt.label[lang], isAr, 'font-mono')}
                   </button>
                 ))}
               </div>

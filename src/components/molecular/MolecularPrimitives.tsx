@@ -28,10 +28,14 @@ export interface PhlebotomyArmSVGProps {
   tourniquetSeconds: number;
   alcoholWiped: boolean;
   needleInserted: boolean;
+  needleRemoved?: boolean;
+  canRemoveNeedle?: boolean;
+  needleOffset?: { x: number; y: number };
+  onNeedlePointerDown?: (e: React.PointerEvent) => void;
   bloodFlash: boolean;
   gauzeApplied: boolean;
   isAr?: boolean;
-  highlightZone?: 'tourniquet' | 'vein' | null;
+  highlightZone?: 'tourniquet' | 'vein' | 'remove-needle' | null;
 }
 
 export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
@@ -42,6 +46,10 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
   tourniquetSeconds,
   alcoholWiped,
   needleInserted,
+  needleRemoved = false,
+  canRemoveNeedle = false,
+  needleOffset,
+  onNeedlePointerDown,
   bloodFlash,
   gauzeApplied,
   isAr = false,
@@ -50,6 +58,8 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
   const showTourniquetOnArm = tourniquetApplied && !tourniquetRemoved;
   const over60s = tourniquetSeconds > 60;
   const veinSwollen = showTourniquetOnArm;
+  const showInsertedNeedle = needleInserted && !needleRemoved;
+  const showGauzeOverVein = gauzeApplied && !showInsertedNeedle;
 
   return (
     <g transform={`translate(${x}, ${y})`}>
@@ -81,6 +91,7 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
         strokeWidth="6"
         strokeLinecap="round"
         opacity="0.55"
+        pointerEvents="none"
       />
 
       {/* Antecubital fossa crease */}
@@ -90,6 +101,7 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
         stroke="#D49F7E"
         strokeWidth="2"
         opacity="0.45"
+        pointerEvents="none"
       />
 
       {/* Venous network: cephalic, basilic & median cubital vein */}
@@ -100,6 +112,7 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
         strokeWidth={veinSwollen ? 4.8 : 2.6}
         strokeLinecap="round"
         opacity={veinSwollen ? 0.58 : 0.3}
+        pointerEvents="none"
       />
       <path
         d="M 92 114 Q 150 112 206 106 Q 268 102 336 112"
@@ -108,6 +121,7 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
         strokeWidth={veinSwollen ? 4.4 : 2.4}
         strokeLinecap="round"
         opacity={veinSwollen ? 0.5 : 0.25}
+        pointerEvents="none"
       />
       {/* Median cubital target vein */}
       <path
@@ -117,6 +131,7 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
         strokeWidth={veinSwollen ? 6.2 : 3.2}
         strokeLinecap="round"
         opacity={veinSwollen ? 0.72 : 0.36}
+        pointerEvents="none"
       />
 
       {/* Subtle target guidance ring for vein site */}
@@ -129,6 +144,7 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
           stroke="#0284C7"
           strokeWidth="2"
           strokeDasharray="5 3"
+          pointerEvents="none"
         />
       )}
 
@@ -143,6 +159,7 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
           stroke="#38BDF8"
           strokeWidth="1.2"
           strokeDasharray="4 3"
+          pointerEvents="none"
         />
       )}
 
@@ -205,44 +222,13 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
           stroke="#0284C7"
           strokeWidth="2"
           strokeDasharray="5 3"
+          pointerEvents="none"
         />
       )}
 
-      {/* Inserted Vacutainer needle hub & blood flash */}
-      {needleInserted && (
-        <g data-testid="inserted-needle" transform="translate(204, 94) rotate(-14)">
-          {/* Needle shaft entering vein */}
-          <line x1="-2" y1="0" x2="26" y2="0" stroke="#475569" strokeWidth="2.2" />
-          {/* Safety hub */}
-          <rect x="24" y="-7" width="18" height="14" rx="3" fill="#0D9488" stroke="#115E59" strokeWidth="1.2" />
-          {/* Clear flash chamber */}
-          <rect
-            x="42"
-            y="-4.5"
-            width="18"
-            height="9"
-            rx="2"
-            fill={bloodFlash ? '#DC2626' : '#F8FAFC'}
-            stroke="#475569"
-            strokeWidth="1"
-          />
-          {/* Butterfly wings */}
-          <path d="M 28 -7 L 36 -20 L 42 -7 Z" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1" />
-          <path d="M 28 7 L 36 20 L 42 7 Z" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1" />
-          {/* Tubing leading downward to docked tube */}
-          <path
-            d="M 60 0 Q 78 4 86 24"
-            fill="none"
-            stroke={bloodFlash ? '#B91C1C' : '#CBD5E1'}
-            strokeWidth="3.2"
-            strokeLinecap="round"
-          />
-        </g>
-      )}
-
-      {/* Sterile gauze pad pressed on puncture site */}
-      {gauzeApplied && (
-        <g data-testid="applied-gauze">
+      {/* Sterile gauze pad pressed on puncture site ONLY after needle is withdrawn */}
+      {showGauzeOverVein && (
+        <g data-testid="applied-gauze" pointerEvents="none">
           <rect
             x="184"
             y="76"
@@ -263,17 +249,89 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
         </g>
       )}
 
-      {/* Subtle anatomical label */}
-      <text
-        x="204"
-        y="148"
-        textAnchor="middle"
-        fontSize="10"
-        fontWeight="700"
-        fill="#475569"
-      >
-        {isAr ? 'الوريد المرفقي المتوسط' : 'Median Cubital Vein'}
-      </text>
+      {/* Subtle anatomical label tucked safely inside bottom edge of armrest */}
+      <g transform="translate(186, 139)" pointerEvents="none">
+        <rect
+          x="-68"
+          y="-9"
+          width="136"
+          height="17"
+          rx="8.5"
+          fill="rgba(255,255,255,0.92)"
+          stroke="#CBD5E1"
+          strokeWidth="0.9"
+        />
+        <text
+          x="0"
+          y="3"
+          textAnchor="middle"
+          fontSize="9"
+          fontWeight="800"
+          fill="#334155"
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
+        >
+          {isAr ? 'الوريد المرفقي المتوسط' : 'Median Cubital Vein'}
+        </text>
+      </g>
+
+      {/* Top-layer Inserted Vacutainer needle hub & blood flash (always above arm/vein/gauze!) */}
+      {showInsertedNeedle && (
+        <g
+          data-testid="inserted-needle"
+          transform={`translate(${204 + (needleOffset?.x ?? 0)}, ${94 + (needleOffset?.y ?? 0)}) rotate(-14)`}
+          style={{ cursor: canRemoveNeedle ? 'grab' : 'default', pointerEvents: 'auto' }}
+          onPointerDown={onNeedlePointerDown}
+        >
+          {/* Ready-to-pull halo once blood draw complete & tourniquet released */}
+          {(canRemoveNeedle || highlightZone === 'remove-needle') && (
+            <rect
+              x="-6"
+              y="-26"
+              width="74"
+              height="52"
+              rx="14"
+              fill="rgba(13,148,136,0.14)"
+              stroke="#0D9488"
+              strokeWidth="2"
+              strokeDasharray="4 3"
+              pointerEvents="none"
+            />
+          )}
+          {/* Tubing leading downward to docked tube (hidden while actively pulling out) */}
+          {!needleOffset && (
+            <path
+              d="M 60 0 Q 78 4 86 24"
+              fill="none"
+              stroke={bloodFlash ? '#B91C1C' : '#CBD5E1'}
+              strokeWidth="3.2"
+              strokeLinecap="round"
+              pointerEvents="none"
+            />
+          )}
+          {/* Needle shaft entering vein */}
+          <line x1="-2" y1="0" x2="26" y2="0" stroke="#475569" strokeWidth="2.4" pointerEvents="none" />
+          {/* Safety hub */}
+          <rect x="24" y="-7" width="18" height="14" rx="3" fill="#0D9488" stroke="#115E59" strokeWidth="1.2" pointerEvents="none" />
+          {/* Clear flash chamber */}
+          <rect
+            x="42"
+            y="-4.5"
+            width="18"
+            height="9"
+            rx="2"
+            fill={bloodFlash ? '#DC2626' : '#F8FAFC'}
+            stroke="#475569"
+            strokeWidth="1"
+            pointerEvents="none"
+          />
+          {/* Butterfly wings */}
+          <path d="M 28 -7 L 36 -20 L 42 -7 Z" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1" pointerEvents="none" />
+          <path d="M 28 7 L 36 20 L 42 7 Z" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1" pointerEvents="none" />
+          {/* Generous transparent hitbox for smooth finger dragging */}
+          <rect x="-14" y="-30" width="90" height="60" rx="12" fill="transparent" />
+        </g>
+      )}
     </g>
   );
 };
@@ -614,6 +672,7 @@ export interface MicropipetteSVGProps {
   y: number;
   tipState: PipetteTipState;
   angleDeg?: number;
+  scale?: number;
 }
 
 export const MicropipetteSVG: React.FC<MicropipetteSVGProps> = ({
@@ -621,13 +680,14 @@ export const MicropipetteSVG: React.FC<MicropipetteSVGProps> = ({
   y,
   tipState,
   angleDeg = 0,
+  scale = 1,
 }) => {
   const plugColor = TIP_PLUG_COLOR[tipState];
   const hasTip = tipState !== 'none';
 
   return (
     <g
-      transform={`translate(${x}, ${y}) rotate(${angleDeg})`}
+      transform={`translate(${x}, ${y}) rotate(${angleDeg}) scale(${scale})`}
       data-testid="micropipette-tool"
       style={{ cursor: 'grab' }}
     >
@@ -705,7 +765,16 @@ export const TipBoxSVG: React.FC<{ x: number; y: number; isAr: boolean; highligh
         />
       ))
     )}
-    <text x="37" y="53" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0F172A">
+    <text
+      x="37"
+      y="53"
+      textAnchor="middle"
+      fontSize="8"
+      fontWeight="800"
+      fill="#0F172A"
+      direction={isAr ? 'rtl' : 'ltr'}
+      unicodeBidi="plaintext"
+    >
       {isAr ? 'أطراف معقّمة' : 'Fresh Tips'}
     </text>
   </g>
@@ -725,7 +794,16 @@ export const WasteBinSVG: React.FC<{ x: number; y: number; isAr: boolean; highli
       strokeWidth={highlight ? 2.2 : 1.4}
     />
     <rect x="2" y="4" width="60" height="8" rx="3" fill="#B91C1C" />
-    <text x="32" y="39" textAnchor="middle" fontSize="8" fontWeight="900" fill="#7F1D1D">
+    <text
+      x="32"
+      y="39"
+      textAnchor="middle"
+      fontSize="8"
+      fontWeight="900"
+      fill="#7F1D1D"
+      direction={isAr ? 'rtl' : 'ltr'}
+      unicodeBidi="plaintext"
+    >
       {isAr ? 'نفايات' : 'WASTE'}
     </text>
   </g>
@@ -1147,3 +1225,302 @@ export const ElisaRealityBridgeCard: React.FC<ElisaRealityBridgeCardProps> = ({
     </section>
   );
 };
+
+/* -------------------------------------------------------------------------- */
+/* 10. Authentic Shared Phlebotomy Tools & Tactile Drag Primitives            */
+/* -------------------------------------------------------------------------- */
+
+export const DRAG_SHADOW_FILTER = 'drop-shadow(0 7px 9px rgba(15, 23, 42, 0.28))';
+export const DRAG_SNAP_TRANSITION = 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)';
+
+export const getPhysicalDragStyle = (
+  dragging: boolean,
+  cursor: 'grab' | 'grabbing' | 'pointer' | 'default' = 'grab'
+): React.CSSProperties => ({
+  cursor: dragging ? 'grabbing' : cursor,
+  touchAction: 'none',
+  userSelect: 'none',
+  WebkitUserSelect: 'none',
+  filter: dragging ? DRAG_SHADOW_FILTER : undefined,
+  transition: dragging ? 'filter 120ms ease' : `${DRAG_SNAP_TRANSITION}, filter 120ms ease`,
+});
+
+export interface EmptyDashedSlotSVGProps {
+  x: number;
+  y: number;
+  w?: number;
+  h?: number;
+  rx?: number;
+  label?: string;
+  isAr?: boolean;
+}
+
+/**
+ * Subtle empty dashed placeholder left behind on a rack/shelf while the real SVG tool is airborne.
+ */
+export const EmptyDashedSlotSVG: React.FC<EmptyDashedSlotSVGProps> = ({
+  x,
+  y,
+  w = 40,
+  h = 40,
+  rx = 9,
+  label,
+  isAr = false,
+}) => (
+  <g transform={`translate(${x}, ${y})`} opacity={0.34} pointerEvents="none">
+    <rect
+      x={-w / 2}
+      y={-h / 2}
+      width={w}
+      height={h}
+      rx={rx}
+      fill="#F1F5F9"
+      stroke="#64748B"
+      strokeWidth="1.4"
+      strokeDasharray="4 3"
+    />
+    {label && (
+      <text
+        x="0"
+        y={h / 2 + 10}
+        textAnchor="middle"
+        fontSize="6.8"
+        fontWeight="700"
+        fill="#64748B"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+      >
+        {label}
+      </text>
+    )}
+  </g>
+);
+
+export interface PhlebotomyToolSVGProps {
+  x: number;
+  y: number;
+  scale?: number;
+  tiltDeg?: number;
+  dragging?: boolean;
+  opacity?: number;
+  isAr?: boolean;
+  showLabel?: boolean;
+  onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+  testId?: string;
+}
+
+/** Elastic blue tourniquet strap with clasp buckle */
+export const TourniquetBandSVG: React.FC<PhlebotomyToolSVGProps> = ({
+  x,
+  y,
+  scale = 1,
+  tiltDeg = 0,
+  dragging = false,
+  opacity = 1,
+  isAr = false,
+  showLabel = true,
+  onPointerDown,
+  testId,
+}) => (
+  <g
+    data-testid={testId}
+    transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${(dragging ? scale * 1.07 : scale).toFixed(3)})`}
+    opacity={opacity}
+    style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
+    onPointerDown={onPointerDown}
+  >
+    <rect x="-32" y="-18" width="64" height="36" fill="transparent" />
+    {/* Elastic strap loops */}
+    <path
+      d="M -26 -6 Q 0 -14 26 -6 L 26 5 Q 0 -3 -26 5 Z"
+      fill="#0284C7"
+      stroke="#0C4A6E"
+      strokeWidth="1.3"
+    />
+    <path
+      d="M -24 3 Q 0 11 24 3"
+      fill="none"
+      stroke="#38BDF8"
+      strokeWidth="3.8"
+      strokeLinecap="round"
+    />
+    {/* Quick-release clasp buckle */}
+    <rect x="-7" y="-10" width="14" height="12" rx="2.5" fill="#F8FAFC" stroke="#0C4A6E" strokeWidth="1.2" />
+    <line x1="-2.5" y1="-8" x2="-2.5" y2="0" stroke="#0284C7" strokeWidth="1.2" />
+    <line x1="2.5" y1="-8" x2="2.5" y2="0" stroke="#0284C7" strokeWidth="1.2" />
+    {showLabel && (
+      <text
+        x="0"
+        y="17"
+        textAnchor="middle"
+        fontSize="7"
+        fontWeight="800"
+        fill="#0C4A6E"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+        pointerEvents="none"
+      >
+        {isAr ? 'عاصبة' : 'Tourniquet'}
+      </text>
+    )}
+  </g>
+);
+
+/** Foil-backed 70% isopropyl alcohol prep swab pad */
+export const AlcoholSwabSVG: React.FC<PhlebotomyToolSVGProps> = ({
+  x,
+  y,
+  scale = 1,
+  tiltDeg = 0,
+  dragging = false,
+  opacity = 1,
+  isAr = false,
+  showLabel = true,
+  onPointerDown,
+  testId,
+}) => (
+  <g
+    data-testid={testId}
+    transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${(dragging ? scale * 1.07 : scale).toFixed(3)})`}
+    opacity={opacity}
+    style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
+    onPointerDown={onPointerDown}
+  >
+    <rect x="-28" y="-20" width="56" height="40" fill="transparent" />
+    {/* White textured pad */}
+    <rect x="-18" y="-13" width="36" height="24" rx="5" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.4" />
+    <rect x="-14" y="-9.5" width="28" height="17" rx="3" fill="#FFFFFF" stroke="#BAE6FD" strokeWidth="1" />
+    {/* Corner tear notch & liquid droplet accent */}
+    <path d="M 10 -12 L 17 -5 L 17 -12 Z" fill="#38BDF8" opacity="0.65" />
+    <text
+      x="0"
+      y="2.5"
+      textAnchor="middle"
+      fontSize="8.4"
+      fontWeight="900"
+      fill="#0369A1"
+      fontFamily="ui-monospace, monospace"
+      direction="ltr"
+      pointerEvents="none"
+    >
+      70%
+    </text>
+    {showLabel && (
+      <text
+        x="0"
+        y="20"
+        textAnchor="middle"
+        fontSize="6.9"
+        fontWeight="800"
+        fill="#0369A1"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+        pointerEvents="none"
+      >
+        {isAr ? 'كحول' : 'EtOH Swab'}
+      </text>
+    )}
+  </g>
+);
+
+/** Winged butterfly blood-collection needle with beveled steel cannula */
+export const ButterflyNeedleSVG: React.FC<PhlebotomyToolSVGProps> = ({
+  x,
+  y,
+  scale = 1,
+  tiltDeg = 0,
+  dragging = false,
+  opacity = 1,
+  isAr = false,
+  showLabel = true,
+  onPointerDown,
+  testId,
+}) => (
+  <g
+    data-testid={testId}
+    transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${(dragging ? scale * 1.07 : scale).toFixed(3)})`}
+    opacity={opacity}
+    style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
+    onPointerDown={onPointerDown}
+  >
+    <rect x="-32" y="-18" width="64" height="36" fill="transparent" />
+    {/* Transparent flexible tubing tail */}
+    <path d="M -28 2 Q -19 -2 -12 0" fill="none" stroke="#94A3B8" strokeWidth="2.8" strokeLinecap="round" />
+    <path d="M -28 2 Q -19 -2 -12 0" fill="none" stroke="#E2E8F0" strokeWidth="1.2" strokeLinecap="round" />
+    {/* Butterfly grip wings */}
+    <path d="M -9 -2 L 3 -12 L 8 -10 L 3 -2 Z" fill="#14B8A6" stroke="#0F766E" strokeWidth="1.1" />
+    <path d="M -9 2 L 3 12 L 8 10 L 3 2 Z" fill="#0D9488" stroke="#115E59" strokeWidth="1.1" />
+    {/* Central hub barrel */}
+    <rect x="-12" y="-3.8" width="22" height="7.6" rx="3" fill="#0F766E" stroke="#115E59" strokeWidth="1.2" />
+    {/* Steel cannula & beveled tip */}
+    <line x1="10" y1="0" x2="29" y2="0" stroke="#334155" strokeWidth="2.1" strokeLinecap="round" />
+    <polygon points="28,-1.4 33,0 28,1.4" fill="#64748B" />
+    {showLabel && (
+      <text
+        x="0"
+        y="20"
+        textAnchor="middle"
+        fontSize="6.9"
+        fontWeight="800"
+        fill="#115E59"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+        pointerEvents="none"
+      >
+        {isAr ? 'إبرة' : 'Needle'}
+      </text>
+    )}
+  </g>
+);
+
+/** Folded woven sterile gauze compress */
+export const SterileGauzeSVG: React.FC<PhlebotomyToolSVGProps> = ({
+  x,
+  y,
+  scale = 1,
+  tiltDeg = 0,
+  dragging = false,
+  opacity = 1,
+  isAr = false,
+  showLabel = true,
+  onPointerDown,
+  testId,
+}) => (
+  <g
+    data-testid={testId}
+    transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${(dragging ? scale * 1.07 : scale).toFixed(3)})`}
+    opacity={opacity}
+    style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
+    onPointerDown={onPointerDown}
+  >
+    <rect x="-26" y="-20" width="52" height="40" fill="transparent" />
+    {/* Layered folded gauze sheets */}
+    <rect x="-15" y="-11" width="32" height="24" rx="4" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1.1" />
+    <rect x="-17" y="-13" width="32" height="24" rx="4" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.3" strokeDasharray="3 1.5" />
+    {/* Subtle woven crosshatch */}
+    <g stroke="#CBD5E1" strokeWidth="0.7" opacity="0.85" pointerEvents="none">
+      <line x1="-11" y1="-9" x2="-11" y2="7" />
+      <line x1="-4" y1="-9" x2="-4" y2="7" />
+      <line x1="3" y1="-9" x2="3" y2="7" />
+      <line x1="10" y1="-9" x2="10" y2="7" />
+      <line x1="-14" y1="-5" x2="12" y2="-5" />
+      <line x1="-14" y1="1" x2="12" y2="1" />
+    </g>
+    {showLabel && (
+      <text
+        x="0"
+        y="21"
+        textAnchor="middle"
+        fontSize="6.9"
+        fontWeight="800"
+        fill="#334155"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+        pointerEvents="none"
+      >
+        {isAr ? 'شاش' : 'Gauze'}
+      </text>
+    )}
+  </g>
+);
+

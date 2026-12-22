@@ -15,6 +15,352 @@ import {
 import { ChemText, renderChemBidi } from '../common/ChemText';
 
 /* -------------------------------------------------------------------------- */
+/* 0. Realistic Labware Primitives: MicrocentrifugeTubeSVG & ReagentBottle    */
+/* -------------------------------------------------------------------------- */
+
+import { getPhysicalDragStyle } from './MolecularPrimitives';
+
+export interface MicrocentrifugeTubeSVGProps {
+  x: number;
+  y: number;
+  capColor: string;
+  liquidColor: string;
+  code: string;
+  subLabel?: string;
+  fillPct?: number; // 0..100
+  isAr?: boolean;
+  done?: boolean;
+  glow?: boolean;
+  scale?: number;
+  tiltDeg?: number;
+  dragging?: boolean;
+  testId?: string;
+  onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+}
+
+/**
+ * Authentic 0.5–1.5 mL conical snap-cap microcentrifuge tube centered at (x, y).
+ * Draws roughly from y-24 (cap top) to y+24 (conical tip), label at y+35.
+ */
+export const MicrocentrifugeTubeSVG: React.FC<MicrocentrifugeTubeSVGProps> = ({
+  x,
+  y,
+  capColor,
+  liquidColor,
+  code,
+  subLabel,
+  fillPct = 62,
+  isAr = false,
+  done = false,
+  glow = false,
+  scale = 1,
+  tiltDeg = 0,
+  dragging = false,
+  testId,
+  onPointerDown,
+}) => {
+  const clamped = Math.max(15, Math.min(92, fillPct));
+  const liqTopY = 20 - (clamped / 100) * 28;
+  const effScale = dragging ? scale * 1.07 : scale;
+  return (
+    <g
+      transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${effScale.toFixed(3)})`}
+      data-testid={testId}
+      style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
+      onPointerDown={onPointerDown}
+    >
+      {/* Optional active / ready glow halo */}
+      {glow && !dragging && (
+        <ellipse
+          cx="0"
+          cy="0"
+          rx="21"
+          ry="31"
+          fill="rgba(20,184,166,0.16)"
+          stroke="#0D9488"
+          strokeWidth="2"
+          strokeDasharray="4 3"
+          pointerEvents="none"
+        />
+      )}
+      {/* Hinged plastic cap arm */}
+      <path d="M -14 -20 L -19 -20 L -19 -16 L -12 -16" fill="none" stroke="#64748B" strokeWidth="1.4" strokeLinecap="round" />
+      {/* Colored snap-cap */}
+      <rect
+        x="-13"
+        y="-24"
+        width="26"
+        height="7"
+        rx="2.5"
+        fill={capColor}
+        stroke={done ? '#16A34A' : '#0F172A'}
+        strokeWidth={done ? 1.8 : 1.1}
+      />
+      {/* Cap lip / flange collar */}
+      <rect x="-15" y="-17.5" width="30" height="3.2" rx="1.4" fill="#E2E8F0" stroke="#64748B" strokeWidth="0.9" />
+      {/* Frosted conical microtube body */}
+      <path
+        d="M -11.5 -14 L 11.5 -14 L 10.5 6 Q 7 22 0 24 Q -7 22 -10.5 6 Z"
+        fill="#FFFFFF"
+        stroke={done ? '#16A34A' : '#475569'}
+        strokeWidth={done ? 1.9 : 1.3}
+      />
+      {/* Liquid fill with meniscus curve */}
+      <path
+        d={`M -9.5 ${liqTopY} Q 0 ${liqTopY + 2.2} 9.5 ${liqTopY} L 9.5 6 Q 6.4 20.5 0 22.3 Q -6.4 20.5 -9.5 6 Z`}
+        fill={liquidColor}
+        opacity="0.9"
+      />
+      {/* Meniscus top rim */}
+      <ellipse cx="0" cy={liqTopY} rx="9.3" ry="1.8" fill="#FFFFFF" opacity="0.45" />
+      {/* Glass/polypropylene vertical specular highlight */}
+      <rect x="-7.5" y="-11" width="2.6" height="22" rx="1.2" fill="#FFFFFF" opacity="0.72" pointerEvents="none" />
+      {/* Subtle graduation ticks */}
+      <line x1="6" y1="-6" x2="9.5" y2="-6" stroke="#64748B" strokeWidth="0.7" opacity="0.7" />
+      <line x1="6.5" y1="2" x2="9.5" y2="2" stroke="#64748B" strokeWidth="0.7" opacity="0.7" />
+      {/* Compact code pill directly on tube body */}
+      <rect x="-11" y="-8" width="22" height="10.5" rx="2.5" fill="rgba(255,255,255,0.9)" stroke="#CBD5E1" strokeWidth="0.6" />
+      <text
+        x="0"
+        y="-0.3"
+        textAnchor="middle"
+        fontSize="6.7"
+        fontWeight="900"
+        fontFamily="ui-monospace, monospace"
+        fill="#0F172A"
+        direction="ltr"
+      >
+        {code}
+      </text>
+      {/* Done check badge */}
+      {done && (
+        <g transform="translate(11, -22)" pointerEvents="none">
+          <circle cx="0" cy="0" r="5.5" fill="#16A34A" stroke="#FFFFFF" strokeWidth="1" />
+          <path d="M -2.5 0 L -0.7 1.9 L 2.7 -1.9" fill="none" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
+      {/* Compact bilingual caption below tube */}
+      {subLabel && (
+        <text
+          x="0"
+          y="34.5"
+          textAnchor="middle"
+          fontSize="7.4"
+          fontWeight="800"
+          fill="#334155"
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
+        >
+          {subLabel}
+        </text>
+      )}
+      {/* Generous transparent hitbox */}
+      <rect x="-24" y="-30" width="48" height="68" fill="transparent" />
+    </g>
+  );
+};
+
+export interface ReagentScrewBottleSVGProps {
+  x: number;
+  y: number;
+  capColor: string;
+  bodyColor: string;
+  liquidColor: string;
+  code: string;
+  subLabel?: string;
+  isAr?: boolean;
+  done?: boolean;
+  scale?: number;
+  tiltDeg?: number;
+  dragging?: boolean;
+  testId?: string;
+  onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+}
+
+/**
+ * Authentic screw-cap molecular biology reagent bottle centered at (x, y).
+ * Draws roughly from y-24 (cap top) to y+22 (flat base), label at y+33.
+ */
+export const ReagentScrewBottleSVG: React.FC<ReagentScrewBottleSVGProps> = ({
+  x,
+  y,
+  capColor,
+  bodyColor,
+  liquidColor,
+  code,
+  subLabel,
+  isAr = false,
+  done = false,
+  scale = 1,
+  tiltDeg = 0,
+  dragging = false,
+  testId,
+  onPointerDown,
+}) => {
+  const effScale = dragging ? scale * 1.07 : scale;
+  return (
+    <g
+      transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${effScale.toFixed(3)})`}
+      data-testid={testId}
+      style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
+      onPointerDown={onPointerDown}
+    >
+      {/* Ribbed screw cap */}
+      <rect
+        x="-9"
+        y="-24"
+        width="18"
+        height="9"
+        rx="2"
+        fill={capColor}
+        stroke={done ? '#16A34A' : '#0F172A'}
+        strokeWidth={done ? 1.7 : 1.1}
+      />
+      <line x1="-5" y1="-23" x2="-5" y2="-16" stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
+      <line x1="0" y1="-23" x2="0" y2="-16" stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
+      <line x1="5" y1="-23" x2="5" y2="-16" stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
+      {/* Bottle neck & shoulder */}
+      <path
+        d="M -7 -15 L 7 -15 L 7 -11 Q 15 -8 15 -1 L 15 18 Q 15 22 11 22 L -11 22 Q -15 22 -15 18 L -15 -1 Q -15 -8 -7 -11 Z"
+        fill={bodyColor}
+        stroke={done ? '#16A34A' : '#475569'}
+        strokeWidth={done ? 1.9 : 1.3}
+      />
+      {/* Liquid inside */}
+      <path
+        d="M -13.5 1 L 13.5 1 L 13.5 17.5 Q 13.5 20.5 10.5 20.5 L -10.5 20.5 Q -13.5 20.5 -13.5 17.5 Z"
+        fill={liquidColor}
+        opacity="0.88"
+      />
+      <ellipse cx="0" cy="1" rx="13" ry="1.8" fill="#FFFFFF" opacity="0.45" />
+      {/* Specular glass reflection */}
+      <rect x="-11" y="-5" width="3" height="23" rx="1.4" fill="#FFFFFF" opacity="0.6" pointerEvents="none" />
+      {/* Paper reagent label */}
+      <rect x="-12" y="2" width="24" height="12" rx="2" fill="rgba(255,255,255,0.92)" stroke="#CBD5E1" strokeWidth="0.6" />
+      <text
+        x="0"
+        y="10.8"
+        textAnchor="middle"
+        fontSize="6.8"
+        fontWeight="900"
+        fontFamily="ui-monospace, monospace"
+        fill="#0F172A"
+        direction="ltr"
+      >
+        {code}
+      </text>
+      {done && (
+        <g transform="translate(12, -20)" pointerEvents="none">
+          <circle cx="0" cy="0" r="5.5" fill="#16A34A" stroke="#FFFFFF" strokeWidth="1" />
+          <path d="M -2.5 0 L -0.7 1.9 L 2.7 -1.9" fill="none" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
+      {subLabel && (
+        <text
+          x="0"
+          y="34.5"
+          textAnchor="middle"
+          fontSize="7.4"
+          fontWeight="800"
+          fill="#334155"
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
+        >
+          {subLabel}
+        </text>
+      )}
+      <rect x="-24" y="-30" width="48" height="68" fill="transparent" />
+    </g>
+  );
+};
+
+/** Authentic 3-tube 0.2 mL PCR optical strip with hinged caps and conical amplicon wells */
+export const PcrThreeTubeStripSVG: React.FC<{
+  x: number;
+  y: number;
+  complete?: boolean;
+  dragging?: boolean;
+  tiltDeg?: number;
+  scale?: number;
+}> = ({ x, y, complete = false, dragging = false, tiltDeg = 0, scale = 1 }) => {
+  const effScale = dragging ? scale * 1.07 : scale;
+  return (
+    <g
+      transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${effScale.toFixed(3)})`}
+      style={getPhysicalDragStyle(dragging, 'grab')}
+    >
+      {/* Connecting plastic flange bridge */}
+      <rect x="-46" y="-12" width="92" height="5.5" rx="2" fill="#CBD5E1" stroke="#475569" strokeWidth="1.1" />
+      {(['NTC', 'PC', 'Pt'] as const).map((lbl, idx) => {
+        const cx = -28 + idx * 28;
+        const capFill = complete ? '#10B981' : idx === 0 ? '#64748B' : idx === 1 ? '#0D9488' : '#7C3AED';
+        return (
+          <g key={lbl} transform={`translate(${cx}, 0)`}>
+            {/* Hinged domed optical cap */}
+            <rect x="-9" y="-19" width="18" height="7" rx="3" fill={capFill} stroke="#0F172A" strokeWidth="1" />
+            {/* Conical 0.2 mL tube body */}
+            <path d="M -8 -6.5 L 8 -6.5 L 6.5 10 Q 4 20 0 21 Q -4 20 -6.5 10 Z" fill="#FFFFFF" stroke="#475569" strokeWidth="1.2" />
+            {/* Reaction liquid */}
+            <path d="M -6.2 4 L 6.2 4 L 5.2 11 Q 3.2 18.5 0 19.5 Q -3.2 18.5 -5.2 11 Z" fill={complete ? '#34D399' : '#38BDF8'} opacity="0.88" />
+            <text x="0" y="1" textAnchor="middle" fontSize="6.1" fontWeight="900" fontFamily="ui-monospace, monospace" fill="#0F172A" direction="ltr">
+              {lbl}
+            </text>
+          </g>
+        );
+      })}
+    </g>
+  );
+};
+
+/** Authentic banana-plug electrophoresis electrode lead with ribbed grip and steel pin */
+export const ElectrodePlugSVG: React.FC<{
+  x: number;
+  y: number;
+  polarity: 'negative' | 'positive';
+  isAr: boolean;
+  dragging?: boolean;
+  tiltDeg?: number;
+  onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+  testId?: string;
+}> = ({ x, y, polarity, isAr, dragging = false, tiltDeg = 0, onPointerDown, testId }) => {
+  const isRed = polarity === 'positive';
+  const bodyFill = isRed ? '#DC2626' : '#0F172A';
+  const strokeCol = isRed ? '#7F1D1D' : '#475569';
+  return (
+    <g
+      data-testid={testId}
+      transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${dragging ? 1.07 : 1})`}
+      style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
+      onPointerDown={onPointerDown}
+    >
+      <rect x="-46" y="-20" width="92" height="40" fill="transparent" />
+      {/* Flexible insulated wire tail */}
+      <path d="M 28 0 Q 38 0 43 8" fill="none" stroke={bodyFill} strokeWidth="3.6" strokeLinecap="round" />
+      {/* Steel banana pin extending left */}
+      <rect x="-40" y="-3.2" width="16" height="6.4" rx="2.5" fill="#CBD5E1" stroke="#334155" strokeWidth="1" />
+      <line x1="-35" y1="-2.5" x2="-35" y2="2.5" stroke="#64748B" strokeWidth="0.8" />
+      {/* Ribbed molded plug housing */}
+      <rect x="-24" y="-12" width="52" height="24" rx="7" fill={bodyFill} stroke={strokeCol} strokeWidth="1.5" />
+      <line x1="-15" y1="-9" x2="-15" y2="9" stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" />
+      <line x1="-10" y1="-9" x2="-10" y2="9" stroke="rgba(255,255,255,0.28)" strokeWidth="1.4" />
+      <text
+        x="8"
+        y="3.5"
+        textAnchor="middle"
+        fontSize="8.4"
+        fontWeight="900"
+        fill="#FFFFFF"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+        pointerEvents="none"
+      >
+        {isRed ? (isAr ? 'أحمر (+)' : 'Red (+)') : isAr ? 'أسود (−)' : 'Black (−)'}
+      </text>
+    </g>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
 /* 1. SpinColumnExtractionSVG & Micro-UVMiniSVG                               */
 /* -------------------------------------------------------------------------- */
 
@@ -49,21 +395,30 @@ export const SpinColumnExtractionSVG: React.FC<SpinColumnExtractionSVGProps> = (
   return (
     <g transform={`translate(${x}, ${y})`} data-testid="spin-column-bench">
       {/* Silica Spin Column in collection tube */}
-      <g transform="translate(36, 12)">
-        <rect x="0" y="0" width="94" height="128" rx="14" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.4" />
-        <text x="47" y="16" textAnchor="middle" fontSize="8.5" fontWeight="800" fill="#334155">
+      <g transform="translate(30, 12)">
+        <rect x="0" y="0" width="102" height="128" rx="14" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.4" />
+        <text
+          x="51"
+          y="16"
+          textAnchor="middle"
+          fontSize="8.5"
+          fontWeight="800"
+          fill="#334155"
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
+        >
           {isAr ? 'عمود السيليكا' : 'Spin Column'}
         </text>
         {/* Outer collection tube */}
-        <path d="M 27 32 L 67 32 L 62 104 Q 47 118 32 104 Z" fill="#F1F5F9" stroke="#64748B" strokeWidth="1.6" />
+        <path d="M 31 32 L 71 32 L 66 102 Q 51 114 36 102 Z" fill="#F1F5F9" stroke="#64748B" strokeWidth="1.6" />
         {/* Inner silica column */}
-        <path d="M 32 24 L 62 24 L 58 70 L 36 70 Z" fill="#FFFFFF" stroke="#0284C7" strokeWidth="1.6" />
+        <path d="M 36 24 L 66 24 L 62 70 L 40 70 Z" fill="#FFFFFF" stroke="#0284C7" strokeWidth="1.6" />
         {/* Silica membrane band */}
-        <rect x="37" y="61" width="20" height="6" rx="1" fill={ethanolAdded ? '#38BDF8' : buffyLoaded ? '#F59E0B' : '#CBD5E1'} />
+        <rect x="41" y="61" width="20" height="6" rx="1" fill={ethanolAdded ? '#38BDF8' : buffyLoaded ? '#F59E0B' : '#CBD5E1'} />
         {/* Liquid inside column */}
         {(buffyLoaded || lysisAdded || ethanolAdded || elutionAdded) && (
           <path
-            d="M 35 42 L 59 42 L 57 60 L 37 60 Z"
+            d="M 39 42 L 63 42 L 61 60 L 41 60 Z"
             fill={
               elutionAdded
                 ? 'rgba(14,165,233,0.45)'
@@ -75,35 +430,96 @@ export const SpinColumnExtractionSVG: React.FC<SpinColumnExtractionSVGProps> = (
             }
           />
         )}
-        {/* Eluted purified DNA drop at bottom */}
+        {/* Subtle collected meniscus hint when eluted (main tube pops out into rack slot!) */}
         {dnaEluted && (
-          <ellipse cx="47" cy="100" rx="12" ry="7" fill="rgba(56,189,248,0.65)" stroke="#0284C7" strokeWidth="1" />
+          <path
+            d="M 39 92 Q 51 94 63 92 L 62 100 Q 51 110 40 100 Z"
+            fill="rgba(14,165,233,0.32)"
+          />
         )}
-        <text x="47" y="121" textAnchor="middle" fontSize="7.5" fontWeight="800" fill={dnaEluted ? '#0369A1' : '#64748B'}>
+        <text
+          x="51"
+          y="121"
+          textAnchor="middle"
+          fontSize="7.4"
+          fontWeight="800"
+          fill={dnaEluted ? '#0369A1' : '#64748B'}
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
+        >
           {dnaEluted
             ? isAr
-              ? 'DNA مستخلص ✓'
+              ? 'تم الاستخلاص ✓'
               : 'DNA Eluted ✓'
             : isAr
-              ? 'بافي كوت → غسيل'
+              ? 'ربط ← غسيل'
               : 'Bind → Wash'}
         </text>
       </g>
 
       {/* Compact Micro-Centrifuge */}
-      <g transform="translate(152, 12)">
-        <rect x="0" y="0" width="142" height="128" rx="14" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.6" />
-        <ellipse cx="71" cy="58" rx="52" ry="30" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
-        <g transform={`translate(71, 58) rotate(${rotorDeg})`}>
-          <circle cx="-26" cy="0" r="11" fill={buffyLoaded && ethanolAdded ? '#0EA5E9' : '#0F172A'} stroke="#7DD3FC" strokeWidth="1.5" />
-          <circle cx="26" cy="0" r="11" fill={balanceLoaded ? '#38BDF8' : '#0F172A'} stroke="#94A3B8" strokeWidth="1.5" strokeDasharray={balanceLoaded ? undefined : '3 2'} />
-          <text x="-26" y="3" textAnchor="middle" fontSize="6" fontWeight="900" fill="#FFFFFF" direction="ltr">COL</text>
-          <text x="26" y="3" textAnchor="middle" fontSize="6" fontWeight="900" fill="#FFFFFF" direction="ltr">BAL</text>
+      <g transform="translate(146, 12)">
+        <rect x="0" y="0" width="148" height="128" rx="14" fill="#F8FAFC" stroke="#64748B" strokeWidth="1.6" />
+        <ellipse cx="74" cy="54" rx="54" ry="30" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
+        <g transform={`translate(74, 54) rotate(${rotorDeg})`}>
+          <circle cx="-27" cy="0" r="13" fill={buffyLoaded && ethanolAdded ? '#0EA5E9' : '#0F172A'} stroke="#7DD3FC" strokeWidth="1.5" />
+          <circle cx="27" cy="0" r="13" fill={balanceLoaded ? '#38BDF8' : '#0F172A'} stroke="#94A3B8" strokeWidth="1.5" strokeDasharray={balanceLoaded ? undefined : '3 2'} />
+          <text
+            x="-27"
+            y="2.5"
+            textAnchor="middle"
+            fontSize={isAr ? '6.2' : '6.5'}
+            fontWeight="900"
+            fill="#FFFFFF"
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="plaintext"
+          >
+            {isAr ? 'العمود' : 'COL'}
+          </text>
+          <text
+            x="27"
+            y="2.5"
+            textAnchor="middle"
+            fontSize={isAr ? '6.0' : '6.5'}
+            fontWeight="900"
+            fill="#FFFFFF"
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="plaintext"
+          >
+            {isAr ? 'موازنة' : 'BAL'}
+          </text>
         </g>
         <g data-testid="extraction-spin-btn" style={{ cursor: 'pointer' }}>
-          <rect x="24" y="96" width="94" height="22" rx="7" fill={spinning ? '#16A34A' : '#0284C7'} />
-          <text x="71" y="110.5" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#FFFFFF" direction="ltr">
-            {spinning ? `${Math.round(spinPct)}% • SPIN` : dnaEluted ? 'DONE ✓' : 'SPIN 12,000g'}
+          <rect x="18" y="95" width="112" height="23" rx="7" fill={spinning ? '#16A34A' : dnaEluted ? '#0D9488' : '#0284C7'} />
+          <text
+            x="74"
+            y="110"
+            textAnchor="middle"
+            fontSize="8.3"
+            fontWeight="900"
+            fill="#FFFFFF"
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="plaintext"
+          >
+            {spinning ? (
+              isAr ? (
+                <>
+                  <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">{`${Math.round(spinPct)}%`}</tspan>
+                  {' • طرد'}
+                </>
+              ) : (
+                `${Math.round(spinPct)}% • SPIN`
+              )
+            ) : dnaEluted ? (
+              isAr ? 'اكتمل ✓' : 'DONE ✓'
+            ) : isAr ? (
+              <>
+                {'طرد '}
+                <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">12,000×g</tspan>
+              </>
+            ) : (
+              'SPIN 12,000g'
+            )}
           </text>
         </g>
       </g>
@@ -129,28 +545,62 @@ export const MicroUvMiniSVG: React.FC<MicroUvMiniSVGProps> = ({
   isAr,
 }) => (
   <g transform={`translate(${x}, ${y})`} data-testid="microUv-mini">
-    <rect x="0" y="0" width="96" height="128" rx="12" fill="#FFFFFF" stroke={loaded ? '#0D9488' : '#64748B'} strokeWidth="1.8" />
+    <rect x="0" y="0" width="98" height="128" rx="12" fill="#FFFFFF" stroke={loaded ? '#0D9488' : '#64748B'} strokeWidth="1.8" />
     {/* Screen */}
-    <rect x="8" y="10" width="80" height="58" rx="6" fill="#0F172A" />
-    <text x="48" y="23" textAnchor="middle" fontSize="7" fontWeight="800" fontFamily="ui-monospace, monospace" fill="#7DD3FC" direction="ltr">
-      MICRO-UV SPEC
+    <rect x="7" y="9" width="84" height="58" rx="6" fill="#0F172A" />
+    <text
+      x="49"
+      y="22"
+      textAnchor="middle"
+      fontSize={isAr ? '7.2' : '6.8'}
+      fontWeight="800"
+      fill="#7DD3FC"
+      direction={isAr ? 'rtl' : 'ltr'}
+      unicodeBidi="plaintext"
+    >
+      {isAr ? (
+        <>
+          {'قارئ النقاوة '}
+          <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">UV</tspan>
+        </>
+      ) : (
+        'MICRO-UV SPEC'
+      )}
     </text>
     {measured ? (
       <g fontFamily="ui-monospace, monospace" fontSize="7.5" fontWeight="800" fill="#4ADE80" direction="ltr">
-        <text x="14" y="37">{`A260: ${readings.a260.toFixed(2)}`}</text>
-        <text x="14" y="49">{`A280: ${readings.a280.toFixed(2)}`}</text>
-        <text x="14" y="61" fill="#FCD34D">{`${readings.concNgUl.toFixed(1)} ng/µL`}</text>
+        <text x="13" y="36" direction="ltr">{`A₂₆₀: ${readings.a260.toFixed(2)}`}</text>
+        <text x="13" y="48" direction="ltr">{`A₂₈₀: ${readings.a280.toFixed(2)}`}</text>
+        <text x="13" y="60" fill="#FCD34D" direction="ltr">{`${readings.concNgUl.toFixed(1)} ng/µL`}</text>
       </g>
     ) : (
-      <text x="48" y="46" textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#94A3B8">
-        {loaded ? (isAr ? 'جاهز للقياس' : 'Ready') : (isAr ? 'ضع 2 µL DNA' : 'Drop 2 µL')}
+      <text
+        x="49"
+        y="46"
+        textAnchor="middle"
+        fontSize="7.2"
+        fontWeight="700"
+        fill="#94A3B8"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+      >
+        {loaded ? (isAr ? 'جاهز للقياس' : 'Ready') : isAr ? 'ضع أنبوب DNA' : 'Drop DNA tube'}
       </text>
     )}
     {/* Measurement pedestal */}
-    <circle cx="48" cy="92" r="14" fill="#E2E8F0" stroke="#475569" strokeWidth="1.4" />
-    <circle cx="48" cy="92" r="6" fill={loaded ? '#38BDF8' : '#94A3B8'} />
-    <text x="48" y="120" textAnchor="middle" fontSize="7.5" fontWeight="800" fill="#334155">
-      {isAr ? 'قارئ النقاء' : 'Purity Pedestal'}
+    <circle cx="49" cy="92" r="17" fill="#E2E8F0" stroke={loaded ? '#0D9488' : '#475569'} strokeWidth="1.5" strokeDasharray={loaded ? undefined : '4 2'} />
+    <circle cx="49" cy="92" r="7" fill={loaded ? '#0EA5E9' : '#94A3B8'} />
+    <text
+      x="49"
+      y="120"
+      textAnchor="middle"
+      fontSize="7.4"
+      fontWeight="800"
+      fill="#334155"
+      direction={isAr ? 'rtl' : 'ltr'}
+      unicodeBidi="plaintext"
+    >
+      {isAr ? 'منصة القياس' : 'Purity Pedestal'}
     </text>
   </g>
 );
@@ -182,8 +632,27 @@ export const IceBlockPcrRackSVG: React.FC<IceBlockPcrRackSVGProps> = ({
       {/* Frosty 0–4 °C cooling block */}
       <rect x="0" y="18" width="198" height="84" rx="12" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.8" />
       <rect x="8" y="84" width="182" height="12" rx="4" fill="#BAE6FD" />
-      <text x="99" y="12" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#0369A1">
-        {isAr ? 'حامل تبريد 0–4 °C (أنابيب 0.2 mL)' : '0–4 °C Ice Block (0.2 mL PCR Strip)'}
+      <text
+        x="99"
+        y="12"
+        textAnchor="middle"
+        fontSize="8"
+        fontWeight="900"
+        fill="#0369A1"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+      >
+        {isAr ? (
+          <>
+            {'حامل تبريد '}
+            <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">0–4 °C</tspan>
+            {' ('}
+            <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">0.2 mL</tspan>
+            {')'}
+          </>
+        ) : (
+          '0–4 °C Ice Block (0.2 mL PCR Strip)'
+        )}
       </text>
       {order.map(({ id, label }, idx) => {
         const tx = 40 + idx * 60;
@@ -199,10 +668,12 @@ export const IceBlockPcrRackSVG: React.FC<IceBlockPcrRackSVGProps> = ({
         return (
           <g key={id} data-testid={`pcr-tube-${id}`} transform={`translate(${tx}, 26)`}>
             {/* Hinged micro-tube cap */}
+            <path d="M -15 0 L -20 0 L -20 4 L -13 4" fill="none" stroke="#64748B" strokeWidth="1.2" strokeLinecap="round" />
             <ellipse cx="0" cy="0" rx="15" ry="4.5" fill={complete ? '#0D9488' : '#CBD5E1'} stroke="#475569" strokeWidth="1.1" />
             {/* Conical 0.2 mL tube body */}
             <path d="M -13 4 L 13 4 L 8 44 Q 0 56 -8 44 Z" fill="#FFFFFF" stroke="#475569" strokeWidth="1.4" />
-            <path d="M -10 24 L 10 24 L 6.5 42 Q 0 52 -6.5 42 Z" fill={liquidColor} />
+            <path d="M -10 24 Q 0 26 10 24 L 6.5 42 Q 0 52 -6.5 42 Z" fill={liquidColor} />
+            <rect x="-8" y="9" width="2.4" height="24" rx="1.2" fill="#FFFFFF" opacity="0.65" pointerEvents="none" />
             <text x="0" y="18" textAnchor="middle" fontSize="8.5" fontWeight="900" fontFamily="ui-monospace, monospace" fill="#0F172A" direction="ltr">
               {label}
             </text>
@@ -229,6 +700,7 @@ export interface ThermalCyclerSVGProps {
   onDialPointerDown?: (e: React.PointerEvent) => void;
   onLidPointerDown?: (e: React.PointerEvent) => void;
   onRunPointerDown?: (e: React.PointerEvent) => void;
+  onStripPointerDown?: (e: React.PointerEvent) => void;
 }
 
 export const ThermalCyclerSVG: React.FC<ThermalCyclerSVGProps> = ({
@@ -244,6 +716,7 @@ export const ThermalCyclerSVG: React.FC<ThermalCyclerSVGProps> = ({
   onDialPointerDown,
   onLidPointerDown,
   onRunPointerDown,
+  onStripPointerDown,
 }) => {
   const sliderPct = (annealingTempC - 42) / (72 - 42);
   const knobX = 24 + sliderPct * 126;
@@ -257,69 +730,195 @@ export const ThermalCyclerSVG: React.FC<ThermalCyclerSVGProps> = ({
 
       {/* Hinged heated lid */}
       {lidClosed ? (
-        <rect
-          x="10"
-          y="26"
-          width="164"
-          height="28"
-          rx="8"
-          fill="#334155"
-          stroke="#0F172A"
-          strokeWidth="1.5"
-        />
+        <g
+          style={complete && onStripPointerDown ? { cursor: 'grab' } : undefined}
+          onPointerDown={complete ? onStripPointerDown : undefined}
+        >
+          <rect
+            x="10"
+            y="26"
+            width="164"
+            height="28"
+            rx="8"
+            fill={complete ? '#065F46' : '#334155'}
+            stroke={complete ? '#10B981' : '#0F172A'}
+            strokeWidth={complete ? 2 : 1.5}
+          />
+          {complete ? (
+            <g data-testid="completed-cycler-strip">
+              <rect x="30" y="31" width="124" height="18" rx="6" fill="rgba(255,255,255,0.16)" stroke="#6EE7B7" strokeWidth="1.2" strokeDasharray="3 2" />
+              {[66, 92, 118].map((cx) => (
+                <circle key={cx} cx={cx} cy="40" r="5" fill="#6EE7B7" stroke="#064E3B" strokeWidth="1" />
+              ))}
+              <text
+                x="44"
+                y="43"
+                textAnchor="middle"
+                fontSize="6.5"
+                fontWeight="900"
+                fill="#FFFFFF"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="plaintext"
+              >
+                {isAr ? 'اسحب' : 'DRAG'}
+              </text>
+              <text
+                x="140"
+                y="43"
+                textAnchor="middle"
+                fontSize="6.5"
+                fontWeight="900"
+                fill="#FFFFFF"
+                direction="ltr"
+              >
+                ✓
+              </text>
+            </g>
+          ) : (
+            <text
+              x="92"
+              y="43"
+              textAnchor="middle"
+              fontSize="7.4"
+              fontWeight="800"
+              fill="#CBD5E1"
+              direction={isAr ? 'rtl' : 'ltr'}
+              unicodeBidi="plaintext"
+            >
+              {isAr ? 'الغطاء الحراري مغلق' : 'Heated Lid Closed'}
+            </text>
+          )}
+        </g>
       ) : (
         <g onPointerDown={onLidPointerDown} style={{ cursor: 'grab' }} data-testid="cycler-open-lid">
           <rect x="14" y="0" width="156" height="24" rx="7" fill="#64748B" stroke="#0F172A" strokeWidth="1.4" />
-          <text x="92" y="15" textAnchor="middle" fontSize="8" fontWeight="800" fill="#FFFFFF">
+          <text
+            x="92"
+            y="15"
+            textAnchor="middle"
+            fontSize="8"
+            fontWeight="800"
+            fill="#FFFFFF"
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="plaintext"
+          >
             {isAr ? 'اسحب الغطاء للإغلاق' : 'Drag Lid Shut'}
           </text>
           {/* Open tube block slot */}
-          <rect x="26" y="30" width="132" height="20" rx="5" fill="#1E293B" stroke="#0284C7" strokeWidth="1.5" strokeDasharray="4 2" />
-          <text x="92" y="43" textAnchor="middle" fontSize="7.5" fontWeight="800" fill={stripLoaded ? '#4ADE80' : '#7DD3FC'} direction="ltr">
-            {stripLoaded ? 'NTC • PC • Pt LOADED' : 'DROP PCR STRIP'}
+          <rect x="20" y="30" width="144" height="22" rx="6" fill="#1E293B" stroke={stripLoaded ? '#4ADE80' : '#0284C7'} strokeWidth="1.5" strokeDasharray={stripLoaded ? undefined : '4 2'} />
+          <text
+            x="92"
+            y="44"
+            textAnchor="middle"
+            fontSize="7.5"
+            fontWeight="800"
+            fill={stripLoaded ? '#4ADE80' : '#7DD3FC'}
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="plaintext"
+          >
+            {stripLoaded
+              ? isAr
+                ? 'تم تحميل الشريط ✓'
+                : 'NTC • PC • Pt LOADED'
+              : isAr
+                ? 'أفلت شريط PCR هنا'
+                : 'DROP PCR STRIP'}
           </text>
         </g>
       )}
 
       {/* Live Thermal Profile Screen */}
-      <rect x="12" y="60" width="160" height="50" rx="6" fill="#0F172A" />
+      <rect x="12" y="59" width="160" height="48" rx="6" fill="#0F172A" />
       {/* Accelerated 95 -> Tann -> 72 cycle waveform */}
       <path
-        d={`M 20 82 L 38 72 L 56 ${98 - sliderPct * 12} L 76 80 L 94 72 L 112 ${98 - sliderPct * 12} L 132 80 L 154 80`}
+        d={`M 20 80 L 38 70 L 56 ${95 - sliderPct * 12} L 76 78 L 94 70 L 112 ${95 - sliderPct * 12} L 132 78 L 156 78`}
         fill="none"
-        stroke={running ? '#38BDF8' : '#475569'}
+        stroke={running ? '#38BDF8' : complete ? '#4ADE80' : '#475569'}
         strokeWidth="2"
       />
-      <text x="20" y="102" fontSize="7.5" fontWeight="900" fontFamily="ui-monospace, monospace" fill="#7DD3FC" direction="ltr">
+      <text x="18" y="101" fontSize="7.2" fontWeight="900" fontFamily="ui-monospace, monospace" fill="#7DD3FC" direction="ltr">
         {`95° / ${annealingTempC}° / 72°`}
       </text>
-      <text x="164" y="102" textAnchor="end" fontSize="7.5" fontWeight="900" fontFamily="ui-monospace, monospace" fill={complete ? '#4ADE80' : '#FCD34D'} direction="ltr">
-        {`CYC ${currentCycle}/35`}
+      <text
+        x="166"
+        y="101"
+        textAnchor="end"
+        fontSize="7.2"
+        fontWeight="900"
+        fill={complete ? '#4ADE80' : '#FCD34D'}
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+      >
+        {isAr ? (
+          <>
+            {'الدورة '}
+            <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">{`${currentCycle}/35`}</tspan>
+          </>
+        ) : (
+          `CYC ${currentCycle}/35`
+        )}
       </text>
 
-      {/* Tactile Draggable Annealing Temp Slider (42–72 °C) */}
-      <text x="24" y="123" fontSize="7.5" fontWeight="800" fill="#334155">
-        {isAr ? 'حرارة الالتحام (مثلى 58 °C):' : 'Annealing Temp (opt 58 °C):'}
+      {/* Tactile Draggable Annealing Temp Slider (42–72 °C) — centered cleanly INSIDE cycler bounds */}
+      <rect x="12" y="111" width="160" height="15" rx="4" fill="#E2E8F0" opacity="0.7" />
+      <text
+        x="92"
+        y="121.5"
+        textAnchor="middle"
+        fontSize="7.2"
+        fontWeight="800"
+        fill="#1E293B"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+      >
+        {isAr ? (
+          <>
+            {'حرارة الالتحام (المثلى '}
+            <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">58 °C</tspan>
+            {')'}
+          </>
+        ) : (
+          'Annealing Temp (opt 58 °C)'
+        )}
       </text>
       <g onPointerDown={onDialPointerDown} style={{ cursor: 'ew-resize' }} data-testid="annealing-temp-slider">
-        <rect x="20" y="128" width="134" height="14" rx="7" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
+        <rect x="20" y="130" width="144" height="13" rx="6.5" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
         {/* Optimal 58 °C zone marker */}
-        <rect x={24 + ((56 - 42) / 30) * 126} y="129" width={(4 / 30) * 126} height="12" rx="2" fill="rgba(22,163,74,0.28)" />
-        <circle cx={knobX} cy="135" r="9" fill={tempColor} stroke="#FFFFFF" strokeWidth="2" />
+        <rect x={24 + ((56 - 42) / 30) * 126} y="131" width={(4 / 30) * 126} height="11" rx="2" fill="rgba(22,163,74,0.28)" />
+        <circle cx={knobX} cy="136.5" r="8.5" fill={tempColor} stroke="#FFFFFF" strokeWidth="2" />
       </g>
 
       {/* On-device SVG RUN Switch */}
       <g onPointerDown={onRunPointerDown} style={{ cursor: 'pointer' }} data-testid="cycler-run-btn">
         <rect
-          x="20"
+          x="16"
           y="150"
-          width="144"
+          width="152"
           height="22"
           rx="6"
           fill={complete ? '#16A34A' : running ? '#0284C7' : lidClosed ? '#0F766E' : '#94A3B8'}
         />
-        <text x="92" y="164" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#FFFFFF" direction="ltr">
-          {complete ? 'COMPLETE ✓' : running ? 'CYCLING…' : 'RUN 35 CYCLES'}
+        <text
+          x="92"
+          y="164"
+          textAnchor="middle"
+          fontSize="8.3"
+          fontWeight="900"
+          fill="#FFFFFF"
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
+        >
+          {complete
+            ? isAr
+              ? 'اكتملت الدورات ✓'
+              : 'COMPLETE ✓'
+            : running
+              ? isAr
+                ? 'جارٍ التضخيم…'
+                : 'CYCLING…'
+              : isAr
+                ? 'تشغيل 35 دورة'
+                : 'RUN 35 CYCLES'}
         </text>
       </g>
     </g>
@@ -389,7 +988,7 @@ export const AgaroseGelTankSVG: React.FC<AgaroseGelTankSVGProps> = ({
         strokeDasharray={!blackPlugSocket && !redPlugSocket ? '3 2' : undefined}
         data-testid="socket-top"
       />
-      <text x="148" y="21" fontSize="7.5" fontWeight="800" fill="#475569">
+      <text x="148" y="21" fontSize="7.5" fontWeight="800" fill="#475569" direction={isAr ? 'rtl' : 'ltr'} unicodeBidi="plaintext">
         {blackPlugSocket === 'top' ? '−' : redPlugSocket === 'top' ? '+' : isAr ? 'مقبس علوي' : 'Top'}
       </text>
 
@@ -442,7 +1041,7 @@ export const AgaroseGelTankSVG: React.FC<AgaroseGelTankSVGProps> = ({
       {!combRemoved && (
         <g onPointerDown={onCombPointerDown} style={{ cursor: 'ns-resize' }} data-testid="gel-comb">
           <rect x="34" y="42" width="176" height="14" rx="3" fill="#FFFFFF" stroke="#0F172A" strokeWidth="1.6" />
-          <text x="122" y="52" textAnchor="middle" fontSize="7.5" fontWeight="900" fill="#0F172A">
+          <text x="122" y="52" textAnchor="middle" fontSize="7.5" fontWeight="900" fill="#0F172A" direction={isAr ? 'rtl' : 'ltr'} unicodeBidi="plaintext">
             {isAr ? 'اسحب المشط للأعلى ↑' : 'Pull Comb Up ↑'}
           </text>
         </g>
@@ -472,7 +1071,7 @@ export const AgaroseGelTankSVG: React.FC<AgaroseGelTankSVGProps> = ({
         strokeDasharray={!blackPlugSocket && !redPlugSocket ? '3 2' : undefined}
         data-testid="socket-bottom"
       />
-      <text x="148" y="182" fontSize="7.5" fontWeight="800" fill="#475569">
+      <text x="148" y="182" fontSize="7.5" fontWeight="800" fill="#475569" direction={isAr ? 'rtl' : 'ltr'} unicodeBidi="plaintext">
         {redPlugSocket === 'bottom' ? '+' : blackPlugSocket === 'bottom' ? '−' : isAr ? 'مقبس سفلي' : 'Bottom'}
       </text>
 
@@ -528,15 +1127,22 @@ export const UVTransilluminatorSVG: React.FC<UVTransilluminatorSVGProps> = ({
     <g transform={`translate(${x}, ${y})`} data-testid="uv-transilluminator">
       {/* Dark-room frame */}
       <rect x="0" y="0" width="286" height="224" rx="14" fill="#09090B" stroke="#475569" strokeWidth="2" />
-      <text x="143" y="20" textAnchor="middle" fontSize="9.5" fontWeight="900" fontFamily="ui-monospace, monospace" fill="#C4B5FD" direction="ltr">
-        UV TRANSILLUMINATOR • 312 nm
+      <text x="143" y="20" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#C4B5FD" direction={isAr ? 'rtl' : 'ltr'} unicodeBidi="plaintext">
+        {isAr ? (
+          <>
+            {'كاشف '}
+            <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">UV • 312 nm</tspan>
+          </>
+        ) : (
+          'UV TRANSILLUMINATOR • 312 nm'
+        )}
       </text>
 
       {/* UV Gel surface */}
       <rect x="24" y={gelTopY} width="238" height={gelHeight} rx="8" fill="#1E1B4B" stroke="#6D28D9" strokeWidth="1.5" />
 
       {!gelLoaded ? (
-        <text x="143" y="122" textAnchor="middle" fontSize="10" fontWeight="800" fill="#A78BFA">
+        <text x="143" y="122" textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#A78BFA" direction={isAr ? 'rtl' : 'ltr'} unicodeBidi="plaintext">
           {isAr ? 'اسحب الهلام إلى هنا لفحصه تحت UV' : 'Drop Completed Gel Here'}
         </text>
       ) : (
@@ -615,7 +1221,7 @@ export const UVTransilluminatorSVG: React.FC<UVTransilluminatorSVGProps> = ({
           ) : (
             <g onPointerDown={onShieldPointerDown} style={{ cursor: 'pointer' }} data-testid="uv-safety-shield">
               <rect x="24" y={gelTopY + gelHeight - 24} width="238" height="22" rx="6" fill="rgba(245,158,11,0.85)" />
-              <text x="143" y={gelTopY + gelHeight - 10} textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#451A03">
+              <text x="143" y={gelTopY + gelHeight - 10} textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#451A03" direction={isAr ? 'rtl' : 'ltr'} unicodeBidi="plaintext">
                 {isAr ? 'انقر لإغلاق درع الحماية UV' : 'Tap to Close Amber UV Shield'}
               </text>
             </g>

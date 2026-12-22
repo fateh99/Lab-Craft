@@ -1,23 +1,24 @@
 import React, { useState } from 'react';
-import { Eye, Lock, Sparkles } from 'lucide-react';
+import { ChevronDown, ChevronUp, Eye, HelpCircle, Lock, RotateCw, Sparkles } from 'lucide-react';
 import {
   CHROMOSOME_SPECS,
   KARYOTYPE_GROUPS,
   type ChromosomeKind,
   type KaryotypeGroupId,
+  type KaryotypeMorphology,
 } from '../../data/molecularCases';
 import {
   getGroupChromosomes,
   getGroupProgress,
   getPairSlotIds,
   type ClinicalKaryotypingState,
-  type DropHeightZone,
   type KaryotypeSpecimenItem,
   type MetaphaseQualityReport,
 } from '../../engine/clinicalKaryotypingEngine';
 import type { Language } from '../../types/lab';
 import type { LabMode } from '../../types/labDiagnostics';
 import { renderChemBidi } from '../common/ChemText';
+import { getPhysicalDragStyle } from './MolecularPrimitives';
 
 /* -------------------------------------------------------------------------- */
 /* 1. ChromosomeSVG — Authentic G-banded sister-chromatid renderer            */
@@ -247,7 +248,109 @@ export interface CultureBenchSVGProps {
   cultureComplete: boolean;
   isAr: boolean;
   drawnTubeColor: string;
+  hideBloodTube?: boolean;
+  hidePhaVial?: boolean;
+  hideFlask?: boolean;
 }
+
+export const CultureFlaskSVG: React.FC<{
+  x: number;
+  y: number;
+  bloodTransferred: boolean;
+  phaAdded: boolean;
+  cultureComplete: boolean;
+  dragging?: boolean;
+  tiltDeg?: number;
+  style?: React.CSSProperties;
+}> = ({ x, y, bloodTransferred, phaAdded, cultureComplete, dragging = false, tiltDeg = 0 }) => (
+  <g
+    data-testid="rpmi-flask"
+    transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${dragging ? 1.06 : 1})`}
+    style={getPhysicalDragStyle(dragging, bloodTransferred && phaAdded ? 'grab' : 'default')}
+  >
+    <path
+      d="M -10 -34 L 10 -34 L 10 -12 L 28 18 L 28 48 Q 28 54 22 54 L -22 54 Q -28 54 -28 48 L -28 18 L -10 -12 Z"
+      fill="#FFFFFF"
+      fillOpacity="0.92"
+      stroke="#334155"
+      strokeWidth="2"
+    />
+    <path
+      d="M -25 22 L 25 22 L 25 48 Q 25 51 21 51 L -21 51 Q -25 51 -25 48 Z"
+      fill={bloodTransferred ? '#BE123C' : '#F43F5E'}
+      opacity={bloodTransferred ? 0.85 : 0.45}
+    />
+    {phaAdded && (
+      <g fill="#FDE047" opacity="0.9">
+        <circle cx="-12" cy="34" r="2.2" />
+        <circle cx="4" cy="40" r="2.5" />
+        <circle cx="13" cy="31" r="2" />
+        <circle cx="-4" cy="28" r="1.8" />
+      </g>
+    )}
+    <rect x="-12" y="-42" width="24" height="10" rx="2.5" fill={cultureComplete ? '#10B981' : '#0284C7'} stroke="#0F172A" strokeWidth="1.2" />
+    <rect x="-24" y="6" width="48" height="15" rx="3" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="0.9" />
+    <text x="0" y="16.5" textAnchor="middle" fontSize="7.4" fontWeight="800" fill="#0F172A" fontFamily="ui-monospace, monospace">
+      RPMI-1640
+    </text>
+    {bloodTransferred && (
+      <text x="0" y="43" textAnchor="middle" fontSize="7" fontWeight="800" fill="#FFFFFF" fontFamily="ui-monospace, monospace">
+        {phaAdded ? (cultureComplete ? '72h READY' : '+PHA') : '+BLOOD'}
+      </text>
+    )}
+  </g>
+);
+
+export const CultureBloodTubeSVG: React.FC<{
+  x: number;
+  y: number;
+  drawnTubeColor: string;
+  isAr: boolean;
+  dragging?: boolean;
+  tiltDeg?: number;
+}> = ({ x, y, drawnTubeColor, isAr, dragging = false, tiltDeg = 0 }) => (
+  <g
+    data-testid="culture-source-tube"
+    transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${dragging ? 1.07 : 1})`}
+    style={getPhysicalDragStyle(dragging, 'grab')}
+  >
+    <rect x="-13" y="-34" width="26" height="68" rx="10" fill="#FFFFFF" stroke="#334155" strokeWidth="1.8" />
+    <rect x="-11" y="-12" width="22" height="44" rx="8" fill="#991B1B" />
+    <rect x="-15" y="-46" width="30" height="14" rx="4" fill={drawnTubeColor} stroke="#0F172A" strokeWidth="1.3" />
+    {!dragging && (
+      <text x="0" y="48" textAnchor="middle" fontSize="8.2" fontWeight="800" fill="#0F172A" direction={isAr ? 'rtl' : 'ltr'} unicodeBidi="plaintext">
+        {isAr ? 'الدم المسحوب' : 'Whole Blood'}
+      </text>
+    )}
+  </g>
+);
+
+export const CulturePhaVialSVG: React.FC<{
+  x: number;
+  y: number;
+  phaAdded: boolean;
+  isAr: boolean;
+  dragging?: boolean;
+  tiltDeg?: number;
+}> = ({ x, y, phaAdded, isAr, dragging = false, tiltDeg = 0 }) => (
+  <g
+    data-testid="pha-vial"
+    transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${dragging ? 1.07 : 1})`}
+    opacity={phaAdded && !dragging ? 0.45 : 1}
+    style={getPhysicalDragStyle(dragging, 'grab')}
+  >
+    <rect x="-13" y="-22" width="26" height="42" rx="5" fill="#FEF9C3" stroke="#CA8A04" strokeWidth="1.6" />
+    <rect x="-10" y="-30" width="20" height="9" rx="2" fill="#CA8A04" stroke="#713F12" strokeWidth="1.1" />
+    <text x="0" y="2" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#713F12" fontFamily="ui-monospace, monospace">
+      PHA
+    </text>
+    {!dragging && (
+      <text x="0" y="36" textAnchor="middle" fontSize="7.4" fontWeight="800" fill="#713F12" direction={isAr ? 'rtl' : 'ltr'} unicodeBidi="plaintext">
+        {isAr ? 'محفّز انقسام' : 'Mitogen'}
+      </text>
+    )}
+  </g>
+);
 
 export const CultureBenchSVG: React.FC<CultureBenchSVGProps> = ({
   bloodTransferred,
@@ -257,6 +360,9 @@ export const CultureBenchSVG: React.FC<CultureBenchSVGProps> = ({
   cultureComplete,
   isAr,
   drawnTubeColor,
+  hideBloodTube = false,
+  hidePhaVial = false,
+  hideFlask = false,
 }) => {
   const flaskX = flaskInIncubator ? 286 : 165;
   const flaskY = flaskInIncubator ? 168 : 226;
@@ -285,7 +391,6 @@ export const CultureBenchSVG: React.FC<CultureBenchSVGProps> = ({
             ? `37.0°C · ${Math.round((cultureProgressPct / 100) * 72)}h / 72h`
             : '37.0°C · 5% CO₂'}
         </text>
-        {/* Inner glass window */}
         <rect
           x="244"
           y="142"
@@ -297,9 +402,7 @@ export const CultureBenchSVG: React.FC<CultureBenchSVGProps> = ({
           strokeWidth="1.4"
           strokeDasharray={flaskInIncubator ? undefined : '4 3'}
         />
-        {/* Shelf */}
         <line x1="250" y1="230" x2="350" y2="230" stroke="#64748B" strokeWidth="2.5" />
-        {/* Progress bar */}
         <rect x="248" y="268" width="104" height="10" rx="5" fill="#CBD5E1" />
         <rect
           x="248"
@@ -311,110 +414,32 @@ export const CultureBenchSVG: React.FC<CultureBenchSVGProps> = ({
         />
       </g>
 
-      {/* RPMI-1640 Culture Flask */}
-      <g
-        data-testid="rpmi-flask"
-        transform={`translate(${flaskX}, ${flaskY})`}
-        style={{ cursor: bloodTransferred && phaAdded && !flaskInIncubator ? 'grab' : 'default' }}
-      >
-        <path
-          d="M -10 -34 L 10 -34 L 10 -12 L 28 18 L 28 48 Q 28 54 22 54 L -22 54 Q -28 54 -28 48 L -28 18 L -10 -12 Z"
-          fill="#FFFFFF"
-          fillOpacity="0.92"
-          stroke="#334155"
-          strokeWidth="2"
+      {/* RPMI-1640 Culture Flask or empty dashed slot */}
+      {!hideFlask ? (
+        <CultureFlaskSVG
+          x={flaskX}
+          y={flaskY}
+          bloodTransferred={bloodTransferred}
+          phaAdded={phaAdded}
+          cultureComplete={cultureComplete}
         />
-        {/* Pink-red RPMI medium */}
-        <path
-          d="M -25 22 L 25 22 L 25 48 Q 25 51 21 51 L -21 51 Q -25 51 -25 48 Z"
-          fill={bloodTransferred ? '#BE123C' : '#F43F5E'}
-          opacity={bloodTransferred ? 0.85 : 0.45}
-        />
-        {/* PHA sparkle dots when stimulated */}
-        {phaAdded && (
-          <g fill="#FDE047" opacity="0.9">
-            <circle cx="-12" cy="34" r="2.2" />
-            <circle cx="4" cy="40" r="2.5" />
-            <circle cx="13" cy="31" r="2" />
-            <circle cx="-4" cy="28" r="1.8" />
-          </g>
-        )}
-        {/* Screw cap */}
-        <rect x="-12" y="-42" width="24" height="10" rx="2.5" fill={cultureComplete ? '#10B981' : '#0284C7'} stroke="#0F172A" strokeWidth="1.2" />
-        <rect x="-24" y="6" width="48" height="15" rx="3" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="0.9" />
-        <text
-          x="0"
-          y="16.5"
-          textAnchor="middle"
-          fontSize="7.4"
-          fontWeight="800"
-          fill="#0F172A"
-          fontFamily="ui-monospace, monospace"
-        >
-          RPMI-1640
-        </text>
-        {bloodTransferred && (
-          <text
-            x="0"
-            y="43"
-            textAnchor="middle"
-            fontSize="7"
-            fontWeight="800"
-            fill="#FFFFFF"
-            fontFamily="ui-monospace, monospace"
-          >
-            {phaAdded ? (cultureComplete ? '72h READY' : '+PHA') : '+BLOOD'}
-          </text>
-        )}
-      </g>
+      ) : (
+        <rect x={flaskX - 28} y={flaskY - 38} width="56" height="92" rx="10" fill="#F1F5F9" opacity="0.32" stroke="#64748B" strokeWidth="1.4" strokeDasharray="4 3" />
+      )}
 
-      {/* Drawn blood tube resting on left */}
-      <g data-testid="culture-source-tube" transform="translate(56, 232)">
-        <rect x="-13" y="-34" width="26" height="68" rx="10" fill="#FFFFFF" stroke="#334155" strokeWidth="1.8" />
-        <rect x="-11" y="-12" width="22" height="44" rx="8" fill="#991B1B" />
-        <rect x="-15" y="-46" width="30" height="14" rx="4" fill={drawnTubeColor} stroke="#0F172A" strokeWidth="1.3" />
-        <text
-          x="0"
-          y="48"
-          textAnchor="middle"
-          fontSize="8.2"
-          fontWeight="800"
-          fill="#0F172A"
-        >
-          {isAr ? 'الدم المسحوب' : 'Whole Blood'}
-        </text>
-      </g>
+      {/* Drawn blood tube resting on left or empty dashed slot */}
+      {!hideBloodTube ? (
+        <CultureBloodTubeSVG x={56} y={232} drawnTubeColor={drawnTubeColor} isAr={isAr} />
+      ) : (
+        <rect x={41} y={188} width="30" height="80" rx="10" fill="#F1F5F9" opacity="0.32" stroke="#64748B" strokeWidth="1.4" strokeDasharray="4 3" />
+      )}
 
-      {/* PHA mitogen vial */}
-      <g
-        data-testid="pha-vial"
-        transform="translate(106, 244)"
-        opacity={phaAdded ? 0.45 : 1}
-      >
-        <rect x="-13" y="-22" width="26" height="42" rx="5" fill="#FEF9C3" stroke="#CA8A04" strokeWidth="1.6" />
-        <rect x="-10" y="-30" width="20" height="9" rx="2" fill="#CA8A04" stroke="#713F12" strokeWidth="1.1" />
-        <text
-          x="0"
-          y="2"
-          textAnchor="middle"
-          fontSize="8.5"
-          fontWeight="900"
-          fill="#713F12"
-          fontFamily="ui-monospace, monospace"
-        >
-          PHA
-        </text>
-        <text
-          x="0"
-          y="36"
-          textAnchor="middle"
-          fontSize="7.4"
-          fontWeight="800"
-          fill="#713F12"
-        >
-          {isAr ? 'محفّز انقسام' : 'Mitogen'}
-        </text>
-      </g>
+      {/* PHA mitogen vial or empty dashed slot */}
+      {!hidePhaVial ? (
+        <CulturePhaVialSVG x={106} y={244} phaAdded={phaAdded} isAr={isAr} />
+      ) : (
+        <rect x={92} y={214} width="28" height="52" rx="6" fill="#F1F5F9" opacity="0.32" stroke="#64748B" strokeWidth="1.4" strokeDasharray="4 3" />
+      )}
     </g>
   );
 };
@@ -424,6 +449,7 @@ export interface HarvestDropperSVGProps {
   y: number;
   hasSuspension: boolean;
   isDragging?: boolean;
+  tiltDeg?: number;
 }
 
 export const HarvestDropperSVG: React.FC<HarvestDropperSVGProps> = ({
@@ -431,10 +457,11 @@ export const HarvestDropperSVG: React.FC<HarvestDropperSVGProps> = ({
   y,
   hasSuspension,
   isDragging = false,
+  tiltDeg = 0,
 }) => (
   <g
-    transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)})`}
-    style={{ cursor: isDragging ? 'grabbing' : 'grab' }}
+    transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${isDragging ? 1.07 : 1})`}
+    style={getPhysicalDragStyle(isDragging, 'grab')}
   >
     {/* Rubber bulb */}
     <rect x="-7" y="-34" width="14" height="18" rx="7" fill="#0F766E" stroke="#115E59" strokeWidth="1.3" />
@@ -451,7 +478,774 @@ export const HarvestDropperSVG: React.FC<HarvestDropperSVGProps> = ({
 );
 
 /* -------------------------------------------------------------------------- */
-/* 3. MetaphaseMicroscopeSVG — 1000× oil optical viewport                     */
+/* 2B. Authentic Dropper Reagent Bottles, Stain Jar, Glass Slide & Scope      */
+/* -------------------------------------------------------------------------- */
+
+export interface DropperReagentBottleSVGProps {
+  x: number;
+  y: number;
+  label: string;
+  subLabel?: string;
+  capColor: string;
+  liquidColor: string;
+  tintColor?: string;
+  variant?: 'dropper' | 'stain-jar';
+  done?: boolean;
+  highlight?: boolean;
+  dragging?: boolean;
+  tiltDeg?: number;
+  isAr: boolean;
+  testId?: string;
+  onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+}
+
+export const DropperReagentBottleSVG: React.FC<DropperReagentBottleSVGProps> = ({
+  x,
+  y,
+  label,
+  subLabel,
+  capColor,
+  liquidColor,
+  tintColor = '#F8FAFC',
+  variant = 'dropper',
+  done = false,
+  highlight = false,
+  dragging = false,
+  tiltDeg = 0,
+  isAr,
+  testId,
+  onPointerDown,
+}) => {
+  const isJar = variant === 'stain-jar';
+  return (
+    <g
+      data-testid={testId}
+      transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${dragging ? 1.07 : 1})`}
+      opacity={done && !dragging ? 0.56 : 1}
+      style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
+      onPointerDown={onPointerDown}
+    >
+      {/* Generous invisible hitbox */}
+      <rect x="-26" y="-28" width="52" height="62" rx="10" fill="transparent" />
+
+      {/* Next-step soft pulsing halo */}
+      {highlight && !done && !dragging && (
+        <rect
+          x={isJar ? -25 : -20}
+          y={isJar ? -23 : -27}
+          width={isJar ? 50 : 40}
+          height={isJar ? 46 : 52}
+          rx="10"
+          fill="rgba(14,165,233,0.10)"
+          stroke="#0284C7"
+          strokeWidth="1.5"
+          strokeDasharray="3 2"
+          pointerEvents="none"
+        />
+      )}
+
+      {isJar ? (
+        /* Coplin-style G-Band staining jar */
+        <g pointerEvents="none">
+          {/* Lid rim */}
+          <rect x="-17" y="-21" width="34" height="7" rx="2.5" fill={capColor} stroke="#0F172A" strokeWidth="1.2" />
+          {/* Jar glass shoulders + body */}
+          <path
+            d="M -18 -14 L 18 -14 L 19 -9 L 19 15 Q 19 19 15 19 L -15 19 Q -19 19 -19 15 L -19 -9 Z"
+            fill={tintColor}
+            fillOpacity="0.95"
+            stroke="#334155"
+            strokeWidth="1.4"
+          />
+          {/* Stain liquid + meniscus */}
+          <path
+            d="M -17 -1 L 17 -1 L 17 14 Q 17 17 14 17 L -14 17 Q -17 17 -17 14 Z"
+            fill={liquidColor}
+            fillOpacity="0.9"
+          />
+          <ellipse cx="0" cy="-1" rx="17" ry="2.2" fill="#A78BFA" opacity="0.6" />
+          {/* Faint slide peeking inside */}
+          <rect x="-5" y="-12" width="10" height="24" rx="1.5" fill="#FFFFFF" fillOpacity="0.35" stroke="#DDD6FE" strokeWidth="0.7" />
+          {/* Glass highlight */}
+          <line x1="-13" y1="-10" x2="-13" y2="14" stroke="#FFFFFF" strokeWidth="1.5" opacity="0.6" strokeLinecap="round" />
+          {/* Label strip */}
+          <rect x="-16" y="2" width="32" height="11" rx="2" fill="#FFFFFF" fillOpacity="0.94" stroke="#CBD5E1" strokeWidth="0.7" />
+          <text
+            x="0"
+            y="10"
+            textAnchor="middle"
+            fontSize="6.1"
+            fontWeight="900"
+            fill="#1E1B4B"
+            fontFamily="ui-monospace, monospace"
+            direction="ltr"
+          >
+            {label}
+          </text>
+        </g>
+      ) : (
+        /* Authentic glass dropper reagent bottle */
+        <g pointerEvents="none">
+          {/* Rubber pipette bulb */}
+          <rect x="-5.5" y="-27" width="11" height="9" rx="4.5" fill={capColor} stroke="#0F172A" strokeWidth="1" />
+          {/* Ribbed screw collar */}
+          <rect x="-8" y="-19" width="16" height="5.5" rx="2" fill="#1E293B" stroke="#0F172A" strokeWidth="0.9" />
+          <line x1="-4.5" y1="-18" x2="-4.5" y2="-14.5" stroke="#64748B" strokeWidth="0.8" />
+          <line x1="0" y1="-18" x2="0" y2="-14.5" stroke="#64748B" strokeWidth="0.8" />
+          <line x1="4.5" y1="-18" x2="4.5" y2="-14.5" stroke="#64748B" strokeWidth="0.8" />
+          {/* Bottle shoulders & cylindrical body */}
+          <path
+            d="M -6.5 -13.5 L 6.5 -13.5 L 13 -6.5 L 13 15.5 Q 13 19.5 9 19.5 L -9 19.5 Q -13 19.5 -13 15.5 L -13 -6.5 Z"
+            fill={tintColor}
+            fillOpacity="0.95"
+            stroke="#334155"
+            strokeWidth="1.4"
+          />
+          {/* Liquid fill + meniscus */}
+          <path
+            d="M -11.6 1 L 11.6 1 L 11.6 15 Q 11.6 18 8.6 18 L -8.6 18 Q -11.6 18 -11.6 15 Z"
+            fill={liquidColor}
+            fillOpacity="0.86"
+          />
+          <ellipse cx="0" cy="1" rx="11.6" ry="1.8" fill="#FFFFFF" opacity="0.45" />
+          {/* Specular glass reflection */}
+          <line x1="-9" y1="-4" x2="-9" y2="15" stroke="#FFFFFF" strokeWidth="1.4" opacity="0.65" strokeLinecap="round" />
+          {/* Wrap-around paper label */}
+          <rect x="-12.5" y="1" width="25" height="12" rx="1.8" fill="#FFFFFF" fillOpacity="0.95" stroke="#CBD5E1" strokeWidth="0.7" />
+          <text
+            x="0"
+            y="9.4"
+            textAnchor="middle"
+            fontSize="6.1"
+            fontWeight="900"
+            fill="#0F172A"
+            fontFamily="ui-monospace, monospace"
+            direction="ltr"
+          >
+            {label}
+          </text>
+        </g>
+      )}
+
+      {/* Done check badge */}
+      {done && (
+        <g transform="translate(13, -15)" pointerEvents="none">
+          <circle cx="0" cy="0" r="6" fill="#10B981" stroke="#FFFFFF" strokeWidth="1.2" />
+          <text x="0" y="2.8" textAnchor="middle" fontSize="7.4" fontWeight="900" fill="#FFFFFF">
+            ✓
+          </text>
+        </g>
+      )}
+
+      {/* Compact caption below bottle */}
+      {subLabel && (
+        <text
+          x="0"
+          y={isJar ? 29.5 : 29.5}
+          textAnchor="middle"
+          fontSize="6.9"
+          fontWeight="800"
+          fill={done ? '#059669' : '#334155'}
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
+          pointerEvents="none"
+        >
+          {subLabel}
+        </text>
+      )}
+    </g>
+  );
+};
+
+export interface GlassMicroscopeSlideSVGProps {
+  x: number;
+  y: number;
+  dropped?: boolean;
+  stained?: boolean;
+  oiled?: boolean;
+  isAr: boolean;
+  scale?: number;
+  draggable?: boolean;
+  dragging?: boolean;
+  tiltDeg?: number;
+  highlight?: boolean;
+  showCaption?: boolean;
+  onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+}
+
+export const GlassMicroscopeSlideSVG: React.FC<GlassMicroscopeSlideSVGProps> = ({
+  x,
+  y,
+  dropped = false,
+  stained = false,
+  oiled = false,
+  isAr,
+  scale = 1,
+  draggable = false,
+  dragging = false,
+  tiltDeg = 0,
+  highlight = false,
+  showCaption = true,
+  onPointerDown,
+}) => (
+  <g
+    transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${(dragging ? scale * 1.07 : scale).toFixed(3)})`}
+    style={getPhysicalDragStyle(dragging, draggable ? 'grab' : 'default')}
+    onPointerDown={draggable ? onPointerDown : undefined}
+  >
+    {/* Generous hitbox */}
+    <rect x="-46" y="-20" width="92" height="40" rx="8" fill="transparent" />
+
+    {highlight && !dragging && (
+      <rect
+        x="-43"
+        y="-14"
+        width="86"
+        height="28"
+        rx="6"
+        fill="rgba(14,165,233,0.10)"
+        stroke="#0284C7"
+        strokeWidth="1.6"
+        strokeDasharray="4 2"
+        pointerEvents="none"
+      />
+    )}
+
+    {/* Glass bevel shadow */}
+    <rect x="-38" y="-9.5" width="78" height="22" rx="3" fill="#CBD5E1" opacity="0.45" pointerEvents="none" />
+
+    {/* Translucent glass body */}
+    <rect
+      x="-39"
+      y="-11"
+      width="78"
+      height="22"
+      rx="2.5"
+      fill={stained ? '#EDE9FE' : '#E0F2FE'}
+      fillOpacity="0.88"
+      stroke="#334155"
+      strokeWidth="1.35"
+      pointerEvents="none"
+    />
+
+    {/* Frosted writing end on left */}
+    <rect
+      x="-38.3"
+      y="-10.3"
+      width="20"
+      height="20.6"
+      rx="2"
+      fill="#F8FAFC"
+      stroke="#CBD5E1"
+      strokeWidth="0.9"
+      pointerEvents="none"
+    />
+    <line x1="-35" y1="-3.5" x2="-22" y2="-3.5" stroke="#94A3B8" strokeWidth="1" pointerEvents="none" />
+    <line x1="-35" y1="1" x2="-24" y2="1" stroke="#94A3B8" strokeWidth="0.8" pointerEvents="none" />
+    <text
+      x="-28.5"
+      y="7.6"
+      textAnchor="middle"
+      fontSize="4.6"
+      fontWeight="900"
+      fill="#475569"
+      fontFamily="ui-monospace, monospace"
+      direction="ltr"
+      pointerEvents="none"
+    >
+      {stained ? 'G-B' : 'Pt'}
+    </text>
+
+    {/* Specular diagonal reflection */}
+    <line x1="-12" y1="-9" x2="2" y2="9" stroke="#FFFFFF" strokeWidth="2" opacity="0.55" pointerEvents="none" />
+
+    {/* Dropped cell suspension film */}
+    {dropped && !stained && (
+      <g opacity="0.8" pointerEvents="none">
+        <ellipse cx="10" cy="0" rx="16" ry="6.5" fill="#7DD3FC" opacity="0.55" />
+        <circle cx="4" cy="-2" r="1.4" fill="#0284C7" />
+        <circle cx="14" cy="1.8" r="1.5" fill="#0284C7" />
+        <circle cx="9" cy="2.5" r="1.1" fill="#0369A1" />
+      </g>
+    )}
+
+    {/* Giemsa G-Band stained smear patch */}
+    {stained && (
+      <g pointerEvents="none">
+        <ellipse cx="11" cy="0" rx="18" ry="7.2" fill="#8B5CF6" opacity="0.45" />
+        <ellipse cx="12" cy="0" rx="12" ry="4.5" fill="#6D28D9" opacity="0.52" />
+        <circle cx="7" cy="-1" r="1.1" fill="#312E81" />
+        <circle cx="15" cy="1.5" r="1.1" fill="#312E81" />
+      </g>
+    )}
+
+    {/* Immersion oil bead sheen */}
+    {oiled && (
+      <ellipse cx="11" cy="0" rx="5.5" ry="4" fill="#FEF08A" fillOpacity="0.82" stroke="#CA8A04" strokeWidth="0.9" pointerEvents="none" />
+    )}
+
+    {showCaption && (
+      <text
+        x="0"
+        y="22.5"
+        textAnchor="middle"
+        fontSize="7.4"
+        fontWeight="800"
+        fill={stained ? '#5B21B6' : '#0F172A'}
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+        pointerEvents="none"
+      >
+        {stained ? (
+          isAr ? (
+            <>
+              {'شريحة '}
+              <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">G-Band</tspan>
+            </>
+          ) : (
+            'G-Band Slide'
+          )
+        ) : dropped ? (
+          isAr ? 'شريحة مجفّفة' : 'Dropped Slide'
+        ) : isAr ? (
+          'شريحة مبردة'
+        ) : (
+          'Chilled Slide'
+        )}
+      </text>
+    )}
+  </g>
+);
+
+export interface CompoundMicroscopeSVGProps {
+  x: number;
+  y: number;
+  slidePlaced: boolean;
+  oilApplied: boolean;
+  focusPct: number; // 0..100
+  highlightZone?: 'stage' | 'oil' | 'focus' | null;
+  isAr: boolean;
+  onFocusPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+}
+
+export const CompoundMicroscopeSVG: React.FC<CompoundMicroscopeSVGProps> = ({
+  x,
+  y,
+  slidePlaced,
+  oilApplied,
+  focusPct,
+  highlightZone = null,
+  isAr,
+  onFocusPointerDown,
+}) => {
+  const isFocused = slidePlaced && focusPct >= 80;
+  const knobAngle = (focusPct / 100) * 180;
+  const lampGlow = slidePlaced ? (isFocused ? 0.95 : 0.72) : 0.28;
+
+  return (
+    <g transform={`translate(${x}, ${y})`} data-testid="compound-microscope">
+      {/* Subtle tabletop shadow */}
+      <ellipse cx="0" cy="88" rx="58" ry="10" fill="#CBD5E1" opacity="0.55" pointerEvents="none" />
+
+      {/* Heavy cast base */}
+      <path
+        d="M -52 72 L 46 72 Q 52 72 52 80 L 52 86 Q 52 90 46 90 L -50 90 Q -56 90 -56 84 L -56 78 Q -56 72 -52 72 Z"
+        fill="#1E293B"
+        stroke="#0F172A"
+        strokeWidth="1.6"
+        pointerEvents="none"
+      />
+      <rect x="-46" y="75" width="84" height="4" rx="2" fill="#334155" opacity="0.85" pointerEvents="none" />
+
+      {/* Condenser lamp + light cone */}
+      <ellipse cx="-16" cy="70" rx="14" ry="5" fill="#475569" stroke="#0F172A" strokeWidth="1" pointerEvents="none" />
+      <ellipse cx="-16" cy="68" rx="8" ry="2.8" fill={slidePlaced ? '#BAE6FD' : '#64748B'} opacity={lampGlow} pointerEvents="none" />
+      {slidePlaced && (
+        <polygon
+          points="-24,68 -8,68 -4,14 -28,14"
+          fill="url(#scope-beam-grad)"
+          opacity={oilApplied ? 0.6 : 0.42}
+          pointerEvents="none"
+        />
+      )}
+      <defs>
+        <linearGradient id="scope-beam-grad" x1="0" y1="1" x2="0" y2="0">
+          <stop offset="0%" stopColor="#38BDF8" stopOpacity="0.65" />
+          <stop offset="100%" stopColor="#E0F2FE" stopOpacity="0.05" />
+        </linearGradient>
+      </defs>
+
+      {/* Curved ergonomic C-arm */}
+      <path
+        d="M 16 72 C 42 52, 46 -22, 22 -64 L 8 -58 C 28 -22, 26 42, -2 72 Z"
+        fill="#E2E8F0"
+        stroke="#334155"
+        strokeWidth="1.6"
+        pointerEvents="none"
+      />
+      <path
+        d="M 10 66 C 32 46, 36 -18, 15 -56"
+        fill="none"
+        stroke="#FFFFFF"
+        strokeWidth="2.2"
+        opacity="0.7"
+        strokeLinecap="round"
+        pointerEvents="none"
+      />
+
+      {/* Optical head block */}
+      <path
+        d="M -28 -70 L 22 -70 L 24 -52 L -26 -52 Z"
+        fill="#F1F5F9"
+        stroke="#334155"
+        strokeWidth="1.6"
+        pointerEvents="none"
+      />
+
+      {/* Inclined Eyepiece tube + ocular lens */}
+      <g transform="translate(-14, -70) rotate(-26)" pointerEvents="none">
+        <rect x="-7" y="-34" width="14" height="34" rx="2.5" fill="#1E293B" stroke="#0F172A" strokeWidth="1.3" />
+        <rect x="-9" y="-42" width="18" height="10" rx="3" fill="#0F172A" stroke="#334155" strokeWidth="1" />
+        <ellipse cx="0" cy="-42" rx="7" ry="2.2" fill={isFocused ? '#38BDF8' : '#1E293B'} opacity={isFocused ? 0.9 : 0.7} />
+      </g>
+
+      {/* Rotating nosepiece turret */}
+      <path
+        d="M -30 -52 L -2 -52 L -6 -41 L -26 -41 Z"
+        fill="#334155"
+        stroke="#0F172A"
+        strokeWidth="1.3"
+        pointerEvents="none"
+      />
+
+      {/* 3 Objectives: 10× (yellow), 40× (blue), 100× OIL (white/silver active vertical) */}
+      {/* 10× left angled */}
+      <g transform="translate(-26, -44) rotate(24)" pointerEvents="none">
+        <rect x="-3.5" y="0" width="7" height="18" rx="1.5" fill="#CBD5E1" stroke="#334155" strokeWidth="1" />
+        <rect x="-3.5" y="12" width="7" height="2.8" fill="#EAB308" />
+      </g>
+      {/* 40× right angled */}
+      <g transform="translate(-6, -44) rotate(-24)" pointerEvents="none">
+        <rect x="-3.5" y="0" width="7" height="20" rx="1.5" fill="#CBD5E1" stroke="#334155" strokeWidth="1" />
+        <rect x="-3.5" y="13" width="7" height="2.8" fill="#0284C7" />
+      </g>
+      {/* 100× OIL center vertical active barrel */}
+      <g transform="translate(-16, -41)" pointerEvents="none">
+        <rect x="-4.5" y="0" width="9" height="27" rx="1.5" fill="#F8FAFC" stroke="#334155" strokeWidth="1.2" />
+        <rect x="-4.5" y="17" width="9" height="3.2" fill="#0F172A" />
+        <rect x="-4.5" y="20.2" width="9" height="2.8" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="0.6" />
+        <rect x="-3" y="27" width="6" height="3" rx="0.8" fill="#1E293B" />
+        {/* Hanging golden oil meniscus touching slide when applied */}
+        {oilApplied && (
+          <ellipse cx="0" cy="34" rx="4.5" ry="3.2" fill="#FDE047" stroke="#CA8A04" strokeWidth="0.8" opacity="0.92" />
+        )}
+      </g>
+
+      {/* Mechanical stage + metal slide clips */}
+      <g data-testid="microscope-stage-drop">
+        <rect
+          x="-52"
+          y="8"
+          width="74"
+          height="7"
+          rx="2"
+          fill="#0F172A"
+          stroke={highlightZone === 'stage' ? '#0284C7' : '#334155'}
+          strokeWidth={highlightZone === 'stage' ? 2 : 1.2}
+        />
+        {/* Stage drop highlight halo */}
+        {highlightZone === 'stage' && !slidePlaced && (
+          <rect
+            x="-56"
+            y="-4"
+            width="82"
+            height="22"
+            rx="6"
+            fill="rgba(14,165,233,0.14)"
+            stroke="#0284C7"
+            strokeWidth="1.6"
+            strokeDasharray="4 2"
+            pointerEvents="none"
+          />
+        )}
+        {/* Miniature stained slide clamped on stage once dropped */}
+        {slidePlaced && (
+          <g transform="translate(-15, 4)" pointerEvents="none">
+            <rect x="-26" y="-2.5" width="52" height="6" rx="1.2" fill="#DDD6FE" stroke="#4C1D95" strokeWidth="0.9" />
+            <ellipse cx="2" cy="0.5" rx="8" ry="2.2" fill="#7C3AED" opacity="0.7" />
+            {oilApplied && <ellipse cx="0" cy="-2.2" rx="4" ry="2" fill="#FEF08A" stroke="#CA8A04" strokeWidth="0.7" />}
+          </g>
+        )}
+        {/* Metal stage clips */}
+        <path d="M -42 8 L -42 1 L -30 1 L -30 3.5" fill="none" stroke="#94A3B8" strokeWidth="1.6" strokeLinecap="round" pointerEvents="none" />
+        <path d="M 10 8 L 10 1 L -2 1 L -2 3.5" fill="none" stroke="#94A3B8" strokeWidth="1.6" strokeLinecap="round" pointerEvents="none" />
+      </g>
+
+      {/* Oil drop target indicator when slide is on stage and oil not applied yet */}
+      {slidePlaced && !oilApplied && highlightZone === 'oil' && (
+        <ellipse
+          cx="-16"
+          cy="-4"
+          rx="14"
+          ry="10"
+          fill="rgba(234,179,8,0.16)"
+          stroke="#CA8A04"
+          strokeWidth="1.5"
+          strokeDasharray="3 2"
+          pointerEvents="none"
+        />
+      )}
+
+      {/* Draggable Coarse / Fine Focus Knob */}
+      <g
+        data-testid="microscope-focus-knob"
+        transform="translate(26, 36)"
+        style={{ cursor: slidePlaced ? 'ns-resize' : 'default' }}
+        onPointerDown={slidePlaced ? onFocusPointerDown : undefined}
+      >
+        <rect x="-24" y="-24" width="48" height="48" rx="14" fill="transparent" />
+        {highlightZone === 'focus' && slidePlaced && !isFocused && (
+          <circle
+            cx="0"
+            cy="0"
+            r="20"
+            fill="rgba(14,165,233,0.14)"
+            stroke="#0284C7"
+            strokeWidth="1.6"
+            strokeDasharray="3 2"
+            pointerEvents="none"
+          />
+        )}
+        <circle cx="0" cy="0" r="14" fill="#334155" stroke="#0F172A" strokeWidth="1.5" pointerEvents="none" />
+        <g transform={`rotate(${knobAngle.toFixed(0)})`} pointerEvents="none">
+          {[0, 45, 90, 135].map((a) => (
+            <line key={a} x1="-11" y1="0" x2="11" y2="0" stroke="#64748B" strokeWidth="1.2" transform={`rotate(${a})`} />
+          ))}
+          <circle cx="0" cy="0" r="7.5" fill={isFocused ? '#10B981' : '#94A3B8'} stroke="#0F172A" strokeWidth="1.1" />
+          <line x1="0" y1="-6.5" x2="0" y2="-2.5" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
+        </g>
+        <text
+          x="0"
+          y="25.5"
+          textAnchor="middle"
+          fontSize="6.7"
+          fontWeight="800"
+          fill={isFocused ? '#059669' : slidePlaced ? '#0369A1' : '#64748B'}
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
+          pointerEvents="none"
+        >
+          {isAr ? 'ضبط البؤرة' : 'Focus'}
+        </text>
+      </g>
+
+      {/* Objective active label pill cleanly below base */}
+      <g transform="translate(-4, 102)" pointerEvents="none">
+        <rect
+          x="-46"
+          y="-8"
+          width="92"
+          height="16"
+          rx="8"
+          fill={isFocused ? '#065F46' : slidePlaced ? '#0F172A' : '#E2E8F0'}
+        />
+        <text
+          x="0"
+          y="3"
+          textAnchor="middle"
+          fontSize="7"
+          fontWeight="800"
+          fill={isFocused ? '#ECFDF5' : slidePlaced ? '#38BDF8' : '#475569'}
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
+        >
+          {slidePlaced ? (
+            isFocused ? (
+              <tspan direction="ltr" fontFamily="ui-monospace, monospace">
+                100× OIL · 100% ✓
+              </tspan>
+            ) : (
+              <>
+                {isAr ? 'التركيز: ' : 'Focus: '}
+                <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
+                  {`${Math.round(focusPct)}%`}
+                </tspan>
+              </>
+            )
+          ) : isAr ? (
+            'المجهر • فارغ'
+          ) : (
+            'Scope · Empty'
+          )}
+        </text>
+      </g>
+    </g>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 2C. HarvestCauseEffectCard — Live Training-Only "Why?" Cell Preview        */
+/* -------------------------------------------------------------------------- */
+
+export type HarvestVisualPhase =
+  | 'idle'
+  | 'colcemid'
+  | 'kcl'
+  | 'fixative'
+  | 'dropped-optimal'
+  | 'dropped-low'
+  | 'stained';
+
+export interface HarvestCauseEffectCardProps {
+  phase: HarvestVisualPhase;
+  lang: Language;
+}
+
+const HARVEST_EXPLAIN: Record<HarvestVisualPhase, { ar: string; en: string; titleAr: string; titleEn: string }> = {
+  idle: {
+    titleAr: 'خلايا لمفاوية جاهزة للحصاد',
+    titleEn: 'Lymphocytes Ready for Harvest',
+    ar: 'ابدأ بإضافة Colcemid إلى أنبوب الحصاد لإيقاف الانقسام وتكديس الصبغيات.',
+    en: 'Start by dragging Colcemid into the harvest tube to arrest dividing cells.',
+  },
+  colcemid: {
+    titleAr: 'Colcemid • إيقاف الطور الاستوائي',
+    titleEn: 'Colcemid · Metaphase Arrest',
+    ar: 'يوقف الانقسام في الطور الاستوائي فتتكدّس الصبغيات.',
+    en: 'Arrests cells in metaphase so chromosomes condense visibly.',
+  },
+  kcl: {
+    titleAr: '0.075 M KCl • انتفاخ ناقص التوتر',
+    titleEn: '0.075 M KCl · Hypotonic Swelling',
+    ar: 'محلول ناقص التوتر ينفخ الخلية لتباعد الصبغيات.',
+    en: 'Hypotonic swelling expands cells and separates chromosomes.',
+  },
+  fixative: {
+    titleAr: "Carnoy's (3:1) • تثبيت الصبغيات",
+    titleEn: "Carnoy's (3:1) · Fixation",
+    ar: 'يثبّت الصبغيات ويحافظ على شكلها.',
+    en: 'Fixes chromosome morphology and removes cytoplasmic debris.',
+  },
+  'dropped-optimal': {
+    titleAr: 'إسقاط 40–60 cm • انفجار مثالي',
+    titleEn: 'Drop at 40–60 cm · Clean Burst',
+    ar: 'الإسقاط المرتفع يفجّر النواة فتنتشر الصبغيات منفردة.',
+    en: 'High drop height bursts nuclei cleanly so chromosomes spread apart.',
+  },
+  'dropped-low': {
+    titleAr: 'إسقاط < 25 cm • انتشار متداخل',
+    titleEn: 'Drop < 25 cm · Overlapping',
+    ar: 'الارتفاع المنخفض لا يفجّر النواة جيداً فتتداخل الصبغيات معاً.',
+    en: 'Low drop height leaves nuclei cramped with overlapping chromosomes.',
+  },
+  stained: {
+    titleAr: 'Trypsin + Giemsa • أشرطة G-Band',
+    titleEn: 'Trypsin + Giemsa · G-Bands',
+    ar: 'تلوين يُظهر أشرطة G-Band الداكنة والفاتحة لتمييز كل زوج.',
+    en: 'Staining reveals unique dark/light G-band barcodes for pairing.',
+  },
+};
+
+export const HarvestCauseEffectCard: React.FC<HarvestCauseEffectCardProps> = ({
+  phase,
+  lang,
+}) => {
+  const isAr = lang === 'ar';
+  const copy = HARVEST_EXPLAIN[phase];
+  const isWarn = phase === 'dropped-low';
+
+  return (
+    <div
+      data-testid="harvest-cause-effect-card"
+      className={`w-full max-w-[460px] shrink-0 rounded-xl border px-2.5 py-1.5 flex items-center gap-2.5 shadow-2xs ${
+        isWarn
+          ? 'bg-amber-50/90 border-amber-300'
+          : phase === 'stained'
+          ? 'bg-violet-50/90 border-violet-200'
+          : 'bg-sky-50/80 border-sky-200'
+      }`}
+    >
+      {/* Live Animated Cell / Chromosome State Bubble */}
+      <svg
+        viewBox="0 0 60 44"
+        direction="ltr"
+        className="w-[54px] h-[40px] shrink-0 rounded-lg bg-white border border-slate-200"
+        style={{ direction: 'ltr' }}
+      >
+        {phase === 'idle' && (
+          <g>
+            <circle cx="30" cy="22" r="14" fill="#FEE2E2" stroke="#E11D48" strokeWidth="1.3" />
+            <circle cx="30" cy="22" r="7" fill="#9F1239" opacity="0.65" />
+          </g>
+        )}
+        {phase === 'colcemid' && (
+          <g>
+            <circle cx="30" cy="22" r="15" fill="#EDE9FE" stroke="#7C3AED" strokeWidth="1.4" />
+            <line x1="21" y1="22" x2="39" y2="22" stroke="#7C3AED" strokeWidth="1" strokeDasharray="2 2" />
+            <g transform="translate(24,22) rotate(12)"><rect x="-2" y="-7" width="4" height="14" rx="1.5" fill="#4C1D95" /></g>
+            <g transform="translate(30,22) rotate(-8)"><rect x="-2" y="-8" width="4" height="16" rx="1.5" fill="#5B21B6" /></g>
+            <g transform="translate(36,22) rotate(22)"><rect x="-2" y="-6" width="4" height="12" rx="1.5" fill="#4C1D95" /></g>
+          </g>
+        )}
+        {phase === 'kcl' && (
+          <g>
+            <circle cx="30" cy="22" r="19" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.5" strokeDasharray="3 2" />
+            <g transform="translate(19,17) rotate(32)"><rect x="-1.6" y="-5" width="3.2" height="10" rx="1.2" fill="#0369A1" /></g>
+            <g transform="translate(41,16) rotate(-40)"><rect x="-1.6" y="-5" width="3.2" height="10" rx="1.2" fill="#0369A1" /></g>
+            <g transform="translate(29,30) rotate(72)"><rect x="-1.6" y="-5" width="3.2" height="10" rx="1.2" fill="#0284C7" /></g>
+            <g transform="translate(32,12) rotate(-12)"><rect x="-1.6" y="-5" width="3.2" height="10" rx="1.2" fill="#0369A1" /></g>
+          </g>
+        )}
+        {phase === 'fixative' && (
+          <g>
+            <circle cx="30" cy="22" r="16" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1.6" />
+            <g transform="translate(22,18) rotate(20)"><rect x="-1.8" y="-5.5" width="3.6" height="11" rx="1.4" fill="#115E59" /></g>
+            <g transform="translate(38,19) rotate(-25)"><rect x="-1.8" y="-5.5" width="3.6" height="11" rx="1.4" fill="#0F766E" /></g>
+            <g transform="translate(30,29) rotate(60)"><rect x="-1.8" y="-5.5" width="3.6" height="11" rx="1.4" fill="#115E59" /></g>
+          </g>
+        )}
+        {phase === 'dropped-optimal' && (
+          <g>
+            <path d="M 10 22 A 20 16 0 0 1 20 8 M 42 8 A 20 16 0 0 1 50 24 M 44 35 A 20 16 0 0 1 16 35" fill="none" stroke="#16A34A" strokeWidth="1.3" strokeDasharray="3 2" />
+            <g transform="translate(15,15) rotate(24)"><ChromosomeSVG kind="1" scale={0.22} /></g>
+            <g transform="translate(42,14) rotate(-35)"><ChromosomeSVG kind="4" scale={0.22} /></g>
+            <g transform="translate(30,22) rotate(12)"><ChromosomeSVG kind="9" scale={0.23} /></g>
+            <g transform="translate(18,32) rotate(-65)"><ChromosomeSVG kind="13" scale={0.24} /></g>
+            <g transform="translate(44,32) rotate(50)"><ChromosomeSVG kind="21" scale={0.28} /></g>
+          </g>
+        )}
+        {phase === 'dropped-low' && (
+          <g>
+            <circle cx="30" cy="22" r="14" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.4" />
+            <g transform="translate(27,20) rotate(25)"><ChromosomeSVG kind="1" scale={0.22} /></g>
+            <g transform="translate(33,22) rotate(-42)"><ChromosomeSVG kind="4" scale={0.22} /></g>
+            <g transform="translate(29,25) rotate(72)"><ChromosomeSVG kind="9" scale={0.22} /></g>
+            <g transform="translate(31,18) rotate(-14)"><ChromosomeSVG kind="13" scale={0.22} /></g>
+          </g>
+        )}
+        {phase === 'stained' && (
+          <g>
+            <g transform="translate(18,22) rotate(-6)"><ChromosomeSVG kind="1" scale={0.44} /></g>
+            <g transform="translate(31,22) rotate(0)"><ChromosomeSVG kind="9" scale={0.5} /></g>
+            <g transform="translate(44,24) rotate(6)"><ChromosomeSVG kind="21" scale={0.62} /></g>
+          </g>
+        )}
+      </svg>
+
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <div className={`text-[10px] font-black leading-tight truncate ${isWarn ? 'text-amber-900' : 'text-slate-900'}`}>
+          {renderChemBidi(isAr ? copy.titleAr : copy.titleEn, isAr, 'font-mono')}
+        </div>
+        <p className={`text-[10px] font-semibold leading-snug ${isWarn ? 'text-amber-800' : 'text-slate-700'}`}>
+          {renderChemBidi(isAr ? copy.ar : copy.en, isAr, 'font-mono')}
+        </p>
+      </div>
+    </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 3. MetaphaseMicroscopeSVG — 1000× oil optical viewport (empty until stage) */
 /* -------------------------------------------------------------------------- */
 
 export interface MetaphaseMicroscopeSVGProps {
@@ -461,6 +1255,9 @@ export interface MetaphaseMicroscopeSVGProps {
   y?: number;
   radius?: number;
   isAr: boolean;
+  hasSlide?: boolean;
+  focusPct?: number;
+  oilApplied?: boolean;
 }
 
 export const MetaphaseMicroscopeSVG: React.FC<MetaphaseMicroscopeSVGProps> = ({
@@ -470,6 +1267,9 @@ export const MetaphaseMicroscopeSVG: React.FC<MetaphaseMicroscopeSVGProps> = ({
   y = 148,
   radius = 86,
   isAr,
+  hasSlide = true,
+  focusPct = 100,
+  oilApplied = true,
 }) => {
   const spreadCoords: Array<{ cx: number; cy: number; rot: number; kind: ChromosomeKind }> = [
     { cx: -32, cy: -28, rot: 22, kind: '1' },
@@ -486,115 +1286,440 @@ export const MetaphaseMicroscopeSVG: React.FC<MetaphaseMicroscopeSVGProps> = ({
     { cx: 8, cy: -8, rot: -115, kind: caseId === 'down-tsh' ? '21' : 'Y' },
   ];
 
+  const isFocused = hasSlide && focusPct >= 80;
+  const blurPx = !hasSlide
+    ? 0
+    : focusPct >= 95
+    ? oilApplied
+      ? 0
+      : 0.6
+    : Math.max(0.5, ((100 - focusPct) / 100) * 6.5);
+  const scaleFactor = radius / 86;
+
   return (
     <g transform={`translate(${x}, ${y})`} data-testid="metaphase-microscope">
+      {/* Top optical label badge placed CLEANLY ABOVE the ocular bezel (zero rim clipping!) */}
+      <g transform={`translate(0, ${-radius - 24})`}>
+        <rect x="-76" y="-9.5" width="152" height="19" rx="9.5" fill="#0F172A" stroke="#334155" strokeWidth="1" />
+        <text
+          x="0"
+          y="3.5"
+          textAnchor="middle"
+          fontSize="8.6"
+          fontWeight="800"
+          fill={isFocused ? '#38BDF8' : '#CBD5E1'}
+          direction={hasSlide && isFocused ? 'ltr' : isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
+        >
+          {!hasSlide ? (
+            isAr ? 'العدسة • ضع الشريحة' : 'Lens · Insert Slide'
+          ) : !isFocused ? (
+            <>
+              <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">1000× OIL</tspan>
+              {' · '}
+              <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
+                {`${Math.round(focusPct)}%`}
+              </tspan>
+            </>
+          ) : (
+            <tspan direction="ltr" fontFamily="ui-monospace, monospace">
+              {`1000× OIL • MI ${quality.mitoticIndexPct.toFixed(1)}%`}
+            </tspan>
+          )}
+        </text>
+      </g>
+
       {/* Dark brass/slate ocular bezel */}
       <circle cx="0" cy="0" r={radius + 10} fill="#1E293B" stroke="#0F172A" strokeWidth="3" />
       <circle
         cx="0"
         cy="0"
         r={radius}
-        fill={quality.status === 'clean' ? '#F8FAFC' : quality.status === 'faint-no-giemsa' ? '#F1F5F9' : '#E2E8F0'}
+        fill={
+          !hasSlide
+            ? '#0B1120'
+            : quality.status === 'clean'
+            ? '#F8FAFC'
+            : quality.status === 'faint-no-giemsa'
+            ? '#F1F5F9'
+            : '#E2E8F0'
+        }
         stroke="#475569"
         strokeWidth="2"
       />
 
-      {/* Hairline optical reticle */}
-      <line x1={-radius + 8} y1="0" x2={radius - 8} y2="0" stroke="#94A3B8" strokeWidth="0.6" strokeDasharray="3 4" opacity="0.45" />
-      <line x1="0" y1={-radius + 8} x2="0" y2={radius - 8} stroke="#94A3B8" strokeWidth="0.6" strokeDasharray="3 4" opacity="0.45" />
-
-      {/* Optical renderings based on real lab physics */}
-      {quality.status === 'no-metaphases-wrong-tube' && (
-        <g>
-          {[
-            [-36, -24],
-            [24, -30],
-            [-14, 18],
-            [38, 22],
-            [0, -4],
-            [-40, 32],
-          ].map(([nx, ny], i) => (
-            <circle key={i} cx={nx} cy={ny} r="10.5" fill="#334155" stroke="#0F172A" strokeWidth="1.2" opacity="0.82" />
-          ))}
+      {/* Empty dark standby state — NO premature chromosomes or MI! */}
+      {!hasSlide ? (
+        <g pointerEvents="none">
+          <circle cx="0" cy="0" r={radius * 0.6} fill="none" stroke="#334155" strokeWidth="1" strokeDasharray="4 4" />
+          <line x1={-radius + 18} y1="0" x2={radius - 18} y2="0" stroke="#334155" strokeWidth="0.7" opacity="0.5" />
+          <line x1="0" y1={-radius + 18} x2="0" y2={radius - 18} stroke="#334155" strokeWidth="0.7" opacity="0.5" />
           <text
             x="0"
-            y={radius - 20}
+            y="4"
             textAnchor="middle"
-            fontSize="9"
+            fontSize="9.5"
             fontWeight="800"
-            fill="#DC2626"
+            fill="#94A3B8"
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="plaintext"
           >
-            {isAr ? 'نوى ساكنة فقط (0 أطوار)' : 'Non-dividing nuclei (0)'}
+            {isAr ? 'الشريحة غير موضوعة' : 'No slide on stage'}
           </text>
         </g>
-      )}
-
-      {quality.status === 'tangled-no-colcemid-kcl' && (
-        <g opacity="0.9">
-          <path
-            d="M -22 -14 C -40 8, 20 34, 28 -10 C 36 -38, -28 -32, -8 12 C 12 42, -38 22, 18 4 C 34 -4, -18 -26, 8 -20"
-            fill="none"
-            stroke="#1E293B"
-            strokeWidth="7"
-            strokeLinecap="round"
-            opacity="0.72"
-          />
-          <path
-            d="M -16 12 C 18 -22, 32 24, -6 24 C -36 16, 12 -32, 22 0"
-            fill="none"
-            stroke="#334155"
-            strokeWidth="5"
-            strokeLinecap="round"
-            opacity="0.78"
-          />
-        </g>
-      )}
-
-      {quality.status === 'overlapping-low-drop' && (
+      ) : (
         <g>
-          {spreadCoords.map((s, idx) => (
-            <g key={idx} transform={`translate(${s.cx * 0.36}, ${s.cy * 0.36}) rotate(${s.rot})`}>
-              <ChromosomeSVG kind={s.kind} scale={0.46} opacity={0.84} />
+          {/* Hairline optical reticle */}
+          <line x1={-radius + 8} y1="0" x2={radius - 8} y2="0" stroke="#94A3B8" strokeWidth="0.6" strokeDasharray="3 4" opacity="0.45" />
+          <line x1="0" y1={-radius + 8} x2="0" y2={radius - 8} stroke="#94A3B8" strokeWidth="0.6" strokeDasharray="3 4" opacity="0.45" />
+
+          {/* Optical spread with real live focus blur */}
+          <g style={{ filter: blurPx > 0 ? `blur(${blurPx.toFixed(1)}px)` : undefined, transition: 'filter 180ms ease-out' }}>
+            {quality.status === 'no-metaphases-wrong-tube' && (
+              <g>
+                {[
+                  [-36, -24],
+                  [24, -30],
+                  [-14, 18],
+                  [38, 22],
+                  [0, -4],
+                  [-40, 32],
+                ].map(([nx, ny], i) => (
+                  <circle key={i} cx={nx * scaleFactor} cy={ny * scaleFactor} r={10.5 * scaleFactor} fill="#334155" stroke="#0F172A" strokeWidth="1.2" opacity="0.82" />
+                ))}
+                <text
+                  x="0"
+                  y={radius - 20}
+                  textAnchor="middle"
+                  fontSize="9"
+                  fontWeight="800"
+                  fill="#DC2626"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="plaintext"
+                >
+                  {isAr ? 'نوى ساكنة فقط (0 أطوار)' : 'Non-dividing nuclei (0)'}
+                </text>
+              </g>
+            )}
+
+            {quality.status === 'tangled-no-colcemid-kcl' && (
+              <g opacity="0.9" transform={`scale(${scaleFactor.toFixed(2)})`}>
+                <path
+                  d="M -22 -14 C -40 8, 20 34, 28 -10 C 36 -38, -28 -32, -8 12 C 12 42, -38 22, 18 4 C 34 -4, -18 -26, 8 -20"
+                  fill="none"
+                  stroke="#1E293B"
+                  strokeWidth="7"
+                  strokeLinecap="round"
+                  opacity="0.72"
+                />
+                <path
+                  d="M -16 12 C 18 -22, 32 24, -6 24 C -36 16, 12 -32, 22 0"
+                  fill="none"
+                  stroke="#334155"
+                  strokeWidth="5"
+                  strokeLinecap="round"
+                  opacity="0.78"
+                />
+              </g>
+            )}
+
+            {quality.status === 'overlapping-low-drop' && (
+              <g>
+                {spreadCoords.map((s, idx) => (
+                  <g key={idx} transform={`translate(${(s.cx * 0.36 * scaleFactor).toFixed(1)}, ${(s.cy * 0.36 * scaleFactor).toFixed(1)}) rotate(${s.rot})`}>
+                    <ChromosomeSVG kind={s.kind} scale={0.48 * scaleFactor} opacity={0.84} />
+                  </g>
+                ))}
+              </g>
+            )}
+
+            {quality.status === 'faint-no-giemsa' && (
+              <g>
+                {spreadCoords.map((s, idx) => (
+                  <g key={idx} transform={`translate(${(s.cx * scaleFactor).toFixed(1)}, ${(s.cy * scaleFactor).toFixed(1)}) rotate(${s.rot})`}>
+                    <ChromosomeSVG kind={s.kind} scale={0.48 * scaleFactor} ghosted opacity={0.55} />
+                  </g>
+                ))}
+              </g>
+            )}
+
+            {quality.status === 'clean' && (
+              <g>
+                {spreadCoords.map((s, idx) => (
+                  <g key={idx} transform={`translate(${(s.cx * scaleFactor).toFixed(1)}, ${(s.cy * scaleFactor).toFixed(1)}) rotate(${s.rot})`}>
+                    <ChromosomeSVG kind={s.kind} scale={0.5 * scaleFactor} />
+                  </g>
+                ))}
+              </g>
+            )}
+          </g>
+
+          {/* Subtle oil/focus prompt inside viewfinder when blurred */}
+          {!isFocused && (
+            <g transform={`translate(0, ${radius - 26})`} pointerEvents="none">
+              <rect x="-56" y="-9" width="112" height="18" rx="9" fill="rgba(15,23,42,0.82)" />
+              <text
+                x="0"
+                y="3.5"
+                textAnchor="middle"
+                fontSize="8"
+                fontWeight="800"
+                fill="#FDE047"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="plaintext"
+              >
+                {isAr ? 'أدر مقبض البؤرة للتوضيح' : 'Drag focus knob to sharpen'}
+              </text>
             </g>
-          ))}
+          )}
         </g>
       )}
-
-      {quality.status === 'faint-no-giemsa' && (
-        <g>
-          {spreadCoords.map((s, idx) => (
-            <g key={idx} transform={`translate(${s.cx}, ${s.cy}) rotate(${s.rot})`}>
-              <ChromosomeSVG kind={s.kind} scale={0.44} ghosted opacity={0.55} />
-            </g>
-          ))}
-        </g>
-      )}
-
-      {quality.status === 'clean' && (
-        <g>
-          {spreadCoords.map((s, idx) => (
-            <g key={idx} transform={`translate(${s.cx}, ${s.cy}) rotate(${s.rot})`}>
-              <ChromosomeSVG kind={s.kind} scale={0.44} />
-            </g>
-          ))}
-        </g>
-      )}
-
-      {/* Top optical label badge */}
-      <rect x="-46" y={-radius - 20} width="92" height="17" rx="8.5" fill="#0F172A" />
-      <text
-        x="0"
-        y={-radius - 8.5}
-        textAnchor="middle"
-        fontSize="8.8"
-        fontWeight="800"
-        fill="#38BDF8"
-        fontFamily="ui-monospace, monospace"
-        direction="ltr"
-      >
-        1000× OIL · MI {quality.mitoticIndexPct.toFixed(1)}%
-      </text>
     </g>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 3B. Scene 3 Training-Only "How to Pair Chromosomes" Coach Helpers          */
+/* -------------------------------------------------------------------------- */
+
+export const DENVER_GROUP_RULES: Record<KaryotypeGroupId, { ar: string; en: string }> = {
+  A: {
+    ar: 'المجموعة A (1–3): الأطول — 1 و3 وسطي، 2 تحت وسطي',
+    en: 'Group A (1–3): Longest — 1 & 3 metacentric, 2 submetacentric',
+  },
+  B: {
+    ar: 'المجموعة B (4–5): طويلة وتحت وسطية بذراع p قصير نسبياً',
+    en: 'Group B (4–5): Large submetacentric with short p-arm',
+  },
+  C1: {
+    ar: 'المجموعة C1 (6–9): متوسطة تحت وسطية — لاحظ شريط 9 الداكن بالذراع q',
+    en: 'Group C1 (6–9): Medium submetacentric — look for dark band on 9q',
+  },
+  C2: {
+    ar: 'المجموعة C2 (10–12): متوسطة تحت وسطية — قارن الطول والأشرطة الوسطى',
+    en: 'Group C2 (10–12): Medium submetacentric — compare length & mid-bands',
+  },
+  D: {
+    ar: 'المجموعة D (13–15): متوسطة وطرفية السنترومير مع سواتل علوية',
+    en: 'Group D (13–15): Medium acrocentric with upper satellites',
+  },
+  E: {
+    ar: 'المجموعة E (16–18): قصيرة — 16 وسطي، 17 و18 تحت وسطي',
+    en: 'Group E (16–18): Short — 16 metacentric, 17 & 18 submetacentric',
+  },
+  F: {
+    ar: 'المجموعة F (19–20): قصيرة جداً ووسطية السنترومير (متناظرة)',
+    en: 'Group F (19–20): Very short metacentric (symmetric arms)',
+  },
+  G: {
+    ar: 'المجموعة G (21–22 + Y): الأقصر، طرفية بسواتل (Y بلا سواتل)',
+    en: 'Group G (21–22 + Y): Shortest, acrocentric with satellites (Y has none)',
+  },
+};
+
+export const MORPHOLOGY_LABELS: Record<KaryotypeMorphology, { ar: string; en: string }> = {
+  metacentric: { ar: 'وسطي', en: 'Metacentric' },
+  submetacentric: { ar: 'تحت وسطي', en: 'Submetacentric' },
+  acrocentric: { ar: 'طرفي', en: 'Acrocentric' },
+};
+
+export const CHROMOSOME_PAIR_HINTS: Record<ChromosomeKind, { ar: string; en: string }> = {
+  '1': { ar: 'الأطول إطلاقاً بذراعين متساويين تقريباً → زوج 1', en: 'Longest chromosome with near-equal arms → pair 1' },
+  '2': { ar: 'طويل جداً لكن السنترومير مائل قليلاً للأعلى → زوج 2', en: 'Very long with slightly high centromere → pair 2' },
+  '3': { ar: 'ثالث الأطول ووسطي بشريط داكن في الذراع p → زوج 3', en: 'Third longest, metacentric with dark p-band → pair 3' },
+  '4': { ar: 'أطول قليلاً من 5 وبشريط داكن عريض قريب من الوسط → زوج 4', en: 'Slightly taller than 5 with wide mid-band → pair 4' },
+  '5': { ar: 'أقصر قليلاً من 4 مع شريطين واضحين بالذراع q → زوج 5', en: 'Slightly shorter than 4 with dual q-bands → pair 5' },
+  '6': { ar: 'الأطول في المجموعة C1 بشريط داكن سفلي → زوج 6', en: 'Tallest in C1 with heavy distal q-band → pair 6' },
+  '7': { ar: 'وسط المجموعة C1 بشريطين عريضين متقاربين → زوج 7', en: 'Mid-C1 with two prominent dark q-bands → pair 7' },
+  '8': { ar: 'تحت وسطي أقصر من 7 بثلاثة أشرطة متدرجة → زوج 8', en: 'Submetacentric shorter than 7, stepped bands → pair 8' },
+  '9': { ar: 'شريط داكن عريض ومميّز أعلى الذراع q → زوج 9', en: 'Signature broad dark band on upper q-arm → pair 9' },
+  der9: { ar: 'متطاول بطرف أصفر فاتح من 22q (انتقال) → زوج 9', en: 'Elongated with pale 22q distal graft → pair 9' },
+  '10': { ar: 'الأطول في C2 بشريطين واضحين متباعدين → زوج 10', en: 'Longest in C2 with two spaced dark bands → pair 10' },
+  '11': { ar: 'شريط داكن سميك بالمنتصف وسنترومير أقل ارتفاعاً → زوج 11', en: 'Thick dark mid-band, lower centromere → pair 11' },
+  '12': { ar: 'الأقصر في C2 مع ذراع p قصيرة واضحة → زوج 12', en: 'Shortest in C2 with distinctly short p-arm → pair 12' },
+  '13': { ar: 'الأطول في المجموعة D مع سواتل وشريطين كثيفين → زوج 13', en: 'Tallest in D with satellites & twin dark bands → pair 13' },
+  '14': { ar: 'وسط المجموعة D بشريطين واضحين وسواتل → زوج 14', en: 'Mid-D with two balanced q-bands & satellites → pair 14' },
+  '15': { ar: 'الأقصر في D بثلاثة أشرطة أدق وسواتل → زوج 15', en: 'Shortest in D with three finer q-bands → pair 15' },
+  '16': { ar: 'وسطي السنترومير بشريط داكن سميك وسطه → زوج 16', en: 'Metacentric with thick central dark band → pair 16' },
+  '17': { ar: 'تحت وسطي أقصر من 16 وشريطه السفلي داكن → زوج 17', en: 'Submetacentric with darker distal q-band → pair 17' },
+  '18': { ar: 'الأقصر في E بشريطين عريضين شديدي الدكانة → زوج 18', en: 'Shortest in E with two heavy dark q-bands → pair 18' },
+  '19': { ar: 'وسطي صغير وباهت الأشرطة نسبياً → زوج 19', en: 'Small metacentric with relatively pale bands → pair 19' },
+  '20': { ar: 'وسطي صغير بشريطين داكنين أوضح من 19 → زوج 20', en: 'Small metacentric with darker dual bands → pair 20' },
+  '21': { ar: 'الأقصر مع سواتل وشريط داكن قريب من المنتصف → زوج 21', en: 'Shortest satellited with thick mid q-band → pair 21' },
+  '22': { ar: 'أطول قليلاً من 21 مع سواتل وشريطين متساويين → زوج 22', en: 'Slightly taller than 21 with two q-bands → pair 22' },
+  der22: { ar: 'قصير جداً ومبتور الذراع q → صبغي فيلادلفيا der(22)', en: 'Very short, truncated q-arm → Philadelphia der(22)' },
+  X: { ar: 'كبير وتحت وسطي يماثل المجموعة C ← خانة X / Y', en: 'Large submetacentric resembling Group C → X / Y slot' },
+  Y: { ar: 'قصير طرفي بلا سواتل وذراع q داكن جداً ← خانة X / Y', en: 'Short acrocentric, NO satellites, very dark q → X / Y slot' },
+};
+
+export interface KaryotypeQuickKeyBarProps {
+  isAr: boolean;
+}
+
+export const KaryotypeQuickKeyBar: React.FC<KaryotypeQuickKeyBarProps> = ({ isAr }) => {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className="w-full max-w-xl shrink-0 px-1.5" data-testid="karyo-quick-key">
+      <div className="rounded-xl border border-indigo-200 bg-indigo-50/90 overflow-hidden">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="w-full h-7 px-2.5 flex items-center justify-between gap-2 text-[10px] font-black text-indigo-900 cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-1">
+            <HelpCircle className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+            <span>{isAr ? '؟ كيف نطابق الكروموسومات؟' : '? How to Pair Chromosomes'}</span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-indigo-700">
+            {open ? (isAr ? 'إخفاء' : 'Hide') : (isAr ? '3 قواعد' : '3 Rules')}
+            {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </span>
+        </button>
+
+        {open && (
+          <div className="px-2 pb-2 pt-0.5 grid grid-cols-3 gap-1.5 border-t border-indigo-200/70 bg-white/85">
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-center space-y-0.5">
+              <div className="text-[9.5px] font-black text-slate-900">
+                ① {isAr ? 'الطول' : 'Length'}
+              </div>
+              <div className="text-[8.5px] font-bold text-slate-600 leading-tight">
+                {isAr ? (
+                  <>
+                    {'الأطول ← الأقصر '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">(A → G)</span>
+                  </>
+                ) : (
+                  'Longest → Shortest (A → G)'
+                )}
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-center space-y-0.5">
+              <div className="text-[9.5px] font-black text-slate-900">
+                ② {isAr ? 'القسيم المركزي' : 'Centromere'}
+              </div>
+              <div className="text-[8.5px] font-bold text-slate-600 leading-tight">
+                {isAr ? (
+                  <>
+                    {'وسطي / تحت وسطي / طرفي ('}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">p</span>
+                    {' للأعلى)'}
+                  </>
+                ) : (
+                  'Meta / Submeta / Acro (p-arm up)'
+                )}
+              </div>
+            </div>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-center space-y-0.5">
+              <div className="text-[9.5px] font-black text-slate-900">
+                ③ {isAr ? 'باركود الأشرطة' : 'G-Bands'}
+              </div>
+              <div className="text-[8.5px] font-bold text-slate-600 leading-tight">
+                {isAr ? 'تطابق الخطوط الداكنة والفاتحة مع الشقيق' : 'Match dark/light stripes to its pair'}
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export interface ChromosomeComparisonStripProps {
+  item: KaryotypeSpecimenItem | null;
+  isAr: boolean;
+}
+
+export const ChromosomeComparisonStrip: React.FC<ChromosomeComparisonStripProps> = ({
+  item,
+  isAr,
+}) => {
+  if (!item) {
+    return (
+      <div
+        data-testid="karyo-comparison-strip"
+        className="w-full max-w-xl shrink-0 px-1.5"
+      >
+        <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-slate-500 text-center">
+          {isAr
+            ? 'دليل المطابقة: انقر أو اسحب أي كروموسوم لعرض شكله وأشرطته ومطابقته'
+            : 'Match Coach: Tap or drag any chromosome to inspect its shape, p/q orientation & G-band clue'}
+        </div>
+      </div>
+    );
+  }
+
+  const spec = CHROMOSOME_SPECS[item.kind];
+  const upsideDown = item.currentOrientation === 180;
+  const morphLabel = MORPHOLOGY_LABELS[spec.morphology][isAr ? 'ar' : 'en'];
+  const hint = CHROMOSOME_PAIR_HINTS[item.kind][isAr ? 'ar' : 'en'];
+
+  return (
+    <div
+      data-testid="karyo-comparison-strip"
+      className="w-full max-w-xl shrink-0 px-1.5"
+    >
+      <div
+        className={`rounded-xl border px-2 py-1.5 flex items-center gap-2 ${
+          upsideDown
+            ? 'border-amber-300 bg-amber-50/90'
+            : 'border-teal-200 bg-teal-50/80'
+        }`}
+      >
+        {/* Mini live morphology SVG preview */}
+        <svg
+          viewBox="0 0 36 44"
+          direction="ltr"
+          className="w-8 h-10 shrink-0 rounded-lg bg-white border border-slate-200"
+          style={{ direction: 'ltr' }}
+        >
+          <ChromosomeSVG
+            kind={item.kind}
+            x={18}
+            y={22}
+            scale={0.48}
+            orientation={item.currentOrientation}
+          />
+        </svg>
+
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] font-black text-slate-900">
+              {isAr ? `دليل المطابقة · ${morphLabel}` : `Coach · ${morphLabel}`}
+            </span>
+            <span
+              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[8.8px] font-black border ${
+                upsideDown
+                  ? 'bg-amber-200/80 text-amber-950 border-amber-400'
+                  : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+              }`}
+            >
+              {upsideDown ? (
+                <>
+                  <RotateCw className="w-2.5 h-2.5 shrink-0" />
+                  <span>{isAr ? 'مقلوب — انقر للتدوير 180°' : 'Upside-down — Tap 180°'}</span>
+                </>
+              ) : (
+                <span>
+                  {isAr ? (
+                    <>
+                      {'معتدل · '}
+                      <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">p</span>
+                      {' للأعلى ✓'}
+                    </>
+                  ) : (
+                    'Upright · p-arm up ✓'
+                  )}
+                </span>
+              )}
+            </span>
+          </div>
+          <p className="text-[9.6px] font-bold text-slate-700 leading-tight truncate">
+            {renderChemBidi(hint, isAr, 'font-mono')}
+          </p>
+        </div>
+      </div>
+    </div>
   );
 };
 
@@ -645,7 +1770,7 @@ export function computeKaryogramSlots(
 
     slotIds.forEach((slotId, sIdx) => {
       const cx = count === 1 ? cellX + boxW / 2 : cellX + innerPad + sIdx * stepX;
-      const cy = 142;
+      const cy = mode === 'training' ? 159 : 148;
       targets.push({ slotId, pairKey, cx, cy });
     });
   });
@@ -714,6 +1839,12 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
   for (const item of state.items) {
     if (item.placedSlotId) placedMap.set(item.placedSlotId, item);
   }
+  const showTrainingCoach = state.mode === 'training';
+  const groupRule = DENVER_GROUP_RULES[state.activeGroup][isAr ? 'ar' : 'en'];
+  const firstUpsideDownId = showTrainingCoach
+    ? trayPositions.find((p) => p.item.currentOrientation === 180)?.item.id ?? null
+    : null;
+  const boxTopY = showTrainingCoach ? 94 : 80;
 
   return (
     <g>
@@ -727,7 +1858,7 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
         const tw = 96;
         const th = 26;
         const tx = 14 + col * 99;
-        const ty = 12 + row * 31;
+        const ty = 12 + row * 30;
         const active = grp.id === state.activeGroup;
         const prog = getGroupProgress(state, grp.id);
         const complete = prog.placed === prog.total && prog.total > 0;
@@ -757,6 +1888,7 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
               fontWeight="800"
               fill={active ? '#FFFFFF' : '#0F172A'}
               fontFamily="ui-monospace, monospace"
+              direction="ltr"
             >
               {grp.label}
             </text>
@@ -768,6 +1900,7 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
               fontWeight="800"
               fill={active ? '#38BDF8' : complete ? '#059669' : '#64748B'}
               fontFamily="ui-monospace, monospace"
+              direction="ltr"
             >
               {prog.placed}/{prog.total}
             </text>
@@ -775,36 +1908,55 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
         );
       })}
 
+      {/* Training-ONLY Active Group Rule Strip */}
+      {showTrainingCoach && (
+        <g data-testid="karyo-active-group-rule" transform="translate(14, 71)">
+          <rect x="0" y="0" width="392" height="19" rx="6" fill="#EEF2FF" stroke="#C7D2FE" strokeWidth="1" />
+          <text
+            x="196"
+            y="12.5"
+            textAnchor="middle"
+            fontSize="7.9"
+            fontWeight="800"
+            fill="#312E81"
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="plaintext"
+          >
+            {groupRule}
+          </text>
+        </g>
+      )}
+
       {/* Pair Slot Boxes */}
       {groupSpec.pairs.map((pairKey, pIdx) => {
         const bx = startX + pIdx * (boxW + 8);
         const pairSlots = slots.filter((s) => s.pairKey === pairKey);
-        const displayTitle =
-          pairKey === 'Sex' ? 'X / Y' : pairKey;
+        const displayTitle = pairKey === 'Sex' ? 'X / Y' : pairKey;
 
         return (
           <g key={pairKey}>
             <rect
               x={bx}
-              y="82"
+              y={boxTopY}
               width={boxW}
-              height="120"
+              height={showTrainingCoach ? 114 : 122}
               rx="10"
               fill="#F8FAFC"
               stroke="#CBD5E1"
               strokeWidth="1.3"
             />
             {/* Pair header bar */}
-            <rect x={bx} y="82" width={boxW} height="20" rx="10" fill="#E2E8F0" />
-            <rect x={bx} y="92" width={boxW} height="10" fill="#E2E8F0" />
+            <rect x={bx} y={boxTopY} width={boxW} height="19" rx="10" fill="#E2E8F0" />
+            <rect x={bx} y={boxTopY + 10} width={boxW} height="9" fill="#E2E8F0" />
             <text
               x={bx + boxW / 2}
-              y="95.5"
+              y={boxTopY + 13}
               textAnchor="middle"
-              fontSize="9.5"
+              fontSize="9.4"
               fontWeight="900"
               fill="#0F172A"
               fontFamily="ui-monospace, monospace"
+              direction="ltr"
             >
               {displayTitle}
             </text>
@@ -813,9 +1965,10 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
             {pairSlots.map((slot) => {
               const occupying = placedMap.get(slot.slotId);
               const isExtraOptional = slot.slotId === 'pair-21-2';
+              const displayCy = slot.cy;
               const isDragHover =
                 drag &&
-                Math.hypot(drag.x - slot.cx, drag.y - slot.cy) < 28;
+                Math.hypot(drag.x - slot.cx, drag.y - displayCy) < 28;
               const wrongInTraining =
                 occupying &&
                 state.mode === 'training' &&
@@ -825,9 +1978,9 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
                 <g key={slot.slotId} data-testid={`karyo-slot-${slot.slotId}`}>
                   <rect
                     x={slot.cx - 17}
-                    y="108"
+                    y={boxTopY + 24}
                     width="34"
-                    height="82"
+                    height={showTrainingCoach ? 82 : 88}
                     rx="7"
                     fill={
                       isDragHover
@@ -855,7 +2008,7 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
                   {isExtraOptional && !occupying && (
                     <text
                       x={slot.cx}
-                      y="153"
+                      y={displayCy + 4}
                       textAnchor="middle"
                       fontSize="11"
                       fontWeight="700"
@@ -870,13 +2023,13 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
                     <g
                       data-testid={`karyo-chr-${occupying.id}`}
                       style={{ cursor: 'grab', touchAction: 'none' }}
-                      onPointerDown={(e) => onItemPointerDown(e, occupying, slot.cx, slot.cy)}
+                      onPointerDown={(e) => onItemPointerDown(e, occupying, slot.cx, displayCy)}
                     >
                       <ChromosomeSVG
                         kind={occupying.kind}
                         x={slot.cx}
-                        y={slot.cy}
-                        scale={0.96}
+                        y={displayCy}
+                        scale={0.95}
                         orientation={occupying.currentOrientation}
                         selected={selectedItemId === occupying.id}
                         showMorphBadge={state.mode === 'training'}
@@ -905,26 +2058,52 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
         x="210"
         y="233"
         textAnchor="middle"
-        fontSize="9.2"
+        fontSize="9"
         fontWeight="800"
         fill="#334155"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
       >
-        {trayPositions.length === 0
-          ? isAr
-            ? 'اكتملت هذه المجموعة ✓ — اختر المجموعة التالية أعلاه'
-            : 'Group Complete ✓ — Select next group tab above'
-          : isAr
-          ? 'انقر لقلب الصبغي 180° (p للأعلى) أو اسحبه إلى زوجه'
-          : 'Tap to flip 180° (p-arm up) or drag into its matching pair'}
+        {trayPositions.length === 0 ? (
+          isAr ? 'اكتملت هذه المجموعة ✓ — اختر المجموعة التالية أعلاه' : 'Group Complete ✓ — Select next group tab above'
+        ) : isAr ? (
+          <>
+            {'انقر لقلب الصبغي '}
+            <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">180°</tspan>
+            {' ('}
+            <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">p</tspan>
+            {' للأعلى) أو اسحبه إلى زوجه'}
+          </>
+        ) : (
+          'Tap to flip 180° (p-arm up) or drag into its matching pair'
+        )}
       </text>
 
       {trayPositions.map(({ item, x, y }) => {
-        if (drag?.itemId === item.id) return null;
+        if (drag?.itemId === item.id) {
+          return (
+            <rect
+              key={`${item.id}-ghost`}
+              x={x - 16}
+              y={y - 32}
+              width="32"
+              height="64"
+              rx="8"
+              fill="#F1F5F9"
+              opacity="0.34"
+              stroke="#64748B"
+              strokeWidth="1.3"
+              strokeDasharray="4 3"
+              pointerEvents="none"
+            />
+          );
+        }
+        const showFlipHint = item.id === firstUpsideDownId;
         return (
           <g
             key={item.id}
             data-testid={`karyo-chr-${item.id}`}
-            style={{ cursor: 'grab', touchAction: 'none' }}
+            style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
             onPointerDown={(e) => onItemPointerDown(e, item, x, y)}
           >
             {/* Generous invisible hit area for reliable 390px mobile taps/drags */}
@@ -938,6 +2117,31 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
               selected={selectedItemId === item.id}
               showMorphBadge={state.mode === 'training'}
             />
+            {/* Clear Training-ONLY ⟳ تدوير 180° hint pill on first upside-down chromosome */}
+            {showFlipHint && (
+              <g transform={`translate(${x}, ${y - 44})`} pointerEvents="none">
+                <rect x="-32" y="-8.5" width="64" height="16" rx="8" fill="#D97706" stroke="#FFFFFF" strokeWidth="1" />
+                <text
+                  x="0"
+                  y="3"
+                  textAnchor="middle"
+                  fontSize="6.9"
+                  fontWeight="900"
+                  fill="#FFFFFF"
+                  direction={isAr ? 'rtl' : 'ltr'}
+                  unicodeBidi="plaintext"
+                >
+                  {isAr ? (
+                    <>
+                      {'⟳ تدوير '}
+                      <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">180°</tspan>
+                    </>
+                  ) : (
+                    '⟳ Rotate 180°'
+                  )}
+                </text>
+              </g>
+            )}
           </g>
         );
       })}
@@ -946,13 +2150,24 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
       <g transform="translate(14, 448)">
         <rect x="0" y="0" width="392" height="58" rx="10" fill="#F8FAFC" stroke="#E2E8F0" strokeWidth="1.2" />
         <text
-          x="12"
+          x={isAr ? 380 : 12}
           y="16"
+          textAnchor={isAr ? 'end' : 'start'}
           fontSize="8"
           fontWeight="800"
           fill="#64748B"
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
         >
-          {isAr ? 'مراجعة سريعة لجميع المجموعات (ISCN)' : 'Full Karyogram Progress (Groups A–G)'}
+          {isAr ? (
+            <>
+              {'مراجعة سريعة لجميع المجموعات ('}
+              <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">ISCN</tspan>
+              {')'}
+            </>
+          ) : (
+            'Full Karyogram Progress (Groups A–G)'
+          )}
         </text>
         {KARYOTYPE_GROUPS.map((grp, idx) => {
           const prog = getGroupProgress(state, grp.id);
@@ -983,6 +2198,7 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
                 fontWeight="900"
                 fill="#0F172A"
                 fontFamily="ui-monospace, monospace"
+                direction="ltr"
               >
                 {grp.id}
               </text>
@@ -994,6 +2210,7 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
                 fontWeight="800"
                 fill={done ? '#047857' : '#64748B'}
                 fontFamily="ui-monospace, monospace"
+                direction="ltr"
               >
                 {prog.placed}/{prog.total}
               </text>
@@ -1004,7 +2221,7 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
 
       {/* Active dragged chromosome + 1.8× Floating G-band Loupe */}
       {drag && draggedItem && (
-        <g pointerEvents="none">
+        <g pointerEvents="none" style={{ filter: 'drop-shadow(0 6px 8px rgba(15,23,42,0.28))' }}>
           <ChromosomeSVG
             kind={draggedItem.kind}
             x={drag.x}
