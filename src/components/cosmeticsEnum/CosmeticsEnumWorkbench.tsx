@@ -64,6 +64,11 @@ import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../u
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { LabModeToggle } from '../LabModeToggle';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface CosmeticsEnumWorkbenchProps {
   muted: boolean;
@@ -141,6 +146,8 @@ export function CosmeticsEnumWorkbench({
   const diagnostics = useLabDiagnosticsOptional();
   const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount, triggerShowMe } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const scenario = useMemo(
     () => buildCosmEnumScenario(categoryId, scenarioId),
@@ -751,6 +758,177 @@ export function CosmeticsEnumWorkbench({
     verdict: 3,
   };
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isRealistic || resultModalOpen || labPadOpen) return null;
+
+    if (scene === 'setup') {
+      return {
+        stepKey: 'cosm-enum-setup',
+        fromSelector: '[data-testid="cosm-enum-start-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (scene === 'prep') {
+      if (!scene1.tube1OnBalance) {
+        return {
+          stepKey: 'cosm-enum-s1-tube1',
+          fromSelector: '[data-testid="scene1-tube-10-1"]',
+          toSelector: '[data-testid="balance-tare-btn"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع هنا' : 'Place here',
+        };
+      }
+      if (!scene1.balanceTared) {
+        return {
+          stepKey: 'cosm-enum-s1-tare',
+          fromSelector: '[data-testid="balance-tare-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'صفّر الميزان' : 'Tare here',
+        };
+      }
+      if (!scene1.sampleWeighed) {
+        return {
+          stepKey: 'cosm-enum-s1-weigh',
+          fromSelector: '[data-testid="scene1-spatula"]',
+          toSelector: '[data-testid="scene1-tube-10-1"]',
+          actionType: 'drag',
+          label: isAr ? 'أضف هنا' : 'Weigh here',
+        };
+      }
+      if (!scene1.tube1Homogenized) {
+        return {
+          stepKey: 'cosm-enum-s1-vortex1',
+          fromSelector: '[data-testid="scene1-tube-10-1"]',
+          actionType: 'tap',
+          label: isAr ? 'جانِس الأنبوب' : 'Vortex tube',
+        };
+      }
+      if (!scene1.transferToTube2Done) {
+        return {
+          stepKey: 'cosm-enum-s1-transfer',
+          fromSelector: '[data-testid="scene1-pipette"]',
+          toSelector: '[data-testid="scene1-tube-10-2"]',
+          actionType: 'drag',
+          label: isAr ? 'انقل هنا' : 'Transfer here',
+        };
+      }
+      if (!scene1.tube2Homogenized) {
+        return {
+          stepKey: 'cosm-enum-s1-vortex2',
+          fromSelector: '[data-testid="scene1-tube-10-2"]',
+          actionType: 'tap',
+          label: isAr ? 'جانِس الأنبوب' : 'Vortex tube',
+        };
+      }
+      return {
+        stepKey: 'cosm-enum-s1-next',
+        fromSelector: '[data-testid="cosmetics-enum-next-scene2"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (scene === 'pour') {
+      const plates = ['tsa-10-1', 'tsa-10-2', 'sda-10-1', 'sda-10-2'] as const;
+      const needAliquot = plates.find((p) => !scene2.aliquotsAdded[p]);
+      if (needAliquot) {
+        return {
+          stepKey: `cosm-enum-s2-aliq-${needAliquot}`,
+          fromSelector: '[data-testid="scene2-pipette"]',
+          toSelector: `[data-testid="scene2-plate-${needAliquot}"]`,
+          actionType: 'drag',
+          label: isAr ? 'اسكب هنا' : 'Aliquot here',
+        };
+      }
+      if (scene2.waterBathTempC > 46 || scene2.waterBathTempC < 44) {
+        return {
+          stepKey: 'cosm-enum-s2-temp',
+          fromSelector: '[data-testid="water-bath-temp-slider"]',
+          actionType: 'tap',
+          label: isAr ? 'اضبط 45 °C' : 'Set 45 °C',
+        };
+      }
+      const needAgar = plates.find((p) => !scene2.agarPoured[p]);
+      if (needAgar) {
+        const isTsa = needAgar.startsWith('tsa');
+        return {
+          stepKey: `cosm-enum-s2-pour-${needAgar}`,
+          fromSelector: isTsa
+            ? '[data-testid="scene2-bottle-tsa"]'
+            : '[data-testid="scene2-bottle-sda"]',
+          toSelector: `[data-testid="scene2-plate-${needAgar}"]`,
+          actionType: 'drag',
+          label: isAr ? 'صبّ الآغار' : 'Pour agar',
+        };
+      }
+      const needSwirl = plates.find((p) => !scene2.swirlDone[p]);
+      if (needSwirl) {
+        return {
+          stepKey: `cosm-enum-s2-swirl-${needSwirl}`,
+          fromSelector: `[data-testid="scene2-plate-${needSwirl}"]`,
+          actionType: 'tap',
+          label: isAr ? 'حرّك شكل 8' : 'Swirl fig-8',
+        };
+      }
+      if (!scene2.incubationDone) {
+        return {
+          stepKey: 'cosm-enum-s2-inc',
+          fromSelector: '[data-testid="scene2-plate-tsa-10-1"]',
+          actionType: 'tap',
+          label: isAr ? 'احضن الأطباق' : 'Incubate',
+        };
+      }
+      return {
+        stepKey: 'cosm-enum-s2-next',
+        fromSelector: '[data-testid="cosmetics-enum-next-scene3"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (selectedTamc === null || selectedTymc === null) {
+      return {
+        stepKey: 'cosm-enum-s3-count',
+        fromSelector: '[data-testid="cosmetics-enum-scene3"]',
+        actionType: 'tap',
+        label: isAr ? 'عدّ المستعمرات' : 'Count plates',
+      };
+    }
+    if (selectedVerdict === null) {
+      return {
+        stepKey: 'cosm-enum-s3-verdict',
+        fromSelector: '[data-testid="cosm-verdict-pass"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر القرار' : 'Select verdict',
+      };
+    }
+    return {
+      stepKey: 'cosm-enum-s3-submit',
+      fromSelector: '[data-testid="cosm-submit-verdict-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [
+    isRealistic,
+    resultModalOpen,
+    labPadOpen,
+    isAr,
+    scene,
+    scene1,
+    scene2,
+    selectedTamc,
+    selectedTymc,
+    selectedVerdict,
+  ]);
+
   return (
     <div
       className="h-[100dvh] w-full flex flex-col bg-slate-50 overflow-hidden select-none"
@@ -796,6 +974,17 @@ export function CosmeticsEnumWorkbench({
           <div className="hidden md:block">
             <LabModeToggle compact testIdPrefix="cosm-enum-header-mode" />
           </div>
+
+          {!isRealistic && scene !== 'setup' && (
+            <button
+              type="button"
+              onClick={triggerShowMe}
+              data-testid="cosm-enum-show-me-btn"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs font-extrabold cursor-pointer"
+            >
+              <span>{isAr ? '؟ أرني' : '? Show Me'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1100,6 +1289,19 @@ export function CosmeticsEnumWorkbench({
           onBack={onExit}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isRealistic && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="cosm-enum-ghost-cue"
+      />
     </div>
   );
 }

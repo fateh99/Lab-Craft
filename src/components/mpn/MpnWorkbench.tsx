@@ -59,6 +59,11 @@ import { MpnScene3Verdict } from './MpnScene3Verdict';
 import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface MpnWorkbenchProps {
   muted: boolean;
@@ -97,8 +102,11 @@ export function MpnWorkbench({
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const [state, setState] = useState<MpnState>(() => {
     const q = resolveMpnQueryParams();
@@ -713,6 +721,196 @@ export function MpnWorkbench({
 
   const numericScene = state.activeScene === 'track-select' ? 0 : state.activeScene;
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isExamMode || resultModalOpen || labPadOpen) return null;
+
+    if (state.activeScene === 'track-select') {
+      return {
+        stepKey: 'mpn-select-track',
+        fromSelector: '[data-testid="mpn-select-water"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.activeScene === 1) {
+      const nextTube = state.tubes.find((t) => !t.inoculated);
+      if (nextTube) {
+        if (nextTube.hasPreExistingBubble && !nextTube.bubbleExpelled) {
+          return {
+            stepKey: `mpn-s1-bubble-${nextTube.id}`,
+            fromSelector: `[data-testid="mpn-s1-tube-${nextTube.id}"]`,
+            actionType: 'tap',
+            label: isAr ? 'أخرج الفقاعة' : 'Expel bubble',
+          };
+        }
+        if (state.pipetteState.startsWith('used_')) {
+          return {
+            stepKey: `mpn-s1-eject-${nextTube.id}`,
+            fromSelector: '[data-testid="mpn-s1-pipette"]',
+            toSelector: '[data-testid="mpn-s1-eject-bin"]',
+            actionType: 'drag',
+            label: isAr ? 'تخلّص هنا' : 'Eject here',
+          };
+        }
+        if (state.pipetteState === 'none') {
+          return {
+            stepKey: `mpn-s1-tip-${nextTube.id}`,
+            fromSelector: '[data-testid="mpn-s1-pipette"]',
+            toSelector: '[data-testid="mpn-s1-tip-box"]',
+            actionType: 'drag',
+            label: isAr ? 'ركّب هنا' : 'Attach tip',
+          };
+        }
+        if (state.pipetteState === 'clean') {
+          return {
+            stepKey: `mpn-s1-asp-${nextTube.id}`,
+            fromSelector: '[data-testid="mpn-s1-pipette"]',
+            toSelector: `[data-testid="mpn-source-s${nextTube.setIndex}"]`,
+            actionType: 'drag',
+            label: isAr ? 'اسحب هنا' : 'Aspirate here',
+          };
+        }
+        return {
+          stepKey: `mpn-s1-disp-${nextTube.id}`,
+          fromSelector: '[data-testid="mpn-s1-pipette"]',
+          toSelector: `[data-testid="mpn-s1-tube-${nextTube.id}"]`,
+          actionType: 'drag',
+          label: isAr ? 'اسكب هنا' : 'Dispense here',
+        };
+      }
+      if (!state.lstIncubated) {
+        return {
+          stepKey: 'mpn-s1-incubate',
+          fromSelector: '[data-testid="mpn-s1-incubator"]',
+          actionType: 'tap',
+          label: isAr ? 'اضغط هنا' : 'Incubate here',
+        };
+      }
+      return {
+        stepKey: 'mpn-s1-next',
+        fromSelector: '[data-testid="mpn-next-scene2"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.activeScene === 2) {
+      if (state.s2Phase === 'inspect') {
+        const uninspected = state.tubes.find((t) => !t.inspected);
+        if (uninspected) {
+          return {
+            stepKey: `mpn-s2-inspect-${uninspected.id}`,
+            fromSelector: `[data-testid="mpn-inspect-tube-${uninspected.id}"]`,
+            actionType: 'tap',
+            label: isAr ? 'افحص الأنبوب' : 'Inspect tube',
+          };
+        }
+        return {
+          stepKey: 'mpn-s2-enter-bglb',
+          fromSelector: '[data-testid="mpn-enter-bglb"]',
+          actionType: 'tap',
+          label: isAr ? 'اضغط هنا' : 'Tap here',
+        };
+      }
+      const nextPos = state.tubes.find(
+        (t) => t.isPresumptivePositive && !t.bglbInoculated
+      );
+      if (nextPos) {
+        if (state.loopState === 'unflamed' || state.loopState === 'used') {
+          return {
+            stepKey: `mpn-s2-flame-${nextPos.id}`,
+            fromSelector: '[data-testid="mpn-inoculating-loop"]',
+            toSelector: '[data-testid="mpn-bunsen-burner"]',
+            actionType: 'drag',
+            label: isAr ? 'عقّم هنا' : 'Flame here',
+          };
+        }
+        if (state.loopState === 'hot') {
+          return {
+            stepKey: `mpn-s2-cool-${nextPos.id}`,
+            fromSelector: '[data-testid="mpn-inoculating-loop"]',
+            actionType: 'tap',
+            label: isAr ? 'برّد الحلقة' : 'Cool loop',
+          };
+        }
+        if (state.loopState === 'cooled') {
+          return {
+            stepKey: `mpn-s2-dip-${nextPos.id}`,
+            fromSelector: '[data-testid="mpn-inoculating-loop"]',
+            toSelector: `[data-testid="mpn-bglb-src-${nextPos.id}"]`,
+            actionType: 'drag',
+            label: isAr ? 'اغمس هنا' : 'Dip here',
+          };
+        }
+        return {
+          stepKey: `mpn-s2-inoc-${nextPos.id}`,
+          fromSelector: '[data-testid="mpn-inoculating-loop"]',
+          toSelector: `[data-testid="mpn-bglb-dest-${nextPos.id}"]`,
+          actionType: 'drag',
+          label: isAr ? 'انقل هنا' : 'Transfer here',
+        };
+      }
+      if (!state.bglbIncubated) {
+        return {
+          stepKey: 'mpn-s2-incubate',
+          fromSelector: '[data-testid="mpn-s2-incubator"]',
+          actionType: 'tap',
+          label: isAr ? 'اضغط هنا' : 'Incubate here',
+        };
+      }
+      return {
+        stepKey: 'mpn-s2-next',
+        fromSelector: '[data-testid="mpn-next-scene3"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.selectedMpnResult === null) {
+      return {
+        stepKey: 'mpn-s3-table',
+        fromSelector: '[data-testid="mpn-reference-table"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر النتيجة' : 'Pick MPN',
+      };
+    }
+    if (state.selectedVerdict === null) {
+      return {
+        stepKey: 'mpn-s3-verdict',
+        fromSelector: '[data-testid="mpn-verdict-pass"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر القرار' : 'Select verdict',
+      };
+    }
+    return {
+      stepKey: 'mpn-s3-submit',
+      fromSelector: '[data-testid="mpn-submit-verdict"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [
+    isExamMode,
+    resultModalOpen,
+    labPadOpen,
+    isAr,
+    state.activeScene,
+    state.tubes,
+    state.pipetteState,
+    state.lstIncubated,
+    state.s2Phase,
+    state.loopState,
+    state.bglbIncubated,
+    state.selectedMpnResult,
+    state.selectedVerdict,
+  ]);
+
   return (
     <div
       data-testid="mpn-workbench"
@@ -1031,6 +1229,19 @@ export function MpnWorkbench({
           onClose={() => closeOverlayCleanly(() => setResultModalOpen(false))}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isRtl ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="mpn-ghost-cue"
+      />
     </div>
   );
 }

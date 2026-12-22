@@ -115,7 +115,6 @@ describe('shouldShowCalculator contextual visibility', () => {
       'imvic-tsi-id',
       'rapid-biochem-id',
       'kirby-bauer-ast',
-      'pcr-gel-electrophoresis',
       'lal-gel-clot',
       null,
       undefined,
@@ -123,5 +122,7 @@ describe('shouldShowCalculator contextual visibility', () => {
     for (const id of disabled) {
       assert.equal(shouldShowCalculator(id), false, `Expected calculator hidden for ${id}`);
     }
+    assert.equal(shouldShowCalculator('clinical-elisa-diagnostics'), true);
+    assert.equal(shouldShowCalculator('clinical-pcr-electrophoresis'), true);
   });
 });

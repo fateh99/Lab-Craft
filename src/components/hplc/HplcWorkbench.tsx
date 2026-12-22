@@ -42,6 +42,11 @@ import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { StudioTopBar } from '../studio/StudioTopBar';
 import { StudioLabPadFab } from '../studio/StudioLabPadFab';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -71,6 +76,8 @@ export function HplcWorkbench({
   const { logMistakeByCode, markStepDone } = useLabToastAndDiagnostics();
   const resolvedLabId = diagnostics?.labId ?? 'chem-hplc-paracetamol-assay';
   const isExamMode = diagnostics?.mode === 'realistic';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   // Core HPLC physical simulation state
   const [bench, setBench] = useState<FirstPersonHplcState>(() =>
@@ -649,13 +656,25 @@ export function HplcWorkbench({
         inSpec: metrics.columnInSpec,
       },
       {
+        id: 'pressure',
+        parameter: lang === 'ar' ? 'ضغط العمود (السلامة)' : 'Column Pressure (Safety)',
+        target: `≤ ${evaluation.columnMaxPressureBar} bar`,
+        yours: `${evaluation.peakPressureBar} bar`,
+        inSpec:
+          !evaluation.overpressureTriggered &&
+          evaluation.peakPressureBar <= evaluation.columnMaxPressureBar,
+      },
+      {
         id: 'potency',
         parameter: t('hplcStudio.rowPotency'),
         target: t('hplcStudio.targetPotency'),
         yours: evaluation.overpressureTriggered
-          ? `${evaluation.peakPressureBar} bar!`
+          ? lang === 'ar'
+            ? 'غير متاح (أُلغي الحقن)'
+            : 'N/A (aborted)'
           : `${evaluation.assayPercent.toFixed(1)}%`,
         inSpec: metrics.potencyInSpec,
+        monoValues: !evaluation.overpressureTriggered,
       },
     ];
 
@@ -722,6 +741,200 @@ export function HplcWorkbench({
 
     return { metrics, rows, diagnoses };
   }, [bench, evaluation, lang, t]);
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    const isAr = lang === 'ar';
+    if (showReportSheet || labPadOpen) return null;
+
+    if (activeScene === 'balance') {
+      if (!bench.balanceTared) {
+        return {
+          stepKey: 'hplc-tare',
+          fromSelector: '[data-testid="balance-tare-key"]',
+          actionType: 'tap',
+          label: isAr ? 'صفّر الميزان' : 'Tare balance',
+        };
+      }
+      if (!bench.bottleCapOpen) {
+        return {
+          stepKey: 'hplc-cap',
+          fromSelector: '[data-testid="hplc-bottle-cap"]',
+          actionType: 'tap',
+          label: isAr ? 'افتح الغطاء' : 'Open cap',
+        };
+      }
+      if (
+        bench.foilPowderMg < 45 &&
+        bench.spatulaPowderMg <= 0 &&
+        !bench.foilTransferredToFlask
+      ) {
+        return {
+          stepKey: 'hplc-scoop',
+          fromSelector: '[data-testid="hplc-spatula-tool"]',
+          toSelector: '[data-testid="hplc-bottle-zone"]',
+          actionType: 'drag',
+          label: isAr ? 'اغرف العينة' : 'Scoop sample',
+        };
+      }
+      if (bench.spatulaPowderMg > 0 && !bench.foilTransferredToFlask) {
+        return {
+          stepKey: 'hplc-pour-grain',
+          fromSelector: '[data-testid="hplc-spatula-tool"]',
+          toSelector: '[data-testid="hplc-balance-pan"]',
+          actionType: 'drag',
+          label: isAr ? 'اسكب هنا' : 'Pour here',
+        };
+      }
+      if (bench.foilPowderMg >= 45 && !bench.foilTransferredToFlask) {
+        return {
+          stepKey: 'hplc-foil-transfer',
+          fromSelector: '[data-testid="hplc-foil-boat"]',
+          toSelector: '[data-testid="hplc-transfer-flask-target"]',
+          actionType: 'drag',
+          label: isAr ? 'انقل للدورق' : 'To flask',
+        };
+      }
+      return {
+        stepKey: 'hplc-goto-prep',
+        fromSelector: '[data-testid="hplc-step-prep"]',
+        actionType: 'tap',
+        label: isAr ? 'التالي: التحضير' : 'Next: Prep',
+      };
+    }
+
+    if (activeScene === 'prep') {
+      if (prepSubStage === 'dilution') {
+        if (bench.flaskSolventMl < 99) {
+          return {
+            stepKey: 'hplc-pour-solvent',
+            fromSelector: '[data-testid="hplc-solvent-bottle"]',
+            toSelector: '[data-testid="hplc-volumetric-flask"]',
+            actionType: 'drag',
+            label: isAr ? 'اسكب المذيب' : 'Pour diluent',
+          };
+        }
+        if (!bench.flaskInBath) {
+          return {
+            stepKey: 'hplc-to-bath',
+            fromSelector: '[data-testid="hplc-volumetric-flask"]',
+            toSelector: '[data-testid="hplc-ultrasonic-bath"]',
+            actionType: 'drag',
+            label: isAr ? 'ضع في الحمّام' : 'Into bath',
+          };
+        }
+        if (!bench.bathSwitchOn && !bench.sonicated) {
+          return {
+            stepKey: 'hplc-bath-switch',
+            fromSelector: '[data-testid="bath-power-switch"]',
+            actionType: 'tap',
+            label: isAr ? 'شغّل الموجات' : 'Start bath',
+          };
+        }
+        if (bench.sonicated) {
+          return {
+            stepKey: 'hplc-goto-filtration',
+            fromSelector: '[data-testid="proceed-to-filtration-btn"]',
+            actionType: 'tap',
+            label: isAr ? 'التالي: الترشيح' : 'Next: Filter',
+          };
+        }
+        return null;
+      }
+
+      if (bench.filterFoldStage < 2) {
+        return {
+          stepKey: 'hplc-fold-filter',
+          fromSelector: '[data-testid="inline-filter-paper-swipe"]',
+          actionType: 'tap',
+          label: isAr ? 'اطوِ الورقة' : 'Fold paper',
+        };
+      }
+      if (!bench.conePlacedInFunnel) {
+        return {
+          stepKey: 'hplc-cone-funnel',
+          fromSelector: '[data-testid="inline-folded-cone"]',
+          toSelector: '[data-testid="inline-funnel-target"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع في القمع' : 'Drop in funnel',
+        };
+      }
+      if (bench.beakerFiltratePct < 50) {
+        return {
+          stepKey: 'hplc-pour-funnel',
+          fromSelector: '[data-testid="pour-flask-funnel-btn"]',
+          toSelector: '[data-testid="inline-funnel-target"]',
+          actionType: 'drag',
+          label: isAr ? 'رشّح هنا' : 'Pour here',
+        };
+      }
+      if (bench.syringeVolumePct < 50) {
+        return {
+          stepKey: 'hplc-draw-syringe',
+          fromSelector: '[data-testid="inline-syringe-plunger"]',
+          toSelector: '[data-testid="inline-syringe-barrel"]',
+          actionType: 'drag',
+          label: isAr ? 'اسحب الرشيح' : 'Draw filtrate',
+        };
+      }
+      if (!bench.syringeFilterAttached) {
+        return {
+          stepKey: 'hplc-attach-045',
+          fromSelector: '[data-testid="inline-filter-045-disc"]',
+          toSelector: '[data-testid="inline-syringe-tip"]',
+          actionType: 'drag',
+          label: isAr ? 'ركّب 0.45 µm' : 'Attach 0.45 µm',
+        };
+      }
+      if (bench.vialVolumePct < 100) {
+        return {
+          stepKey: 'hplc-fill-vial',
+          fromSelector: '[data-testid="inline-syringe-barrel"]',
+          toSelector: '[data-testid="inline-hplc-vial"]',
+          actionType: 'drag',
+          label: isAr ? 'املأ القارورة' : 'Fill vial',
+        };
+      }
+      return {
+        stepKey: 'hplc-goto-inject',
+        fromSelector: '[data-testid="hplc-step-hplc"]',
+        actionType: 'tap',
+        label: isAr ? 'التالي: الحقن' : 'Next: Inject',
+      };
+    }
+
+    if (!bench.vialLoadedInHplc) {
+      return {
+        stepKey: 'hplc-load-vial',
+        fromSelector: '[data-testid="hplc-vial-draggable"]',
+        toSelector: '[data-testid="hplc-autosampler-slot"]',
+        actionType: 'drag',
+        label: isAr ? 'حمّل العينة' : 'Load vial',
+      };
+    }
+    if (runStatus === 'idle') {
+      return {
+        stepKey: 'hplc-run-inject',
+        fromSelector: '[data-testid="hplc-run-switch"]',
+        actionType: 'tap',
+        label: isAr ? 'ابدأ الحقن' : 'Inject',
+      };
+    }
+    if (runStatus === 'complete' || runStatus === 'alarm_overpressure') {
+      return {
+        stepKey: 'hplc-open-report',
+        fromSelector: '[data-testid="hplc-open-report-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'عرض التقرير' : 'Open report',
+      };
+    }
+    return null;
+  }, [activeScene, bench, labPadOpen, lang, prepSubStage, runStatus, showReportSheet]);
 
   return (
     <div
@@ -940,6 +1153,20 @@ export function HplcWorkbench({
           scoreTestId="hplc-result-score"
         />
       )}
+
+      {/* Training-Only Universal Ghost-Hand Guidance Overlay */}
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={lang === 'ar' ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="hplc-ghost-cue"
+      />
     </div>
   );
 }

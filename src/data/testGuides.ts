@@ -11,7 +11,6 @@ export type TestStartGuideId =
   | 'bio-mitosis-microscopy'
   | 'chem-mobile-phase-prep'
   | 'chem-hplc-paracetamol-assay'
-  | 'pcr-gel-electrophoresis'
   | 'usp-dissolution-paddle'
   | 'acid-base-titration'
   | 'uv-vis-calibration-curve'
@@ -42,7 +41,10 @@ export type TestStartGuideId =
   | 'cosmetics-iso21149-enumeration'
   | 'bod5-water-demand'
   | 'legionella-iso11731'
-  | 'sandwich-elisa'
+  | 'clinical-elisa-diagnostics'
+  | 'clinical-pcr-electrophoresis'
+  | 'clinical-karyotyping-cytogenetics'
+  | 'full-patient-diagnostic-journey'
   | 'anatomy-cardiac-ecg';
 
 export type GuideStepIconId =
@@ -149,7 +151,7 @@ export const TEST_START_GUIDES: Readonly<
       },
       {
         icon: 'dropper',
-        ar: 'اسحب قطارات الصبغات بالترتيب: الكريستال البنفسجي، اليود، مزيل اللون الكحولي (≤ 20 ثانية)، ثم السفرانين.',
+        ar: 'اسحب قطارات الصبغات بالترتيب: الكريستال البنفسجي، اليود، مزيل اللون الكحولي (\u2066≤ 20\u2069 ثانية)، ثم السفرانين.',
         en: 'Apply reagents in sequence: Crystal Violet, Iodine, Alcohol decolorizer (≤ 20 s), and Safranin counterstain.',
       },
       {
@@ -192,7 +194,7 @@ export const TEST_START_GUIDES: Readonly<
       },
       {
         icon: 'dropper',
-        ar: 'طبّق التحلل بـ 1M HCl والشطف والصبغ، ثم اسحب الغطاء بزاوية 45° واضغط مطولاً للسحق الأحادي الطبقة.',
+        ar: 'طبّق التحلل بـ \u20661M HCl\u2069 والشطف والصبغ، ثم اسحب الغطاء بزاوية 45° واضغط مطولاً للسحق الأحادي الطبقة.',
         en: 'Apply 1M HCl hydrolysis, water rinse, and chromosome stain, mount the 45° coverslip, and press-and-hold to form a monolayer.',
       },
       {
@@ -212,7 +214,7 @@ export const TEST_START_GUIDES: Readonly<
       { id: 'tap-tag', ar: 'انقر على الخلايا للوسم', en: 'Tap Cells to Tag' },
     ],
     labTip: {
-      ar: 'القطع بعيداً عن أول 1–2 مم يقلل الخلايا المنقسمة، والضغط الزائد فوق 78% يهشّم الخلايا والكروموسومات.',
+      ar: 'القطع بعيداً عن أول 1–2 مم يقلل الخلايا المنقسمة، والضغط الزائد فوق \u206678%\u2069 يهشّم الخلايا والكروموسومات.',
       en: 'Slicing beyond the 1–2 mm meristem yields fewer dividing cells, while pressing above 78% crushes the cell walls.',
     },
   },
@@ -220,11 +222,11 @@ export const TEST_START_GUIDES: Readonly<
   'chem-mobile-phase-prep': {
     id: 'chem-mobile-phase-prep',
     title: {
-      ar: 'تحضير الطور المتحرك وضبط pH للمحلول المنظم',
+      ar: 'تحضير الطور المتحرك وضبط \u2066pH\u2069 للمحلول المنظم',
       en: 'HPLC Mobile Phase & Buffer pH Preparation',
     },
     objective: {
-      ar: 'تحضير محلول منظم فوسفاتي بدقة وزنية ومزج الطور المتحرك وضبط درجة الحموضة pH على القيمة المستهدفة.',
+      ar: 'تحضير محلول منظم فوسفاتي بدقة وزنية ومزج الطور المتحرك وضبط درجة الحموضة \u2066pH\u2069 على القيمة المستهدفة.',
       en: 'Weigh phosphate buffer salt accurately, dissolve on the magnetic stirrer, and adjust mobile phase pH to specification.',
     },
     steps: [
@@ -240,7 +242,7 @@ export const TEST_START_GUIDES: Readonly<
       },
       {
         icon: 'dropper',
-        ar: 'اغمر قطب مقياس pH وأضف قطرات الحمض/القاعدة ببطء حتى تستقر القراءة ضمن النطاق المطلوب.',
+        ar: 'اغمر قطب مقياس \u2066pH\u2069 وأضف قطرات الحمض/القاعدة ببطء حتى تستقر القراءة ضمن النطاق المطلوب.',
         en: 'Immerse the pH electrode and titrate acid/base drops carefully until pH stabilizes inside the target window.',
       },
       {
@@ -255,7 +257,7 @@ export const TEST_START_GUIDES: Readonly<
       { id: 'tap-equip', ar: 'انقر لتشغيل الأجهزة', en: 'Tap Controls' },
     ],
     labTip: {
-      ar: 'تجاهل تصفير الميزان (Tare) أو تجاوز قيمة pH المستهدفة يسبب انزياح زمن الاحتجاز وتشوه القمم في جهاز HPLC.',
+      ar: 'تجاهل تصفير الميزان (Tare) أو تجاوز قيمة \u2066pH\u2069 المستهدفة يسبب انزياح زمن الاحتجاز وتشوه القمم في جهاز HPLC.',
       en: 'Skipping balance Tare or overshooting target pH shifts retention time and ruins chromatographic peak shape.',
     },
   },
@@ -267,7 +269,7 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Quantitative HPLC Paracetamol Assay',
     },
     objective: {
-      ar: 'تحضير عينة الباراسيتامول وترشيحها عبر مرشح 0.45 µm ثم حقنها وتشغيل جهاز HPLC ثلاثي الأبعاد لتحليل الكروماتوغرام.',
+      ar: 'تحضير عينة الباراسيتامول وترشيحها عبر مرشح \u20660.45 µm\u2069 ثم حقنها وتشغيل جهاز HPLC ثلاثي الأبعاد لتحليل الكروماتوغرام.',
       en: 'Prepare and 0.45 µm syringe-filter a Paracetamol sample, inject it into the 3D HPLC system, and evaluate the chromatogram.',
     },
     steps: [
@@ -278,7 +280,7 @@ export const TEST_START_GUIDES: Readonly<
       },
       {
         icon: 'pipette',
-        ar: 'رشّح المحلول عبر مرشح المحقنة (0.45 µm) داخل قنينة الحقن الزجاجية لحماية العمود الكروماتوغرافي.',
+        ar: 'رشّح المحلول عبر مرشح المحقنة (\u20660.45 µm\u2069) داخل قنينة الحقن الزجاجية لحماية العمود الكروماتوغرافي.',
         en: 'Filter the sample through the 0.45 µm syringe filter into an autosampler vial to protect the column.',
       },
       {
@@ -298,51 +300,8 @@ export const TEST_START_GUIDES: Readonly<
       { id: 'press-hold', ar: 'اضغط للترشيح والوزن', en: 'Press to Filter & Weigh' },
     ],
     labTip: {
-      ar: 'حقن عينة دون ترشيح عبر مرشح 0.45 µm يؤدي لانسداد العمود وارتفاع الضغط التشغيلي بشكل حرج.',
+      ar: 'حقن عينة دون ترشيح عبر مرشح \u20660.45 µm\u2069 يؤدي لانسداد العمود وارتفاع الضغط التشغيلي بشكل حرج.',
       en: 'Injecting unfiltered samples without a 0.45 µm syringe filter clogs the column frit and triggers overpressure.',
-    },
-  },
-
-  'pcr-gel-electrophoresis': {
-    id: 'pcr-gel-electrophoresis',
-    title: {
-      ar: 'تفاعل البوليميراز المتسلسل PCR والترحيل الكهربائي',
-      en: 'PCR Amplification & Agarose Gel Electrophoresis',
-    },
-    objective: {
-      ar: 'سحب كواشف PCR بالماصة الدقيقة وتغيير الرؤوس، تشغيل الدورات الحرارية، وترحيل شظايا الـ DNA على هلام الآغاروز.',
-      en: 'Pipette PCR master mix reagents with clean tips, run thermal cycling, and separate DNA bands on agarose gel.',
-    },
-    steps: [
-      {
-        icon: 'pipette',
-        ar: 'ركّب رأس ماصة معقّم جديد، اسحب الكواشف بالترتيب داخل أنبوب PCR، وتخلّص من الرأس بعد كل كاشف.',
-        en: 'Attach a fresh sterile pipette tip, dispense each PCR reagent into the tube, and eject the tip between reagents.',
-      },
-      {
-        icon: 'gauge',
-        ar: 'انقل الأنبوب إلى جهاز التدوير الحراري (Thermal Cycler) واضبط درجات المسخ والالتصاق والاستطالة.',
-        en: 'Load the PCR tube into the thermal cycler and verify denaturation, annealing, and extension temperatures.',
-      },
-      {
-        icon: 'drag',
-        ar: 'حمّل سلم الـ DNA القياسي وعينة PCR داخل آبار هلام الآغاروز برفق دون ثقب الجل.',
-        en: 'Load the DNA ladder and amplified PCR sample gently into the agarose gel wells.',
-      },
-      {
-        icon: 'check',
-        ar: 'شغّل مصدر الجهد الكهربائي وافحص حزم الـ DNA تحت الإضاءة فوق البنفسجية لتأكيد الحجم المتوقع.',
-        en: 'Run electrophoresis voltage and inspect UV transilluminator bands against the DNA ladder.',
-      },
-    ],
-    controls: [
-      { id: 'tap-equip', ar: 'انقر لتركيب وطرد الرؤوس', en: 'Tap Tip Mount & Eject' },
-      { id: 'drag-drop', ar: 'اسحب الماصة والأنابيب', en: 'Drag Pipette & Tubes' },
-      { id: 'tap-arrows', ar: 'ضبط الحرارة والجهد', en: 'Adjust Temp & Voltage' },
-    ],
-    labTip: {
-      ar: 'إعادة استخدام نفس رأس الماصة بين الكواشف يسبب تلوثاً متبادلاً (Cross-Contamination) ويُفشل تفاعل الـ PCR.',
-      en: 'Reusing a pipette tip across different reagents causes cross-contamination and compromises PCR specificity.',
     },
   },
 
@@ -353,13 +312,13 @@ export const TEST_START_GUIDES: Readonly<
       en: 'USP <711> Dissolution Testing & Analytical Assay',
     },
     objective: {
-      ar: 'تشغيل جهاز الذوبان بالمجداف عند 37.0 °C، سحب عينات زمنية مرشحة، وتحديد نسبة التحرر الدوائي عند 30 دقيقة.',
+      ar: 'تشغيل جهاز الذوبان بالمجداف عند \u206637.0 °C\u2069، سحب عينات زمنية مرشحة، وتحديد نسبة التحرر الدوائي عند 30 دقيقة.',
       en: 'Operate the paddle dissolution bath at 37.0 °C, withdraw filtered aliquots, and quantify % drug release at 30 minutes.',
     },
     steps: [
       {
         icon: 'gauge',
-        ar: 'تحقق من حرارة الحمام المائي (37.0 ± 0.5 °C) وسرعة دوران المجداف (50 RPM) وتفريغ الغازات.',
+        ar: 'تحقق من حرارة الحمام المائي (\u206637.0 ± 0.5 °C\u2069) وسرعة دوران المجداف (\u206650 RPM\u2069) وتفريغ الغازات.',
         en: 'Verify bath temperature (37.0 ± 0.5 °C), paddle speed (50 RPM), and deaerated medium.',
       },
       {
@@ -374,7 +333,7 @@ export const TEST_START_GUIDES: Readonly<
       },
       {
         icon: 'check',
-        ar: 'قارن نسبة الذوبان المقاسة مع معيار دستور الأدوية (Q ≥ 80% عند 30 دقيقة).',
+        ar: 'قارن نسبة الذوبان المقاسة مع معيار دستور الأدوية (Q \u2066≥ 80%\u2069 عند 30 دقيقة).',
         en: 'Compare measured % release against the pharmacopeial Q ≥ 80% (30 min) acceptance threshold.',
       },
     ],
@@ -384,7 +343,7 @@ export const TEST_START_GUIDES: Readonly<
       { id: 'tap-arrows', ar: 'ضبط الحرارة والسرعة', en: 'Adjust Temp & RPM' },
     ],
     labTip: {
-      ar: 'عدم استقرار الحرارة عند 37.0 °C أو سحب العينة دون ترشيح يغير سرعة الذوبان ويعطي قراءة غير مطابقة للمواصفة.',
+      ar: 'عدم استقرار الحرارة عند \u206637.0 °C\u2069 أو سحب العينة دون ترشيح يغير سرعة الذوبان ويعطي قراءة غير مطابقة للمواصفة.',
       en: 'Temperature drift away from 37.0 °C or skipping aliquot filtration distorts release kinetics and fails QC limits.',
     },
   },
@@ -392,11 +351,11 @@ export const TEST_START_GUIDES: Readonly<
   'acid-base-titration': {
     id: 'acid-base-titration',
     title: {
-      ar: 'المعايرة الحجمية حمض–قاعدة ومنحنى pH',
+      ar: 'المعايرة الحجمية حمض–قاعدة ومنحنى \u2066pH\u2069',
       en: 'Acid-Base Volumetric Titration & pH Curve',
     },
     objective: {
-      ar: 'تحديد نقطة التكافؤ بدقة عبر تنقيط السحاحة، مراقبة تحول لون الكاشف ومنحنى pH، وحساب المولارية المجهولة.',
+      ar: 'تحديد نقطة التكافؤ بدقة عبر تنقيط السحاحة، مراقبة تحول لون الكاشف ومنحنى \u2066pH\u2069، وحساب المولارية المجهولة.',
       en: 'Reach the equivalence endpoint via precision burette dosing, observe indicator & pH transitions, and compute unknown molarity.',
     },
     steps: [
@@ -412,7 +371,7 @@ export const TEST_START_GUIDES: Readonly<
       },
       {
         icon: 'flask',
-        ar: 'رجّ الدورق (Swirl) لدمج اللون المؤقت ومراقبة لحظة ثبات اللون الوردي الباهت أو انعطاف منحنى pH.',
+        ar: 'رجّ الدورق (Swirl) لدمج اللون المؤقت ومراقبة لحظة ثبات اللون الوردي الباهت أو انعطاف منحنى \u2066pH\u2069.',
         en: 'Swirl the flask to blend lingering color and catch the first persistent faint endpoint hue.',
       },
       {
@@ -427,7 +386,7 @@ export const TEST_START_GUIDES: Readonly<
       { id: 'drag-drop', ar: 'اسحب قطارة الكاشف', en: 'Drag Indicator Dropper' },
     ],
     labTip: {
-      ar: 'التوقف المتأخر ولو بـ 0.5 mL بعد نقطة التكافؤ يسبب تجاوزاً لونياً (Overshoot) ويرفع نسبة الخطأ في المولارية.',
+      ar: 'التوقف المتأخر ولو بـ \u20660.5 mL\u2069 بعد نقطة التكافؤ يسبب تجاوزاً لونياً (Overshoot) ويرفع نسبة الخطأ في المولارية.',
       en: 'Overshooting the endpoint by even 0.5 mL shifts the solution deep pink and introduces significant molarity error.',
     },
   },
@@ -439,13 +398,13 @@ export const TEST_START_GUIDES: Readonly<
       en: 'UV-Vis Spectrophotometry & Calibration Curve',
     },
     objective: {
-      ar: 'ضبط λmax على 243 nm، تصفير Blank، بناء منحنى معايرة خطي للباراسيتامول (R² ≥ 0.995)، وتقدير تركيز العينة المجهولة.',
+      ar: 'ضبط λmax على \u2066243 nm\u2069، تصفير Blank، بناء منحنى معايرة خطي للباراسيتامول (R² \u2066≥ 0.995\u2069)، وتقدير تركيز العينة المجهولة.',
       en: 'Set λmax to 243 nm, zero Blank, build a linear Paracetamol calibration curve (R² ≥ 0.995), and quantify the unknown sample.',
     },
     steps: [
       {
         icon: 'gauge',
-        ar: 'استخدم أسهم ▲ / ▼ على المطياف لضبط الطول الموجي على ذروة الباراسيتامول λmax = 243 nm.',
+        ar: 'استخدم أسهم ▲ / ▼ على المطياف لضبط الطول الموجي على ذروة الباراسيتامول λmax = \u2066243 nm\u2069.',
         en: 'Use the ▲ / ▼ instrument arrows to set wavelength to Paracetamol λmax = 243 nm.',
       },
       {
@@ -455,7 +414,7 @@ export const TEST_START_GUIDES: Readonly<
       },
       {
         icon: 'chart',
-        ar: 'صفّر الجهاز بمحلول Blank (ZERO / BLANK = 0.000)، ثم قس القياسيات الأربعة (5–20 µg/mL) لرسم المنحنى.',
+        ar: 'صفّر الجهاز بمحلول Blank (ZERO / BLANK = 0.000)، ثم قس القياسيات الأربعة (\u20665–20 µg/mL\u2069) لرسم المنحنى.',
         en: 'Press ZERO / BLANK with Blank solvent (0.000 Abs), then measure all 4 standards (5–20 µg/mL) to plot the curve.',
       },
       {
@@ -482,18 +441,18 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Standard Solutions Preparation & Quantitative Dilution',
     },
     objective: {
-      ar: 'توزين 6.2420 g من CuSO₄·5H₂O، النقل مع الشطف الكمي 2× إلى دورق 250 mL، ضبط التقعّر بزاوية 0°، ثم التخفيف إلى 0.0200 M.',
+      ar: 'توزين \u20666.2420 g\u2069 من \u2066CuSO₄\u2069·5H₂O، النقل مع الشطف الكمي 2× إلى دورق \u2066250 mL\u2069، ضبط التقعّر بزاوية 0°، ثم التخفيف إلى \u20660.0200 M\u2069.',
       en: 'Weigh 6.2420 g of CuSO₄·5H₂O, dissolve and 2× rinse into a 250 mL flask, level at 0° eye-level, and dilute 20.00 mL to 100.0 mL.',
     },
     steps: [
       {
         icon: 'gauge',
-        ar: 'افتح حاجز الهواء، ضع قارب الوزن واضغط TARE (0.0000 g)، أضف 6.2420 g بالملعقة، ثم أغلق الباب.',
+        ar: 'افتح حاجز الهواء، ضع قارب الوزن واضغط TARE (\u20660.0000 g\u2069)، أضف \u20666.2420 g\u2069 بالملعقة، ثم أغلق الباب.',
         en: 'Open the draft shield, seat the weighing boat, press TARE, scoop 6.2420 g with the spatula, and shut the door.',
       },
       {
         icon: 'flask',
-        ar: 'أذب البلورات في البيكر، اسكب عبر القمع إلى الدورق 250 mL، واشطف البيكر مرتين (2×) بالماء المقطر.',
+        ar: 'أذب البلورات في البيكر، اسكب عبر القمع إلى الدورق \u2066250 mL\u2069، واشطف البيكر مرتين (2×) بالماء المقطر.',
         en: 'Dissolve crystals completely in the beaker, pour through the funnel into the 250 mL flask, and rinse twice.',
       },
       {
@@ -503,7 +462,7 @@ export const TEST_START_GUIDES: Readonly<
       },
       {
         icon: 'pipette',
-        ar: 'انقل 20.00 mL بالماصة الحجمية إلى دورق 100 mL وأتمم الحجم والمجانسة قبل اعتماد النتيجة.',
+        ar: 'انقل \u206620.00 mL\u2069 بالماصة الحجمية إلى دورق \u2066100 mL\u2069 وأتمم الحجم والمجانسة قبل اعتماد النتيجة.',
         en: 'Pipette 20.00 mL into the 100 mL flask, level at 0°, mix 10×, and submit final QC verdict.',
       },
     ],
@@ -525,7 +484,7 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Calorimetry & Thermochemistry (ΔH)',
     },
     objective: {
-      ar: 'معايرة السعة الحرارية C_cal، قياس حرارة تعادل HCl/NaOH الطاردة وحرارة إذابة NH₄NO₃ الماصة، ثم الاستيفاء العكسي لتحديد ΔH ضمن ±3.0%.',
+      ar: 'معايرة السعة الحرارية C_cal، قياس حرارة تعادل \u2066HCl\u2069/\u2066NaOH\u2069 الطاردة وحرارة إذابة \u2066NH₄NO₃\u2069 الماصة، ثم الاستيفاء العكسي لتحديد ΔH ضمن \u2066±3.0%\u2069.',
       en: 'Calibrate C_cal, measure exothermic HCl/NaOH neutralization and endothermic NH₄NO₃ dissolution, and back-extrapolate ΔT₀ within ±3.0%.',
     },
     steps: [
@@ -536,12 +495,12 @@ export const TEST_START_GUIDES: Readonly<
       },
       {
         icon: 'gauge',
-        ar: 'أضف HCl ثم NaOH (1.000 M)، أغلق الغطاء واستمر بالتحريك لتسجيل منحنى التعادل الطارد (-57.30 kJ/mol).',
+        ar: 'أضف \u2066HCl\u2069 ثم \u2066NaOH\u2069 (\u20661.000 M\u2069)، أغلق الغطاء واستمر بالتحريك لتسجيل منحنى التعادل الطارد (-\u206657.30 kJ\u2069/mol).',
         en: 'Pour 1.000 M HCl then NaOH, close the lid, and stir to record the exothermic neutralization curve (-57.30 kJ/mol).',
       },
       {
         icon: 'dropper',
-        ar: 'صفّر قارب الوزن (TARE)، زن 8.0040 g من NH₄NO₃، أذبها في المسعر وأغلق الغطاء لقياس التبريد الماص (+25.70 kJ/mol).',
+        ar: 'صفّر قارب الوزن (TARE)، زن \u20668.0040 g\u2069 من \u2066NH₄NO₃\u2069، أذبها في المسعر وأغلق الغطاء لقياس التبريد الماص (+\u206625.70 kJ\u2069/mol).',
         en: 'TARE the weighing boat, weigh 8.0040 g NH₄NO₃, dissolve in the cup, and cap to track endothermic cooling (+25.70 kJ/mol).',
       },
       {
@@ -556,7 +515,7 @@ export const TEST_START_GUIDES: Readonly<
       { id: 'tap-equip', ar: 'تحريك السلك ونقطتي المنحنى', en: 'Stir Loop & Plot Anchors' },
     ],
     labTip: {
-      ar: 'نسيان الكوب الثاني أو فتح الغطاء يضاعف فقدان الحرارة النيوتوني، وملامسة المجس للقاع تحرّف القراءة ±0.35 °C.',
+      ar: 'نسيان الكوب الثاني أو فتح الغطاء يضاعف فقدان الحرارة النيوتوني، وملامسة المجس للقاع تحرّف القراءة \u2066±0.35 °C\u2069.',
       en: 'Missing the double cup or lid speeds Newtonian cooling; touching the wall biases temperature by ±0.35 °C.',
     },
   },
@@ -568,23 +527,23 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Iodine Clock Reaction & Chemical Kinetics',
     },
     objective: {
-      ar: 'قياس أزمنة وميض ساعة اليود عبر 5 تشغيلات لتحديد الرتب (m=1, n=1)، ثابت السرعة k(25 °C)، وطاقة التنشيط E_a ضمن ±6.0%.',
+      ar: 'قياس أزمنة وميض ساعة اليود عبر 5 تشغيلات لتحديد الرتب (m=1, n=1)، ثابت السرعة k(\u206625 °C\u2069)، وطاقة التنشيط E_a ضمن \u2066±6.0%\u2069.',
       en: 'Time the iodine clock blue-black flash across 5 runs to determine orders (m=1, n=1), k(25 °C), and E_a within ±6.0%.',
     },
     steps: [
       {
         icon: 'flask',
-        ar: 'حضّر التشغيل 1 (10 KI + 5 Na₂S₂O₃ + 2 نشا + 23 H₂O في A، و10 Na₂S₂O₈ في B) ثم اسكب B في A وشغّل الساعة حتى الوميض (20.00 s).',
+        ar: 'حضّر التشغيل 1 (10 KI + 5 \u2066Na₂S₂O₃\u2069 + 2 نشا + 23 \u2066H₂O\u2069 في A، و10 \u2066Na₂S₂O₈\u2069 في B) ثم اسكب B في A وشغّل الساعة حتى الوميض (\u206620.00 s\u2069).',
         en: 'Prepare Run 1 (50.0 mL total), pour Flask B into A, start stopwatch, swirl, and stop on the blue-black flash (20.00 s).',
       },
       {
         icon: 'dropper',
-        ar: 'نفّذ التشغيل 2 (20 mL KI) والتشغيل 3 (20 mL Na₂S₂O₈) مع إنقاص الماء إلى 13.0 mL للحفاظ على ثبات الحجم الكلي.',
+        ar: 'نفّذ التشغيل 2 (\u206620 mL KI\u2069) والتشغيل 3 (\u206620 mL Na₂S₂O₈\u2069) مع إنقاص الماء إلى \u206613.0 mL\u2069 للحفاظ على ثبات الحجم الكلي.',
         en: 'Run 2 (20 mL KI) and Run 3 (20 mL Na₂S₂O₈) while lowering H₂O to 13.0 mL to keep V_total = 50.0 mL.',
       },
       {
         icon: 'gauge',
-        ar: 'ثبّت الدورقين داخل الحمام المائي عند 35.0 °C ثم 45.0 °C وانتظر الاتزان الحراري قبل السكب والتوقيت.',
+        ar: 'ثبّت الدورقين داخل الحمام المائي عند \u206635.0 °C\u2069 ثم \u206645.0 °C\u2069 وانتظر الاتزان الحراري قبل السكب والتوقيت.',
         en: 'Dock both flasks in the water bath at 35.0 °C and 45.0 °C, equilibrate fully, then mix and time each flash.',
       },
       {
@@ -599,7 +558,7 @@ export const TEST_START_GUIDES: Readonly<
       { id: 'press-hold', ar: 'حرّك الدورق A دائرياً', en: 'Circular Swirl Mixing' },
     ],
     labTip: {
-      ar: 'نسيان Na₂S₂O₃ يسبب وميضاً فورياً (<0.4 s)، وعدم خفض الماء يغيّر جميع التراكيز ويشوّه الرتبتين m وn.',
+      ar: 'نسيان \u2066Na₂S₂O₃\u2069 يسبب وميضاً فورياً (\u2066<0.4 s\u2069)، وعدم خفض الماء يغيّر جميع التراكيز ويشوّه الرتبتين m وn.',
       en: 'Omitting Na₂S₂O₃ triggers an instant flash (<0.4 s); wrong H₂O volume dilutes all reagents and skews m & n.',
     },
   },
@@ -611,23 +570,23 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Chemical Equilibrium, K_sp & Qualitative Cation Analysis',
     },
     objective: {
-      ar: 'استكشاف مبدأ لو شاتيليه على معقدات الكوبالت ثم فصل وتشخيص Ag⁺ وPb²⁺ وCu²⁺ وFe³⁺ بالترسيب الانتقائي والطرد المتوازن.',
+      ar: 'استكشاف مبدأ لو شاتيليه على معقدات الكوبالت ثم فصل وتشخيص \u2066Ag⁺\u2069 وPb²⁺ وCu²⁺ وFe³⁺ بالترسيب الانتقائي والطرد المتوازن.',
       en: 'Map Le Chatelier shifts on cobalt complexes, then separate and identify Ag⁺, Pb²⁺, Cu²⁺, and Fe³⁺ via K_sp precipitation and balanced centrifugation.',
     },
     steps: [
       {
         icon: 'dropper',
-        ar: 'اسحب Conc. HCl وH₂O وAgNO₃ فوق أنبوب الكوبالت 1، واسحب الأنبوب 2 بين الحمامين (80 °C و0 °C) لملاحظة التحول الوردي↔الأزرق.',
+        ar: 'اسحب Conc. \u2066HCl\u2069 و\u2066H₂O\u2069 و\u2066AgNO₃\u2069 فوق أنبوب الكوبالت 1، واسحب الأنبوب 2 بين الحمامين (\u206680 °C\u2069 و\u20660 °C\u2069) لملاحظة التحول الوردي↔الأزرق.',
         en: 'Drag Conc. HCl, H₂O & AgNO₃ over Tube 1, and move Tube 2 between Hot (80 °C) and Ice (0 °C) baths to watch pink↔blue shifts.',
       },
       {
         icon: 'flask',
-        ar: 'في المجموعة 1: أضف 6 M HCl، وازِن أنبوب المجهول مع CB في جهاز الطرد، افصل S1، سخّن عند 85 °C وافحص Pb²⁺ بـ KI وAg⁺ بـ NH₃/HNO₃.',
+        ar: 'في المجموعة 1: أضف \u20666 M HCl\u2069، وازِن أنبوب المجهول مع CB في جهاز الطرد، افصل S1، سخّن عند \u206685 °C\u2069 وافحص Pb²⁺ بـ KI و\u2066Ag⁺\u2069 بـ \u2066NH₃\u2069/\u2066HNO₃\u2069.',
         en: 'In Group I: add 6 M HCl, spin Unknown + CB balanced, decant S1, heat at 85 °C, confirm PbI₂ (KI) and white AgCl (NH₃/HNO₃).',
       },
       {
         icon: 'gauge',
-        ar: 'في مرحلة Cu / Fe: قِس pH بالشريط، رسب بـ NaOH، أذب Cu بفائض NH₃ (pH ≥ 10)، افصل بالطرد المتوازن، ثم أكّد Fe³⁺ بـ HCl وKSCN.',
+        ar: 'في مرحلة Cu / Fe: قِس \u2066pH\u2069 بالشريط، رسب بـ \u2066NaOH\u2069، أذب Cu بفائض \u2066NH₃\u2069 (\u2066pH ≥ 10\u2069)، افصل بالطرد المتوازن، ثم أكّد Fe³⁺ بـ \u2066HCl\u2069 وKSCN.',
         en: 'In Cu / Fe: dip pH strip, add NaOH, dissolve Cu²⁺ in excess NH₃ (pH ≥ 10), spin balanced, and confirm blood-red Fe³⁺ with HCl + KSCN.',
       },
       {
@@ -642,7 +601,7 @@ export const TEST_START_GUIDES: Readonly<
       { id: 'tap-equip', ar: 'أغلق الغطاء واضغط تدوير', en: 'Close Lid & Press SPIN' },
     ],
     labTip: {
-      ar: 'لا تُشغّل جهاز الطرد المركزي أبداً دون أنبوب الموازنة CB، ولا تضف NaOH قبل 6 M HCl حتى لا يتكوّن راسب طيني مختلط.',
+      ar: 'لا تُشغّل جهاز الطرد المركزي أبداً دون أنبوب الموازنة CB، ولا تضف \u2066NaOH\u2069 قبل \u20666 M HCl\u2069 حتى لا يتكوّن راسب طيني مختلط.',
       en: 'Never spin the centrifuge without the water counterbalance CB, and never add NaOH before 6 M HCl to prevent muddy mixed sludge.',
     },
   },
@@ -654,23 +613,23 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Redox Titration: Permanganometry & Iodometry',
     },
     objective: {
-      ar: 'تقييس KMnO₄ بالأوكسالات الساخنة وتقدير Fe²⁺ المجهول ثم معايرة اليود بمحلول Na₂S₂O₃ بدقة ±1.5%.',
+      ar: 'تقييس \u2066KMnO₄\u2069 بالأوكسالات الساخنة وتقدير Fe²⁺ المجهول ثم معايرة اليود بمحلول \u2066Na₂S₂O₃\u2069 بدقة \u2066±1.5%\u2069.',
       en: 'Standardize KMnO₄ against hot oxalate, assay unknown Fe²⁺, and titrate I₂ with Na₂S₂O₃ within ±1.5% QC.',
     },
     steps: [
       {
         icon: 'flask',
-        ar: 'اسحب قارورة KMnO₄ إلى قمع السحاحة، ثم ضع كأس النفايات تحت الطرف وأدر الصنبور لإخراج فقاعة الهواء.',
+        ar: 'اسحب قارورة \u2066KMnO₄\u2069 إلى قمع السحاحة، ثم ضع كأس النفايات تحت الطرف وأدر الصنبور لإخراج فقاعة الهواء.',
         en: 'Drag KMnO₄ over the funnel to fill the burette, place Waste Beaker below, and open stopcock to bleed the tip bubble.',
       },
       {
         icon: 'flame',
-        ar: 'حمّض الأوكسالات بـ 1 M H₂SO₄ وسخّنه إلى 60–70 °C على السخّان مع مقياس الحرارة ثم عاير حتى وردي باهت.',
+        ar: 'حمّض الأوكسالات بـ \u20661 M H₂SO₄\u2069 وسخّنه إلى \u206660–70 °C\u2069 على السخّان مع مقياس الحرارة ثم عاير حتى وردي باهت.',
         en: 'Acidify oxalate with 1 M H₂SO₄, heat to 60–70 °C on the hotplate with thermometer probe, and titrate to faint pink.',
       },
       {
         icon: 'dropper',
-        ar: 'في تقدير Fe²⁺ حمّض بـ H₂SO₄ دون تسخين؛ وفي المعايرة اليودية أخّر النشاء 1% حتى الأصفر القشّي الباهت.',
+        ar: 'في تقدير Fe²⁺ حمّض بـ \u2066H₂SO₄\u2069 دون تسخين؛ وفي المعايرة اليودية أخّر النشاء \u20661%\u2069 حتى الأصفر القشّي الباهت.',
         en: 'Acidify Fe²⁺ with H₂SO₄ without heating; in iodometry delay 1% starch until pale straw yellow before finishing dropwise.',
       },
       {
@@ -685,7 +644,7 @@ export const TEST_START_GUIDES: Readonly<
       { id: 'tap-equip', ar: 'حرّك الدورق دائرياً للمجانسة', en: 'Swirl Flask Circularly' },
     ],
     labTip: {
-      ar: 'اقرأ الحافة العليا لمحلول KMnO₄ المعتم وقاع التقعّر لمحلول Na₂S₂O₃ الشفاف على مستوى العين 0°.',
+      ar: 'اقرأ الحافة العليا لمحلول \u2066KMnO₄\u2069 المعتم وقاع التقعّر لمحلول \u2066Na₂S₂O₃\u2069 الشفاف على مستوى العين 0°.',
       en: 'Read the top edge for opaque KMnO₄ and the bottom meniscus for clear Na₂S₂O₃ strictly at eye level (0°).',
     },
   },
@@ -1214,7 +1173,7 @@ export const TEST_START_GUIDES: Readonly<
       },
     ],
     controls: [
-      { id: 'drag-drop', ar: 'اسحب الأطباق ومسحة 70% IPA', en: 'Drag Plates & 70% IPA Wipe' },
+      { id: 'drag-drop', ar: 'اسحب الأطباق ومسحة \u206670%\u2069 IPA', en: 'Drag Plates & 70% IPA Wipe' },
       { id: 'press-hold', ar: 'ثبّت لضغط RODAC وبصمة القفاز', en: 'Hold for RODAC & Glove Print' },
     ],
     labTip: {
@@ -1255,7 +1214,7 @@ export const TEST_START_GUIDES: Readonly<
       },
     ],
     controls: [
-      { id: 'drag-drop', ar: 'اسحب الكواشف وأقراص 316L', en: 'Drag Reagents & 316L Coupons' },
+      { id: 'drag-drop', ar: 'اسحب الكواشف وأقراص \u2066316L\u2069', en: 'Drag Reagents & 316L Coupons' },
       { id: 'tap-equip', ar: 'اضغط للمؤقّت والرجّ والعدّ', en: 'Tap Timer, Shaker & Counter' },
     ],
     labTip: {
@@ -1512,7 +1471,7 @@ export const TEST_START_GUIDES: Readonly<
   'bod5-water-demand': {
     id: 'bod5-water-demand',
     title: {
-      ar: 'الطلب البيوكيميائي للأكسجين (BOD₅)',
+      ar: 'الطلب البيوكيميائي للأكسجين (\u2066BOD₅\u2069)',
       en: '5-Day Biochemical Oxygen Demand (BOD₅)',
     },
     objective: {
@@ -1543,7 +1502,7 @@ export const TEST_START_GUIDES: Readonly<
     ],
     controls: [
       { id: 'drag-drop', ar: 'اسحب المجس وماء التخفيف والأغطية', en: 'Drag Probe, Water & Caps' },
-      { id: 'tap-equip', ar: 'اضغط لقفل قراءة DO₁ و DO₅', en: 'Tap to Lock DO₁ & DO₅' },
+      { id: 'tap-equip', ar: 'اضغط لقفل قراءة \u2066DO₁\u2069 و \u2066DO₅\u2069', en: 'Tap to Lock DO₁ & DO₅' },
     ],
     labTip: {
       ar: 'وجود فقاعة هواء تحت السدادة أو تعريض القارورة للضوء يفسد \u2066DO₅\u2069 عبر دخول \u2066O₂\u2069 أو البناء الضوئي للطحالب.',
@@ -1591,47 +1550,6 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Colony growth on cysteine-free BCYE (−Cys) rules out Legionella, which strictly requires L-cysteine.',
     },
   },
-  'sandwich-elisa': {
-    id: 'sandwich-elisa',
-    title: {
-      ar: 'اختبار الإليزا الشطيري (Sandwich ELISA)',
-      en: 'Sandwich ELISA Immunoassay',
-    },
-    objective: {
-      ar: 'كشف المستضد المستهدف بتفاعل \u2066HRP / TMB\u2069 وقراءة \u2066OD 450 nm\u2069 مقابل \u2066Cut-Off = NC + 0.15\u2069 وفق \u2066USP <1103> / ISO 15189\u2069.',
-      en: 'Detect target antigen via HRP / TMB colorimetry and read OD 450 nm vs. Cut-Off = NC + 0.15 per USP <1103> / ISO 15189.',
-    },
-    steps: [
-      {
-        icon: 'pipette',
-        ar: 'وزّع \u2066100 µL\u2069 من الشاهد السالب (\u2066NC\u2069) والموجب (\u2066PC\u2069) وعينة المريض (\u2066S\u2069) مع تبديل الطرف لكل كاشف.',
-        en: 'Dispense 100 µL of NC, PC, and Patient Sample (S), swapping to a fresh sterile tip for every reagent.',
-      },
-      {
-        icon: 'dropper',
-        ar: 'أضف مركّب \u2066HRP\u2069 واحضن عند \u206637 °C\u2069، ثم نفّذ \u20663\u2069 دورات غسيل كاملة لإزالة الأجسام غير المرتبطة.',
-        en: 'Add HRP-conjugate, incubate at 37 °C, and perform 3 full wash cycles to clear unbound antibody.',
-      },
-      {
-        icon: 'flask',
-        ar: 'أضف ركيزة \u2066TMB\u2069 في الظلام (أزرق) ثم أوقف التفاعل بمحلول \u20661 M H₂SO₄\u2069 ليتحول فورياً إلى أصفر ساطع.',
-        en: 'Add TMB substrate in the dark (deep blue), then stop with 1 M H₂SO₄ for an instant bright yellow shift.',
-      },
-      {
-        icon: 'chart',
-        ar: 'اقرأ الامتصاصية عند \u2066450 nm\u2069 وقارن العينة بالعتبة \u2066Cut-Off = NC + 0.15\u2069 لإصدار النتيجة.',
-        en: 'Read absorbance at 450 nm and compare Sample OD against Cut-Off = NC + 0.15 to issue the verdict.',
-      },
-    ],
-    controls: [
-      { id: 'drag-drop', ar: 'اسحب الماصة والأطراف والكواشف', en: 'Drag Pipette, Tips & Reagents' },
-      { id: 'tap-equip', ar: 'اضغط للغسيل وقارئ 450 nm', en: 'Tap Washer & 450 nm Reader' },
-    ],
-    labTip: {
-      ar: 'تجاهل دورات الغسيل الـ \u20663\u2069 يبقي إنزيم \u2066HRP\u2069 حراً في الآبار ويرفع \u2066OD 450 nm\u2069 إلى إيجابية كاذبة.',
-      en: 'Skipping the 3× wash leaves unbound HRP in wells, driving falsely elevated OD 450 nm background.',
-    },
-  },
   'anatomy-cardiac-ecg': {
     id: 'anatomy-cardiac-ecg',
     title: {
@@ -1673,6 +1591,170 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Normal PR interval spans 120–200 ms, while a normal QRS duration stays below 120 ms.',
     },
   },
+  'clinical-elisa-diagnostics': {
+    id: 'clinical-elisa-diagnostics',
+    title: {
+      ar: 'سحب الدم الوريدي واختبار ELISA السريري التشخيصي',
+      en: 'Clinical Diagnostic ELISA & Phlebotomy',
+    },
+    objective: {
+      ar: 'سحب الدم بأنبوب \u2066SST\u2069 الأصفر وفصل المصل ثم تنفيذ \u2066ELISA\u2069 عند \u2066450 nm\u2069 وإصدار قرار مخبري وسريري مزدوج.',
+      en: 'Draw into a Yellow SST tube, separate serum, execute 450 nm ELISA, and issue a dual QC and clinical decision.',
+    },
+    steps: [
+      {
+        icon: 'check',
+        ar: 'تحقّق من باركود المريض، طبّق الرباط الضاغط لأقل من \u206660 s\u2069، وامسح الموضع بالكحول \u206670%\u2069.',
+        en: 'Verify patient barcode, apply tourniquet for under 60 s, and wipe with 70% alcohol.',
+      },
+      {
+        icon: 'drag',
+        ar: 'اختر أنبوب \u2066SST\u2069 الأصفر واسحب الدم ثم اقلبه بلطف \u20663×\u2069 دون رجّ لتفادي الانحلال الدموي.',
+        en: 'Select Yellow SST, draw blood, and gently invert 3× without shaking to prevent hemolysis.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'وازن جهاز الطرد المركزي بأنبوب ماء مقابل ثم افصل المصل النقي.',
+        en: 'Balance the centrifuge with a water counterbalance tube and spin to separate serum.',
+      },
+      {
+        icon: 'chart',
+        ar: 'غيّر الطرف المعقّم لكل بئر، اغسل \u20663×\u2069 بمحلول \u2066PBST\u2069، وأوقف اللون بـ \u2066H₂SO₄\u2069 قبل قراءة \u2066450 nm\u2069.',
+        en: 'Change sterile tips between wells, wash 3× with PBST, and add H₂SO₄ stop before reading at 450 nm.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الأدوات والماصّة مباشرة', en: 'Drag Tools & Micropipette' },
+      { id: 'tap-equip', ar: 'انقر الباركود وزر تشغيل الطرد', en: 'Tap Barcode & Centrifuge GO' },
+    ],
+    labTip: {
+      ar: 'استخدم أنبوب \u2066SST\u2069 الذهبي/الأصفر للمصل (وليس أنبوب \u2066SPS\u2069 الأصفر الشاحب لمزارع الدم)، وتأكد من \u2066NC ≤ 0.20\u2069 و\u2066PC ≥ 1.00\u2069.',
+      en: 'Use Gold/Yellow SST for serum (distinct from pale-yellow SPS blood-culture tubes), and verify NC ≤ 0.20 and PC ≥ 1.00.',
+    },
+  },
+  'clinical-pcr-electrophoresis': {
+    id: 'clinical-pcr-electrophoresis',
+    title: {
+      ar: 'استخلاص DNA وتضخيم PCR والرحلان الكهربائي',
+      en: 'DNA Extraction, PCR & Agarose Gel Electrophoresis',
+    },
+    objective: {
+      ar: 'استخلاص \u2066DNA\u2069 من أنبوب \u2066EDTA\u2069، وضبط \u2066PCR\u2069 عند \u206658 °C\u2069، ثم فصل الحزم على هلام \u20661.5%\u2069 أجاروز وقراءتها تحت \u2066UV\u2069.',
+      en: 'Extract DNA from Purple EDTA, run 58 °C PCR, separate bands on 1.5% agarose gel, and size under UV.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'اسحب الدم بأنبوب \u2066EDTA\u2069 البنفسجي، استخلص \u2066DNA\u2069، وقِس النقاء \u2066A₂₆₀/A₂₈₀\u2069 على قارئ \u2066Micro-UV\u2069.',
+        en: 'Draw Purple EDTA blood, spin-column extract DNA, and measure A₂₆₀/A₂₈₀ on Micro-UV spec.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'وزّع \u2066Master Mix\u2069 و\u2066Taq\u2069 والعينات بأطراف معقّمة جديدة واضبط حرارة الالتحام على \u206658 °C\u2069.',
+        en: 'Load Master Mix, Taq, and templates with fresh tips, and dial annealing to 58 °C.',
+      },
+      {
+        icon: 'drag',
+        ar: 'اسحب مشط الهلام، وحمّل \u2066L\u2069 و\u2066NTC\u2069 و\u2066PC\u2069 و\u2066Pt\u2069، وصِل الأسود (\u2066−\u2069) بالأعلى والأحمر (\u2066+\u2069) بالأسفل.',
+        en: 'Pull gel comb, load L/NTC/PC/Pt, plug Black (−) top & Red (+) bottom, and run 100 V.',
+      },
+      {
+        icon: 'chart',
+        ar: 'انقل الهلام إلى \u2066UV\u2069، أغلق الدرع الكهرماني، قِس الحزم بالمسطّرة، وأصدر القرار المزدوج.',
+        en: 'Move gel to UV box, close amber shield, size bands with bp ruler, and submit Dual Decision.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الأنابيب والماصّة والأقطاب', en: 'Drag Tubes, Pipette & Plugs' },
+      { id: 'tap-equip', ar: 'انقر RUN و100 V ودرع UV', en: 'Tap RUN, 100 V & UV Shield' },
+    ],
+    labTip: {
+      ar: 'تذكّر قاعدة \u2066Run to Red\u2069: يهاجر \u2066DNA\u2069 السالب من الأسود (\u2066−\u2069) نحو الأحمر (\u2066+\u2069)، ويعتمد \u2066BCR-ABL1\u2069 سريرياً على \u2066RT-PCR\u2069 و\u2066D21S11\u2069 على \u2066QF-PCR\u2069.',
+      en: 'Remember Run to Red (Black − → Red +). Clinically BCR-ABL1 uses RT-PCR (RNA → cDNA) and D21S11 models rapid QF-PCR.',
+    },
+  },
+  'clinical-karyotyping-cytogenetics': {
+    id: 'clinical-karyotyping-cytogenetics',
+    title: {
+      ar: 'الوراثة الخلوية والتنميط النووي الكامل (G-Banding)',
+      en: 'Cytogenetics, G-Banding & 46-Chromosome Karyotyping',
+    },
+    objective: {
+      ar: 'زراعة الخلايا اللمفاوية من أنبوب \u2066Heparin\u2069 الأخضر، وإجراء \u2066G-Banding\u2069، وترتيب \u206646/47\u2069 صبغياً لاستخراج صيغة \u2066ISCN\u2069.',
+      en: 'Culture live lymphocytes from Green Heparin, apply G-banding, and pair all 46/47 chromosomes for ISCN reporting.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'اسحب الدم بأنبوب \u2066Heparin\u2069 الأخضر، انقله إلى \u2066RPMI-1640\u2069 مع \u2066PHA\u2069، وحضّنه عند \u206637 °C\u2069 لمدة \u206672 h\u2069.',
+        en: 'Draw Green Heparin blood, seed RPMI-1640 with PHA, and incubate at 37 °C for 72 h.',
+      },
+      {
+        icon: 'dropper',
+        ar: 'أضف \u2066Colcemid\u2069 و\u20660.075 M KCl\u2069 ومثبت \u2066Carnoy\u2069، ثم أسقط المعلّق من \u206640–60 cm\u2069 ولوّن بـ \u2066Trypsin + Giemsa\u2069.',
+        en: 'Add Colcemid, 0.075 M KCl, and Carnoy fixative; drop from 40–60 cm and stain with Trypsin + Giemsa.',
+      },
+      {
+        icon: 'microscope',
+        ar: 'افحص الشريحة عند \u20661000×\u2069 لحساب الأطوار الاستوائية والمؤشر الانقسامي (\u2066MI %\u2069).',
+        en: 'Inspect the slide at 1000× oil to record metaphases and calculate Mitotic Index (MI %).',
+      },
+      {
+        icon: 'chart',
+        ar: 'رتّب المجموعات الثماني (\u2066A–G+Sex\u2069) مع تدوير \u2066180°\u2069 للذراع \u2066p\u2069 للأعلى، ثم اختر صيغة \u2066ISCN\u2069 والقرار المزدوج.',
+        en: 'Sort all 8 groups (A–G+Sex) flipping 180° so p-arms face up, then report ISCN and Dual Decision.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الكواشف والقطّارة والصبغيات', en: 'Drag Reagents, Dropper & Chromosomes' },
+      { id: 'tap-equip', ar: 'انقر الصبغي لقلبه 180°', en: 'Tap Chromosome to Flip 180°' },
+    ],
+    labTip: {
+      ar: 'حسب \u2066ISCN\u2069 يوضع الذراع \u2066p\u2069 للأعلى، و\u2066Y\u2069 بلا سواتل بخلاف \u206613–15\u2069 و\u206621–22\u2069؛ لاحظ أن حالة الأنثى \u206647,XX,+21\u2069 مقابل المرجع الذكري \u206647,XY,+21\u2069.',
+      en: 'Under ISCN rules the short p-arm faces up, Y lacks satellites unlike 13–15 & 21–22, and female Layan is 47,XX,+21 (male reference 47,XY,+21).',
+    },
+  },
+  'full-patient-diagnostic-journey': {
+    id: 'full-patient-diagnostic-journey',
+    title: {
+      ar: 'رحلة التشخيص الطبي المتكاملة',
+      en: 'Full Patient Diagnostic Journey',
+    },
+    objective: {
+      ar: 'إجراء سحب \u2066CLSI\u2069 ثلاثي الأنابيب، ثم إكمال غرف \u2066ELISA\u2069 و\u2066PCR/Gel\u2069 و\u2066Karyotyping\u2069 وصولاً إلى القرار السريري الموحّد.',
+      en: 'Execute a single CLSI 3-tube draw, complete ELISA, PCR/Gel, and Karyotyping rooms, and submit the unified clinical decision.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'اسحب الأنابيب الثلاثة بترتيب \u2066CLSI\u2069: \u2066SST\u2069 ثم \u2066Heparin\u2069 ثم \u2066EDTA\u2069 وتأكد من توزيعها على الغرف.',
+        en: 'Draw all 3 tubes in CLSI order (SST → Heparin → EDTA) and verify each room assignment.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'أكمل غرفة \u20661. ELISA\u2069 باستخدام أنبوب \u2066SST\u2069 لقراءة \u2066OD₄₅₀\u2069 ونسبة \u2066S/CO\u2069.',
+        en: 'Complete Room 1 (ELISA) using the Yellow SST tube to measure OD₄₅₀ and S/CO.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'أكمل غرفة \u20662. PCR/Gel\u2069 بأنبوب \u2066EDTA\u2069 لقراءة \u2066A₂₆₀/A₂₈₀\u2069 وأحجام الحزم \u2066bp\u2069.',
+        en: 'Complete Room 2 (PCR/Gel) with Purple EDTA for A₂₆₀/A₂₈₀ and bp band sizing.',
+      },
+      {
+        icon: 'microscope',
+        ar: 'أكمل غرفة \u20663. Karyotyping\u2069 بأنبوب \u2066Heparin\u2069 ثم أصدر التقرير الموحّد النهائي.',
+        en: 'Complete Room 3 (Karyotyping) with Green Heparin, then submit the unified report.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'سحب الأنابيب والأدوات عبر 3 غرف', en: 'Drag Tubes & Tools Across 3 Rooms' },
+      { id: 'tap-equip', ar: 'التنقل عبر شريط مسار المريض', en: 'Navigate via Top Journey Breadcrumb' },
+    ],
+    labTip: {
+      ar: 'وفق \u2066CLSI GP41\u2069 يُسحب \u2066SST → Heparin → EDTA\u2069 (بعد قوارير مزارع الدم والسترات الأزرق إن طُلبا)؛ وأي خطأ ينتقل فعلياً للغرفة المتأثرة.',
+      en: 'Under CLSI GP41, SST → Heparin → EDTA follow blood-culture bottles & light-blue citrate tubes when ordered; any error propagates into the affected room.',
+    },
+  },
 };
 
 export const ALL_TEST_START_GUIDE_IDS: readonly TestStartGuideId[] = Object.keys(
@@ -1688,8 +1770,8 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'chem-hplc-paracetamol-assay': 'chem-hplc-paracetamol-assay',
   'pharma-hplc-assay': 'chem-hplc-paracetamol-assay',
   'troubleshoot-hplc-gc': 'chem-hplc-paracetamol-assay',
-  'pcr-gel-electrophoresis': 'pcr-gel-electrophoresis',
-  'instrument-pcr-cycler': 'pcr-gel-electrophoresis',
+  'pcr-gel-electrophoresis': 'clinical-pcr-electrophoresis',
+  'instrument-pcr-cycler': 'clinical-pcr-electrophoresis',
   'usp-dissolution-paddle': 'usp-dissolution-paddle',
   'acid-base-titration': 'acid-base-titration',
   'uv-vis-calibration-curve': 'uv-vis-calibration-curve',
@@ -1721,14 +1803,19 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'cosmetics-iso21149-enumeration': 'cosmetics-iso21149-enumeration',
   'bod5-water-demand': 'bod5-water-demand',
   'legionella-iso11731': 'legionella-iso11731',
-  'sandwich-elisa': 'sandwich-elisa',
+  'sandwich-elisa': 'clinical-elisa-diagnostics',
+  'medical-elisa-hormone': 'clinical-elisa-diagnostics',
+  'clinical-elisa-diagnostics': 'clinical-elisa-diagnostics',
+  'clinical-pcr-electrophoresis': 'clinical-pcr-electrophoresis',
+  'clinical-karyotyping-cytogenetics': 'clinical-karyotyping-cytogenetics',
+  'full-patient-diagnostic-journey': 'full-patient-diagnostic-journey',
   'anatomy-cardiac-ecg': 'anatomy-cardiac-ecg',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',
   generic_biological_microscope: 'micro-gram-stain',
-  generic_pcr_thermal_cycler: 'pcr-gel-electrophoresis',
-  generic_electrophoresis_system: 'pcr-gel-electrophoresis',
+  generic_pcr_thermal_cycler: 'clinical-pcr-electrophoresis',
+  generic_electrophoresis_system: 'clinical-pcr-electrophoresis',
   generic_dissolution: 'usp-dissolution-paddle',
   generic_uv_vis: 'uv-vis-calibration-curve',
   generic_digital_burette: 'acid-base-titration',
@@ -1761,10 +1848,12 @@ function sanitizeDismissedGuideIds(raw: unknown): TestStartGuideId[] {
   if (!Array.isArray(raw)) return [];
   return Array.from(
     new Set(
-      raw.filter(
-        (item): item is TestStartGuideId =>
-          typeof item === 'string' && item in TEST_START_GUIDES
-      )
+      raw
+        .map((item) => (typeof item === 'string' ? GUIDE_ALIAS_MAP[item] ?? item : null))
+        .filter(
+          (item): item is TestStartGuideId =>
+            typeof item === 'string' && item in TEST_START_GUIDES
+        )
     )
   );
 }

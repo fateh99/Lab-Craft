@@ -28,6 +28,8 @@ import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { shouldShowGuidedAlert } from '../../engine/labDiagnosticsEngine';
 import { LabModeToggle } from '../common/LabModeToggle';
 import { ChemText, renderChemBidi } from '../common/ChemText';
+import { GhostDragCue, type GhostPoint } from '../common/GhostDragCue';
+import { PinnedStepBanner } from '../common/PinnedStepBanner';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
   ChemPostLabAutopsy,
@@ -284,6 +286,11 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
   const [formulaOpen, setFormulaOpen] = useState(true);
   const [labPadOpen, setLabPadOpen] = useState(false);
   const [toast, setToast] = useState<BilingualToastState | null>(null);
+  const [ghostTrigger, setGhostTrigger] = useState(0);
+  const handleShowMe = useCallback(() => {
+    labAudio.playClick();
+    setGhostTrigger((t) => t + 1);
+  }, []);
 
   // Interactive Drag & Pour state
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -1102,6 +1109,81 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
     nextGuidedBottleKey,
   ]);
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    from: GhostPoint;
+    to: GhostPoint;
+    actionType: 'drag' | 'tap' | 'swirl';
+    targetLabel: string;
+  } | null>(() => {
+    if (labMode !== 'training' || scene === 'scene4' || submitted) return null;
+    const pourLbl = isAr ? 'اسكب هنا' : 'Pour here';
+    const dropLbl = isAr ? 'أفلت هنا' : 'Drop here';
+    const rimAPt = scene === 'scene3' ? getFlaskRimForScene3(flaskADocked, 'A') : S12_RIM_A;
+    const rimBPt = scene === 'scene3' ? getFlaskRimForScene3(flaskBDocked, 'B') : S12_RIM_B;
+
+    if (mixed) {
+      const aBody = { x: rimAPt.x, y: rimAPt.y + 62 };
+      return {
+        stepKey: `${scene}-swirl`,
+        from: aBody,
+        to: aBody,
+        actionType: 'swirl',
+        targetLabel: isAr ? 'حرّك دائرياً' : 'Swirl',
+      };
+    }
+
+    if (scene === 'scene3') {
+      if (!flaskADocked) {
+        return {
+          stepKey: 's3-dock-a',
+          from: { x: S3_FLASK_A_BENCH.x + 58 * S3_FLASK_A_BENCH.scale, y: S3_FLASK_A_BENCH.y + 54 * S3_FLASK_A_BENCH.scale },
+          to: S3_WELL_A_CENTER,
+          actionType: 'drag',
+          targetLabel: dropLbl,
+        };
+      }
+      if (!flaskBDocked) {
+        return {
+          stepKey: 's3-dock-b',
+          from: { x: S3_FLASK_B_BENCH.x + 58 * S3_FLASK_B_BENCH.scale, y: S3_FLASK_B_BENCH.y + 54 * S3_FLASK_B_BENCH.scale },
+          to: S3_WELL_B_CENTER,
+          actionType: 'drag',
+          targetLabel: dropLbl,
+        };
+      }
+      if (Math.abs(liquidTempC - activeRecipe.targetTempC) > 0.9) {
+        return null;
+      }
+      return {
+        stepKey: 's3-mix',
+        from: { x: rimBPt.x, y: rimBPt.y + 24 },
+        to: rimAPt,
+        actionType: 'drag',
+        targetLabel: pourLbl,
+      };
+    }
+
+    if (nextGuidedBottleKey) {
+      const bottle = SHELF_BOTTLES.find((b) => b.key === nextGuidedBottleKey)!;
+      return {
+        stepKey: `${scene}-bottle-${bottle.key}`,
+        from: { x: bottle.shelfX + 34, y: SHELF_Y + 36 },
+        to: bottle.targetFlask === 'A' ? rimAPt : rimBPt,
+        actionType: 'drag',
+        targetLabel: pourLbl,
+      };
+    }
+
+    return {
+      stepKey: `${scene}-mix-b-a`,
+      from: { x: rimBPt.x, y: rimBPt.y + 30 },
+      to: rimAPt,
+      actionType: 'drag',
+      targetLabel: pourLbl,
+    };
+  }, [labMode, scene, submitted, mixed, flaskADocked, flaskBDocked, liquidTempC, activeRecipe.targetTempC, nextGuidedBottleKey, isAr]);
+
   const recordedCount = Object.keys(trials).length;
   const activeRunRecorded = Boolean(trials[activeRunId]);
 
@@ -1332,23 +1414,17 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
       </header>
 
       {/* Permanently Pinned Current-Step Instruction Bar */}
-      <div
-        data-testid="kinetics-pinned-banner"
-        className={`shrink-0 z-30 border-b px-2.5 sm:px-4 py-1.5 ${
-          labMode === 'exam'
-            ? 'border-amber-300 bg-amber-50 text-amber-950'
-            : 'border-sky-200 bg-sky-50 text-sky-950'
-        }`}
-      >
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="text-[11px] sm:text-xs font-extrabold leading-snug">
-              {bannerNode}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 shrink-0">
+      <PinnedStepBanner
+        mode={labMode}
+        isAr={isAr}
+        testId="kinetics-pinned-banner"
+        showMeTestId="kinetics-show-me-btn"
+        tone="sky"
+        className="shrink-0 z-30 border-t-0 border-b"
+        instruction={bannerNode}
+        onShowMe={ghostCue ? handleShowMe : undefined}
+        rightSlot={
+          <>
             {scene !== 'scene4' && (
               <span
                 dir="ltr"
@@ -1382,9 +1458,9 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
                 {isAr ? 'التالي' : 'Next'}
               </button>
             )}
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Floating Compact Toast (never pushes SVG height!) */}
       {toast && (
@@ -1793,6 +1869,18 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
                     />
                   );
                 })}
+              <GhostDragCue
+                active={labMode === 'training' && Boolean(ghostCue)}
+                from={ghostCue?.from ?? { x: 0, y: 0 }}
+                to={ghostCue?.to ?? { x: 0, y: 0 }}
+                actionType={ghostCue?.actionType}
+                targetLabel={ghostCue?.targetLabel}
+                stepKey={ghostCue?.stepKey}
+                idleDelayMs={6000}
+                forceShowTrigger={ghostTrigger}
+                labelDir={isAr ? 'rtl' : 'ltr'}
+                testId="kinetics-ghost-drag-cue"
+              />
             </svg>
           </div>
         </main>

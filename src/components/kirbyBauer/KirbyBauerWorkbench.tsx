@@ -47,6 +47,11 @@ import { KirbyScene3Measurement } from './KirbyScene3Measurement';
 import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface KirbyBauerWorkbenchProps {
   muted: boolean;
@@ -72,8 +77,11 @@ export function KirbyBauerWorkbench({
   const { lang } = useI18n();
   const isAr = lang === 'ar';
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const [state, setState] = useState<KirbyBauerState>(() =>
     createInitialKirbyBauerState()
@@ -566,6 +574,120 @@ export function KirbyBauerWorkbench({
     { id: 'measurement', num: '3', ar: 'القياس CLSI', en: 'Measure S/I/R' },
   ];
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (resultModalOpen || labPadOpen) return null;
+
+    if (state.scene === 'inoculation') {
+      if (!state.swabDipped) {
+        return {
+          stepKey: 'kirby-dip',
+          fromSelector: '[data-testid="kirby-sterile-swab"]',
+          toSelector: '[data-testid="kirby-mcfarland-tube"]',
+          actionType: 'drag',
+          label: isAr ? 'اغمس الماسحة' : 'Dip swab',
+        };
+      }
+      if (!state.swabSqueezed) {
+        return {
+          stepKey: 'kirby-squeeze',
+          fromSelector: '[data-testid="kirby-sterile-swab"]',
+          toSelector: '[data-testid="kirby-mcfarland-tube"]',
+          actionType: 'drag',
+          label: isAr ? 'اعصر الفائض' : 'Squeeze wall',
+        };
+      }
+      if (state.awaitingRotation) {
+        return {
+          stepKey: `kirby-rotate-${state.streakPass}`,
+          fromSelector: '[data-testid="kirby-plate-rim-handle"]',
+          actionType: 'tap',
+          label: isAr ? 'أدِر 60°' : 'Rotate 60°',
+        };
+      }
+      if (state.lawnCoveragePct < 100) {
+        return {
+          stepKey: `kirby-streak-${state.streakPass}`,
+          fromSelector: '[data-testid="kirby-sterile-swab"]',
+          toSelector: '[data-testid="kirby-plate-rim-handle"]',
+          actionType: 'drag',
+          label: isAr ? 'خطّط السطح' : 'Streak lawn',
+        };
+      }
+      return {
+        stepKey: 'kirby-to-s2',
+        fromSelector: '[data-testid="kirby-proceed-scene2-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'التالي: الأقراص' : 'Next: Discs',
+      };
+    }
+
+    if (state.scene === 'discs-incubation') {
+      const discOrder: AntibioticDiscId[] = ['AMP', 'CIP', 'GEN', 'CRO'];
+      const placedIds = new Set(state.placedDiscs.map((d) => d.id));
+      const nextDisc = discOrder.find((id) => !placedIds.has(id));
+      if (nextDisc) {
+        return {
+          stepKey: `kirby-place-${nextDisc}`,
+          fromSelector: `[data-testid="kirby-tray-disc-${nextDisc}"]`,
+          toSelector: '[data-testid="kirby-sterile-forceps"]',
+          actionType: 'drag',
+          label: isAr ? `ضع ${nextDisc}` : `Place ${nextDisc}`,
+        };
+      }
+      const unpressed = state.placedDiscs.find((d) => !d.pressed);
+      if (unpressed) {
+        return {
+          stepKey: `kirby-press-${unpressed.id}`,
+          fromSelector: `[data-testid="kirby-placed-disc-${unpressed.id}"]`,
+          actionType: 'tap',
+          label: isAr ? 'ثبّت القرص' : 'Press disc',
+        };
+      }
+      if (!state.plateInIncubator) {
+        return {
+          stepKey: 'kirby-incubate',
+          fromSelector: '[data-testid="kirby-closed-plate-draggable"]',
+          toSelector: '[data-testid="kirby-incubator-bay"]',
+          actionType: 'drag',
+          label: isAr ? 'حضن 35°C' : 'Incubate 35°C',
+        };
+      }
+      if (state.incubationComplete) {
+        return {
+          stepKey: 'kirby-to-s3',
+          fromSelector: '[data-testid="kirby-proceed-scene3-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'التالي: القياس' : 'Next: Measure',
+        };
+      }
+      return null;
+    }
+
+    const pendingEval = (['AMP', 'CIP', 'GEN', 'CRO'] as AntibioticDiscId[]).find(
+      (id) => state.loggedMm[id] === null || state.selectedCategory[id] === null
+    );
+    if (pendingEval) {
+      return {
+        stepKey: `kirby-eval-${pendingEval}`,
+        fromSelector: `[data-testid="kirby-eval-row-${pendingEval}"]`,
+        actionType: 'tap',
+        label: isAr ? 'قِس وصنّف' : 'Measure S/I/R',
+      };
+    }
+    return {
+      stepKey: 'kirby-submit',
+      fromSelector: '[data-testid="kirby-submit-verdict-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتماد التقرير' : 'Submit report',
+    };
+  }, [isAr, labPadOpen, resultModalOpen, state]);
+
   return (
     <div
       data-testid="kirby-workbench"
@@ -751,6 +873,20 @@ export function KirbyBauerWorkbench({
           backLabel={isAr ? 'العودة إلى قائمة التجارب' : 'Return to Lab Catalog'}
         />
       )}
+
+      {/* Training-Only Universal Ghost-Hand Guidance Overlay */}
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="kirby-ghost-cue"
+      />
     </div>
   );
 }

@@ -405,16 +405,18 @@ export const LegionellaScene3ConfirmVerdict: React.FC<LegionellaScene3ConfirmVer
                   </text>
 
                   {/* Split Confirmation Plate on Right */}
-                  <SplitConfirmPlateSvg
-                    x={splitCenter.x}
-                    y={splitCenter.y}
-                    radius={64}
-                    streakedPlusPct={state.streakedPlusCysPct}
-                    streakedMinusPct={state.streakedMinusCysPct}
-                    incubated={state.splitIncubated}
-                    isTrueLegionella={isTrueLegionella}
-                    highlightHalf={highlightHalf}
-                  />
+                  <g data-cue="leg-s3-split-plate">
+                    <SplitConfirmPlateSvg
+                      x={splitCenter.x}
+                      y={splitCenter.y}
+                      radius={64}
+                      streakedPlusPct={state.streakedPlusCysPct}
+                      streakedMinusPct={state.streakedMinusCysPct}
+                      incubated={state.splitIncubated}
+                      isTrueLegionella={isTrueLegionella}
+                      highlightHalf={highlightHalf}
+                    />
+                  </g>
 
                   {/* Status Bar under split plate */}
                   <text
@@ -448,12 +450,14 @@ export const LegionellaScene3ConfirmVerdict: React.FC<LegionellaScene3ConfirmVer
                   </text>
 
                   {/* Draggable Sterile Inoculating Loop */}
-                  <SterileLoopSvg
-                    x={activeLoopPos.x}
-                    y={activeLoopPos.y}
-                    hasColony={state.pickedColonyWithLoop}
-                    onPointerDown={handleLoopDown}
-                  />
+                  <g data-cue="leg-s3-loop">
+                    <SterileLoopSvg
+                      x={activeLoopPos.x}
+                      y={activeLoopPos.y}
+                      hasColony={state.pickedColonyWithLoop}
+                      onPointerDown={handleLoopDown}
+                    />
+                  </g>
                   <text
                     x={loopHome.x}
                     y={272}
@@ -502,7 +506,7 @@ export const LegionellaScene3ConfirmVerdict: React.FC<LegionellaScene3ConfirmVer
                 onLostPointerCapture={() => finishDropper()}
               >
                 <rect x={16} y={14} width={160} height={64} rx={8} fill="#1E293B" stroke="#475569" strokeWidth={1.6} />
-                <circle cx={95} cy={46} r={24} fill="#0F172A" stroke="#94A3B8" strokeWidth={1.5} />
+                <circle data-cue="leg-s3-latex-card" cx={95} cy={46} r={24} fill="#0F172A" stroke="#94A3B8" strokeWidth={1.5} />
                 {state.latexAgglutinationTested &&
                   (scenario.latexSg1Positive ? (
                     <g>
@@ -545,6 +549,7 @@ export const LegionellaScene3ConfirmVerdict: React.FC<LegionellaScene3ConfirmVer
 
                 {/* Tactile Anti-SG1 Latex Dropper */}
                 <g
+                  data-cue="leg-s3-latex-dropper"
                   transform={`translate(${activeDropperPos.x}, ${activeDropperPos.y})`}
                   onPointerDown={handleDropperDown}
                   style={{ cursor: 'grab' }}
@@ -731,6 +736,7 @@ export const LegionellaScene3ConfirmVerdict: React.FC<LegionellaScene3ConfirmVer
 
               <button
                 type="button"
+                data-cue="leg-s3-submit"
                 disabled={!canSubmit}
                 onClick={onSubmitVerdict}
                 className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 text-white text-xs sm:text-sm font-extrabold flex items-center justify-center gap-2 transition cursor-pointer disabled:cursor-not-allowed"

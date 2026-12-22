@@ -104,7 +104,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         en: 'Four-quadrant streaking achieves progressive mechanical dilution: re-sterilizing the loop between quadrants leaves only a thin edge of inoculum carried into the next quadrant until isolated single cells form pure colonies.',
       },
       mechanism: {
-        ar: 'الأوساط الانتقائية تثبّط الميكروبات المنافسة (مثل 7.5% NaCl في MSA أو أملاح الصفراء في MacConkey أو السيتريميد في CET)، بينما تكشف الأوساط التفريقية الخصائص الأيضية بتحوّل مؤشر pH أو إنتاج H₂S.',
+        ar: 'الأوساط الانتقائية تثبّط الميكروبات المنافسة (مثل \u20667.5% NaCl\u2069 في MSA أو أملاح الصفراء في MacConkey أو السيتريميد في CET)، بينما تكشف الأوساط التفريقية الخصائص الأيضية بتحوّل مؤشر \u2066pH\u2069 أو إنتاج \u2066H₂S\u2069.',
         en: 'Selective agents suppress competing flora (7.5% NaCl in MSA, bile salts in MacConkey, cetrimide in CET), while differential indicators reveal fermentation or H₂S production.',
       },
       equations: [
@@ -166,7 +166,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         en: 'Bacterial smear from a pure colony (Gram-positive cocci, Gram-negative bacilli, or yeast cells).',
       },
       keyEquipment: [
-        { ar: 'طقم صبغة غرام (Crystal Violet, Iodine, 95% Ethanol, Safranin)', en: 'Gram stain kit (Crystal Violet, Iodine, 95% Ethanol, Safranin)' },
+        { ar: 'طقم صبغة غرام (Crystal Violet, Iodine, \u206695%\u2069 Ethanol, Safranin)', en: 'Gram stain kit (Crystal Violet, Iodine, 95% Ethanol, Safranin)' },
         { ar: 'موقد بنزن وشريحة زجاجية نظيفة وزيت الغمر', en: 'Bunsen burner, clean glass slide & immersion oil' },
         { ar: 'مجهر ضوئي مركب 3D بعدسات 4×, 10×, 40×, 100×', en: '3D compound microscope (4×, 10×, 40×, 100× objectives)' },
       ],
@@ -200,7 +200,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         id: 'decolorize-and-counterstain',
         order: 3,
         guidedTitle: {
-          ar: 'اغسل بالكحول 95% بسرعة (10–15 ثانية) ثم أضف الصبغة المضادة Safranin (45 ثانية).',
+          ar: 'اغسل بالكحول \u206695%\u2069 بسرعة (10–15 ثانية) ثم أضف الصبغة المضادة Safranin (45 ثانية).',
           en: 'Decolorize briefly with 95% ethanol (10–15 s), rinse immediately, then counterstain with Safranin (45 s).',
         },
         realisticTitle: {
@@ -253,7 +253,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
           limit: 'Pink / Red',
         },
         {
-          parameter: { ar: 'زمن الغسل بالكحول 95%', en: '95% Ethanol Decolorization' },
+          parameter: { ar: 'زمن الغسل بالكحول \u206695%\u2069', en: '95% Ethanol Decolorization' },
           limit: '10 – 15 seconds',
         },
       ],
@@ -292,7 +292,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         en: 'Onion root tip, Whitefish blastula, or Broad bean meristem.',
       },
       keyEquipment: [
-        { ar: 'محلول 1N HCl لتفكيك الصفيحة الوسطى وصبغة الأسيتو-أورسين', en: '1N HCl maceration & Aceto-orcein nuclear stain' },
+        { ar: 'محلول \u20661N HCl\u2069 لتفكيك الصفيحة الوسطى وصبغة الأسيتو-أورسين', en: '1N HCl maceration & Aceto-orcein nuclear stain' },
         { ar: 'شريحة وغطاء زجاجي للضغط الأحادي الطبقة', en: 'Glass slide & coverslip for monolayer squash' },
         { ar: 'مجهر ضوئي 3D بالعدسات 10× و 40×', en: '3D brightfield microscope (10× & 40× objectives)' },
       ],
@@ -302,7 +302,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         id: 'excise-and-stain',
         order: 1,
         guidedTitle: {
-          ar: 'اقطع 1–2 مم من القمة النامية، عالجها بـ HCl ثم صبغها وافردها بالسحق اللطيف.',
+          ar: 'اقطع 1–2 مم من القمة النامية، عالجها بـ \u2066HCl\u2069 ثم صبغها وافردها بالسحق اللطيف.',
           en: 'Excise 1–2 mm of apical tip, hydrolyze with HCl, stain, and squash gently into a monolayer.',
         },
         realisticTitle: {
@@ -372,344 +372,6 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
     },
   },
 
-  'sandwich-elisa': {
-    labId: 'sandwich-elisa',
-    title: {
-      ar: 'اختبار الإليزا الشطيري (Sandwich ELISA)',
-      en: 'Sandwich ELISA Assay (HRP / TMB)',
-    },
-    trackLabel: { ar: 'التحاليل الطبية', en: 'Clinical & Hormonal' },
-    standardCode: 'USP <1103> / ISO 15189 / CLSI EP12',
-    overview: {
-      objective: {
-        ar: 'الكشف المناعي الكمي عن المستضد المستهدف في عينة مريض باستخدام طريقة Sandwich ELISA وقراءة الامتصاصية عند 450 nm.',
-        en: 'Detect and classify a target antigen in a patient specimen via Sandwich ELISA and 450 nm microplate optical density readout.',
-      },
-      importance: {
-        ar: 'المقايسة المناعية المرتبطة بالإنزيم هي المعيار التشخيصي الأساسي للهرمونات والفيروسات والواسمات الحيوية.',
-        en: 'Sandwich ELISA is the gold-standard clinical immunoassay for infectious antigens, hormones, and biotherapeutic biomarkers.',
-      },
-      specimenContext: {
-        ar: 'مصل مريض مجهول مع الشاهد السالب (NC) والشاهد الموجب (PC) في شريط آبار مطلي مسبقاً بالجسم المضاد الملتقط.',
-        en: 'Unknown patient serum alongside Negative Control (NC) and Positive Control (PC) in capture-antibody-coated microwells.',
-      },
-      keyEquipment: [
-        { ar: 'شريط 8 آبار مطلي مسبقاً مع ماصة دقيقة وأطراف معقمة', en: 'Pre-coated 8-well strip, micropipette & sterile tips' },
-        { ar: 'جسم مضاد كاشف مرتبط بإنزيم HRP ومحلول غسيل PBST', en: 'HRP-conjugated detection antibody & PBST wash buffer' },
-        { ar: 'ركيزة TMB ومحلول إيقاف 1M H₂SO₄ وقارئ صفيحات 450 nm', en: 'TMB substrate, 1M H₂SO₄ stop solution & 450 nm reader' },
-      ],
-    },
-    missions: [
-      {
-        id: 'dispense-controls-sample',
-        order: 1,
-        guidedTitle: {
-          ar: 'وزّع 100 µL من الشاهد السالب NC والموجب PC وعينة المريض مع تبديل الطرف بين كل بئر.',
-          en: 'Dispense 100 µL of NC, PC, and Patient Sample into assigned wells using fresh sterile tips.',
-        },
-        realisticTitle: {
-          ar: 'أضف الشواهد المرجعية وعينة المريض إلى الآبار المخصصة مع منع التلوث المتبادل.',
-          en: 'Load reference controls and patient specimen into target wells without cross-contamination.',
-        },
-      },
-      {
-        id: 'hrp-and-3x-wash',
-        order: 2,
-        guidedTitle: {
-          ar: 'أضف إنزيم HRP، احضن عند 37 °C، ثم اغسل الشريط 3 دورات كاملة لإزالة غير المرتبط.',
-          en: 'Add HRP conjugate, incubate at 37 °C, and execute 3 complete wash cycles.',
-        },
-        realisticTitle: {
-          ar: 'نفّذ ارتباط الكاشف الإنزيمي واغسل الآبار بالدورات المقررة.',
-          en: 'Bind the enzyme-linked conjugate and perform complete plate washing.',
-        },
-      },
-      {
-        id: 'tmb-and-stop',
-        order: 3,
-        guidedTitle: {
-          ar: 'أضف ركيزة TMB في الظلام (لون أزرق) ثم أوقف التفاعل بـ 1M H₂SO₄ (تحوّل أصفر ساطع).',
-          en: 'Develop TMB substrate in the dark (blue), then quench with 1M H₂SO₄ (instant yellow shift).',
-        },
-        realisticTitle: {
-          ar: 'طوّر التفاعل اللوني بالركيزة ثم أوقفه كيميائياً قبل القراءة الضوئية.',
-          en: 'Develop the colorimetric reaction and chemically stop enzymatic turnover.',
-        },
-      },
-      {
-        id: 'read-450-verdict',
-        order: 4,
-        guidedTitle: {
-          ar: 'اقرأ OD 450 nm، تحقّق من صلاحية NC (<0.15) و PC (≥0.80)، وطبق Cut-Off = NC + 0.15.',
-          en: 'Read OD 450 nm, validate NC (<0.15) & PC (≥0.80), and compare Sample vs. Cut-Off = NC + 0.15.',
-        },
-        realisticTitle: {
-          ar: 'قِس الكثافة الضوئية عند الطول الموجي المخصص وأصدر قرار الصلاحية والتشخيص.',
-          en: 'Measure microplate absorbance and issue the control-validated clinical verdict.',
-        },
-      },
-    ],
-    theory: {
-      principle: {
-        ar: 'يُحصر المستضد بين جسمين مضادين نوعيين (شطيرة مناعية). يقوم إنزيم HRP بأكسدة TMB بوجود H₂O₂ لإعطاء ناتج أزرق، ثم يحوّل حمض الكبريتيك الوسط إلى ناتج ثنائي أمين أصفر يُقاس بدقة عند 450 nm.',
-        en: 'Antigen is sandwiched between capture and HRP-detection antibodies. HRP oxidizes TMB to a blue radical intermediate; 1M H₂SO₄ stops catalysis and converts chromogen to yellow diimine with peak absorbance at 450 nm.',
-      },
-      mechanism: {
-        ar: 'الغسيل المتكرر (3×) أساسي لإزالة أجسام HRP المضادة الطافية، وإلا تأكسدت TMB داخل البئر السالب مسببة خلفية لونية مرتفعة وإيجابية كاذبة.',
-        en: 'Thorough 3× washing removes unbound HRP conjugate; residual enzyme oxidizes TMB in negative wells, creating high background OD and false-positive results.',
-      },
-      equations: [
-        {
-          formula: 'Cut-Off = OD₄₅₀(NC) + 0.15',
-          description: {
-            ar: 'العتبة التشخيصية للتمييز بين العينة التفاعلية (الإيجابية) والسلبية.',
-            en: 'Diagnostic threshold separating reactive (positive) from non-reactive samples.',
-          },
-        },
-      ],
-      acceptanceCriteria: [
-        {
-          parameter: { ar: 'الشاهد السالب (NC)', en: 'Negative Control (NC)' },
-          limit: 'OD₄₅₀ < 0.150',
-        },
-        {
-          parameter: { ar: 'الشاهد الموجب (PC)', en: 'Positive Control (PC)' },
-          limit: 'OD₄₅₀ ≥ 0.800',
-        },
-        {
-          parameter: { ar: 'عدد دورات الغسيل الإلزامي', en: 'Mandatory Wash Cycles' },
-          limit: '≥ 3 full cycles',
-        },
-      ],
-      pitfalls: [
-        {
-          ar: 'إهمال غسل البئر أو تكرار الطرف يرفع امتصاصية الشاهد السالب ويفسد صلاحية اللوحة.',
-          en: 'Skipping wash cycles or reusing tips elevates NC background and invalidates the ELISA plate.',
-        },
-      ],
-    },
-  },
-
-  'pcr-gel-electrophoresis': {
-    labId: 'pcr-gel-electrophoresis',
-    title: {
-      ar: 'تفاعل PCR والترحيل الكهربائي للـ DNA',
-      en: 'PCR Amplification & Gel Electrophoresis',
-    },
-    trackLabel: { ar: 'التشخيص الجزيئي', en: 'Molecular Diagnostics' },
-    standardCode: 'CLSI MM03 / MIQE PCR & Agarose Gel SOP',
-    overview: {
-      objective: {
-        ar: 'تضخيم مقطع DNA مستهدف (500 bp) باستخدام جهاز التدوير الحراري وفصله عبر هلام الأغاروز مقارنة بسلم الـ DNA والشاهد السالب.',
-        en: 'Amplify a 500 bp target gene via 30-cycle PCR and resolve amplicons on agarose gel against a DNA ladder and Negative Control.',
-      },
-      importance: {
-        ar: 'يجمع PCR مع الترحيل الكهربائي بين الحساسية العالية للكشف الجيني والتحقق الحجمي الدقيق لمنع الإيجابيات الكاذبة.',
-        en: 'Coupling PCR with gel electrophoresis delivers high-sensitivity genetic detection alongside strict amplicon size verification.',
-      },
-      specimenContext: {
-        ar: 'حمض DNA مستخلص من عينة مريض + شاهد سالب خالٍ من القالب (NTC) محضّران على الثلج.',
-        en: 'Extracted patient template DNA + No-Template Negative Control (NTC) assembled on ice.',
-      },
-      keyEquipment: [
-        { ar: 'ماصة دقيقة وأطراف مرشّحة معقمة وأنابيب 0.2 mL على الثلج', en: 'Micropipette, sterile tips & 0.2 mL PCR tubes on ice' },
-        { ar: 'جهاز التدوير الحراري (96 بئراً) بغطاء ساخن 105 °C', en: '96-well thermal cycler with 105 °C heated lid' },
-        { ar: 'حوض الترحيل الكهربائي بجهد 100V ومصباح الأشعة فوق البنفسجية UV', en: 'Agarose gel tank (100V) & UV transilluminator' },
-      ],
-    },
-    missions: [
-      {
-        id: 'prep-tubes-ice',
-        order: 1,
-        guidedTitle: {
-          ar: 'وزّع المزيج على أنبوبي Sample و Negative Control على الثلج مع تبديل الطرف بعد كل سحب.',
-          en: 'Load Sample DNA and Negative Control reactions on ice, changing sterile tips between tubes.',
-        },
-        realisticTitle: {
-          ar: 'حضّر أنابيب التفاعل المبردة مع ضمان خلو الشاهد السالب من التلوث.',
-          en: 'Assemble cooled PCR reaction tubes while protecting the negative control.',
-        },
-      },
-      {
-        id: 'program-cycler',
-        order: 2,
-        guidedTitle: {
-          ar: 'برمج التدوير الحراري لـ 30 دورة: مسخ 95 °C، ارتباط 58 °C، واستطالة 72 °C.',
-          en: 'Program 30 cycles: Denaturation 95 °C, Annealing 58 °C, Extension 72 °C.',
-        },
-        realisticTitle: {
-          ar: 'اضبط درجات الحرارة القياسية لمراحل المسخ والارتباط والاستطالة وشغّل الدورات.',
-          en: 'Configure denaturation, annealing, and extension temperatures and start cycling.',
-        },
-      },
-      {
-        id: 'load-and-wire-gel',
-        order: 3,
-        guidedTitle: {
-          ar: 'حمّل السلم والعينات في آبار الأغاروز وصِل الأقطاب بقاعدة «الهجرة نحو الأحمر (+)» عند 100V.',
-          en: 'Load Ladder & PCR products into gel wells, wire Black (−) to Red (+) ("Run to Red"), and run at 100V.',
-        },
-        realisticTitle: {
-          ar: 'عبّئ آبار الهلام وصِل الأقطاب بالقطبية الصحيحة ثم نفّذ الترحيل الكهربائي.',
-          en: 'Load agarose wells, connect electrodes with proper polarity, and run electrophoresis.',
-        },
-      },
-      {
-        id: 'uv-band-verdict',
-        order: 4,
-        guidedTitle: {
-          ar: 'افحص الحزم بالـ UV: تأكد من حزمة 500 bp في العينة ونظافة بئر الشاهد السالب.',
-          en: 'Inspect UV bands: verify the 500 bp amplicon in Sample and blank Negative Control lane.',
-        },
-        realisticTitle: {
-          ar: 'اقرأ أطوال الحزم تحت الأشعة فوق البنفسجية وتحقق من الشواهد لإصدار التقرير.',
-          en: 'Evaluate UV band sizes and control lanes to issue your molecular report.',
-        },
-      },
-    ],
-    theory: {
-      principle: {
-        ar: 'يضاعف إنزيم Taq Polymerase المقطع المحصور بين البادئين أسيّاً (2ⁿ نسخة). وفي الترحيل الكهربائي يهاجر DNA السالب الشحنة (مجموعات الفوسفات) نحو القطب الموجب الأحمر (+) بسرعة عكسية مع لوغاريتم طوله.',
-        en: 'Thermostable Taq Polymerase amplifies the primer-flanked amplicon exponentially (2ⁿ copies). In agarose electrophoresis, negatively charged phosphate-backbone DNA migrates toward the red anode (+) inversely with log₁₀(base pairs).',
-      },
-      mechanism: {
-        ar: 'حرارة الارتباط (58 °C) حرجة: ارتفاعها المفرط يمنع التصاق البادئات (No Band)، وانخفاضها الشديد يسمح بالارتباط غير النوعي وظهور حزم شاذة.',
-        en: 'Annealing temperature (58 °C) is critical: too high prevents primer binding (no bands), while too low induces nonspecific priming smears.',
-      },
-      equations: [
-        {
-          formula: 'Copies = N₀ × 2ⁿ   (n = 30 cycles ≈ 1.07 × 10⁹× amplification)',
-          description: {
-            ar: 'التضاعف النظري لأعداد نسخ الـ DNA بعد 30 دورة حرارية.',
-            en: 'Theoretical exponential DNA amplification over 30 thermal cycles.',
-          },
-        },
-      ],
-      acceptanceCriteria: [
-        {
-          parameter: { ar: 'حرارة الارتباط (Annealing)', en: 'Annealing Temperature' },
-          limit: '58 ± 1 °C',
-        },
-        {
-          parameter: { ar: 'قطبية الترحيل الكهربائي', en: 'Electrode Polarity' },
-          limit: 'Black (−) Wells → Red (+) Bottom',
-        },
-        {
-          parameter: { ar: 'بئر الشاهد السالب (NTC)', en: 'Negative Control Lane' },
-          limit: '0 bands (Clean)',
-        },
-      ],
-      pitfalls: [
-        {
-          ar: 'عكس قطبي البطارية (الأحمر عند الآبار) يجعل الـ DNA يهاجر خارج الهلام في المحلول المنظم.',
-          en: 'Reversing leads runs negatively charged DNA backward out of the wells into the buffer tank.',
-        },
-      ],
-    },
-  },
-
-  'instrument-pcr-cycler': {
-    labId: 'instrument-pcr-cycler',
-    title: {
-      ar: 'جهاز التدوير الحراري (PCR Thermal Cycler)',
-      en: 'Thermal Cycler (PCR) Instrument Lab',
-    },
-    trackLabel: { ar: 'الأجهزة المخبرية', en: 'Lab Instruments' },
-    standardCode: 'CLSI MM03 / MIQE Thermal Calibration SOP',
-    overview: {
-      objective: {
-        ar: 'إتقان برمجة وتشغيل جهاز التدوير الحراري 96 بئراً والترحيل الكهربائي لتحقيق تضخيم جزيئي نوعي خالٍ من التلوث.',
-        en: 'Master programming and operating the 96-well PCR thermal cycler and downstream agarose gel readout.',
-      },
-      importance: {
-        ar: 'الدقة الحرارية للبلوك والغطاء الساخن تضمن كفاءة تفاعل البوليميراز التسلسلي ومنع التبخر في أنابيب 0.2 mL.',
-        en: 'Block thermal accuracy and heated-lid sealing prevent micro-volume evaporation and guarantee reproducible amplification.',
-      },
-      specimenContext: {
-        ar: 'معايرة وتشغيل تفاعل PCR لـ 30 دورة متبوعة بفحص الحزم عند 100V.',
-        en: '30-cycle PCR assay calibration followed by 100V UV gel band verification.',
-      },
-      keyEquipment: [
-        { ar: 'جهاز تدوير حراري 96 بئراً بغطاء مسخّن', en: '96-well Peltier thermal cycler with heated lid' },
-        { ar: 'ماصة دقيقة معقمة ومحلول TAE 1×', en: 'Sterile micropipette & 1× TAE running buffer' },
-        { ar: 'نظام الترحيل والأشعة فوق البنفسجية', en: 'Horizontal electrophoresis rig & UV viewer' },
-      ],
-    },
-    missions: [
-      {
-        id: 'prep-reaction',
-        order: 1,
-        guidedTitle: {
-          ar: 'أضف القالب والبادئات على الثلج في أنابيب 0.2 mL مع تبديل الرؤوس.',
-          en: 'Dispense template and controls into 0.2 mL tubes on ice with clean tip changes.',
-        },
-        realisticTitle: {
-          ar: 'جهّز أنابيب العينة والشاهد على الثلج قبل إدخالها في البلوك الحراري.',
-          en: 'Prepare reaction tubes on ice prior to loading the thermal block.',
-        },
-      },
-      {
-        id: 'configure-thermal-profile',
-        order: 2,
-        guidedTitle: {
-          ar: 'اضبط 95 °C (مسخ)، 58 °C (ارتباط)، 72 °C (استطالة) لـ 30 دورة.',
-          en: 'Configure 95 °C denaturation, 58 °C annealing, and 72 °C extension for 30 cycles.',
-        },
-        realisticTitle: {
-          ar: 'برمج درجات حرارة المراحل الثلاث وعدد الدورات على شاشة الجهاز.',
-          en: 'Program all three thermal stages and cycle count on the cycler interface.',
-        },
-      },
-      {
-        id: 'verify-electrophoresis',
-        order: 3,
-        guidedTitle: {
-          ar: 'رحّل النواتج بجهد 100V نحو القطب الأحمر (+) وافحص حزمة 500 bp بالـ UV.',
-          en: 'Run amplicons at 100V toward the red anode (+) and confirm the 500 bp UV band.',
-        },
-        realisticTitle: {
-          ar: 'افصل نواتج التضخيم كهربائياً وتحقق من نقاوة الشواهد تحت الـ UV.',
-          en: 'Separate amplicons electrophoretically and confirm controls under UV.',
-        },
-      },
-    ],
-    theory: {
-      principle: {
-        ar: 'تتحكم وحدات Peltier بتبريد وتسخين البلوك المعدني بسرعة لتنفيذ ثلاث خطوات حرارية متكررة تفصل سلسلتي DNA وتبني نسخاً مطابقة.',
-        en: 'Peltier heating/cooling blocks cycle rapidly across denaturation, annealing, and polymerase extension temperatures.',
-      },
-      mechanism: {
-        ar: 'يحافظ الغطاء الساخن (105 °C) على منع تكثف المحلول أعلى أنبوب التفاعل، مما يحفظ ثبات تركيز الأملاح و Mg²⁺.',
-        en: 'A 105 °C heated lid prevents micro-tube condensation, preserving exact Mg²⁺ and primer concentrations.',
-      },
-      equations: [
-        {
-          formula: 'T_m = 4(G + C) + 2(A + T) °C   |   T_a ≈ T_m − 3..5 °C',
-          description: {
-            ar: 'تقدير حرارة ذوبان البادئ ودرجة الارتباط المثلى.',
-            en: 'Primer melting temperature estimation and optimal annealing window.',
-          },
-        },
-      ],
-      acceptanceCriteria: [
-        {
-          parameter: { ar: 'نطاق حرارة المسخ / الاستطالة', en: 'Denaturation / Extension' },
-          limit: '95 °C / 72 °C',
-        },
-        {
-          parameter: { ar: 'الجهد الكهربائي للتفريق', en: 'Gel Voltage' },
-          limit: '100 V (Run to Red +)',
-        },
-      ],
-      pitfalls: [
-        {
-          ar: 'برمجة حرارة ارتباط بعيدة عن Tm تؤدي لاختفاء الحزمة المستهدفة أو تعدد الحزم غير النوعية.',
-          en: 'Off-target annealing temperatures abolish yield or create nonspecific bands.',
-        },
-      ],
-    },
-  },
-
   'rapid-biochem-id': {
     labId: 'rapid-biochem-id',
     title: {
@@ -720,7 +382,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
     standardCode: 'CLSI M35 / ASM Rapid Biochemical Identification',
     overview: {
       objective: {
-        ar: 'تنفيذ اختبارات الكاتالاز (3% H₂O₂) والأوكسيداز (Kovacs) والكواغيولاز (الأرنب البلازما) يدوياً لتمييز المكورات والعصيات السريرية.',
+        ar: 'تنفيذ اختبارات الكاتالاز (\u20663% H₂O₂\u2069) والأوكسيداز (Kovacs) والكواغيولاز (الأرنب البلازما) يدوياً لتمييز المكورات والعصيات السريرية.',
         en: 'Execute Catalase (3% H₂O₂), Oxidase (TMPD strip), and Tube/Slide Coagulase tests hands-on to differentiate Staphylococci, Streptococci, and Pseudomonas.',
       },
       importance: {
@@ -732,7 +394,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         en: 'Unknown pure bacterial colonies requiring rapid enzymatic classification.',
       },
       keyEquipment: [
-        { ar: 'شريحة زجاجية وكاشف بيروكسيد الهيدروجين 3% H₂O₂', en: 'Glass slide & 3% H₂O₂ catalase reagent' },
+        { ar: 'شريحة زجاجية وكاشف بيروكسيد الهيدروجين \u20663% H₂O₂\u2069', en: 'Glass slide & 3% H₂O₂ catalase reagent' },
         { ar: 'أشرطة كاشف الأوكسيداز وعود خشبي معقم (منع الحديد)', en: 'Oxidase reagent strips & sterile wooden applicator (iron-free)' },
         { ar: 'بلازما الأرنب المجلّطة لاختبار الكواغيولاز', en: 'Rabbit plasma tubes for coagulase testing' },
       ],
@@ -742,7 +404,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         id: 'catalase-test',
         order: 1,
         guidedTitle: {
-          ar: 'انقل مستعمرة للشريحة بعصا غير معدنية وأضف قطرة 3% H₂O₂ لرصد فوران O₂ الفوري.',
+          ar: 'انقل مستعمرة للشريحة بعصا غير معدنية وأضف قطرة \u20663% H₂O₂\u2069 لرصد فوران \u2066O₂\u2069 الفوري.',
           en: 'Transfer a colony onto the slide and add 3% H₂O₂ to observe instant O₂ effervescence.',
         },
         realisticTitle: {
@@ -781,11 +443,11 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
     ],
     theory: {
       principle: {
-        ar: 'يحطّم إنزيم الكاتالاز H₂O₂ السام إلى ماء وأكسجين (2H₂O₂ → 2H₂O + O₂↑). ويكشف الأوكسيداز عن Cytochrome c oxidase، بينما يحوّل الكواغيولاز الفبرينوجين الذائب إلى جلطة فيبرين صلبة.',
+        ar: 'يحطّم إنزيم الكاتالاز \u2066H₂O₂\u2069 السام إلى ماء وأكسجين (2H₂\u2066O₂\u2069 → 2H₂O + \u2066O₂\u2069↑). ويكشف الأوكسيداز عن Cytochrome c oxidase، بينما يحوّل الكواغيولاز الفبرينوجين الذائب إلى جلطة فيبرين صلبة.',
         en: 'Catalase decomposes toxic H₂O₂ into H₂O + O₂ bubbles; Oxidase detects cytochrome c oxidase redox activity; Coagulase converts plasma fibrinogen into an insoluble fibrin clot.',
       },
       mechanism: {
-        ar: 'S. aureus: Catalase (+), Coagulase (+). Streptococcus: Catalase (−). P. aeruginosa: Oxidase (+). E. coli: Oxidase (−).',
+        ar: 'المكورات العنقودية \u2066S. aureus\u2069: كاتالاز \u2066(+)\u2069 وكواغيولاز \u2066(+)\u2069. العقديات \u2066Streptococcus\u2069: كاتالاز \u2066(−)\u2069. الزائفة الزنجارية \u2066P. aeruginosa\u2069: أوكسيداز \u2066(+)\u2069. الإشريكية القولونية \u2066E. coli\u2069: أوكسيداز \u2066(−)\u2069.',
         en: 'S. aureus: Catalase (+), Coagulase (+). Streptococcus: Catalase (−). P. aeruginosa: Oxidase (+). E. coli: Oxidase (−).',
       },
       equations: [
@@ -839,7 +501,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
       },
       keyEquipment: [
         { ar: 'مقارنة 0.5 ماكفارلاند وبطاقة Wickerham الخطية', en: '0.5 McFarland standard & Wickerham contrast card' },
-        { ar: 'طبق Mueller-Hinton 150 mm ومسحة قطنية معقمة', en: 'Mueller-Hinton agar plate & sterile cotton swab' },
+        { ar: 'طبق Mueller-Hinton \u2066150 mm\u2069 ومسحة قطنية معقمة', en: 'Mueller-Hinton agar plate & sterile cotton swab' },
         { ar: 'ملقط معقم، أقراص مضادات حيوية، ومسطرة قياس (mm)', en: 'Sterile forceps, antibiotic disks & mm caliper' },
       ],
     },
@@ -848,7 +510,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         id: 'mcfarland-05',
         order: 1,
         guidedTitle: {
-          ar: 'اضبط عكارة المعلق البكتيري حتى تطابق معيار 0.5 ماكفارلاند (~1.5×10⁸ CFU/mL).',
+          ar: 'اضبط عكارة المعلق البكتيري حتى تطابق معيار 0.5 ماكفارلاند (\u2066~1.5×10⁸ CFU/mL\u2069).',
           en: 'Match bacterial suspension turbidity to the 0.5 McFarland standard (~1.5×10⁸ CFU/mL).',
         },
         realisticTitle: {
@@ -872,7 +534,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         id: 'place-disks',
         order: 3,
         guidedTitle: {
-          ar: 'ثبّت أقراص المضادات الحيوية بالملقط مع مسافة ≥ 24 mm بين المراكز واضغطها برفق.',
+          ar: 'ثبّت أقراص المضادات الحيوية بالملقط مع مسافة \u2066≥ 24 mm\u2069 بين المراكز واضغطها برفق.',
           en: 'Seat antibiotic disks with sterile forceps (≥ 24 mm center-to-center) and tap gently onto agar.',
         },
         realisticTitle: {
@@ -884,7 +546,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         id: 'measure-zones-sir',
         order: 4,
         guidedTitle: {
-          ar: 'احضن عند 35 °C لمدة 16–18 ساعة ثم قِس القطر (mm) وحدّد تصنيف S / I / R.',
+          ar: 'احضن عند \u206635 °C\u2069 لمدة 16–18 ساعة ثم قِس القطر (mm) وحدّد تصنيف S / I / R.',
           en: 'Incubate at 35 °C for 16–18 h, measure zone diameters (mm), and grade S / I / R.',
         },
         realisticTitle: {
@@ -978,7 +640,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         id: 'incubate-add-reagents',
         order: 2,
         guidedTitle: {
-          ar: 'حضّن عند 35 °C وأضف كواشف Kovacs (للإندول) و MR و Barritt A+B (لـ VP).',
+          ar: 'حضّن عند \u206635 °C\u2069 وأضف كواشف Kovacs (للإندول) و MR و Barritt A+B (لـ VP).',
           en: 'Incubate at 35 °C, then dispense Kovacs (Indole), Methyl Red, and Barritt A+B (VP) reagents.',
         },
         realisticTitle: {
@@ -990,7 +652,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         id: 'interpret-tsi-imvic',
         order: 3,
         guidedTitle: {
-          ar: 'اقرأ نمط IMViC (+ + − − لـ E. coli أو − − + + لـ Klebsiella) وتفاعلات TSI (A/A، K/A، H₂S، غاز).',
+          ar: 'اقرأ نمط IMViC (+ + − − لـ E. coli أو − − + + لـ Klebsiella) وتفاعلات TSI (A/A، K/A، \u2066H₂S\u2069، غاز).',
           en: 'Score IMViC profile (++−− for E. coli vs. −−++ for Klebsiella) and TSI (A/A, K/A, H₂S, gas).',
         },
         realisticTitle: {
@@ -1001,7 +663,7 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
     ],
     theory: {
       principle: {
-        ar: 'يحتوي وسط TSI على 0.1% جلوكوز، 1% لاكتوز، و1% سكروز: تحمّض الجلوكوز فقط يعطي K/A (مائل أحمر/قاع أصفر، مثل Salmonella)، بينما تخمير اللاكتوز/السكروز يحمّض الأنبوب كاملاً A/A (مثل E. coli و Klebsiella).',
+        ar: 'يحتوي وسط TSI على \u20660.1%\u2069 جلوكوز، \u20661%\u2069 لاكتوز، و\u20661%\u2069 سكروز: تحمّض الجلوكوز فقط يعطي K/A (مائل أحمر/قاع أصفر، مثل Salmonella)، بينما تخمير اللاكتوز/السكروز يحمّض الأنبوب كاملاً A/A (مثل E. coli و Klebsiella).',
         en: 'TSI contains 0.1% glucose, 1% lactose, and 1% sucrose: glucose-only fermenters revert the slant to alkaline red (K/A, e.g., Salmonella), whereas lactose/sucrose fermenters keep both slant and butt yellow (A/A, e.g., E. coli/Klebsiella).',
       },
       mechanism: {

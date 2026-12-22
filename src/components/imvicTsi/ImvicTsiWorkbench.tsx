@@ -9,6 +9,7 @@ import {
   ImvicTsiEvaluation,
   ImvicTsiState,
   ImvicTubeId,
+  REQUIRED_REAGENT_DROPS,
   TsiSlantButtCode,
   advanceToReadingScene,
   advanceToReagentsScene,
@@ -46,6 +47,11 @@ import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -89,6 +95,9 @@ export function ImvicTsiWorkbench({
   const { lang } = useI18n();
   const isAr = lang === 'ar';
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
 
@@ -110,6 +119,177 @@ export function ImvicTsiWorkbench({
   });
 
   const profile = getImvicOrganismProfile(state.targetOrganism);
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isExamMode || resultModalOpen || labPadOpen || state.submitted) {
+      return null;
+    }
+
+    if (state.scene === 'inoculation') {
+      if (!state.burnerOn) {
+        return {
+          stepKey: 'imvic-s1-burner',
+          fromSelector: '[data-testid="imvic-burner-toggle"]',
+          actionType: 'tap',
+          label: isAr ? 'أشعل الموقد' : 'Light burner',
+        };
+      }
+
+      const nextTube: ImvicTubeId | null = !state.tryptoneInoculated
+        ? 'tryptone'
+        : !state.mrInoculated
+          ? 'mr'
+          : !state.vpInoculated
+            ? 'vp'
+            : !state.citrateInoculated
+              ? 'citrate'
+              : !state.tsiStabbed || !state.tsiStreaked
+                ? 'tsi'
+                : null;
+
+      if (nextTube) {
+        const toolId: ImvicToolId = nextTube === 'tsi' ? 'needle' : 'loop';
+        const toolState = state.tools[toolId];
+        const toolSelector =
+          toolId === 'needle'
+            ? '[data-testid="imvic-tool-needle"]'
+            : '[data-testid="imvic-tool-loop"]';
+        if (!toolState.sterile) {
+          return {
+            stepKey: `imvic-s1-flame-${nextTube}`,
+            fromSelector: toolSelector,
+            toSelector: '[data-testid="imvic-bunsen-burner"]',
+            actionType: 'drag',
+            label: isAr ? 'عقّم باللهب' : 'Flame sterilize',
+          };
+        }
+        if (!toolState.loadedWithColony) {
+          return {
+            stepKey: `imvic-s1-pick-${nextTube}`,
+            fromSelector: toolSelector,
+            toSelector: '[data-testid="imvic-isolate-plate"]',
+            actionType: 'drag',
+            label: isAr ? 'التقط مستعمرة' : 'Pick colony',
+          };
+        }
+        return {
+          stepKey: `imvic-s1-inoc-${nextTube}`,
+          fromSelector: toolSelector,
+          toSelector: `[data-testid="imvic-s1-tube-${nextTube}"]`,
+          actionType: 'drag',
+          label: isAr ? 'لقّح الأنبوب' : 'Inoculate tube',
+        };
+      }
+
+      if (!state.rackInIncubator) {
+        return {
+          stepKey: 'imvic-s1-incubate',
+          fromSelector: '[data-testid="imvic-rack-draggable"]',
+          toSelector: '[data-testid="imvic-incubator-bay"]',
+          actionType: 'drag',
+          label: isAr ? 'أدخل الحاضنة' : 'Incubate rack',
+        };
+      }
+      if (state.incubationComplete) {
+        return {
+          stepKey: 'imvic-s1-next',
+          fromSelector: '[data-testid="imvic-proceed-reagents-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'أضف الكواشف' : 'Add reagents',
+        };
+      }
+      return null;
+    }
+
+    if (state.scene === 'reagents') {
+      if (state.kovacsDrops < REQUIRED_REAGENT_DROPS) {
+        const reagent: ImvicReagentId = 'kovacs';
+        const tube: ImvicTubeId = 'tryptone';
+        return {
+          stepKey: 'imvic-s2-kovacs',
+          fromSelector: `[data-testid="imvic-dropper-${reagent}"]`,
+          toSelector: `[data-testid="imvic-s2-tube-${tube}"]`,
+          actionType: 'drag',
+          label: isAr ? 'أضف كوفاكس' : "Add Kovac's",
+        };
+      }
+      if (state.mrDrops < REQUIRED_REAGENT_DROPS) {
+        const reagent: ImvicReagentId = 'methyl_red';
+        const tube: ImvicTubeId = 'mr';
+        return {
+          stepKey: 'imvic-s2-mr',
+          fromSelector: `[data-testid="imvic-dropper-${reagent}"]`,
+          toSelector: `[data-testid="imvic-s2-tube-${tube}"]`,
+          actionType: 'drag',
+          label: isAr ? 'أضف أحمر الميثيل' : 'Add MR',
+        };
+      }
+      if (state.barrittsADrops < REQUIRED_REAGENT_DROPS) {
+        const reagent: ImvicReagentId = 'barritts_a';
+        return {
+          stepKey: 'imvic-s2-vpa',
+          fromSelector: `[data-testid="imvic-dropper-${reagent}"]`,
+          toSelector: '[data-testid="imvic-s2-vp-shake"]',
+          actionType: 'drag',
+          label: isAr ? 'أضف باريت A' : "Add Barritt's A",
+        };
+      }
+      if (state.barrittsBDrops < REQUIRED_REAGENT_DROPS) {
+        const reagent: ImvicReagentId = 'barritts_b';
+        return {
+          stepKey: 'imvic-s2-vpb',
+          fromSelector: `[data-testid="imvic-dropper-${reagent}"]`,
+          toSelector: '[data-testid="imvic-s2-vp-shake"]',
+          actionType: 'drag',
+          label: isAr ? 'أضف باريت B' : "Add Barritt's B",
+        };
+      }
+      if (!state.vpAerated) {
+        return {
+          stepKey: 'imvic-s2-aerate',
+          fromSelector: '[data-testid="imvic-s2-vp-shake"]',
+          actionType: 'tap',
+          label: isAr ? 'هزّ للتهوية' : 'Shake to aerate',
+        };
+      }
+      return {
+        stepKey: 'imvic-s2-next',
+        fromSelector: '[data-testid="imvic-proceed-reading-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اقرأ النتائج' : 'Read results',
+      };
+    }
+
+    if (!state.inspectedTube) {
+      const firstTube: ImvicTubeId = 'tryptone';
+      return {
+        stepKey: 'imvic-s3-inspect',
+        fromSelector: `[data-testid="imvic-s3-tube-${firstTube}"]`,
+        actionType: 'tap',
+        label: isAr ? 'افحص الأنبوب' : 'Inspect tube',
+      };
+    }
+    if (!isReadyToSubmitImvicTsi(state)) {
+      return {
+        stepKey: 'imvic-s3-record',
+        fromSelector: '[data-testid="imvic-verdict-panel"]',
+        actionType: 'tap',
+        label: isAr ? 'سجّل القراءات' : 'Record readings',
+      };
+    }
+    return {
+      stepKey: 'imvic-s3-submit',
+      fromSelector: '[data-testid="imvic-submit-verdict-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التشخيص' : 'Submit ID',
+    };
+  }, [isExamMode, resultModalOpen, labPadOpen, isAr, state]);
 
   const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
       setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
@@ -910,6 +1090,19 @@ export function ImvicTsiWorkbench({
           onClose={() => closeOverlayCleanly(() => setResultModalOpen(false))}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        idleDelayMs={6000}
+        forceShowTrigger={triggerCount}
+        testId="imvic-ghost-cue"
+      />
     </div>
   );
 }

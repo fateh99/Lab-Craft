@@ -25,6 +25,8 @@ import { useI18n } from '../../i18n/I18nContext';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { LabModeToggle } from '../common/LabModeToggle';
 import { ChemText, renderChemBidi } from '../common/ChemText';
+import { GhostDragCue, type GhostPoint } from '../common/GhostDragCue';
+import { PinnedStepBanner } from '../common/PinnedStepBanner';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
   ChemPostLabAutopsy,
@@ -182,6 +184,11 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
   const [labPadOpen, setLabPadOpen] = useState(false);
   const [toast, setToast] = useState<BilingualToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const [ghostTrigger, setGhostTrigger] = useState(0);
+  const handleShowMe = useCallback(() => {
+    labAudio.playClick();
+    setGhostTrigger((t) => t + 1);
+  }, []);
 
   // Dragging & animation state (pure SVG pointer interactions)
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -835,6 +842,104 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
     };
   }, [qualState, labMode, centSlotA, centSlotB, evaluation.score]);
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    from: GhostPoint;
+    to: GhostPoint;
+    actionType: 'drag' | 'tap' | 'swirl';
+    targetLabel: string;
+  } | null>(() => {
+    if (labMode !== 'training' || qualState.scene === 'scene4' || qualState.submitted) return null;
+    const dripLbl = isAr ? 'قطّر هنا' : 'Drip here';
+    const pourLbl = isAr ? 'اسكب هنا' : 'Pour here';
+    const dropLbl = isAr ? 'أفلت هنا' : 'Drop here';
+    const bottleCenter = (list: ReadonlyArray<DropperSpec>, id: ReagentId): GhostPoint => {
+      const sp = list.find((d) => d.id === id) ?? list[0];
+      return { x: sp.shelfX + (sp.width ?? 60) / 2, y: sp.shelfY + (sp.height ?? 68) / 2 };
+    };
+
+    if (qualState.scene === 'scene1') {
+      const t1 = { x: S1_TUBE_CONC.x + 22, y: S1_TUBE_CONC.y + 12 };
+      const t2 = { x: S1_TUBE_THERMAL_RACK.x + 22, y: S1_TUBE_THERMAL_RACK.y + 38 };
+      if (!qualState.s1VisitedBlue) {
+        return { stepKey: 'q1-hcl', from: bottleCenter(S1_DROPPERS, 'conc_hcl'), to: t1, actionType: 'drag', targetLabel: dripLbl };
+      }
+      if (!qualState.s1ReturnedPink) {
+        return { stepKey: 'q1-h2o', from: bottleCenter(S1_DROPPERS, 'h2o'), to: t1, actionType: 'drag', targetLabel: dripLbl };
+      }
+      if (!qualState.s1HotBlue) {
+        return { stepKey: 'q1-hot', from: t2, to: { x: S1_BATH.x + 42, y: S1_BATH.y + 34 }, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (!qualState.s1IcePink) {
+        return { stepKey: 'q1-ice', from: { x: S1_BATH.x + 42, y: S1_BATH.y + 34 }, to: { x: S1_BATH.x + 142, y: S1_BATH.y + 34 }, actionType: 'drag', targetLabel: dropLbl };
+      }
+      return null;
+    }
+
+    if (qualState.scene === 'scene2') {
+      const g1 = qualState.group1;
+      const unkTop = { x: S2_TUBE_UNKNOWN_RACK.x + 20, y: S2_TUBE_UNKNOWN_RACK.y + 14 };
+      const pbTop = { x: S2_TUBE_PB_RACK.x + 20, y: S2_TUBE_PB_RACK.y + 14 };
+      if (g1.hclDrops < 2) {
+        return { stepKey: 'q2-hcl', from: bottleCenter(S2_DROPPERS, 'hcl_6m'), to: unkTop, actionType: 'drag', targetLabel: dripLbl };
+      }
+      if (!g1.centrifugedStep1) {
+        if (!centSlotA && !centSlotB) {
+          return { stepKey: 'q2-cent-unk', from: { x: S2_TUBE_UNKNOWN_RACK.x + 20, y: S2_TUBE_UNKNOWN_RACK.y + 42 }, to: { x: S2_CENTRIFUGE.x + 48, y: S2_CENTRIFUGE.y + 42 }, actionType: 'drag', targetLabel: dropLbl };
+        }
+        return { stepKey: 'q2-cent-cb', from: { x: S2_TUBE_CB_RACK.x + 20, y: S2_TUBE_CB_RACK.y + 42 }, to: { x: S2_CENTRIFUGE.x + 96, y: S2_CENTRIFUGE.y + 42 }, actionType: 'drag', targetLabel: isAr ? 'موازن CB' : 'CB' };
+      }
+      if (!g1.decantedS1) {
+        return { stepKey: 'q2-decant-s1', from: { x: S2_TUBE_UNKNOWN_RACK.x + 20, y: S2_TUBE_UNKNOWN_RACK.y + 38 }, to: { x: S2_TUBE_S1_RACK.x + 20, y: S2_TUBE_S1_RACK.y + 16 }, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (!g1.heatedInHotBath) {
+        return { stepKey: 'q2-heat', from: { x: S2_TUBE_UNKNOWN_RACK.x + 20, y: S2_TUBE_UNKNOWN_RACK.y + 38 }, to: { x: S2_HOT_BATH.x + 44, y: S2_HOT_BATH.y + 38 }, actionType: 'drag', targetLabel: isAr ? 'سخّن هنا' : 'Heat' };
+      }
+      if (!g1.decantedPb) {
+        return { stepKey: 'q2-decant-pb', from: { x: S2_TUBE_UNKNOWN_RACK.x + 20, y: S2_TUBE_UNKNOWN_RACK.y + 38 }, to: pbTop, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (!g1.pbYellowConfirmed) {
+        return { stepKey: 'q2-ki', from: bottleCenter(S2_DROPPERS, 'ki_01m'), to: pbTop, actionType: 'drag', targetLabel: dripLbl };
+      }
+      if (!g1.agClDissolvedInNh3) {
+        return { stepKey: 'q2-nh3', from: bottleCenter(S2_DROPPERS, 'nh3_6m'), to: unkTop, actionType: 'drag', targetLabel: dripLbl };
+      }
+      if (!g1.agWhiteConfirmed) {
+        return { stepKey: 'q2-hno3', from: bottleCenter(S2_DROPPERS, 'hno3_6m'), to: unkTop, actionType: 'drag', targetLabel: dripLbl };
+      }
+      return null;
+    }
+
+    // Scene 3
+    const g2 = qualState.group2;
+    const s1Top = { x: S3_TUBE_S1_RACK.x + 20, y: S3_TUBE_S1_RACK.y + 14 };
+    if (!g2.phCheckedAcid) {
+      return { stepKey: 'q3-ph', from: { x: S3_PH_STRIP_RACK.x + 12, y: S3_PH_STRIP_RACK.y + 32 }, to: s1Top, actionType: 'drag', targetLabel: isAr ? 'اغمس هنا' : 'Dip here' };
+    }
+    if (!g2.cuOh2Precipitated && !g2.feOh3Precipitated) {
+      return { stepKey: 'q3-naoh', from: bottleCenter(S3_DROPPERS, 'naoh_6m'), to: s1Top, actionType: 'drag', targetLabel: dripLbl };
+    }
+    if (!g2.cuComplexDissolved) {
+      return { stepKey: 'q3-nh3', from: bottleCenter(S3_DROPPERS, 'nh3_6m'), to: s1Top, actionType: 'drag', targetLabel: dripLbl };
+    }
+    if (!g2.centrifugedGroup2) {
+      if (!centSlotA && !centSlotB) {
+        return { stepKey: 'q3-cent-s1', from: { x: S3_TUBE_S1_RACK.x + 20, y: S3_TUBE_S1_RACK.y + 42 }, to: { x: S3_CENTRIFUGE.x + 48, y: S3_CENTRIFUGE.y + 42 }, actionType: 'drag', targetLabel: dropLbl };
+      }
+      return { stepKey: 'q3-cent-cb', from: { x: S3_TUBE_CB_RACK.x + 20, y: S3_TUBE_CB_RACK.y + 42 }, to: { x: S3_CENTRIFUGE.x + 96, y: S3_CENTRIFUGE.y + 42 }, actionType: 'drag', targetLabel: isAr ? 'موازن CB' : 'CB' };
+    }
+    if (!g2.cuSapphireDecanted) {
+      return { stepKey: 'q3-decant-cu', from: { x: S3_TUBE_S1_RACK.x + 20, y: S3_TUBE_S1_RACK.y + 38 }, to: { x: S3_TUBE_CU_RACK.x + 20, y: S3_TUBE_CU_RACK.y + 16 }, actionType: 'drag', targetLabel: pourLbl };
+    }
+    if (!g2.feRedissolvedInHcl) {
+      return { stepKey: 'q3-hcl', from: bottleCenter(S3_DROPPERS, 'hcl_6m'), to: s1Top, actionType: 'drag', targetLabel: dripLbl };
+    }
+    if (!g2.feBloodRedConfirmed) {
+      return { stepKey: 'q3-kscn', from: bottleCenter(S3_DROPPERS, 'kscn_01m'), to: s1Top, actionType: 'drag', targetLabel: dripLbl };
+    }
+    return null;
+  }, [labMode, qualState, centSlotA, centSlotB, isAr]);
+
   const activeDroppers =
     qualState.scene === 'scene1'
       ? S1_DROPPERS
@@ -1013,19 +1118,20 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
         </div>
 
         {/* Permanently Pinned Instruction Banner (NO line-clamp-2 for clean RTL bidi) */}
-        <div
-          data-testid="qual-sticky-instruction"
-          className="border-t border-fuchsia-100 bg-fuchsia-50/90 px-2.5 sm:px-4 py-1.5"
-        >
-          <div className="max-w-5xl mx-auto flex items-center justify-between gap-2">
-            <p className="text-[11px] sm:text-xs font-extrabold text-fuchsia-950 leading-snug min-w-0">
-              {renderChemBidi(instructionText.text[lang], isAr, 'whitespace-nowrap font-lab-mono font-bold mx-0.5')}
-            </p>
+        <PinnedStepBanner
+          mode={labMode}
+          isAr={isAr}
+          testId="qual-sticky-instruction"
+          showMeTestId="qual-show-me-btn"
+          tone="fuchsia"
+          instruction={renderChemBidi(instructionText.text[lang], isAr, 'whitespace-nowrap font-lab-mono font-bold mx-0.5')}
+          onShowMe={ghostCue ? handleShowMe : undefined}
+          rightSlot={
             <ChemText className="shrink-0 font-lab-mono text-[10px] font-black px-2 py-0.5 rounded-md bg-white border border-fuchsia-200 text-fuchsia-800 whitespace-nowrap">
               {instructionText.status}
             </ChemText>
-          </div>
-        </div>
+          }
+        />
       </header>
 
       {/* ACTIVE WORKBENCH (Scenes 1–3: ZERO SCROLL, PURE DRAG & DROP SVG) */}
@@ -1478,6 +1584,18 @@ export const EquilibriumKspQualitativeLab: React.FC<EquilibriumKspQualitativeLab
                   })}
                 </g>
               )}
+              <GhostDragCue
+                active={labMode === 'training' && Boolean(ghostCue)}
+                from={ghostCue?.from ?? { x: 0, y: 0 }}
+                to={ghostCue?.to ?? { x: 0, y: 0 }}
+                actionType={ghostCue?.actionType}
+                targetLabel={ghostCue?.targetLabel}
+                stepKey={ghostCue?.stepKey}
+                idleDelayMs={6000}
+                forceShowTrigger={ghostTrigger}
+                labelDir={isAr ? 'rtl' : 'ltr'}
+                testId="qual-ghost-drag-cue"
+              />
             </svg>
           </div>
         </main>

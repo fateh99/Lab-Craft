@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import { useLabDiagnosticsOptional } from '../context/LabDiagnosticsContext';
 import { getLabPadContentSafe } from '../data/labPadRegistry';
-import { getLabById } from '../data/labRegistry';
+import { getLabById, resolveLabId } from '../data/labRegistry';
 import { useI18n } from '../i18n/I18nContext';
 import type {
   LabId,
@@ -78,11 +78,7 @@ export function UnifiedLabPadModal({
     else setInternalTab(next);
   };
 
-  const LAB_PAD_ID_ALIAS_MAP: Record<string, LabId> = {
-    'pcr-electrophoresis': 'pcr-gel-electrophoresis',
-    'pcr-gel': 'pcr-gel-electrophoresis',
-  };
-  const resolvedPadKey = LAB_PAD_ID_ALIAS_MAP[String(labId)] ?? labId;
+  const resolvedPadKey = resolveLabId(String(labId)) as LabId;
   const registryEntry = getLabById(resolvedPadKey);
   const content =
     getLabPadContentSafe(resolvedPadKey) ??

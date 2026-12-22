@@ -36,6 +36,11 @@ import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -77,6 +82,9 @@ export function ZnWorkbench({
   const { lang } = useI18n();
   const isAr = lang === 'ar';
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
 
@@ -93,6 +101,171 @@ export function ZnWorkbench({
   const lastSoundRef = useRef(0);
 
   const specimen = ZN_SPECIMENS[state.specimenId];
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isExamMode || resultModalOpen || labPadOpen || state.submitted) {
+      return null;
+    }
+
+    if (state.activeScene === 1) {
+      if (!state.burnerOn) {
+        return {
+          stepKey: 'zn-s1-burner',
+          fromSelector: '[data-testid="zn-burner-toggle"]',
+          actionType: 'tap',
+          label: isAr ? 'أشعل الموقد' : 'Light burner',
+        };
+      }
+      if (!state.loopDipped) {
+        return {
+          stepKey: 'zn-s1-dip',
+          fromSelector: '[data-testid="zn-applicator-loop"]',
+          toSelector: '[data-testid="zn-specimen-vial"]',
+          actionType: 'drag',
+          label: isAr ? 'اغمس في البلغم' : 'Dip in specimen',
+        };
+      }
+      if (!state.smearDone) {
+        return {
+          stepKey: 'zn-s1-smear',
+          fromSelector: '[data-testid="zn-applicator-loop"]',
+          toSelector: '[data-testid="zn-glass-slide"]',
+          actionType: 'drag',
+          label: isAr ? 'افرد المسحة' : 'Spread smear',
+        };
+      }
+      if (state.fixPasses < 3) {
+        return {
+          stepKey: `zn-s1-fix-${state.fixPasses}`,
+          fromSelector: '[data-testid="zn-glass-slide"]',
+          toSelector: '[data-testid="zn-burner-toggle"]',
+          actionType: 'drag',
+          label: isAr ? 'مرّر باللهب 3×' : 'Heat-fix 3×',
+        };
+      }
+      return {
+        stepKey: 'zn-s1-next',
+        fromSelector: '[data-testid="zn-next-scene2"]',
+        actionType: 'tap',
+        label: isAr ? 'إلى التلوين' : 'To staining',
+      };
+    }
+
+    if (state.activeScene === 2) {
+      switch (state.stainStage) {
+        case 'flood_cf':
+          return {
+            stepKey: 'zn-s2-cf',
+            fromSelector: '[data-testid="zn-bottle-carbol"]',
+            toSelector: '[data-testid="zn-scene2-svg"]',
+            actionType: 'drag',
+            label: isAr ? 'اغطِ بكاربول فوكسين' : 'Flood Carbol Fuchsin',
+          };
+        case 'steam_slide':
+          return {
+            stepKey: 'zn-s2-steam',
+            fromSelector: '[data-testid="zn-handheld-torch"]',
+            toSelector: '[data-testid="zn-scene2-svg"]',
+            actionType: 'drag',
+            label: isAr ? 'سخّن حتى البخار' : 'Heat to steam',
+          };
+        case 'rinse_1':
+          return {
+            stepKey: 'zn-s2-rinse1',
+            fromSelector: '[data-testid="zn-bottle-water"]',
+            toSelector: '[data-testid="zn-scene2-svg"]',
+            actionType: 'drag',
+            label: isAr ? 'اشطف بالماء' : 'Rinse gently',
+          };
+        case 'decolorize':
+          return {
+            stepKey: 'zn-s2-acid',
+            fromSelector: '[data-testid="zn-bottle-acid"]',
+            toSelector: '[data-testid="zn-scene2-svg"]',
+            actionType: 'drag',
+            label: isAr ? 'أزل اللون بحمض-كحول' : 'Decolorize',
+          };
+        case 'rinse_2':
+          return {
+            stepKey: 'zn-s2-rinse2',
+            fromSelector: '[data-testid="zn-bottle-water"]',
+            toSelector: '[data-testid="zn-scene2-svg"]',
+            actionType: 'drag',
+            label: isAr ? 'اشطف بالماء' : 'Rinse gently',
+          };
+        case 'counterstain':
+          return {
+            stepKey: 'zn-s2-mb',
+            fromSelector: '[data-testid="zn-bottle-methylene"]',
+            toSelector: '[data-testid="zn-scene2-svg"]',
+            actionType: 'drag',
+            label: isAr ? 'أضف أزرق الميثيلين' : 'Counterstain',
+          };
+        case 'rinse_3':
+          return {
+            stepKey: 'zn-s2-rinse3',
+            fromSelector: '[data-testid="zn-bottle-water"]',
+            toSelector: '[data-testid="zn-scene2-svg"]',
+            actionType: 'drag',
+            label: isAr ? 'شطف أخير' : 'Final rinse',
+          };
+        case 'complete':
+          return {
+            stepKey: 'zn-s2-next',
+            fromSelector: '[data-testid="zn-next-scene3"]',
+            actionType: 'tap',
+            label: isAr ? 'إلى المجهر' : 'To microscopy',
+          };
+      }
+    }
+
+    if (!state.slideMounted) {
+      return {
+        stepKey: 'zn-s3-mount',
+        fromSelector: '[data-testid="zn-stained-slide"]',
+        toSelector: '[data-testid="zn-microscope-stage"]',
+        actionType: 'drag',
+        label: isAr ? 'ثبّت الشريحة' : 'Mount slide',
+      };
+    }
+    if (!state.oilApplied) {
+      return {
+        stepKey: 'zn-s3-oil',
+        fromSelector: '[data-testid="zn-oil-dropper"]',
+        toSelector: '[data-testid="zn-microscope-stage"]',
+        actionType: 'drag',
+        label: isAr ? 'أضف زيت الغمر' : 'Add immersion oil',
+      };
+    }
+    if (!state.focusLocked) {
+      return {
+        stepKey: 'zn-s3-focus',
+        fromSelector: '[data-testid="zn-fine-focus-wheel"]',
+        actionType: 'tap',
+        label: isAr ? 'اضبط البؤرة' : 'Fine focus',
+      };
+    }
+    if (state.selectedGrade === null) {
+      return {
+        stepKey: 'zn-s3-grade',
+        fromSelector: '[data-testid="zn-optical-field"]',
+        actionType: 'tap',
+        label: isAr ? 'افحص واختر الدرجة' : 'Read & grade',
+      };
+    }
+    return {
+      stepKey: 'zn-s3-submit',
+      fromSelector: '[data-testid="zn-submit-verdict"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit verdict',
+    };
+  }, [isExamMode, resultModalOpen, labPadOpen, isAr, state]);
 
   const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
       setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
@@ -943,6 +1116,19 @@ export function ZnWorkbench({
           onClose={() => closeOverlayCleanly(() => setResultModalOpen(false))}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        idleDelayMs={6000}
+        forceShowTrigger={triggerCount}
+        testId="zn-ghost-cue"
+      />
     </div>
   );
 }

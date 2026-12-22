@@ -55,6 +55,11 @@ import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -101,6 +106,9 @@ export function Usp81Workbench({
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
 
@@ -116,6 +124,258 @@ export function Usp81Workbench({
   const ignoringPopRef = useRef(false);
 
   const profile = getUsp81Profile(state.mode);
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (
+      isExamMode ||
+      resultModalOpen ||
+      labPadOpen ||
+      state.submitted ||
+      state.scene === 'mode-select'
+    ) {
+      return null;
+    }
+
+    if (state.scene === 'weighing-stock') {
+      if (!state.boatOnPan) {
+        return {
+          stepKey: 'usp81-s1-boat',
+          fromSelector: '[data-testid="usp81-weigh-boat"]',
+          toSelector: '[data-testid="usp81-analytical-balance"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع قارب الوزن' : 'Place weigh boat',
+        };
+      }
+      if (!state.tared) {
+        return {
+          stepKey: 'usp81-s1-tare',
+          fromSelector: '[data-testid="usp81-balance-tare"]',
+          actionType: 'tap',
+          label: isAr ? 'صفّر الميزان' : 'Tare balance',
+        };
+      }
+      if (state.weighedMg < 39.5) {
+        return {
+          stepKey: 'usp81-s1-weigh',
+          fromSelector: '[data-testid="usp81-spatula"]',
+          toSelector: '[data-testid="usp81-weigh-boat"]',
+          actionType: 'drag',
+          label: isAr ? 'زن 40 مغ' : 'Weigh 40 mg',
+        };
+      }
+      if (!state.powderInFlask) {
+        return {
+          stepKey: 'usp81-s1-flask',
+          fromSelector: '[data-testid="usp81-weigh-boat"]',
+          toSelector: '[data-testid="usp81-volumetric-flask"]',
+          actionType: 'drag',
+          label: isAr ? 'انقل للدورق' : 'Transfer to flask',
+        };
+      }
+      if (state.diluentVolMl < 100) {
+        return {
+          stepKey: 'usp81-s1-diluent',
+          fromSelector: '[data-testid="usp81-diluent-bottle"]',
+          toSelector: '[data-testid="usp81-volumetric-flask"]',
+          actionType: 'drag',
+          label: isAr ? 'أكمل لـ 100 مل' : 'Fill to 100 mL',
+        };
+      }
+      if (!state.stockReady) {
+        return {
+          stepKey: 'usp81-s1-swirl',
+          fromSelector: '[data-testid="usp81-volumetric-flask"]',
+          actionType: 'tap',
+          label: isAr ? 'رجّ للذوبان' : 'Swirl to dissolve',
+        };
+      }
+      return {
+        stepKey: 'usp81-s1-next',
+        fromSelector: '[data-testid="usp81-proceed-dilution-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'إلى التخفيف' : 'Serial dilution',
+      };
+    }
+
+    if (state.scene === 'serial-dilution') {
+      const steps: readonly {
+        target: 'S3' | 'S2' | 'S1';
+        source: 'STOCK' | 'S3' | 'S2';
+      }[] = [
+        { target: 'S3', source: 'STOCK' },
+        { target: 'S2', source: 'S3' },
+        { target: 'S1', source: 'S2' },
+      ];
+      const nextStep = steps.find((s) => !state.preparedStandards[s.target]);
+      if (!nextStep) {
+        return {
+          stepKey: 'usp81-s2-next',
+          fromSelector: '[data-testid="usp81-proceed-plate-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'إلى التثقيب' : 'To punching',
+        };
+      }
+      if (!state.dilutionTipAttached) {
+        return {
+          stepKey: `usp81-dil-tip-${nextStep.target}`,
+          fromSelector: '[data-testid="usp81-dil-pipette"]',
+          toSelector: '[data-testid="usp81-dil-tip-box"]',
+          actionType: 'drag',
+          label: isAr ? 'ركّب رأساً' : 'Mount tip',
+        };
+      }
+      if (
+        state.dilutionTipUsedFor !== null &&
+        state.dilutionTipUsedFor !== nextStep.source
+      ) {
+        return {
+          stepKey: `usp81-dil-eject-${nextStep.target}`,
+          fromSelector: '[data-testid="usp81-dil-pipette"]',
+          toSelector: '[data-testid="usp81-dil-eject-bin"]',
+          actionType: 'drag',
+          label: isAr ? 'تخلّص من الرأس' : 'Eject tip',
+        };
+      }
+      if (state.dilutionLoadedSource !== nextStep.source) {
+        return {
+          stepKey: `usp81-dil-asp-${nextStep.target}`,
+          fromSelector: '[data-testid="usp81-dil-pipette"]',
+          toSelector:
+            nextStep.source === 'STOCK'
+              ? '[data-testid="usp81-dil-source-STOCK"]'
+              : `[data-testid="usp81-dil-tube-${nextStep.source}"]`,
+          actionType: 'drag',
+          label: isAr ? 'اسحب المحلول' : 'Aspirate',
+        };
+      }
+      return {
+        stepKey: `usp81-dil-disp-${nextStep.target}`,
+        fromSelector: '[data-testid="usp81-dil-pipette"]',
+        toSelector: `[data-testid="usp81-dil-tube-${nextStep.target}"]`,
+        actionType: 'drag',
+        label: isAr ? 'وزّع بالأنبوب' : 'Dispense',
+      };
+    }
+
+    if (state.scene === 'punching') {
+      if (state.borerCarryingPlugFor !== null) {
+        return {
+          stepKey: 'usp81-punch-discard',
+          fromSelector: '[data-testid="usp81-cork-borer"]',
+          toSelector: '[data-testid="usp81-plug-waste-dish"]',
+          actionType: 'drag',
+          label: isAr ? 'تخلّص من السدادة' : 'Discard plug',
+        };
+      }
+      if (state.punchedWells.length < 4) {
+        return {
+          stepKey: `usp81-punch-${state.punchedWells.length}`,
+          fromSelector: '[data-testid="usp81-cork-borer"]',
+          actionType: 'tap',
+          label: isAr ? 'اثقب 4 آبار' : 'Punch 4 wells',
+        };
+      }
+      return {
+        stepKey: 'usp81-punch-next',
+        fromSelector: '[data-testid="usp81-proceed-scene2-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'إلى التقطير' : 'To pipetting',
+      };
+    }
+
+    if (state.scene === 'pipetting-incubation') {
+      const nextWell = state.punchedWells.find((w) => w.filledFromVial === null);
+      if (nextWell) {
+        if (!state.tipAttached) {
+          return {
+            stepKey: `usp81-pip-tip-${nextWell.id}`,
+            fromSelector: '[data-testid="usp81-micropipette"]',
+            toSelector: '[data-testid="usp81-tip-box"]',
+            actionType: 'drag',
+            label: isAr ? 'ركّب رأساً' : 'Mount tip',
+          };
+        }
+        if (
+          state.tipUsedForVial !== null &&
+          state.tipUsedForVial !== nextWell.id
+        ) {
+          return {
+            stepKey: `usp81-pip-eject-${nextWell.id}`,
+            fromSelector: '[data-testid="usp81-micropipette"]',
+            toSelector: '[data-testid="usp81-eject-bin"]',
+            actionType: 'drag',
+            label: isAr ? 'تخلّص من الرأس' : 'Eject tip',
+          };
+        }
+        if (state.loadedVial !== nextWell.id) {
+          return {
+            stepKey: `usp81-pip-asp-${nextWell.id}`,
+            fromSelector: '[data-testid="usp81-micropipette"]',
+            toSelector: `[data-testid="usp81-vial-${nextWell.id}"]`,
+            actionType: 'drag',
+            label: isAr ? 'اسحب العينة' : 'Aspirate vial',
+          };
+        }
+        return {
+          stepKey: `usp81-pip-disp-${nextWell.id}`,
+          fromSelector: '[data-testid="usp81-micropipette"]',
+          toSelector: `[data-testid="usp81-s2-well-${nextWell.id}"]`,
+          actionType: 'drag',
+          label: isAr ? 'قطّر بالبئر' : 'Dispense well',
+        };
+      }
+      if (!state.plateInIncubator) {
+        return {
+          stepKey: 'usp81-incubate-plate',
+          fromSelector: '[data-testid="usp81-filled-plate-draggable"]',
+          toSelector: '[data-testid="usp81-incubator-bay"]',
+          actionType: 'drag',
+          label: isAr ? 'أدخل الحاضنة' : 'Incubate plate',
+        };
+      }
+      if (state.incubationComplete) {
+        return {
+          stepKey: 'usp81-to-potency',
+          fromSelector: '[data-testid="usp81-proceed-scene3-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'قس الهالات' : 'Measure zones',
+        };
+      }
+      return null;
+    }
+
+    const firstUnlogged = (['S1', 'S2', 'S3', 'U'] as const).find(
+      (id) => state.loggedMm[id] === null
+    );
+    if (firstUnlogged) {
+      return {
+        stepKey: `usp81-log-${firstUnlogged}`,
+        fromSelector: `[data-testid="usp81-log-btn-${firstUnlogged}"]`,
+        actionType: 'tap',
+        label: isAr ? 'سجّل القطر (ملم)' : 'Log zone (mm)',
+      };
+    }
+    if (state.selectedVerdict === null) {
+      return {
+        stepKey: 'usp81-verdict',
+        fromSelector: '[data-testid="usp81-verdict-pass"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر القرار' : 'Select verdict',
+      };
+    }
+    return {
+      stepKey: 'usp81-submit',
+      fromSelector: '[data-testid="usp81-submit-verdict-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [isExamMode, resultModalOpen, labPadOpen, isAr, state]);
 
   const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
       setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
@@ -1225,6 +1485,19 @@ export function Usp81Workbench({
           backLabel={isAr ? 'العودة إلى قائمة التجارب' : 'Return to Lab Catalog'}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        idleDelayMs={6000}
+        forceShowTrigger={triggerCount}
+        testId="usp81-ghost-cue"
+      />
     </div>
   );
 }

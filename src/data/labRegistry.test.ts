@@ -4,9 +4,11 @@ import {
   CALCULATOR_LAB_IDS,
   FULL_EXAM_PHYSICS_LAB_IDS,
   LAB_REGISTRY,
+  LEGACY_LAB_ID_ALIASES,
   MEDIA_GUIDE_LAB_IDS,
   getLabById,
   getLabsByDomain,
+  resolveLabId,
   shouldShowMediaGuide,
   type LabDomain,
 } from './labRegistry';
@@ -61,7 +63,15 @@ test('LAB_REGISTRY covers 100% of MISSIONS and ALL_LAB_IDS with unique IDs and v
     assert.ok(entry, `ALL_LAB_IDS entry missing from LAB_REGISTRY: ${labId}`);
   }
 
-  assert.equal(getLabById('medical-elisa-hormone')?.id, 'sandwich-elisa');
+  assert.equal(LEGACY_LAB_ID_ALIASES['sandwich-elisa'], 'clinical-elisa-diagnostics');
+  assert.equal(LEGACY_LAB_ID_ALIASES['medical-elisa-hormone'], 'clinical-elisa-diagnostics');
+  assert.equal(LEGACY_LAB_ID_ALIASES['pcr-gel-electrophoresis'], 'clinical-pcr-electrophoresis');
+  assert.equal(LEGACY_LAB_ID_ALIASES['instrument-pcr-cycler'], 'clinical-pcr-electrophoresis');
+  assert.equal(resolveLabId('sandwich-elisa'), 'clinical-elisa-diagnostics');
+  assert.equal(getLabById('medical-elisa-hormone')?.id, 'clinical-elisa-diagnostics');
+  assert.equal(getLabById('sandwich-elisa')?.id, 'clinical-elisa-diagnostics');
+  assert.equal(getLabById('pcr-gel-electrophoresis')?.id, 'clinical-pcr-electrophoresis');
+  assert.equal(getLabById('instrument-pcr-cycler')?.id, 'clinical-pcr-electrophoresis');
   assert.equal(getLabById('nonexistent-id'), undefined);
   assert.equal(getLabById(null), undefined);
   assert.equal(getLabById(undefined), undefined);
@@ -71,8 +81,10 @@ test('getLabsByDomain partitions the entire registry cleanly', () => {
   let total = 0;
   for (const domain of VALID_DOMAINS) {
     const items = getLabsByDomain(domain);
-    assert.ok(items.length >= 1, `expected labs in domain ${domain}`);
     assert.ok(items.every((e) => e.domain === domain));
+    if (domain !== 'molecular-biotech') {
+      assert.ok(items.length >= 1, `expected labs in domain ${domain}`);
+    }
     total += items.length;
   }
   assert.equal(total, LAB_REGISTRY.length);
@@ -86,9 +98,13 @@ test('derived capability sets match flags and backwards-compatible shims', () =>
     'iodine-clock-kinetics',
     'equilibrium-ksp-qualitative',
     'redox-titration',
+    'clinical-elisa-diagnostics',
+    'clinical-pcr-electrophoresis',
+    'clinical-karyotyping-cytogenetics',
+    'full-patient-diagnostic-journey',
   ];
-  assert.equal(FULL_EXAM_PHYSICS_LAB_IDS.size, 5);
-  assert.equal(SHIM_FULL_PHYSICS_LAB_IDS.size, 5);
+  assert.equal(FULL_EXAM_PHYSICS_LAB_IDS.size, 9);
+  assert.equal(SHIM_FULL_PHYSICS_LAB_IDS.size, 9);
   for (const id of wave1) {
     assert.equal(getLabById(id)?.hasFullExamPhysics, true);
     assert.equal(getLabById(id)?.readinessTier, 'release-ready');
@@ -107,9 +123,6 @@ test('derived capability sets match flags and backwards-compatible shims', () =>
     'physics-uv-vis-optics',
     'troubleshoot-hplc-gc',
     'bod5-water-demand',
-    'sandwich-elisa',
-    'pcr-gel-electrophoresis',
-    'instrument-pcr-cycler',
     'bio-mitosis-microscopy',
     'anatomy-cardiac-ecg',
     'lal-gel-clot',

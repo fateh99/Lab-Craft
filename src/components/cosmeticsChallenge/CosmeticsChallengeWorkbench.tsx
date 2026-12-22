@@ -65,6 +65,11 @@ import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../u
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { LabModeToggle } from '../LabModeToggle';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface CosmeticsChallengeWorkbenchProps {
   muted: boolean;
@@ -143,6 +148,8 @@ export function CosmeticsChallengeWorkbench({
   const diagnostics = useLabDiagnosticsOptional();
   const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount, triggerShowMe } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
     if ((tone === 'warning' || tone === 'error') && !shouldShowAlert) return;
@@ -729,6 +736,177 @@ export function CosmeticsChallengeWorkbench({
     verdict: 3,
   };
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isRealistic || resultModalOpen || labPadOpen) return null;
+
+    if (scene === 'setup') {
+      return {
+        stepKey: 'cosm-ch-setup',
+        fromSelector: '[data-testid="cosmetics-start-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (scene === 'inoculate') {
+      const kingdoms = ['bacteria', 'yeast', 'mold'] as const;
+      for (const k of kingdoms) {
+        const jar = scene1.jars[k];
+        if (!jar.lidOpen) {
+          return {
+            stepKey: `cosm-ch-s1-open-${k}`,
+            fromSelector: `[data-testid="cosmetics-jar-${k}"]`,
+            actionType: 'tap',
+            label: isAr ? 'افتح الغطاء' : 'Open lid',
+          };
+        }
+        if (!jar.inoculated) {
+          if (!scene1.pipetteHasTip) {
+            return {
+              stepKey: `cosm-ch-s1-tip-${k}`,
+              fromSelector: '[data-testid="cosmetics-pipette-tool"]',
+              toSelector: '[data-testid="cosmetics-tip-box"]',
+              actionType: 'drag',
+              label: isAr ? 'ركّب هنا' : 'Attach tip',
+            };
+          }
+          if (scene1.pipetteLoadedStrain !== k) {
+            return {
+              stepKey: `cosm-ch-s1-asp-${k}`,
+              fromSelector: '[data-testid="cosmetics-pipette-tool"]',
+              toSelector: `[data-testid="cosmetics-vial-${k}"]`,
+              actionType: 'drag',
+              label: isAr ? 'اسحب هنا' : 'Aspirate here',
+            };
+          }
+          return {
+            stepKey: `cosm-ch-s1-disp-${k}`,
+            fromSelector: '[data-testid="cosmetics-pipette-tool"]',
+            toSelector: `[data-testid="cosmetics-jar-${k}"]`,
+            actionType: 'drag',
+            label: isAr ? 'اسكب هنا' : 'Inoculate here',
+          };
+        }
+        if (!jar.homogenized) {
+          return {
+            stepKey: `cosm-ch-s1-mix-${k}`,
+            fromSelector: '[data-testid="cosmetics-spatula-tool"]',
+            toSelector: `[data-testid="cosmetics-jar-${k}"]`,
+            actionType: 'drag',
+            label: isAr ? 'جانِس هنا' : 'Mix here',
+          };
+        }
+      }
+      return {
+        stepKey: 'cosm-ch-s1-next',
+        fromSelector: '[data-testid="cosmetics-goto-scene2-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (scene === 'neutralize') {
+      const assay = scene2.assays[scene2.activeTimepoint];
+      if (!assay.sampleTransferredToNeutralizer) {
+        if (!scene2.pipetteHasTip) {
+          return {
+            stepKey: `cosm-ch-s2-tip-${scene2.activeTimepoint}`,
+            fromSelector: '[data-testid="cosmetics-s2-pipette"]',
+            toSelector: '[data-testid="cosmetics-s2-tip-box"]',
+            actionType: 'drag',
+            label: isAr ? 'ركّب هنا' : 'Attach tip',
+          };
+        }
+        if (scene2.pipetteCargo !== 'raw-cosmetic') {
+          return {
+            stepKey: `cosm-ch-s2-asp-${scene2.activeTimepoint}`,
+            fromSelector: '[data-testid="cosmetics-s2-pipette"]',
+            toSelector: '[data-testid="cosmetics-s2-sample-jar"]',
+            actionType: 'drag',
+            label: isAr ? 'اسحب هنا' : 'Aspirate here',
+          };
+        }
+        return {
+          stepKey: `cosm-ch-s2-neut-${scene2.activeTimepoint}`,
+          fromSelector: '[data-testid="cosmetics-s2-pipette"]',
+          toSelector: '[data-testid="cosmetics-s2-neutralizer-tube"]',
+          actionType: 'drag',
+          label: isAr ? 'اسكب هنا' : 'Neutralize here',
+        };
+      }
+      if (!assay.neutralized) {
+        return {
+          stepKey: `cosm-ch-s2-shake-${scene2.activeTimepoint}`,
+          fromSelector: '[data-testid="cosmetics-s2-neutralizer-tube"]',
+          actionType: 'tap',
+          label: isAr ? 'رجّ الأنبوب' : 'Shake tube',
+        };
+      }
+      if (!assay.aliquotPlatedOnAgar) {
+        return {
+          stepKey: `cosm-ch-s2-plate-${scene2.activeTimepoint}`,
+          fromSelector: '[data-testid="cosmetics-s2-pipette"]',
+          toSelector: '[data-testid="cosmetics-s2-agar-plate"]',
+          actionType: 'drag',
+          label: isAr ? 'ازرع هنا' : 'Plate here',
+        };
+      }
+      if (!assay.platedAndLogged) {
+        return {
+          stepKey: `cosm-ch-s2-spread-${scene2.activeTimepoint}`,
+          fromSelector: '[data-testid="cosmetics-s2-spreader"]',
+          toSelector: '[data-testid="cosmetics-s2-agar-plate"]',
+          actionType: 'drag',
+          label: isAr ? 'انشر هنا' : 'Spread here',
+        };
+      }
+      if (!scene2.completed) {
+        return {
+          stepKey: `cosm-ch-s2-dial-${scene2.activeTimepoint}`,
+          fromSelector: '[data-testid="cosmetics-s2-rotary-dial"]',
+          actionType: 'tap',
+          label: isAr ? 'أدر القرص' : 'Turn dial',
+        };
+      }
+      return {
+        stepKey: 'cosm-ch-s2-next',
+        fromSelector: '[data-testid="cosmetics-goto-scene3-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (selectedVerdict === null) {
+      return {
+        stepKey: 'cosm-ch-s3-verdict',
+        fromSelector: '[data-testid="cosmetics-verdict-criterion-a"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر القرار' : 'Select verdict',
+      };
+    }
+    return {
+      stepKey: 'cosm-ch-s3-submit',
+      fromSelector: '[data-testid="cosmetics-submit-verdict-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [
+    isRealistic,
+    resultModalOpen,
+    labPadOpen,
+    isAr,
+    scene,
+    scene1,
+    scene2,
+    selectedVerdict,
+  ]);
+
   return (
     <div
       className="h-[100dvh] w-full flex flex-col bg-slate-50 overflow-hidden select-none"
@@ -774,6 +952,17 @@ export function CosmeticsChallengeWorkbench({
           <div className="hidden md:block">
             <LabModeToggle compact testIdPrefix="cosmetics-header-mode" />
           </div>
+
+          {!isRealistic && scene !== 'setup' && (
+            <button
+              type="button"
+              onClick={triggerShowMe}
+              data-testid="cosmetics-show-me-btn"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs font-extrabold cursor-pointer"
+            >
+              <span>{isAr ? '؟ أرني' : '? Show Me'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1089,6 +1278,19 @@ export function CosmeticsChallengeWorkbench({
           onBack={onExit}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isRealistic && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="cosmetics-ghost-cue"
+      />
     </div>
   );
 }

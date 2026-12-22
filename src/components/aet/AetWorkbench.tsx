@@ -60,6 +60,11 @@ import { AetLabPadModal } from './AetLabPadModal';
 import { AetScene1Inoculation } from './AetScene1Inoculation';
 import { AetScene2Neutralization } from './AetScene2Neutralization';
 import { AetScene3Verdict } from './AetScene3Verdict';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 
 export interface AetWorkbenchProps {
@@ -98,8 +103,11 @@ export function AetWorkbench({
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const [state, setState] = useState<AetState>(() => {
     const q = resolveAetQueryParams();
@@ -666,6 +674,284 @@ export function AetWorkbench({
 
   const numericScene = state.activeScene === 'category-select' ? 0 : state.activeScene;
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isExamMode || resultModalOpen || labPadOpen) return null;
+
+    if (state.activeScene === 'category-select') {
+      return {
+        stepKey: 'aet-select-category',
+        fromSelector: '[data-testid="aet-select-cat1"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.activeScene === 1) {
+      const pa = state.bottles.pa;
+      const ca = state.bottles.ca;
+      if (!pa.uncapped) {
+        return {
+          stepKey: 'aet-s1-uncap-pa',
+          fromSelector: '[data-testid="aet-cap-pa"]',
+          actionType: 'tap',
+          label: isAr ? 'افتح الغطاء' : 'Uncap here',
+        };
+      }
+      if (!pa.inoculated) {
+        if (state.s1TipState === 'none') {
+          return {
+            stepKey: 'aet-s1-tip-pa',
+            fromSelector: '[data-testid="aet-pipette"]',
+            toSelector: '[data-testid="aet-tip-box"]',
+            actionType: 'drag',
+            label: isAr ? 'ركّب هنا' : 'Attach tip',
+          };
+        }
+        if (state.s1TipState === 'clean') {
+          return {
+            stepKey: 'aet-s1-asp-pa',
+            fromSelector: '[data-testid="aet-pipette"]',
+            toSelector: '[data-testid="aet-vial-pa"]',
+            actionType: 'drag',
+            label: isAr ? 'اسحب هنا' : 'Aspirate here',
+          };
+        }
+        if (state.s1TipState === 'loaded_pa') {
+          return {
+            stepKey: 'aet-s1-disp-pa',
+            fromSelector: '[data-testid="aet-pipette"]',
+            toSelector: '[data-testid="aet-bottle-pa"]',
+            actionType: 'drag',
+            label: isAr ? 'اسكب هنا' : 'Dispense here',
+          };
+        }
+        return {
+          stepKey: 'aet-s1-eject-wrong-pa',
+          fromSelector: '[data-testid="aet-pipette"]',
+          toSelector: '[data-testid="aet-eject-bin"]',
+          actionType: 'drag',
+          label: isAr ? 'تخلّص هنا' : 'Eject here',
+        };
+      }
+      if (!pa.homogenized) {
+        return {
+          stepKey: 'aet-s1-shake-pa',
+          fromSelector: '[data-testid="aet-bottle-pa"]',
+          actionType: 'tap',
+          label: isAr ? 'رجّ الزجاجة' : 'Shake bottle',
+        };
+      }
+      if (state.s1TipState === 'used_pa') {
+        return {
+          stepKey: 'aet-s1-eject-pa',
+          fromSelector: '[data-testid="aet-pipette"]',
+          toSelector: '[data-testid="aet-eject-bin"]',
+          actionType: 'drag',
+          label: isAr ? 'تخلّص هنا' : 'Eject here',
+        };
+      }
+      if (!ca.uncapped) {
+        return {
+          stepKey: 'aet-s1-uncap-ca',
+          fromSelector: '[data-testid="aet-cap-ca"]',
+          actionType: 'tap',
+          label: isAr ? 'افتح الغطاء' : 'Uncap here',
+        };
+      }
+      if (!ca.inoculated) {
+        if (state.s1TipState === 'none') {
+          return {
+            stepKey: 'aet-s1-tip-ca',
+            fromSelector: '[data-testid="aet-pipette"]',
+            toSelector: '[data-testid="aet-tip-box"]',
+            actionType: 'drag',
+            label: isAr ? 'ركّب هنا' : 'Attach tip',
+          };
+        }
+        if (state.s1TipState === 'clean') {
+          return {
+            stepKey: 'aet-s1-asp-ca',
+            fromSelector: '[data-testid="aet-pipette"]',
+            toSelector: '[data-testid="aet-vial-ca"]',
+            actionType: 'drag',
+            label: isAr ? 'اسحب هنا' : 'Aspirate here',
+          };
+        }
+        if (state.s1TipState === 'loaded_ca') {
+          return {
+            stepKey: 'aet-s1-disp-ca',
+            fromSelector: '[data-testid="aet-pipette"]',
+            toSelector: '[data-testid="aet-bottle-ca"]',
+            actionType: 'drag',
+            label: isAr ? 'اسكب هنا' : 'Dispense here',
+          };
+        }
+        return {
+          stepKey: 'aet-s1-eject-wrong-ca',
+          fromSelector: '[data-testid="aet-pipette"]',
+          toSelector: '[data-testid="aet-eject-bin"]',
+          actionType: 'drag',
+          label: isAr ? 'تخلّص هنا' : 'Eject here',
+        };
+      }
+      if (!ca.homogenized) {
+        return {
+          stepKey: 'aet-s1-shake-ca',
+          fromSelector: '[data-testid="aet-bottle-ca"]',
+          actionType: 'tap',
+          label: isAr ? 'رجّ الزجاجة' : 'Shake bottle',
+        };
+      }
+      return {
+        stepKey: 'aet-s1-next',
+        fromSelector: '[data-testid="aet-next-scene2"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.activeScene === 2) {
+      const currentDay = AET_DAYS[state.currentDayIndex] ?? AET_DAYS[0];
+      const daySample = state.days[currentDay];
+      if (!daySample.plated) {
+        if (state.s2TipState === 'used') {
+          return {
+            stepKey: `aet-s2-eject-${currentDay}`,
+            fromSelector: '[data-testid="aet-s2-pipette"]',
+            toSelector: '[data-testid="aet-s2-eject-bin"]',
+            actionType: 'drag',
+            label: isAr ? 'تخلّص هنا' : 'Eject here',
+          };
+        }
+        if (!daySample.deLoaded) {
+          if (state.s2TipState === 'none') {
+            return {
+              stepKey: `aet-s2-tip1-${currentDay}`,
+              fromSelector: '[data-testid="aet-s2-pipette"]',
+              toSelector: '[data-testid="aet-s2-tip-box"]',
+              actionType: 'drag',
+              label: isAr ? 'ركّب هنا' : 'Attach tip',
+            };
+          }
+          if (state.s2TipState === 'clean') {
+            return {
+              stepKey: `aet-s2-asp-prod-${currentDay}`,
+              fromSelector: '[data-testid="aet-s2-pipette"]',
+              toSelector: '[data-testid="aet-s2-product"]',
+              actionType: 'drag',
+              label: isAr ? 'اسحب هنا' : 'Aspirate here',
+            };
+          }
+          return {
+            stepKey: `aet-s2-disp-de-${currentDay}`,
+            fromSelector: '[data-testid="aet-s2-pipette"]',
+            toSelector: '[data-testid="aet-neutralizer-tube"]',
+            actionType: 'drag',
+            label: isAr ? 'اسكب هنا' : 'Dispense here',
+          };
+        }
+        if (!daySample.deNeutralized) {
+          return {
+            stepKey: `aet-s2-swirl-de-${currentDay}`,
+            fromSelector: '[data-testid="aet-neutralizer-tube"]',
+            actionType: 'tap',
+            label: isAr ? 'حرّك هنا' : 'Swirl here',
+          };
+        }
+        if (!daySample.dropDispensed) {
+          if (state.s2TipState === 'none') {
+            return {
+              stepKey: `aet-s2-tip2-${currentDay}`,
+              fromSelector: '[data-testid="aet-s2-pipette"]',
+              toSelector: '[data-testid="aet-s2-tip-box"]',
+              actionType: 'drag',
+              label: isAr ? 'ركّب هنا' : 'Attach tip',
+            };
+          }
+          if (state.s2TipState === 'clean') {
+            return {
+              stepKey: `aet-s2-asp-de-${currentDay}`,
+              fromSelector: '[data-testid="aet-s2-pipette"]',
+              toSelector: '[data-testid="aet-neutralizer-tube"]',
+              actionType: 'drag',
+              label: isAr ? 'اسحب هنا' : 'Aspirate here',
+            };
+          }
+          return {
+            stepKey: `aet-s2-disp-plate-${currentDay}`,
+            fromSelector: '[data-testid="aet-s2-pipette"]',
+            toSelector: '[data-testid="aet-s2-plate"]',
+            actionType: 'drag',
+            label: isAr ? 'اسكب هنا' : 'Dispense here',
+          };
+        }
+        return {
+          stepKey: `aet-s2-spread-${currentDay}`,
+          fromSelector: '[data-testid="aet-l-spreader"]',
+          toSelector: '[data-testid="aet-s2-plate"]',
+          actionType: 'drag',
+          label: isAr ? 'انشر هنا' : 'Spread here',
+        };
+      }
+      if (state.currentDayIndex < AET_DAYS.length - 1) {
+        return {
+          stepKey: `aet-s2-dial-${currentDay}`,
+          fromSelector: '[data-testid="aet-dial-knob"]',
+          actionType: 'tap',
+          label: isAr ? 'أدر القرص' : 'Turn dial',
+        };
+      }
+      return {
+        stepKey: 'aet-s2-next',
+        fromSelector: '[data-testid="aet-next-scene3"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.selectedDay14Reduction === null) {
+      return {
+        stepKey: 'aet-s3-chart',
+        fromSelector: '[data-testid="aet-survival-chart"]',
+        actionType: 'tap',
+        label: isAr ? 'راجع المنحنى' : 'Review curve',
+      };
+    }
+    if (state.selectedVerdict === null) {
+      return {
+        stepKey: 'aet-s3-verdict',
+        fromSelector: '[data-testid="aet-verdict-pass"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر القرار' : 'Select verdict',
+      };
+    }
+    return {
+      stepKey: 'aet-s3-submit',
+      fromSelector: '[data-testid="aet-submit-verdict"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [
+    isExamMode,
+    resultModalOpen,
+    labPadOpen,
+    isAr,
+    state.activeScene,
+    state.bottles,
+    state.s1TipState,
+    state.currentDayIndex,
+    state.days,
+    state.s2TipState,
+    state.selectedDay14Reduction,
+    state.selectedVerdict,
+  ]);
+
   return (
     <div
       data-testid="aet-workbench"
@@ -968,6 +1254,19 @@ export function AetWorkbench({
           onClose={() => closeOverlayCleanly(() => setResultModalOpen(false))}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isRtl ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="aet-ghost-cue"
+      />
     </div>
   );
 }

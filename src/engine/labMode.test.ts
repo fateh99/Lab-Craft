@@ -29,7 +29,11 @@ test('isFullConsequencePhysicsLab identifies Wave-1 full-physics labs and marks 
   assert.equal(isFullConsequencePhysicsLab('iodine-clock-kinetics'), true);
   assert.equal(isFullConsequencePhysicsLab('equilibrium-ksp-qualitative'), true);
   assert.equal(isFullConsequencePhysicsLab('redox-titration'), true);
-  assert.equal(FULL_CONSEQUENCE_PHYSICS_LAB_IDS.size, 5);
+  assert.equal(isFullConsequencePhysicsLab('clinical-elisa-diagnostics'), true);
+  assert.equal(isFullConsequencePhysicsLab('clinical-pcr-electrophoresis'), true);
+  assert.equal(isFullConsequencePhysicsLab('clinical-karyotyping-cytogenetics'), true);
+  assert.equal(isFullConsequencePhysicsLab('full-patient-diagnostic-journey'), true);
+  assert.equal(FULL_CONSEQUENCE_PHYSICS_LAB_IDS.size, 9);
 
   const legacyLabs = ALL_LAB_IDS.filter(
     (id) => !FULL_CONSEQUENCE_PHYSICS_LAB_IDS.has(id)

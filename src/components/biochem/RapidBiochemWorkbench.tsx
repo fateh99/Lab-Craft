@@ -11,6 +11,7 @@ import {
   BiochemIsolateId,
   BiochemOutcome,
   BiochemTestTab,
+  COAGULASE_ROCK_TARGET_SEC,
   OXIDASE_TIMER_DURATION_SEC,
   OxidaseToolId,
   RAPID_BIOCHEM_COMPENDIAL_REFERENCE,
@@ -50,6 +51,11 @@ import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -94,6 +100,9 @@ export function RapidBiochemWorkbench({
   const { lang } = useI18n();
   const isAr = lang === 'ar';
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
 
@@ -111,6 +120,267 @@ export function RapidBiochemWorkbench({
   const narratedOxidaseDoneRef = useRef(false);
 
   const isolate = UNKNOWN_ISOLATES[state.isolateId];
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isExamMode || resultModalOpen || labPadOpen || state.submitted) {
+      return null;
+    }
+
+    if (state.activeTab === 'catalase') {
+      if (!state.catalaseColonyPicked) {
+        return {
+          stepKey: 'biochem-cat-pick',
+          fromSelector: '[data-testid="biochem-catalase-drag-stick"]',
+          toSelector: '[data-testid="biochem-catalase-dish"]',
+          actionType: 'drag',
+          label: isAr ? 'التقط مستعمرة' : 'Pick colony',
+        };
+      }
+      if (!state.catalaseColonyOnSlide) {
+        return {
+          stepKey: 'biochem-cat-slide',
+          fromSelector: '[data-testid="biochem-catalase-drag-stick"]',
+          toSelector: '[data-testid="biochem-catalase-slide"]',
+          actionType: 'drag',
+          label: isAr ? 'انقل للشريحة' : 'Place on slide',
+        };
+      }
+      if (state.catalaseH2O2Drops < 1) {
+        return {
+          stepKey: 'biochem-cat-h2o2',
+          fromSelector: '[data-testid="biochem-h2o2-dropper"]',
+          toSelector: '[data-testid="biochem-catalase-slide"]',
+          actionType: 'drag',
+          label: isAr ? 'أضف H₂O₂' : 'Add H₂O₂',
+        };
+      }
+      if (!state.recordedCatalase) {
+        return {
+          stepKey: 'biochem-cat-record',
+          fromSelector: isCatalaseBubbling(state)
+            ? '[data-testid="biochem-catalase-record-positive"]'
+            : '[data-testid="biochem-catalase-record-negative"]',
+          actionType: 'tap',
+          label: isAr ? 'سجّل النتيجة' : 'Record result',
+        };
+      }
+      if (!state.recordedOxidase) {
+        const nextTab: BiochemTestTab = 'oxidase';
+        return {
+          stepKey: 'biochem-cat-to-ox',
+          fromSelector: `[data-testid="biochem-tab-${nextTab}"]`,
+          actionType: 'tap',
+          label: isAr ? 'انتقل للأوكسيداز' : 'Next: Oxidase',
+        };
+      }
+      if (!state.recordedCoagulase) {
+        const nextTab: BiochemTestTab = 'coagulase';
+        return {
+          stepKey: 'biochem-cat-to-coag',
+          fromSelector: `[data-testid="biochem-tab-${nextTab}"]`,
+          actionType: 'tap',
+          label: isAr ? 'انتقل للمخثّرة' : 'Next: Coagulase',
+        };
+      }
+      const idTab: BiochemTestTab = 'identify';
+      return {
+        stepKey: 'biochem-cat-to-id',
+        fromSelector: `[data-testid="biochem-tab-${idTab}"]`,
+        actionType: 'tap',
+        label: isAr ? 'شخّص العزلة' : 'Identify isolate',
+      };
+    }
+
+    if (state.activeTab === 'oxidase') {
+      if (state.oxidaseFalsePositiveActive) {
+        return {
+          stepKey: 'biochem-ox-reset',
+          fromSelector: '[data-testid="biochem-oxidase-fresh-strip-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'شريط جديد' : 'Fresh strip',
+        };
+      }
+      if (!state.oxidaseColonyPicked) {
+        return {
+          stepKey: 'biochem-ox-pick',
+          fromSelector: '[data-testid="biochem-oxidase-drag-plastic"]',
+          toSelector: '[data-testid="biochem-oxidase-dish"]',
+          actionType: 'drag',
+          label: isAr ? 'استخدم العصا البلاستيكية' : 'Use plastic stick',
+        };
+      }
+      if (!state.oxidaseSmeared) {
+        return {
+          stepKey: 'biochem-ox-smear',
+          fromSelector: '[data-testid="biochem-oxidase-drag-plastic"]',
+          toSelector: '[data-testid="biochem-oxidase-strip"]',
+          actionType: 'drag',
+          label: isAr ? 'امسح على الشريط' : 'Smear on strip',
+        };
+      }
+      if (state.oxidaseTimerSec < OXIDASE_TIMER_DURATION_SEC) {
+        return {
+          stepKey: 'biochem-ox-wait',
+          fromSelector: '[data-testid="biochem-oxidase-strip"]',
+          actionType: 'tap',
+          label: isAr ? 'انتظر 10 ثوانٍ' : 'Wait 10 s',
+        };
+      }
+      if (!state.recordedOxidase) {
+        return {
+          stepKey: 'biochem-ox-record',
+          fromSelector: '[data-testid="biochem-oxidase-record-positive"]',
+          actionType: 'tap',
+          label: isAr ? 'سجّل الملاحظة' : 'Record result',
+        };
+      }
+      if (!state.recordedCoagulase) {
+        const nextTab: BiochemTestTab = 'coagulase';
+        return {
+          stepKey: 'biochem-ox-to-coag',
+          fromSelector: `[data-testid="biochem-tab-${nextTab}"]`,
+          actionType: 'tap',
+          label: isAr ? 'انتقل للمخثّرة' : 'Next: Coagulase',
+        };
+      }
+      if (!state.recordedCatalase) {
+        const nextTab: BiochemTestTab = 'catalase';
+        return {
+          stepKey: 'biochem-ox-to-cat',
+          fromSelector: `[data-testid="biochem-tab-${nextTab}"]`,
+          actionType: 'tap',
+          label: isAr ? 'انتقل للكاتالاز' : 'Next: Catalase',
+        };
+      }
+      const idTab: BiochemTestTab = 'identify';
+      return {
+        stepKey: 'biochem-ox-to-id',
+        fromSelector: `[data-testid="biochem-tab-${idTab}"]`,
+        actionType: 'tap',
+        label: isAr ? 'شخّص العزلة' : 'Identify isolate',
+      };
+    }
+
+    if (state.activeTab === 'coagulase') {
+      if (!state.coagulasePlasmaDispensed) {
+        return {
+          stepKey: 'biochem-coag-plasma',
+          fromSelector: '[data-testid="biochem-coagulase-drag-plasma"]',
+          toSelector: '[data-testid="biochem-coagulase-slide"]',
+          actionType: 'drag',
+          label: isAr ? 'أضف البلازما' : 'Add plasma',
+        };
+      }
+      if (!state.coagulaseColonyPicked) {
+        return {
+          stepKey: 'biochem-coag-pick',
+          fromSelector: '[data-testid="biochem-coagulase-drag-stick"]',
+          toSelector: '[data-testid="biochem-coagulase-dish"]',
+          actionType: 'drag',
+          label: isAr ? 'التقط مستعمرة' : 'Pick colony',
+        };
+      }
+      if (!state.coagulaseEmulsified) {
+        return {
+          stepKey: 'biochem-coag-emulsify',
+          fromSelector: '[data-testid="biochem-coagulase-drag-stick"]',
+          toSelector: '[data-testid="biochem-coagulase-slide"]',
+          actionType: 'drag',
+          label: isAr ? 'امزج بالشريحة' : 'Emulsify on slide',
+        };
+      }
+      if (state.coagulaseRockSec < COAGULASE_ROCK_TARGET_SEC) {
+        return {
+          stepKey: 'biochem-coag-rock',
+          fromSelector: '[data-testid="biochem-coagulase-slide"]',
+          actionType: 'tap',
+          label: isAr ? 'حرّك الشريحة' : 'Rock slide',
+        };
+      }
+      if (!state.recordedCoagulase) {
+        return {
+          stepKey: 'biochem-coag-record',
+          fromSelector: '[data-testid="biochem-coagulase-record-positive"]',
+          actionType: 'tap',
+          label: isAr ? 'سجّل الملاحظة' : 'Record result',
+        };
+      }
+      if (!state.recordedCatalase) {
+        const nextTab: BiochemTestTab = 'catalase';
+        return {
+          stepKey: 'biochem-coag-to-cat',
+          fromSelector: `[data-testid="biochem-tab-${nextTab}"]`,
+          actionType: 'tap',
+          label: isAr ? 'انتقل للكاتالاز' : 'Next: Catalase',
+        };
+      }
+      if (!state.recordedOxidase) {
+        const nextTab: BiochemTestTab = 'oxidase';
+        return {
+          stepKey: 'biochem-coag-to-ox',
+          fromSelector: `[data-testid="biochem-tab-${nextTab}"]`,
+          actionType: 'tap',
+          label: isAr ? 'انتقل للأوكسيداز' : 'Next: Oxidase',
+        };
+      }
+      const idTab: BiochemTestTab = 'identify';
+      return {
+        stepKey: 'biochem-coag-to-id',
+        fromSelector: `[data-testid="biochem-tab-${idTab}"]`,
+        actionType: 'tap',
+        label: isAr ? 'شخّص العزلة' : 'Identify isolate',
+      };
+    }
+
+    if (!state.recordedCatalase) {
+      const tab: BiochemTestTab = 'catalase';
+      return {
+        stepKey: 'biochem-id-need-cat',
+        fromSelector: `[data-testid="biochem-tab-${tab}"]`,
+        actionType: 'tap',
+        label: isAr ? 'أكمل الكاتالاز' : 'Complete Catalase',
+      };
+    }
+    if (!state.recordedOxidase) {
+      const tab: BiochemTestTab = 'oxidase';
+      return {
+        stepKey: 'biochem-id-need-ox',
+        fromSelector: `[data-testid="biochem-tab-${tab}"]`,
+        actionType: 'tap',
+        label: isAr ? 'أكمل الأوكسيداز' : 'Complete Oxidase',
+      };
+    }
+    if (!state.recordedCoagulase) {
+      const tab: BiochemTestTab = 'coagulase';
+      return {
+        stepKey: 'biochem-id-need-coag',
+        fromSelector: `[data-testid="biochem-tab-${tab}"]`,
+        actionType: 'tap',
+        label: isAr ? 'أكمل المخثّرة' : 'Complete Coagulase',
+      };
+    }
+    if (!state.selectedIsolateId) {
+      const firstId: BiochemIsolateId = 's-aureus';
+      return {
+        stepKey: 'biochem-id-select',
+        fromSelector: `[data-testid="biochem-identify-card-${firstId}"]`,
+        actionType: 'tap',
+        label: isAr ? 'اختر العزلة المطابقة' : 'Select isolate',
+      };
+    }
+    return {
+      stepKey: 'biochem-id-submit',
+      fromSelector: '[data-testid="biochem-submit-id-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التشخيص' : 'Submit ID',
+    };
+  }, [isExamMode, resultModalOpen, labPadOpen, isAr, state]);
 
   const showToast = useCallback(
     (tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
@@ -785,6 +1055,19 @@ export function RapidBiochemWorkbench({
         }}
         retryLabel={isAr ? 'عزلة مجهولة جديدة' : 'New Unknown Isolate'}
         backLabel={isAr ? 'العودة لمكتبة المختبرات' : 'Back to Lab Catalog'}
+      />
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        idleDelayMs={6000}
+        forceShowTrigger={triggerCount}
+        testId="biochem-ghost-cue"
       />
     </div>
   );

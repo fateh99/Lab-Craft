@@ -50,6 +50,11 @@ import { SterilityScene3Incubation } from './SterilityScene3Incubation';
 import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface SterilityWorkbenchProps {
   muted: boolean;
@@ -75,8 +80,11 @@ export function SterilityWorkbench({
   const { lang } = useI18n();
   const isAr = lang === 'ar';
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const [state, setState] = useState<SterilityState>(() =>
     createInitialSterilityState()
@@ -699,6 +707,148 @@ export function SterilityWorkbench({
     { id: 'incubation', num: '3', ar: 'حضن 14 يوماً', en: '14-Day Read' },
   ];
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (resultModalOpen || labPadOpen) return null;
+
+    if (state.scene === 'filtration') {
+      if (!state.vialSanitized) {
+        return {
+          stepKey: 'ster-sanitize',
+          fromSelector: '[data-testid="sterility-swab-tool"]',
+          toSelector: '[data-testid="sterility-vial-tool"]',
+          actionType: 'drag',
+          label: isAr ? 'عقّم الفيال' : 'Sanitize vial',
+        };
+      }
+      if (!state.samplePoured) {
+        return {
+          stepKey: 'ster-pour-sample',
+          fromSelector: '[data-testid="sterility-vial-tool"]',
+          toSelector: '[data-testid="sterility-funnel-target"]',
+          actionType: 'drag',
+          label: isAr ? 'اسكب العينة' : 'Pour sample',
+        };
+      }
+      if (!state.sampleFiltered && !state.vacuumPumpOn) {
+        return {
+          stepKey: 'ster-pump-1',
+          fromSelector: '[data-testid="sterility-vacuum-switch"]',
+          actionType: 'tap',
+          label: isAr ? 'شغّل التفريغ' : 'Start vacuum',
+        };
+      }
+      if (state.sampleFiltered && !state.rinsePoured) {
+        return {
+          stepKey: 'ster-pour-fluida',
+          fromSelector: '[data-testid="sterility-fluida-tool"]',
+          toSelector: '[data-testid="sterility-funnel-target"]',
+          actionType: 'drag',
+          label: isAr ? 'اشطف بـ Fluid A' : 'Rinse Fluid A',
+        };
+      }
+      if (state.rinsePoured && !state.rinseFiltered && !state.vacuumPumpOn) {
+        return {
+          stepKey: 'ster-pump-2',
+          fromSelector: '[data-testid="sterility-vacuum-switch"]',
+          actionType: 'tap',
+          label: isAr ? 'شغّل التفريغ' : 'Start vacuum',
+        };
+      }
+      if (state.rinseFiltered) {
+        return {
+          stepKey: 'ster-to-s2',
+          fromSelector: '[data-testid="sterility-to-scene2-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'التالي: القص' : 'Next: Cut',
+        };
+      }
+      return null;
+    }
+
+    if (state.scene === 'inoculation') {
+      if (!state.membraneSliced) {
+        return {
+          stepKey: 'ster-cut',
+          fromSelector: '[data-testid="sterility-scissors-tool"]',
+          toSelector: '[data-testid="sterility-cutting-pad"]',
+          actionType: 'drag',
+          label: isAr ? 'قص الغشاء' : 'Cut filter',
+        };
+      }
+      if (!state.half1InFtm) {
+        return {
+          stepKey: 'ster-half-ftm',
+          fromSelector: '[data-testid="sterility-membrane-half-a"]',
+          toSelector: '[data-testid="sterility-tube-ftm"]',
+          actionType: 'drag',
+          label: isAr ? 'انقل لـ FTM' : 'To FTM',
+        };
+      }
+      if (!state.half2InTsb) {
+        return {
+          stepKey: 'ster-half-tsb',
+          fromSelector: '[data-testid="sterility-membrane-half-b"]',
+          toSelector: '[data-testid="sterility-tube-tsb"]',
+          actionType: 'drag',
+          label: isAr ? 'انقل لـ TSB' : 'To TSB',
+        };
+      }
+      return {
+        stepKey: 'ster-to-s3',
+        fromSelector: '[data-testid="sterility-to-scene3-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'التالي: الحضن' : 'Next: Incubate',
+      };
+    }
+
+    if (!state.ftmChamber) {
+      return {
+        stepKey: 'ster-inc-ftm',
+        fromSelector: '[data-testid="sterility-s3-tube-ftm"]',
+        toSelector: '[data-testid="sterility-incubator-30-35"]',
+        actionType: 'drag',
+        label: isAr ? 'حضن 30–35°C' : '30–35°C',
+      };
+    }
+    if (!state.tsbChamber) {
+      return {
+        stepKey: 'ster-inc-tsb',
+        fromSelector: '[data-testid="sterility-s3-tube-tsb"]',
+        toSelector: '[data-testid="sterility-incubator-20-25"]',
+        actionType: 'drag',
+        label: isAr ? 'حضن 20–25°C' : '20–25°C',
+      };
+    }
+    if (state.incubationComplete && !areAllSterilityTubesInspected(state)) {
+      const nextTube: SterilityTubeId = !state.inspectedTubes.ftm
+        ? 'ftm'
+        : !state.inspectedTubes.tsb
+          ? 'tsb'
+          : 'neg-ctrl';
+      return {
+        stepKey: `ster-inspect-${nextTube}`,
+        fromSelector: `[data-testid="sterility-s3-tube-${nextTube}"]`,
+        actionType: 'tap',
+        label: isAr ? 'افحص العكارة' : 'Inspect',
+      };
+    }
+    if (state.incubationComplete && state.submittedVerdict === null) {
+      return {
+        stepKey: 'ster-verdict',
+        fromSelector: '[data-testid="sterility-verdict-pass-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'سجّل القرار' : 'Submit verdict',
+      };
+    }
+    return null;
+  }, [isAr, labPadOpen, resultModalOpen, state]);
+
   return (
     <div
       data-testid="sterility-workbench"
@@ -884,6 +1034,20 @@ export function SterilityWorkbench({
           backLabel={isAr ? 'العودة إلى قائمة التجارب' : 'Return to Lab Catalog'}
         />
       )}
+
+      {/* Training-Only Universal Ghost-Hand Guidance Overlay */}
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="sterility-ghost-cue"
+      />
     </div>
   );
 }

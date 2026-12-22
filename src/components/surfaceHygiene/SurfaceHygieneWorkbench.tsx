@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -73,6 +73,11 @@ import { SurfaceHygieneScene3Verdict } from './SurfaceHygieneScene3Verdict';
 import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface SurfaceHygieneWorkbenchProps {
   muted: boolean;
@@ -118,8 +123,11 @@ export function SurfaceHygieneWorkbench({
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const [pendingIndustry, setPendingIndustry] = useState<SurfaceIndustryId>(() => {
     const q = resolveSurfaceQueryParams();
@@ -868,6 +876,241 @@ export function SurfaceHygieneWorkbench({
       ]
     : [];
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isExamMode || resultModalOpen || labPadOpen || state.submitted) return null;
+
+    if (state.scene === 'setup') {
+      return {
+        stepKey: 'sh-setup-start',
+        fromSelector: '[data-testid="surface-start-run-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.scene === 1) {
+      if (!state.templatePlaced) {
+        return {
+          stepKey: 'sh-s1-template',
+          fromSelector: '[data-testid="draggable-template"]',
+          toSelector: '[data-testid="surface-scene1-svg"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع القالب هنا' : 'Place template',
+        };
+      }
+      if (state.swabCoveragePct < 100) {
+        return {
+          stepKey: 'sh-s1-swab',
+          fromSelector: '[data-testid="draggable-swab"]',
+          toSelector: '[data-testid="seated-template"]',
+          actionType: 'drag',
+          label: isAr ? 'امسح هنا' : 'Swab here',
+        };
+      }
+      return {
+        stepKey: 'sh-s1-next',
+        fromSelector: '[data-testid="sh-advance-scene2-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.scene === 2) {
+      if (state.method === 'atp') {
+        if (!state.atpSwabReinserted) {
+          return {
+            stepKey: 'sh-s2a-insert-swab',
+            fromSelector: '[data-testid="atp-used-swab"]',
+            toSelector: '[data-testid="atp-reaction-tube"]',
+            actionType: 'drag',
+            label: isAr ? 'أعد المسحة' : 'Reinsert swab',
+          };
+        }
+        if (!state.atpValveSnapped || !state.atpReagentDispensed) {
+          return {
+            stepKey: 'sh-s2a-snap',
+            fromSelector: '[data-testid="atp-snap-bulb"]',
+            actionType: 'tap',
+            label: isAr ? 'اكسر الصمام' : 'Snap & squeeze',
+          };
+        }
+        if (!state.atpMixed) {
+          return {
+            stepKey: 'sh-s2a-shake',
+            fromSelector: '[data-testid="atp-reaction-tube"]',
+            actionType: 'tap',
+            label: isAr ? 'رجّ الأنبوب' : 'Shake tube',
+          };
+        }
+        if (!state.luminometerLidOpen) {
+          return {
+            stepKey: 'sh-s2a-lid',
+            fromSelector: '[data-testid="atp-luminometer-lid"]',
+            actionType: 'tap',
+            label: isAr ? 'افتح الغطاء' : 'Open lid',
+          };
+        }
+        if (!state.luminometerTubeInserted) {
+          return {
+            stepKey: 'sh-s2a-load-tube',
+            fromSelector: '[data-testid="atp-reaction-tube"]',
+            toSelector: '[data-testid="atp-lcd-rlu"]',
+            actionType: 'drag',
+            label: isAr ? 'أدخل الأنبوب' : 'Insert tube',
+          };
+        }
+        if (!state.luminometerReadingDone) {
+          return {
+            stepKey: 'sh-s2a-read',
+            fromSelector: '[data-testid="atp-lcd-rlu"]',
+            actionType: 'tap',
+            label: isAr ? 'اقرأ النتيجة' : 'Read RLU',
+          };
+        }
+        return {
+          stepKey: 'sh-s2a-next',
+          fromSelector: '[data-testid="sh-advance-scene3-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'اضغط هنا' : 'Tap here',
+        };
+      }
+
+      if (!state.swabInNeutralizer) {
+        return {
+          stepKey: 'sh-s2b-swab',
+          fromSelector: '[data-testid="culture-used-swab"]',
+          toSelector: '[data-testid="culture-neutralizer-tube"]',
+          actionType: 'drag',
+          label: isAr ? 'أفلت هنا' : 'Drop here',
+        };
+      }
+      if (!state.neutralizerMixed) {
+        return {
+          stepKey: 'sh-s2b-mix',
+          fromSelector: '[data-testid="culture-neutralizer-tube"]',
+          actionType: 'tap',
+          label: isAr ? 'رجّ الأنبوب' : 'Mix tube',
+        };
+      }
+      if (!state.culturePlateInoculated) {
+        if (!state.cultureTipAttached) {
+          return {
+            stepKey: 'sh-s2b-tip',
+            fromSelector: '[data-testid="culture-pipette"]',
+            toSelector: '[data-testid="culture-tip-rack"]',
+            actionType: 'drag',
+            label: isAr ? 'ركّب هنا' : 'Attach tip',
+          };
+        }
+        if (state.culturePipetteVolumeMl < 1) {
+          return {
+            stepKey: 'sh-s2b-asp',
+            fromSelector: '[data-testid="culture-pipette"]',
+            toSelector: '[data-testid="culture-neutralizer-tube"]',
+            actionType: 'drag',
+            label: isAr ? 'اسحب هنا' : 'Aspirate here',
+          };
+        }
+        return {
+          stepKey: 'sh-s2b-disp',
+          fromSelector: '[data-testid="culture-pipette"]',
+          toSelector: '[data-testid="culture-agar-plate"]',
+          actionType: 'drag',
+          label: isAr ? 'اسكب هنا' : 'Dispense here',
+        };
+      }
+      if (!state.cultureTipEjected) {
+        return {
+          stepKey: 'sh-s2b-eject',
+          fromSelector: '[data-testid="culture-pipette"]',
+          toSelector: '[data-testid="culture-eject-bin"]',
+          actionType: 'drag',
+          label: isAr ? 'تخلّص هنا' : 'Eject here',
+        };
+      }
+      if (!state.culturePlateSpread) {
+        return {
+          stepKey: 'sh-s2b-spread',
+          fromSelector: '[data-testid="culture-spreader"]',
+          toSelector: '[data-testid="culture-agar-plate"]',
+          actionType: 'drag',
+          label: isAr ? 'انشر هنا' : 'Spread here',
+        };
+      }
+      if (!state.culturePlateIncubated) {
+        return {
+          stepKey: 'sh-s2b-inc',
+          fromSelector: '[data-testid="culture-agar-plate"]',
+          toSelector: '[data-testid="culture-incubator"]',
+          actionType: 'drag',
+          label: isAr ? 'أفلت هنا' : 'Drop here',
+        };
+      }
+      if (state.cultureCountRecorded === null) {
+        return {
+          stepKey: 'sh-s2b-count',
+          fromSelector: '[data-testid="culture-agar-plate"]',
+          actionType: 'tap',
+          label: isAr ? 'عدّ المستعمرات' : 'Count CFU',
+        };
+      }
+      return {
+        stepKey: 'sh-s2b-next',
+        fromSelector: '[data-testid="sh-advance-scene3-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.selectedVerdict === null) {
+      return {
+        stepKey: 'sh-s3-verdict',
+        fromSelector: '[data-testid="verdict-btn-pass"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر القرار' : 'Select verdict',
+      };
+    }
+    return {
+      stepKey: 'sh-s3-submit',
+      fromSelector: '[data-testid="surface-submit-verdict-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [
+    isExamMode,
+    resultModalOpen,
+    labPadOpen,
+    isAr,
+    state.submitted,
+    state.scene,
+    state.method,
+    state.templatePlaced,
+    state.swabCoveragePct,
+    state.atpSwabReinserted,
+    state.atpValveSnapped,
+    state.atpReagentDispensed,
+    state.atpMixed,
+    state.luminometerLidOpen,
+    state.luminometerTubeInserted,
+    state.luminometerReadingDone,
+    state.swabInNeutralizer,
+    state.neutralizerMixed,
+    state.culturePlateInoculated,
+    state.cultureTipAttached,
+    state.culturePipetteVolumeMl,
+    state.cultureTipEjected,
+    state.culturePlateSpread,
+    state.culturePlateIncubated,
+    state.cultureCountRecorded,
+    state.selectedVerdict,
+  ]);
+
   return (
     <div className="h-[100dvh] w-full flex flex-col bg-slate-50 overflow-hidden">
       {/* Unified Studio Top Bar */}
@@ -1292,6 +1535,19 @@ export function SurfaceHygieneWorkbench({
           }}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isRtl ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="surface-ghost-cue"
+      />
     </div>
   );
 }

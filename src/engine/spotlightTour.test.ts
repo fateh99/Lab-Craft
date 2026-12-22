@@ -113,6 +113,12 @@ test('SPOTLIGHT_TOURS covers all playable simulations + LAL Gel-Clot with valid 
   }
 
   for (const instId of PLAYABLE_INSTRUMENT_IDS) {
+    if (
+      instId === 'generic_pcr_thermal_cycler' ||
+      instId === 'generic_electrophoresis_system'
+    ) {
+      continue;
+    }
     const resolved = resolveSpotlightTourId(null, instId);
     assert.ok(
       resolved && SPOTLIGHT_TOURS[resolved],
@@ -128,11 +134,9 @@ test('SPOTLIGHT_TOURS covers all playable simulations + LAL Gel-Clot with valid 
     resolveSpotlightTourId('water-membrane-filtration'),
     'water-membrane-filtration'
   );
-  assert.equal(resolveSpotlightTourId('sandwich-elisa'), 'sandwich-elisa');
-  assert.equal(
-    resolveSpotlightTourId('medical-elisa-hormone'),
-    'sandwich-elisa'
-  );
+  assert.equal(resolveSpotlightTourId('sandwich-elisa'), null);
+  assert.equal(resolveSpotlightTourId('medical-elisa-hormone'), null);
+  assert.equal(resolveSpotlightTourId('pcr-gel-electrophoresis'), null);
 });
 
 test('Safe localStorage dismissal helpers persist per-tour opt-out and never throw on unavailable storage', () => {

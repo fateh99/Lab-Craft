@@ -20,7 +20,7 @@ test('LAB_PAD_REGISTRY covers 100% of active MISSIONS with complete bilingual Ov
     (m) => !isInDevelopmentMission(m.id)
   ).map((m) => m.id);
 
-  assert.equal(ALL_LAB_IDS.length, 41);
+  assert.equal(ALL_LAB_IDS.length, 43);
   for (const id of activeMissionIds) {
     assert.equal(isKnownLabId(id), true, `Missing active lab in ALL_LAB_IDS: ${id}`);
   }

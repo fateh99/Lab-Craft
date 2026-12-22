@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -71,6 +71,11 @@ import { SalmonellaScene3XldVerdict } from './SalmonellaScene3XldVerdict';
 import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface SalmonellaWorkbenchProps {
   muted: boolean;
@@ -114,8 +119,11 @@ export function SalmonellaWorkbench({
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const [pendingMatrix, setPendingMatrix] = useState<SalmonellaMatrixId>(() => {
     const q = resolveSalmonellaQueryParams();
@@ -846,6 +854,308 @@ export function SalmonellaWorkbench({
       ]
     : [];
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isExamMode || resultModalOpen || labPadOpen || state.submitted) return null;
+
+    if (state.scene === 'setup') {
+      return {
+        stepKey: 'sal-setup-start',
+        fromSelector: '[data-testid="salmonella-start-run-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.scene === 1) {
+      if (!state.bagOnBalance) {
+        return {
+          stepKey: 'sal-s1-bag-balance',
+          fromSelector: '[data-testid="salmonella-bpw-bag"]',
+          toSelector: '[data-testid="salmonella-tare-btn"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع هنا' : 'Place here',
+        };
+      }
+      if (!state.balanceTared) {
+        return {
+          stepKey: 'sal-s1-tare',
+          fromSelector: '[data-testid="salmonella-tare-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'صفّر الميزان' : 'Tare here',
+        };
+      }
+      if (!state.weightConfirmed) {
+        return {
+          stepKey: 'sal-s1-scoop',
+          fromSelector: '[data-testid="salmonella-sample-scoop"]',
+          toSelector: '[data-testid="salmonella-bpw-bag"]',
+          actionType: 'drag',
+          label: isAr ? 'اسكب هنا' : 'Add here',
+        };
+      }
+      if (!state.homogenized) {
+        return {
+          stepKey: 'sal-s1-homogenize',
+          fromSelector: '[data-testid="salmonella-bpw-bag"]',
+          toSelector: '[data-testid="salmonella-homogenizer"]',
+          actionType: 'drag',
+          label: isAr ? 'أفلت هنا' : 'Drop here',
+        };
+      }
+      if (!state.bpwIncubated) {
+        return {
+          stepKey: 'sal-s1-incubate',
+          fromSelector: '[data-testid="salmonella-bpw-bag"]',
+          toSelector: '[data-testid="salmonella-scene1-incubator"]',
+          actionType: 'drag',
+          label: isAr ? 'أفلت هنا' : 'Drop here',
+        };
+      }
+      return {
+        stepKey: 'sal-s1-advance',
+        fromSelector: '[data-testid="salmonella-advance-scene2-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.scene === 2) {
+      if (state.tipContaminated) {
+        return {
+          stepKey: 'sal-s2-eject-tip',
+          fromSelector: '[data-testid="selective-pipette"]',
+          toSelector: '[data-testid="selective-eject-bin"]',
+          actionType: 'drag',
+          label: isAr ? 'تخلّص هنا' : 'Eject here',
+        };
+      }
+      if (!state.rvsInoculated) {
+        if (state.pipetteVolumeMl !== 0.1) {
+          return {
+            stepKey: 'sal-s2-dial-01',
+            fromSelector: '[data-testid="dial-01ml-btn"]',
+            actionType: 'tap',
+            label: isAr ? 'اضغط هنا' : 'Tap here',
+          };
+        }
+        if (!state.tipAttached) {
+          return {
+            stepKey: 'sal-s2-tip-rvs',
+            fromSelector: '[data-testid="selective-pipette"]',
+            toSelector: '[data-testid="selective-tip-rack"]',
+            actionType: 'drag',
+            label: isAr ? 'ركّب هنا' : 'Attach tip',
+          };
+        }
+        if (state.pipetteLoadedMl !== 0.1) {
+          return {
+            stepKey: 'sal-s2-aspirate-rvs',
+            fromSelector: '[data-testid="selective-pipette"]',
+            toSelector: '[data-testid="selective-bpw-source"]',
+            actionType: 'drag',
+            label: isAr ? 'اسحب هنا' : 'Aspirate here',
+          };
+        }
+        return {
+          stepKey: 'sal-s2-dispense-rvs',
+          fromSelector: '[data-testid="selective-pipette"]',
+          toSelector: '[data-testid="selective-rvs-tube"]',
+          actionType: 'drag',
+          label: isAr ? 'اسكب هنا' : 'Dispense here',
+        };
+      }
+      if (!state.mkttnInoculated) {
+        if (state.pipetteVolumeMl !== 1.0) {
+          return {
+            stepKey: 'sal-s2-dial-10',
+            fromSelector: '[data-testid="dial-10ml-btn"]',
+            actionType: 'tap',
+            label: isAr ? 'اضغط هنا' : 'Tap here',
+          };
+        }
+        if (!state.tipAttached) {
+          return {
+            stepKey: 'sal-s2-tip-mkttn',
+            fromSelector: '[data-testid="selective-pipette"]',
+            toSelector: '[data-testid="selective-tip-rack"]',
+            actionType: 'drag',
+            label: isAr ? 'ركّب هنا' : 'Attach tip',
+          };
+        }
+        if (state.pipetteLoadedMl !== 1.0) {
+          return {
+            stepKey: 'sal-s2-aspirate-mkttn',
+            fromSelector: '[data-testid="selective-pipette"]',
+            toSelector: '[data-testid="selective-bpw-source"]',
+            actionType: 'drag',
+            label: isAr ? 'اسحب هنا' : 'Aspirate here',
+          };
+        }
+        return {
+          stepKey: 'sal-s2-dispense-mkttn',
+          fromSelector: '[data-testid="selective-pipette"]',
+          toSelector: '[data-testid="selective-mkttn-tube"]',
+          actionType: 'drag',
+          label: isAr ? 'اسكب هنا' : 'Dispense here',
+        };
+      }
+      if (!state.mkttnSwirled) {
+        return {
+          stepKey: 'sal-s2-swirl-mkttn',
+          fromSelector: '[data-testid="selective-mkttn-tube"]',
+          actionType: 'tap',
+          label: isAr ? 'حرّك هنا' : 'Swirl here',
+        };
+      }
+      if (!state.rvsInIncubator) {
+        return {
+          stepKey: 'sal-s2-inc-rvs',
+          fromSelector: '[data-testid="selective-rvs-tube"]',
+          toSelector: '[data-testid="selective-dual-incubator"]',
+          actionType: 'drag',
+          label: isAr ? 'أفلت هنا' : 'Drop here',
+        };
+      }
+      if (!state.mkttnInIncubator) {
+        return {
+          stepKey: 'sal-s2-inc-mkttn',
+          fromSelector: '[data-testid="selective-mkttn-tube"]',
+          toSelector: '[data-testid="selective-dual-incubator"]',
+          actionType: 'drag',
+          label: isAr ? 'أفلت هنا' : 'Drop here',
+        };
+      }
+      if (!state.selectiveIncubated) {
+        return {
+          stepKey: 'sal-s2-run-inc',
+          fromSelector: '[data-testid="selective-dual-incubator"]',
+          actionType: 'tap',
+          label: isAr ? 'اضغط هنا' : 'Tap here',
+        };
+      }
+      return {
+        stepKey: 'sal-s2-advance',
+        fromSelector: '[data-testid="salmonella-advance-scene3-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    // Scene 3: XLD Agar, Lens, Confirmation & Verdict
+    if (!state.xldStreaked) {
+      if (!state.burnerLit) {
+        return {
+          stepKey: 'sal-s3-burner',
+          fromSelector: '[data-testid="xld-bunsen-burner"]',
+          actionType: 'tap',
+          label: isAr ? 'أشعل اللهب' : 'Light burner',
+        };
+      }
+      if (state.loopStatus === 'cold') {
+        return {
+          stepKey: 'sal-s3-flame-loop',
+          fromSelector: '[data-testid="xld-inoculating-loop"]',
+          toSelector: '[data-testid="xld-bunsen-burner"]',
+          actionType: 'drag',
+          label: isAr ? 'عقّم هنا' : 'Flame here',
+        };
+      }
+      if (state.loopStatus === 'red-hot') {
+        return {
+          stepKey: 'sal-s3-cool-loop',
+          fromSelector: '[data-testid="xld-inoculating-loop"]',
+          actionType: 'tap',
+          label: isAr ? 'برّد الحلقة' : 'Cool loop',
+        };
+      }
+      if (state.loopStatus === 'cooled-sterile') {
+        return {
+          stepKey: 'sal-s3-dip-rvs',
+          fromSelector: '[data-testid="xld-inoculating-loop"]',
+          toSelector: '[data-testid="xld-rvs-source"]',
+          actionType: 'drag',
+          label: isAr ? 'اغمس هنا' : 'Dip here',
+        };
+      }
+      return {
+        stepKey: 'sal-s3-streak',
+        fromSelector: '[data-testid="xld-inoculating-loop"]',
+        toSelector: '[data-testid="xld-agar-plate"]',
+        actionType: 'drag',
+        label: isAr ? 'خطّط هنا' : 'Streak here',
+      };
+    }
+
+    if (!state.xldIncubated) {
+      return {
+        stepKey: 'sal-s3-incubate-xld',
+        fromSelector: '[data-testid="xld-agar-plate"]',
+        toSelector: '[data-testid="xld-incubator"]',
+        actionType: 'drag',
+        label: isAr ? 'أفلت هنا' : 'Drop here',
+      };
+    }
+
+    if (!state.plateInspected) {
+      return {
+        stepKey: 'sal-s3-inspect',
+        fromSelector: '[data-testid="open-xld-lens-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.selectedVerdict === null) {
+      return {
+        stepKey: 'sal-s3-verdict',
+        fromSelector: '[data-testid="salmonella-verdict-panel"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر القرار' : 'Select verdict',
+      };
+    }
+
+    return {
+      stepKey: 'sal-s3-submit',
+      fromSelector: '[data-testid="salmonella-submit-verdict-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [
+    isExamMode,
+    resultModalOpen,
+    labPadOpen,
+    isAr,
+    state.submitted,
+    state.scene,
+    state.bagOnBalance,
+    state.balanceTared,
+    state.weightConfirmed,
+    state.homogenized,
+    state.bpwIncubated,
+    state.tipContaminated,
+    state.rvsInoculated,
+    state.mkttnInoculated,
+    state.pipetteVolumeMl,
+    state.tipAttached,
+    state.pipetteLoadedMl,
+    state.mkttnSwirled,
+    state.rvsInIncubator,
+    state.mkttnInIncubator,
+    state.selectiveIncubated,
+    state.xldStreaked,
+    state.burnerLit,
+    state.loopStatus,
+    state.xldIncubated,
+    state.plateInspected,
+    state.selectedVerdict,
+  ]);
+
   return (
     <div className="h-[100dvh] w-full flex flex-col bg-slate-50 overflow-hidden">
       {/* Unified Studio Top Bar */}
@@ -1170,6 +1480,19 @@ export function SalmonellaWorkbench({
           onBack={onExit}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isRtl ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="salmonella-ghost-cue"
+      />
     </div>
   );
 }

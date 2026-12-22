@@ -40,6 +40,11 @@ import {
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { LabModeToggle } from '../LabModeToggle';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
@@ -196,6 +201,8 @@ export const DisinfectantWorkbench: React.FC<DisinfectantWorkbenchProps> = ({
   const toastCounterRef = useRef(1);
   const diagnostics = useLabDiagnosticsOptional();
   const { isRealistic, handleSopDeviation } = useLabToastAndDiagnostics();
+  const { triggerCount, triggerShowMe } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const showToast = useCallback(
     (tone: BilingualToastTone, msgOrAr: LocalizedText | string, en?: string) => {
@@ -502,6 +509,140 @@ export const DisinfectantWorkbench: React.FC<DisinfectantWorkbenchProps> = ({
   const activeStepNum =
     scene === 'challenge' ? 1 : scene === 'neutralize' ? 2 : scene === 'verdict' ? 3 : 0;
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isRealistic || resultModalOpen || labPadOpen || scene3.submitted) return null;
+
+    if (scene === 'setup') {
+      return {
+        stepKey: 'dis-setup',
+        fromSelector: '[data-testid="disinfectant-mode-en1276-suspension"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر البروتوكول' : 'Select mode',
+      };
+    }
+
+    if (scene === 'challenge') {
+      if (!scene1.hasFreshTip) {
+        return {
+          stepKey: 'dis-s1-tip',
+          fromSelector: '[data-cue="dis-s1-pipette"]',
+          toSelector: '[data-cue="dis-s1-tip-box"]',
+          actionType: 'drag',
+          label: isAr ? 'ركّب هنا' : 'Attach tip',
+        };
+      }
+      if (!scene1.bsaAddedToTest) {
+        return {
+          stepKey: 'dis-s1-bsa',
+          fromSelector:
+            scene1.pipetteLoad === 'bsa'
+              ? '[data-cue="dis-s1-pipette"]'
+              : '[data-cue="dis-s1-bsa"]',
+          toSelector: '[data-cue="dis-s1-test-target"]',
+          actionType: 'drag',
+          label: isAr ? 'أضف BSA' : 'Add BSA',
+        };
+      }
+      if (!scene1.inoculumInTest) {
+        return {
+          stepKey: 'dis-s1-atcc',
+          fromSelector:
+            scene1.pipetteLoad === 'atcc'
+              ? '[data-cue="dis-s1-pipette"]'
+              : '[data-cue="dis-s1-inoculum"]',
+          toSelector: '[data-cue="dis-s1-test-target"]',
+          actionType: 'drag',
+          label: isAr ? 'أضف اللقاح' : 'Add ATCC',
+        };
+      }
+      if (scene1.tipContaminant !== null && scene1.pipetteLoad === null) {
+        return {
+          stepKey: 'dis-s1-eject',
+          fromSelector: '[data-cue="dis-s1-pipette"]',
+          toSelector: '[data-cue="dis-s1-eject-bin"]',
+          actionType: 'drag',
+          label: isAr ? 'تخلّص هنا' : 'Eject tip',
+        };
+      }
+      return {
+        stepKey: 'dis-s1-agent',
+        fromSelector:
+          scene1.pipetteLoad === 'disinfectant'
+            ? '[data-cue="dis-s1-pipette"]'
+            : '[data-cue="dis-s1-agent"]',
+        toSelector: '[data-cue="dis-s1-test-target"]',
+        actionType: 'drag',
+        label: isAr ? 'أضف المطهّر' : 'Add disinf.',
+      };
+    }
+
+    if (scene === 'neutralize') {
+      if (scene2.contactElapsedSec < 290) {
+        return {
+          stepKey: 'dis-s2-timer',
+          fromSelector: '[data-cue="dis-s2-timer"]',
+          actionType: 'tap',
+          label: isAr ? 'اضبط 5 د' : 'Hold 5:00 min',
+        };
+      }
+      if (!scene2.transferredToNeutralizer) {
+        return {
+          stepKey: 'dis-s2-transfer',
+          fromSelector: '[data-cue="dis-s2-pipette"]',
+          toSelector: '[data-cue="dis-s2-neutralizer"]',
+          actionType: 'drag',
+          label: isAr ? 'انقل لـ D/E' : 'To D/E broth',
+        };
+      }
+      if (scene2.neutralizerShakenPct < 99) {
+        return {
+          stepKey: 'dis-s2-shake',
+          fromSelector: '[data-cue="dis-s2-neutralizer"]',
+          actionType: 'tap',
+          label: isAr ? 'رجّ الأنبوب' : 'Shake D/E',
+        };
+      }
+      if (!scene2.testPlatedOnTsa) {
+        return {
+          stepKey: 'dis-s2-plate',
+          fromSelector: '[data-cue="dis-s2-pipette"]',
+          toSelector: '[data-cue="dis-s2-plate-test"]',
+          actionType: 'drag',
+          label: isAr ? 'ازرع هنا' : 'Plate here',
+        };
+      }
+      if (scene2.testSpreadPct < 99) {
+        return {
+          stepKey: 'dis-s2-spread',
+          fromSelector: '[data-cue="dis-s2-spreader"]',
+          toSelector: '[data-cue="dis-s2-plate-test"]',
+          actionType: 'drag',
+          label: isAr ? 'انشر هنا' : 'Spread here',
+        };
+      }
+      return {
+        stepKey: 'dis-s2-incubate',
+        fromSelector: '[data-cue="dis-s2-plate-test"]',
+        toSelector: '[data-cue="dis-s2-incubator"]',
+        actionType: 'drag',
+        label: isAr ? 'أفلت هنا' : 'Drop here',
+      };
+    }
+
+    return {
+      stepKey: 'dis-s3-submit',
+      fromSelector: '[data-testid="disinfectant-submit-verdict"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [isRealistic, resultModalOpen, labPadOpen, isAr, scene, scene1, scene2, scene3.submitted]);
+
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
@@ -566,6 +707,17 @@ export const DisinfectantWorkbench: React.FC<DisinfectantWorkbenchProps> = ({
           <div className="hidden md:block">
             <LabModeToggle compact testIdPrefix="disinfectant-header-mode-toggle" />
           </div>
+
+          {!isRealistic && scene !== 'setup' && (
+            <button
+              type="button"
+              onClick={triggerShowMe}
+              data-testid="disinfectant-show-me-btn"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs font-extrabold cursor-pointer"
+            >
+              <span>{isAr ? '؟ أرني' : '? Show Me'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -887,6 +1039,19 @@ export const DisinfectantWorkbench: React.FC<DisinfectantWorkbenchProps> = ({
           stopNarration();
           onExit();
         }}
+      />
+
+      <DomGhostDragCue
+        active={!isRealistic && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isRtl ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="disinfectant-ghost-cue"
       />
     </div>
   );

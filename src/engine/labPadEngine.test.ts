@@ -173,12 +173,10 @@ test('filterSimulations separates Lab Tests and Instruments categories cleanly w
     false
   );
 
-  // Unique sequential ordering across all missions (1..N)
+  // Unique ascending ordering across all active missions
   const orders = MISSIONS.map((m) => m.order).sort((a, b) => a - b);
-  assert.deepEqual(
-    orders,
-    MISSIONS.map((_, idx) => idx + 1)
-  );
+  assert.equal(new Set(orders).size, MISSIONS.length);
+  assert.ok(orders.every((n) => Number.isInteger(n) && n >= 1));
 
   assert.ok(testsOnly.length >= 6);
   assert.ok(testsOnly.every((m) => m.category === 'tests'));
@@ -213,7 +211,6 @@ test('filterSimulations separates Lab Tests and Instruments categories cleanly w
   assert.deepEqual(
     industrialTests.map((m) => m.id),
     [
-      'sandwich-elisa',
       'sterility-membrane-filtration',
       'water-membrane-filtration',
       'rapid-biochem-id',
@@ -245,7 +242,8 @@ test('filterSimulations separates Lab Tests and Instruments categories cleanly w
     query: '',
     lang: 'en',
   });
-  assert.ok(biochemTests.some((m) => m.id === 'sandwich-elisa' && m.isFree));
+  assert.ok(biochemTests.some((m) => m.id === 'clinical-elisa-diagnostics' && m.isFree));
+  assert.ok(biochemTests.some((m) => m.id === 'clinical-pcr-electrophoresis' && m.isFree));
   assert.ok(
     testsOnly.some(
       (m) => m.id === 'sterility-membrane-filtration' && m.isFree
@@ -264,8 +262,8 @@ test('filterSimulations separates Lab Tests and Instruments categories cleanly w
 
   // Placeholder PRO cards are guarded against Petri dish fallback
   assert.equal(isInDevelopmentMission('anatomy-cardiac-ecg'), true);
-  assert.equal(isInDevelopmentMission('medical-elisa-hormone'), false);
-  assert.equal(isInDevelopmentMission('sandwich-elisa'), false);
+  assert.equal(isInDevelopmentMission('clinical-elisa-diagnostics'), false);
+  assert.equal(isInDevelopmentMission('clinical-pcr-electrophoresis'), false);
   assert.equal(isInDevelopmentMission('bio-mitosis-microscopy'), false);
   assert.equal(isInDevelopmentMission('micro-gram-stain'), false);
   assert.equal(isInDevelopmentMission('lal-gel-clot'), false);
@@ -280,11 +278,6 @@ test('filterSimulations separates Lab Tests and Instruments categories cleanly w
   assert.ok(
     instrumentsOnly.some(
       (m) => m.id === 'troubleshoot-hplc-gc' && !m.isFree
-    )
-  );
-  assert.ok(
-    instrumentsOnly.some(
-      (m) => m.id === 'instrument-pcr-cycler' && !m.isFree
     )
   );
   assert.equal(testsOnly.length + instrumentsOnly.length, MISSIONS.length);

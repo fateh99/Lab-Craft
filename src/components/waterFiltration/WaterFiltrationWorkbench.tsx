@@ -59,6 +59,11 @@ import { WaterFiltrationScene3 } from './WaterFiltrationScene3';
 import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface WaterFiltrationWorkbenchProps {
   muted: boolean;
@@ -83,8 +88,11 @@ export function WaterFiltrationWorkbench({
   const { lang } = useI18n();
   const isAr = lang === 'ar';
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const [state, setState] = useState<WaterFiltrationState>(() =>
     createInitialWaterFiltrationState()
@@ -733,6 +741,153 @@ export function WaterFiltrationWorkbench({
 
   const activeSceneIdx = scenes.findIndex((s) => s.id === state.scene);
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (resultModalOpen || labPadOpen) return null;
+
+    if (state.scene === 'filtration') {
+      if (!state.membranePlacedOnManifold) {
+        return {
+          stepKey: 'water-mount-filter',
+          fromSelector: '[data-testid="water-s1-forceps"]',
+          toSelector: '[data-testid="water-s1-filter-pack"]',
+          actionType: 'drag',
+          label: isAr ? 'التقط الغشاء' : 'Mount filter',
+        };
+      }
+      if (!state.funnelAssembled) {
+        return {
+          stepKey: 'water-attach-funnel',
+          fromSelector: '[data-testid="water-s1-funnel"]',
+          toSelector: '[data-testid="water-s1-seated-membrane"]',
+          actionType: 'drag',
+          label: isAr ? 'ركّب القمع' : 'Attach funnel',
+        };
+      }
+      if (!state.samplePoured) {
+        return {
+          stepKey: 'water-pour-100ml',
+          fromSelector: '[data-testid="water-s1-bottle"]',
+          toSelector: '[data-testid="water-s1-funnel"]',
+          actionType: 'drag',
+          label: isAr ? 'اسكب 100 mL' : 'Pour 100 mL',
+        };
+      }
+      if (!state.sampleFiltered && !state.vacuumPumpOn) {
+        return {
+          stepKey: 'water-start-vacuum',
+          fromSelector: '[data-testid="water-pump-toggle"]',
+          actionType: 'tap',
+          label: isAr ? 'شغّل التفريغ' : 'Start vacuum',
+        };
+      }
+      if (state.sampleFiltered && state.vacuumPumpOn) {
+        return {
+          stepKey: 'water-stop-vacuum',
+          fromSelector: '[data-testid="water-pump-toggle"]',
+          actionType: 'tap',
+          label: isAr ? 'أطفئ التفريغ' : 'Stop vacuum',
+        };
+      }
+      if (state.sampleFiltered && !state.vacuumPumpOn && !state.funnelClampOpen) {
+        return {
+          stepKey: 'water-open-clamp',
+          fromSelector: '[data-testid="water-s1-funnel"]',
+          actionType: 'tap',
+          label: isAr ? 'افتح المشبك' : 'Open clamp',
+        };
+      }
+      if (state.funnelClampOpen) {
+        return {
+          stepKey: 'water-to-scene2',
+          fromSelector: '[data-testid="water-to-scene2-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'التالي: النقل' : 'Next: Transfer',
+        };
+      }
+      return null;
+    }
+
+    if (state.scene === 'transfer') {
+      if (!state.membranePicked) {
+        return {
+          stepKey: 'water-pick-membrane',
+          fromSelector: '[data-testid="water-s2-forceps"]',
+          toSelector: '[data-testid="water-s2-manifold-membrane"]',
+          actionType: 'drag',
+          label: isAr ? 'انقل الغشاء' : 'Pick filter',
+        };
+      }
+      if (!state.membranePlacedOnR2A) {
+        return {
+          stepKey: 'water-roll-r2a',
+          fromSelector: '[data-testid="water-s2-manifold-membrane"]',
+          toSelector: '[data-testid="water-s2-r2a-dish"]',
+          actionType: 'drag',
+          label: isAr ? 'دحرج على R2A' : 'Roll on R2A',
+        };
+      }
+      if (countRemainingBubbles(state) > 0) {
+        return {
+          stepKey: 'water-smooth-bubbles',
+          fromSelector: '[data-testid="water-s2-r2a-dish"]',
+          actionType: 'tap',
+          label: isAr ? 'سوِّ الفقاعات' : 'Smooth bubbles',
+        };
+      }
+      if (!state.dishCovered) {
+        return {
+          stepKey: 'water-cover-dish',
+          fromSelector: '[data-testid="water-s2-lid"]',
+          toSelector: '[data-testid="water-s2-r2a-dish"]',
+          actionType: 'drag',
+          label: isAr ? 'غطِّ الطبق' : 'Cover dish',
+        };
+      }
+      if (!state.inIncubator) {
+        return {
+          stepKey: 'water-to-incubator',
+          fromSelector: '[data-testid="water-s2-r2a-dish"]',
+          toSelector: '[data-testid="water-s2-incubator"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع في الحاضنة' : 'To incubator',
+        };
+      }
+      if (state.incubationComplete) {
+        return {
+          stepKey: 'water-to-scene3',
+          fromSelector: '[data-testid="water-to-scene3-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'التالي: العدّ' : 'Next: Count',
+        };
+      }
+      return null;
+    }
+
+    if (state.markedColonyIds.length === 0) {
+      return {
+        stepKey: 'water-open-magnifier',
+        fromSelector: '[data-testid="water-open-magnifier-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'عدّ المستعمرات' : 'Count colonies',
+      };
+    }
+    if (state.submittedVerdict === null) {
+      return {
+        stepKey: 'water-submit-verdict',
+        fromSelector: '[data-testid="water-verdict-pass-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'سجّل القرار' : 'Submit verdict',
+      };
+    }
+    return null;
+  }, [isAr, labPadOpen, resultModalOpen, state]);
+
   return (
     <div
       data-testid="water-filtration-workbench"
@@ -916,6 +1071,20 @@ export function WaterFiltrationWorkbench({
           }}
         />
       )}
+
+      {/* Training-Only Universal Ghost-Hand Guidance Overlay */}
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="water-ghost-cue"
+      />
     </div>
   );
 }

@@ -85,6 +85,11 @@ import { IncubatorOverlayModal } from './IncubatorOverlayModal';
 import { LabPadDrawer } from './LabPadDrawer';
 import { ShelfHoverZone, ShelfInspectId } from './WorkbenchShelf';
 import { StudioTopBar } from './studio/StudioTopBar';
+import { DomGhostDragCue } from './common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from './common/GhostGuideContext';
 import { StudioSpecimenCard } from './StudioSpecimenCard';
 import { MobileMicroDock } from './MobileMicroDock';
 import { MicroscopeWorkbench } from './microscope/MicroscopeWorkbench';
@@ -142,6 +147,9 @@ export function FreeformWorkbench({
   const { isRealistic, shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
   const isExam = mode === 'exam' || isRealistic;
+  const isAr = lang === 'ar';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   // Modals (Labster-style: launch straight onto interactive bench without blocking entry dialog)
   const [briefingOpen, setBriefingOpen] = useState(false);
@@ -236,6 +244,108 @@ export function FreeformWorkbench({
 
   // Silent freeform workflow log
   const [workflowLog, setWorkflowLog] = useState<WorkflowEvent[]>([]);
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (
+      isExam ||
+      briefingOpen ||
+      incubatorOpen ||
+      microscopeOpen ||
+      labPadOpen ||
+      evaluation !== null
+    ) {
+      return null;
+    }
+
+    if (!placedMedium) {
+      return {
+        stepKey: `ff-place-dish-${activeProtocolMedium}`,
+        fromSelector: `[data-testid="dish-${activeProtocolMedium}"]`,
+        toSelector: '[data-testid="dish-drop-zone"]',
+        actionType: 'drag',
+        label: isAr ? 'اسحب الطبق للمنصة' : 'Place Petri dish',
+      };
+    }
+    if (!burnerLit) {
+      return {
+        stepKey: 'ff-light-burner',
+        fromSelector: '[data-testid="burner-valve-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'أشعل الموقد' : 'Light burner',
+      };
+    }
+    if (strokes.length === 0) {
+      if (!loopSterile) {
+        return {
+          stepKey: 'ff-flame-loop',
+          fromSelector: '[data-testid="loop-handle"]',
+          toSelector: '[data-testid="bunsen-flame-zone"]',
+          actionType: 'drag',
+          label: isAr ? 'عقّم العروة باللهب' : 'Flame sterilize loop',
+        };
+      }
+      if (!loopHasInoculum) {
+        return {
+          stepKey: 'ff-pick-inoculum',
+          fromSelector: '[data-testid="loop-handle"]',
+          actionType: 'tap',
+          label: isAr ? 'التقط اللقاح' : 'Pick inoculum',
+        };
+      }
+      return {
+        stepKey: 'ff-streak-plate',
+        fromSelector: '[data-testid="loop-handle"]',
+        toSelector: '[data-testid="petri-dish-stage"]',
+        actionType: 'drag',
+        label: isAr ? 'خطّط على الطبق' : 'Streak plate',
+      };
+    }
+    if (targetLidOpen) {
+      return {
+        stepKey: 'ff-close-lid',
+        fromSelector: '[data-testid="target-lid-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'أغلق غطاء الطبق' : 'Close lid',
+      };
+    }
+    if (!plateInverted) {
+      return {
+        stepKey: 'ff-invert-plate',
+        fromSelector: '[data-testid="target-invert-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اقلب الطبق' : 'Invert plate',
+      };
+    }
+    return {
+      stepKey: 'ff-incubate',
+      fromSelector: '[data-testid="drag-active-plate"]',
+      toSelector: '[data-testid="incubator-zone"]',
+      actionType: 'drag',
+      label: isAr ? 'أدخل الحاضنة' : 'Incubate plate',
+    };
+  }, [
+    isExam,
+    briefingOpen,
+    incubatorOpen,
+    microscopeOpen,
+    labPadOpen,
+    evaluation,
+    placedMedium,
+    activeProtocolMedium,
+    burnerLit,
+    strokes.length,
+    loopSterile,
+    loopHasInoculum,
+    targetLidOpen,
+    plateInverted,
+    isAr,
+  ]);
 
   // Active drag + hover targets + live canvas streak points
   const [activeDrag, setActiveDrag] = useState<DragPayload | null>(null);
@@ -2997,6 +3107,19 @@ export function FreeformWorkbench({
           }}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isExam && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        idleDelayMs={6000}
+        forceShowTrigger={triggerCount}
+        testId="freeform-ghost-cue"
+      />
     </div>
   );
 }

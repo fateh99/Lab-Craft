@@ -58,6 +58,11 @@ import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import { StudioTopBar } from '../studio/StudioTopBar';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -170,6 +175,8 @@ export function MicroscopeWorkbench({
   const diagnostics = useLabDiagnosticsOptional();
   const { isRealistic, shouldShowAlert, logMistake, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
   const [state, setState] = useState(() =>
     createInitialMicroscopeState(initialOrganismId, fromPetriDish)
   );
@@ -212,6 +219,100 @@ export function MicroscopeWorkbench({
   const stage = getNextMicroscopeStage(state);
   const sharpnessPct = computeFocusSharpnessPct(state);
   const isSharpNow = isMicroscopeViewSharp(state);
+  const isAr = lang === 'ar';
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isRealistic || showReport || labPadOpen || stainingProtocol !== null) {
+      return null;
+    }
+
+    if (stage === 'clean-pre') {
+      return {
+        stepKey: 'micro-clean-pre',
+        fromSelector: '[data-testid="lens-paper-drag"]',
+        actionType: 'tap',
+        label: isAr ? 'نظّف العدسات' : 'Clean lenses',
+      };
+    }
+    if (stage === 'mount-stain') {
+      if (state.stainApplied === 'none') {
+        return {
+          stepKey: 'micro-open-stain',
+          fromSelector: '[data-testid="open-gram-bench-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'اصبغ الشريحة' : 'Stain slide',
+        };
+      }
+      return {
+        stepKey: 'micro-mount-slide',
+        fromSelector: '[data-testid="slide-drag-tool"]',
+        actionType: 'tap',
+        label: isAr ? 'ثبّت الشريحة' : 'Mount slide',
+      };
+    }
+    if (stage === 'power-light') {
+      return {
+        stepKey: 'micro-power-light',
+        fromSelector: '[data-testid="expand-ocular-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضبط الإضاءة والعرض' : 'Adjust lamp & view',
+      };
+    }
+    if (stage === 'focus-oil') {
+      if (!state.oilApplied) {
+        return {
+          stepKey: 'micro-add-oil',
+          fromSelector: '[data-testid="oil-drag-tool"]',
+          actionType: 'tap',
+          label: isAr ? 'أضف زيت الغمر 100×' : 'Add immersion oil',
+        };
+      }
+      return {
+        stepKey: 'micro-focus-100x',
+        fromSelector: '[data-testid="expand-ocular-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضبط البؤرة 100×' : 'Focus at 100×',
+      };
+    }
+    if (stage === 'identify') {
+      return {
+        stepKey: 'micro-identify',
+        fromSelector: '[data-testid="open-identify-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'شخّص الميكروب' : 'Identify organism',
+      };
+    }
+    if (!state.postCleaned100x) {
+      return {
+        stepKey: 'micro-clean-post',
+        fromSelector: '[data-testid="lens-paper-drag"]',
+        actionType: 'tap',
+        label: isAr ? 'نظّف عدسة 100×' : 'Clean 100× lens',
+      };
+    }
+    return {
+      stepKey: 'micro-finish',
+      fromSelector: '[data-testid="microscope-finish-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'أنهِ الفحص' : 'Finish run',
+    };
+  }, [
+    isRealistic,
+    showReport,
+    labPadOpen,
+    stainingProtocol,
+    stage,
+    state.stainApplied,
+    state.oilApplied,
+    state.postCleaned100x,
+    isAr,
+  ]);
   const evaluation = useMemo(
     () => evaluateMicroscopeSop(state, linkedStreakScore),
     [state, linkedStreakScore]
@@ -2077,6 +2178,19 @@ export function MicroscopeWorkbench({
             ? t('microscope.backToDish')
             : t('mobilePhase.backToLabs')
         }
+      />
+
+      <DomGhostDragCue
+        active={!isRealistic && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        idleDelayMs={6000}
+        forceShowTrigger={triggerCount}
+        testId="microscope-ghost-cue"
       />
     </div>
   );

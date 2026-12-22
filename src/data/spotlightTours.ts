@@ -11,14 +11,12 @@ export type SpotlightTourId =
   | 'bio-mitosis-microscopy'
   | 'chem-mobile-phase-prep'
   | 'chem-hplc-paracetamol-assay'
-  | 'pcr-gel-electrophoresis'
   | 'usp-dissolution-paddle'
   | 'acid-base-titration'
   | 'uv-vis-calibration-curve'
   | 'lal-gel-clot'
   | 'sterility-membrane-filtration'
   | 'water-membrane-filtration'
-  | 'sandwich-elisa'
   | 'rapid-biochem-id'
   | 'food-plate-count'
   | 'kirby-bauer-ast'
@@ -373,48 +371,6 @@ export const SPOTLIGHT_TOURS: Readonly<
     ],
   },
 
-  'pcr-gel-electrophoresis': {
-    id: 'pcr-gel-electrophoresis',
-    steps: [
-      {
-        id: 'pcr-stage',
-        target: 'pcr-hero-stage',
-        title: {
-          ar: '1. طاولة الماصة الدقيقة وPCR',
-          en: '1. Micropipette & PCR Bench',
-        },
-        instruction: {
-          ar: 'ركّب رأس ماصة معقّم، اسحب الكواشف داخل أنبوب PCR، ولا تنسَ طرد الرأس بعد كل كاشف.',
-          en: 'Mount a sterile tip, dispense reagents into the PCR tube, and eject tips between reagents.',
-        },
-      },
-      {
-        id: 'pcr-nav',
-        target: 'pcr-stage-nav',
-        title: {
-          ar: '2. شريط المراحل الثلاث',
-          en: '2. 3-Stage Workflow Bar',
-        },
-        instruction: {
-          ar: 'انتقل بالترتيب من تحضير الخليط إلى جهاز التدوير الحراري ثم هلام الآغاروز.',
-          en: 'Advance in order from Master Mix Setup to Thermal Cycler and Agarose Gel.',
-        },
-      },
-      {
-        id: 'pcr-labpad',
-        target: 'labpad-trigger',
-        title: {
-          ar: '3. مرجع LabPad الجزيئي',
-          en: '3. Molecular LabPad',
-        },
-        instruction: {
-          ar: 'افتح LabPad لمراجعة أحجام الكواشف ودرجات الحرارة وسلم الـ DNA القياسي.',
-          en: 'Open LabPad for reagent volumes, cycling temperatures, and DNA ladder reference.',
-        },
-      },
-    ],
-  },
-
   'usp-dissolution-paddle': {
     id: 'usp-dissolution-paddle',
     steps: [
@@ -668,60 +624,6 @@ export const SPOTLIGHT_TOURS: Readonly<
         instruction: {
           ar: 'افتح LabPad لمراجعة حدود PW و WFI (≤ 10 CFU / 100 mL) ونظرية وسط R2A وسجل العينة.',
           en: 'Open LabPad anytime for PW & WFI action limits (≤ 10 CFU / 100 mL), R2A theory, and your batch log.',
-        },
-      },
-    ],
-  },
-
-  'sandwich-elisa': {
-    id: 'sandwich-elisa',
-    steps: [
-      {
-        id: 'elisa-strip-hero',
-        target: 'elisa-strip-hero',
-        title: {
-          ar: '1. شريط الميكروبليت رباعي الآبار',
-          en: '1. 4-Well Pre-Coated Microplate Strip',
-        },
-        instruction: {
-          ar: 'وزّع 100 µL من الشاهد السالب NC والموجب PC وعينة المريض S، ثم أضف HRP واحضن عند 37 °C.',
-          en: 'Dispense 100 µL of NC, PC, and Patient Sample (S), add HRP conjugate, and incubate at 37 °C.',
-        },
-      },
-      {
-        id: 'elisa-pipette-dock',
-        target: 'elisa-pipette-dock',
-        title: {
-          ar: '2. تبديل الأطراف المعقّمة والغسيل 3×',
-          en: '2. Fresh Sterile Tips & 3× Plate Wash',
-        },
-        instruction: {
-          ar: 'اطرد الطرف وركّب طرفاً جديداً لكل كاشف لمنع التلوث المتبادل، ثم نفّذ 3 دورات غسيل كاملة.',
-          en: 'Eject and mount a fresh tip between reagents to prevent cross-contamination, then wash 3 cycles.',
-        },
-      },
-      {
-        id: 'elisa-color-stage',
-        target: 'elisa-color-stage',
-        title: {
-          ar: '3. ركيزة TMB ومحلول الإيقاف H₂SO₄',
-          en: '3. TMB Colorimetry & H₂SO₄ Stop',
-        },
-        instruction: {
-          ar: 'أضف TMB واحضن في الظلام (شفاف ← أزرق)، ثم أوقف التفاعل بـ 1M H₂SO₄ (تحوّل فوري ← أصفر).',
-          en: 'Dispense TMB for dark incubation (clear → blue), then stop with 1M H₂SO₄ (instant blue → yellow).',
-        },
-      },
-      {
-        id: 'elisa-labpad',
-        target: 'labpad-trigger',
-        title: {
-          ar: '4. مرجع LabPad ومعادلة Cut-Off',
-          en: '4. LabPad & 450 nm Cut-Off Formula',
-        },
-        instruction: {
-          ar: 'افتح LabPad لمراجعة مبدأ الإليزا الشطيري ومعادلة العتبة (NC + 0.15) وسجل الآبار.',
-          en: 'Open LabPad anytime for Sandwich ELISA theory, Cut-Off = NC + 0.15, and your well log.',
         },
       },
     ],
@@ -2057,8 +1959,6 @@ const SPOTLIGHT_ALIAS_MAP: Readonly<Record<string, SpotlightTourId>> = {
   'chem-hplc-paracetamol-assay': 'chem-hplc-paracetamol-assay',
   'pharma-hplc-assay': 'chem-hplc-paracetamol-assay',
   'troubleshoot-hplc-gc': 'chem-hplc-paracetamol-assay',
-  'pcr-gel-electrophoresis': 'pcr-gel-electrophoresis',
-  'instrument-pcr-cycler': 'pcr-gel-electrophoresis',
   'usp-dissolution-paddle': 'usp-dissolution-paddle',
   'acid-base-titration': 'acid-base-titration',
   'uv-vis-calibration-curve': 'uv-vis-calibration-curve',
@@ -2067,8 +1967,6 @@ const SPOTLIGHT_ALIAS_MAP: Readonly<Record<string, SpotlightTourId>> = {
   'lal-endotoxin': 'lal-gel-clot',
   'sterility-membrane-filtration': 'sterility-membrane-filtration',
   'water-membrane-filtration': 'water-membrane-filtration',
-  'sandwich-elisa': 'sandwich-elisa',
-  'medical-elisa-hormone': 'sandwich-elisa',
   'rapid-biochem-id': 'rapid-biochem-id',
   'food-plate-count': 'food-plate-count',
   'kirby-bauer-ast': 'kirby-bauer-ast',
@@ -2098,8 +1996,6 @@ const SPOTLIGHT_ALIAS_MAP: Readonly<Record<string, SpotlightTourId>> = {
   generic_hplc: 'chem-hplc-paracetamol-assay',
   generic_magnetic_stirrer: 'chem-mobile-phase-prep',
   generic_biological_microscope: 'micro-gram-stain',
-  generic_pcr_thermal_cycler: 'pcr-gel-electrophoresis',
-  generic_electrophoresis_system: 'pcr-gel-electrophoresis',
   generic_dissolution: 'usp-dissolution-paddle',
   generic_uv_vis: 'uv-vis-calibration-curve',
   generic_digital_burette: 'acid-base-titration',

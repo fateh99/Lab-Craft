@@ -30,6 +30,8 @@ import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import type { VoiceCueId } from '../../data/voiceScripts';
 import { LabModeToggle } from '../common/LabModeToggle';
 import { ChemText, renderChemBidi } from '../common/ChemText';
+import { GhostDragCue, type GhostPoint } from '../common/GhostDragCue';
+import { PinnedStepBanner } from '../common/PinnedStepBanner';
 import { InlineCalcCoach } from '../chem/InlineCalcCoach';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
@@ -140,6 +142,11 @@ export const StandardSolutionDilutionLab: React.FC<
   const [toast, setToast] = useState<BilingualToastState | null>(null);
   const [balanceNoisePhase, setBalanceNoisePhase] = useState(0);
   const [invertTiltDeg, setInvertTiltDeg] = useState(0);
+  const [ghostTrigger, setGhostTrigger] = useState(0);
+  const handleShowMe = useCallback(() => {
+    labAudio.playClick();
+    setGhostTrigger((t) => t + 1);
+  }, []);
 
   // Dragging state in SVG coordinate space
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -990,143 +997,248 @@ export const StandardSolutionDilutionLab: React.FC<
     if (lab.scene === 'scene1') {
       if (!lab.shieldOpen && !lab.boatOnPan) {
         return {
-          ar: '1) اسحب باب حاجز الهواء للأعلى (أو انقر عليه) لفتحه، ثم ضع قارب الوزن على الكفة.',
-          en: '1) Drag up or tap the glass draft shield to open, then drag the weighing boat onto the pan.',
+          ar: 'افتح باب حاجز الهواء الزجاجي',
+          en: 'Open glass draft shield door',
         };
       }
       if (lab.shieldOpen && !lab.boatOnPan) {
         return {
-          ar: '2) اسحب قارب الوزن (1.4500 g) إلى داخل كفة الميزان.',
-          en: '2) Drag the weighing boat (1.4500 g) onto the balance pan.',
+          ar: 'اسحب قارب الوزن إلى كفة الميزان',
+          en: 'Drag weighing boat onto pan',
         };
       }
       if (!lab.isTared) {
         return {
-          ar: '3) اضغط زر TARE على واجهة الميزان لتصفير وزن القارب إلى 0.0000 g.',
-          en: '3) Press the TARE button on the balance to zero the empty boat to 0.0000 g.',
+          ar: 'اضغط زر TARE لتصفير القارب',
+          en: 'Tap TARE to zero boat',
         };
       }
       if (Math.abs(lab.crystalsAddedGrams - TARGET_MASS_G) > 0.08) {
         return {
-          ar: '4) اسحب الملعقة إلى برطمان CuSO₄·5H₂O ثم ثبتها فوق القارب لإضافة 6.2420 g (للإرجاع اسحبها للبرطمان).',
-          en: '4) Dip spatula in CuSO₄·5H₂O jar, hold over boat to add 6.2420 g (drag back to jar to remove excess).',
+          ar: 'اسحب الملعقة لوزن 6.2420 g CuSO₄·5H₂O',
+          en: 'Scoop 6.2420 g CuSO₄·5H₂O onto boat',
         };
       }
       if (lab.shieldOpen) {
         return {
-          ar: '5) أغلق حاجز الهواء الزجاجي لتثبيت القراءة الرابعة (STABLE) والانتقال للإذابة.',
-          en: '5) Close the glass draft shield to stabilize the 4th decimal (STABLE) and advance.',
+          ar: 'أغلق حاجز الهواء لتثبيت القراءة',
+          en: 'Close draft shield to stabilize',
         };
       }
       return {
-        ar: '✓ الوزن التحليلي مستقر! انتقل إلى المرحلة 2 (الإذابة والنقل الكمي).',
-        en: '✓ Analytical weight locked! Advancing to Scene 2 (Dissolution & Transfer).',
+        ar: '✓ الوزن مستقر! انتقل للإذابة',
+        en: '✓ Weight locked! Go to Dissolve',
       };
     }
 
     if (lab.scene === 'scene2') {
       if (!lab.crystalsDumpedToBeaker) {
         return {
-          ar: '1) اسحب قارب الوزن فوق البيكر لسكب بلورات كبريتات النحاس الزرقاء.',
-          en: '1) Drag the weighing boat over the beaker to dump CuSO₄·5H₂O crystals.',
+          ar: 'اسحب قارب البلورات إلى البيكر',
+          en: 'Drag crystal boat into beaker',
         };
       }
       if (lab.beakerWaterMl < 50 && !lab.solutionPouredToFlask) {
         return {
-          ar: '2) اسحب قارورة الماء المقطر فوق البيكر وثبّتها لملء ~80 mL.',
-          en: '2) Hold the wash bottle over the beaker to dispense ~80 mL distilled water.',
+          ar: 'اسحب قارورة الماء فوق البيكر',
+          en: 'Pour ~80 mL water into beaker',
         };
       }
       if (lab.stirProgressPct < 95 && !lab.solutionPouredToFlask) {
         return {
-          ar: '3) اسحب قضيب التحريك الزجاجي داخل البيكر وحرّكه ذهاباً وإياباً حتى تمام الذوبان (100%).',
-          en: '3) Drag the glass stirring rod inside the beaker and swirl until 100% dissolved.',
+          ar: 'حرّك القضيب الزجاجي داخل البيكر',
+          en: 'Swirl glass rod inside beaker',
         };
       }
       if (!lab.funnelInFlask) {
         return {
-          ar: '4) ضع القمع الزجاجي في عنق الدورق الحجمي 250 mL.',
-          en: '4) Place the glass funnel onto the 250 mL volumetric flask neck.',
+          ar: 'اسحب القمع إلى عنق الدورق',
+          en: 'Place funnel on flask neck',
         };
       }
       if (!lab.solutionPouredToFlask) {
         return {
-          ar: '5) اسحب البيكر فوق القمع لسكب المحلول الأزرق داخل الدورق الحجمي.',
-          en: '5) Drag the beaker over the funnel to pour the azure solution into the flask.',
+          ar: 'اسكب البيكر عبر القمع للدورق',
+          en: 'Pour beaker through funnel',
         };
       }
       if (lab.rinseCount < 2) {
         return lab.beakerWaterMl < 8
           ? {
-              ar: `6) الشطف الكمي (${lab.rinseCount}/2): أضف ماءً مقطراً إلى البيكر لغسل الجدران من القطرات الزرقاء.`,
-              en: `6) Quantitative Rinse (${lab.rinseCount}/2): Hold wash bottle over beaker to rinse clinging blue droplets.`,
+              ar: `أضف ماء شطف للبيكر (${lab.rinseCount}/2)`,
+              en: `Add rinse water to beaker (${lab.rinseCount}/2)`,
             }
           : {
-              ar: `7) اسكب ماء الشطف (${lab.rinseCount + 1}/2) من البيكر عبر القمع إلى الدورق 250 mL.`,
-              en: `7) Pour rinse water (${lab.rinseCount + 1}/2) from beaker through funnel into the 250 mL flask.`,
+              ar: `اسكب ماء الشطف للدورق (${lab.rinseCount + 1}/2)`,
+              en: `Pour rinse water to flask (${lab.rinseCount + 1}/2)`,
             };
       }
       return {
-        ar: '✓ اكتمل الشطف الكمي 2×! الانتقال لضبط التقعّر.',
-        en: '✓ 2× Quantitative rinsing complete! Advancing to Meniscus Leveling.',
+        ar: '✓ اكتمل الشطف! انتقل للتقعّر',
+        en: '✓ Rinse done! Go to Meniscus',
       };
     }
 
     if (lab.scene === 'scene3') {
       if (lab.stockWaterMl < 238) {
         return {
-          ar: '1) اسحب قارورة الغسل فوق عنق الدورق لملئه سريعاً حتى ~242\u00A0mL.',
-          en: '1) Hold wash bottle over the flask neck for fast fill up to ~242\u00A0mL.',
+          ar: 'اسحب قارورة الغسل لعنق الدورق',
+          en: 'Fill flask with wash bottle',
         };
       }
       if (!lab.stockStoppered) {
         return {
-          ar: '2) اضبط زاوية العين على 0° بمزلق التقعّر، ثم ثبّت قطارة باستور فوق العنق حتى يلامس القاع علامة 250 mL ثم ضع السدادة.',
-          en: '2) Align Eye-Level Slider to 0°, hold Pasteur dropper to touch the 250.0 mL ring, then cap with glass stopper.',
+          ar: 'أكمل بالقطارة إلى 250 mL ثم سدّ',
+          en: 'Top to 250 mL, then stopper',
         };
       }
       if (lab.stockInversions < 10) {
         return {
-          ar: `3) امسك الدورق المغلق واسحبه لأعلى وأسفل لقلبه 10 مرات للمجانسة (${lab.stockInversions}/10).`,
-          en: `3) Grab the stoppered flask and swipe up/down to invert 10 times (${lab.stockInversions}/10).`,
+          ar: `اقلب الدورق للمجانسة (${lab.stockInversions}/10)`,
+          en: `Invert flask to mix (${lab.stockInversions}/10)`,
         };
       }
       return {
-        ar: '✓ المحلول الأم 0.1000 M متجانس وجاهز للتخفيف!',
-        en: '✓ 0.1000 M Stock solution homogenized! Ready for Scene 4.',
+        ar: '✓ المحلول الأم جاهز للتخفيف!',
+        en: '✓ Stock ready for dilution!',
       };
     }
 
     // Scene 4
     if (lab.pipetteDispensedMl < TARGET_ALIQUOT_ML - 0.4 || lab.pipetteDrawnMl > 0.05) {
       return {
-        ar: '1) اختر الماصة 20 mL، اسحبها لدورق المحلول الأم لسحب 20.00 mL ثم فرّغها كاملة في الدورق 100 mL.',
-        en: '1) Select the 20 mL pipette, draw 20.00 mL from the 250 mL stock, and drain completely into the 100 mL flask.',
+        ar: 'اسحب 20 mL بالماصة وانقلها للدورق',
+        en: 'Pipette 20 mL to 100 mL flask',
       };
     }
     if (lab.dilutedWaterMl < 90 && !lab.dilutedStoppered) {
       return {
-        ar: '2) املأ الدورق 100 mL بقارورة الماء المقطر حتى ~94 mL.',
-        en: '2) Fill the 100 mL flask with the wash bottle up to ~94 mL.',
+        ar: 'املأ الدورق 100 mL بالماء المقطر',
+        en: 'Fill 100 mL flask with water',
       };
     }
     if (!lab.dilutedStoppered) {
       return {
-        ar: '3) اضبط زاوية العين على 0°، أتمم بالقطارة حتى علامة 100.0 mL، ثم أغلق بالسدادة الزجاجية.',
-        en: '3) Align Eye-Level to 0°, top up to the 100.0 mL mark with the dropper, then stopper.',
+        ar: 'أتمم بالقطارة إلى 100 mL ثم سدّ',
+        en: 'Top to 100 mL, then stopper',
       };
     }
     if (lab.dilutedInversions < 10) {
       return {
-        ar: `4) اقلب الدورق 100 mL عشر مرات (${lab.dilutedInversions}/10) ثم اعتمد النتيجة النهائية.`,
-        en: `4) Invert the 100 mL flask 10 times (${lab.dilutedInversions}/10) and submit final QC report.`,
+        ar: `اقلب الدورق 100 mL (${lab.dilutedInversions}/10)`,
+        en: `Invert 100 mL flask (${lab.dilutedInversions}/10)`,
       };
     }
     return {
-      ar: '✓ قارن تدرّج اللون الأزرق بين 0.1000 M و 0.0200 M واضغط اعتماد النتيجة النهائية.',
-      en: '✓ Compare Beer-Lambert blue intensity (0.1000 M vs 0.0200 M) and submit your final QC verdict.',
+      ar: '✓ اعتمد التقرير النهائي للمحلول',
+      en: '✓ Submit final QC report',
     };
-  }, [lab, mode]);
+  }, [lab, labMode]);
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    from: GhostPoint;
+    to: GhostPoint;
+    actionType: 'drag' | 'tap' | 'swirl';
+    targetLabel: string;
+  } | null>(() => {
+    if (labMode !== 'training' || lab.submitted) return null;
+    const pourLbl = isAr ? 'اسكب هنا' : 'Pour here';
+    const dropLbl = isAr ? 'أفلت هنا' : 'Drop here';
+    const tapLbl = isAr ? 'انقر هنا' : 'Tap here';
+    const swirlLbl = isAr ? 'حرّك دائرياً' : 'Swirl';
+
+    if (lab.scene === 'scene1') {
+      const shieldPt = { x: layout.balance.x + 110 * layout.balance.scale, y: layout.balance.y + 84 * layout.balance.scale };
+      const panPt = { x: layout.balance.panCx, y: layout.balance.panCy };
+      if (!lab.shieldOpen && !lab.boatOnPan) {
+        return { stepKey: 's1-open-shield', from: shieldPt, to: { x: shieldPt.x, y: shieldPt.y - 34 }, actionType: 'tap', targetLabel: tapLbl };
+      }
+      if (lab.shieldOpen && !lab.boatOnPan) {
+        return { stepKey: 's1-boat-pan', from: { x: layout.boatRest.x + 30, y: layout.boatRest.y + 12 }, to: panPt, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (!lab.isTared) {
+        const tarePt = { x: layout.balance.x + 168 * layout.balance.scale, y: layout.balance.y + 150 * layout.balance.scale };
+        return { stepKey: 's1-tare', from: tarePt, to: tarePt, actionType: 'tap', targetLabel: 'TARE' };
+      }
+      if (Math.abs(lab.crystalsAddedGrams - TARGET_MASS_G) > 0.08) {
+        return spatulaLoaded
+          ? { stepKey: 's1-spatula-pan', from: { x: layout.jar.x + 36, y: layout.jar.y + 38 }, to: panPt, actionType: 'drag', targetLabel: pourLbl }
+          : { stepKey: 's1-spatula-jar', from: { x: layout.spatulaRest.x + 22, y: layout.spatulaRest.y + 14 }, to: { x: layout.jar.x + 36, y: layout.jar.y + 38 }, actionType: 'drag', targetLabel: isAr ? 'اغمس هنا' : 'Scoop' };
+      }
+      if (lab.shieldOpen) {
+        return { stepKey: 's1-close-shield', from: shieldPt, to: shieldPt, actionType: 'tap', targetLabel: isAr ? 'أغلق الباب' : 'Close' };
+      }
+      return null;
+    }
+
+    if (lab.scene === 'scene2') {
+      const beakerMouth = { x: layout.beaker.x + 48, y: layout.beaker.y + 8 };
+      const flaskNeck = { x: layout.flask250.x + 60 * layout.flask250.scale, y: layout.flask250.y + 18 * layout.flask250.scale };
+      if (!lab.crystalsDumpedToBeaker) {
+        return { stepKey: 's2-boat-beaker', from: { x: layout.boatRest.x + 30, y: layout.boatRest.y + 10 }, to: beakerMouth, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (lab.beakerWaterMl < 50 && !lab.solutionPouredToFlask) {
+        return { stepKey: 's2-wash-beaker', from: { x: layout.washBottleS2.x + 30, y: layout.washBottleS2.y + 30 }, to: beakerMouth, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (lab.stirProgressPct < 95 && !lab.solutionPouredToFlask) {
+        return { stepKey: 's2-stir', from: { x: layout.rodRest.x + 18, y: layout.rodRest.y + 10 }, to: { x: beakerMouth.x, y: beakerMouth.y + 42 }, actionType: 'drag', targetLabel: swirlLbl };
+      }
+      if (!lab.funnelInFlask) {
+        return { stepKey: 's2-funnel', from: { x: layout.funnelRest.x + 26, y: layout.funnelRest.y + 18 }, to: flaskNeck, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (!lab.solutionPouredToFlask) {
+        return { stepKey: 's2-pour-flask', from: { x: layout.beaker.x + 48, y: layout.beaker.y + 48 }, to: flaskNeck, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (lab.rinseCount < 2) {
+        return lab.beakerWaterMl < 8
+          ? { stepKey: `s2-rinse-fill-${lab.rinseCount}`, from: { x: layout.washBottleS2.x + 30, y: layout.washBottleS2.y + 30 }, to: beakerMouth, actionType: 'drag', targetLabel: pourLbl }
+          : { stepKey: `s2-rinse-pour-${lab.rinseCount}`, from: { x: layout.beaker.x + 48, y: layout.beaker.y + 48 }, to: flaskNeck, actionType: 'drag', targetLabel: pourLbl };
+      }
+      return null;
+    }
+
+    if (lab.scene === 'scene3') {
+      const flaskNeck = { x: layout.flask250S3.x + 60 * layout.flask250S3.scale, y: layout.flask250S3.y + 18 * layout.flask250S3.scale };
+      if (lab.stockWaterMl < 238) {
+        return { stepKey: 's3-wash', from: { x: layout.washBottleS3.x + 30, y: layout.washBottleS3.y + 30 }, to: flaskNeck, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (!lab.stockStoppered && Math.abs(lab.stockWaterMl - TARGET_STOCK_VOLUME_ML) > 0.4) {
+        return { stepKey: 's3-dropper', from: { x: layout.dropperRest.x + 18, y: layout.dropperRest.y + 18 }, to: flaskNeck, actionType: 'drag', targetLabel: isAr ? 'قطّر هنا' : 'Drip here' };
+      }
+      if (!lab.stockStoppered) {
+        return { stepKey: 's3-stopper', from: { x: layout.stopperRest.x + 18, y: layout.stopperRest.y + 14 }, to: flaskNeck, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (lab.stockInversions < 10) {
+        const bodyPt = { x: layout.flask250S3.x + 60 * layout.flask250S3.scale, y: layout.flask250S3.y + 110 * layout.flask250S3.scale };
+        return { stepKey: 's3-invert', from: bodyPt, to: bodyPt, actionType: 'swirl', targetLabel: isAr ? 'اقلب للمزج' : 'Invert' };
+      }
+      return null;
+    }
+
+    // Scene 4
+    const stockNeck = { x: layout.stockFlaskS4.x + 60 * layout.stockFlaskS4.scale, y: layout.stockFlaskS4.y + 20 * layout.stockFlaskS4.scale };
+    const dilNeck = { x: layout.dilutedFlaskS4.x + 60 * layout.dilutedFlaskS4.scale, y: layout.dilutedFlaskS4.y + 20 * layout.dilutedFlaskS4.scale };
+    if (lab.pipetteDispensedMl < TARGET_ALIQUOT_ML - 0.4 || lab.pipetteDrawnMl > 0.05) {
+      return lab.pipetteDrawnMl > 0.05
+        ? { stepKey: 's4-pip-drain', from: stockNeck, to: dilNeck, actionType: 'drag', targetLabel: pourLbl }
+        : { stepKey: 's4-pip-draw', from: { x: layout.pipetteRest.x + 30, y: layout.pipetteRest.y + 14 }, to: stockNeck, actionType: 'drag', targetLabel: isAr ? 'اسحب هنا' : 'Draw here' };
+    }
+    if (lab.dilutedWaterMl < 90 && !lab.dilutedStoppered) {
+      return { stepKey: 's4-wash', from: { x: layout.washBottleS4.x + 28, y: layout.washBottleS4.y + 28 }, to: dilNeck, actionType: 'drag', targetLabel: pourLbl };
+    }
+    if (!lab.dilutedStoppered && Math.abs(lab.dilutedWaterMl - TARGET_DILUTED_VOLUME_ML) > 0.4) {
+      return { stepKey: 's4-dropper', from: { x: layout.dropperRestS4.x + 18, y: layout.dropperRestS4.y + 18 }, to: dilNeck, actionType: 'drag', targetLabel: isAr ? 'قطّر هنا' : 'Drip here' };
+    }
+    if (!lab.dilutedStoppered) {
+      return { stepKey: 's4-stopper', from: { x: layout.stopperRestS4.x + 18, y: layout.stopperRestS4.y + 14 }, to: dilNeck, actionType: 'drag', targetLabel: dropLbl };
+    }
+    if (lab.dilutedInversions < 10) {
+      const bodyPt = { x: layout.dilutedFlaskS4.x + 60 * layout.dilutedFlaskS4.scale, y: layout.dilutedFlaskS4.y + 110 * layout.dilutedFlaskS4.scale };
+      return { stepKey: 's4-invert', from: bodyPt, to: bodyPt, actionType: 'swirl', targetLabel: isAr ? 'اقلب للمزج' : 'Invert' };
+    }
+    return null;
+  }, [labMode, lab, layout, isAr, spatulaLoaded]);
 
   /* ------------------------------------------------------------------------ */
   /* Live Liquid Color Calculation for Flasks & Beaker                        */
@@ -1396,27 +1508,22 @@ export const StandardSolutionDilutionLab: React.FC<
         </div>
 
         {/* Permanently Pinned Current-Step Instruction Bar */}
-        <div
-          data-testid="chem-guidance-banner"
-          className={`border-t px-2.5 sm:px-4 py-1.5 ${
-            mode === 'realistic'
-              ? 'border-amber-300 bg-amber-50 text-amber-950'
-              : (lab.scene === 'scene1' && scene1CanAdvance) ||
-                  (lab.scene === 'scene2' && scene2CanAdvance) ||
-                  (lab.scene === 'scene3' && scene3CanAdvance)
-                ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-                : 'border-sky-200 bg-sky-50 text-sky-950'
-          }`}
-        >
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-sky-600 shrink-0" aria-hidden="true" />
-              <p className="text-[11px] sm:text-xs font-extrabold leading-snug">
-                {bannerNode}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0">
+        <PinnedStepBanner
+          mode={labMode}
+          isAr={isAr}
+          testId="chem-guidance-banner"
+          showMeTestId="chem-show-me-btn"
+          tone={
+            (lab.scene === 'scene1' && scene1CanAdvance) ||
+            (lab.scene === 'scene2' && scene2CanAdvance) ||
+            (lab.scene === 'scene3' && scene3CanAdvance)
+              ? 'emerald'
+              : 'sky'
+          }
+          instruction={bannerNode}
+          onShowMe={ghostCue ? handleShowMe : undefined}
+          rightSlot={
+            <>
               {!lab.submitted && (
                 <span
                   dir={
@@ -1463,9 +1570,9 @@ export const StandardSolutionDilutionLab: React.FC<
                   {isAr ? 'التالي' : 'Next'}
                 </button>
               )}
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        />
       </header>
 
       {/* Floating Compact Toast (never pushes SVG height!) */}
@@ -2544,6 +2651,18 @@ export const StandardSolutionDilutionLab: React.FC<
                     )}
                   </g>
                 )}
+                <GhostDragCue
+                  active={labMode === 'training' && Boolean(ghostCue)}
+                  from={ghostCue?.from ?? { x: 0, y: 0 }}
+                  to={ghostCue?.to ?? { x: 0, y: 0 }}
+                  actionType={ghostCue?.actionType}
+                  targetLabel={ghostCue?.targetLabel}
+                  stepKey={ghostCue?.stepKey}
+                  idleDelayMs={6000}
+                  forceShowTrigger={ghostTrigger}
+                  labelDir={isAr ? 'rtl' : 'ltr'}
+                  testId="chem-ghost-drag-cue"
+                />
               </svg>
             </div>
 

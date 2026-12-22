@@ -261,6 +261,90 @@ export function parseSdfStructure(sdf: string): ParsedMolecule {
 export function getMissionScienceSpec(
   mission: MissionDefinition
 ): MissionScienceSpec {
+  if (mission.id === 'clinical-elisa-diagnostics') {
+    return {
+      moleculeName: {
+        ar: 'معقّد الأجسام المضادة – HRP وركيزة TMB (450 nm)',
+        en: 'HRP-Conjugated Antibody & TMB Chromogen (450 nm)',
+      },
+      chemicalFormula: 'S/CO = Mean OD₄₅₀ / Cutoff OD₄₅₀',
+      moleculeRole: {
+        ar: 'يُؤكسِد إنزيم بيروكسيداز الفجل (HRP) ركيزة TMB إلى لون أزرق يتحوّل بحمض H₂SO₄ إلى أصفر مستقر يُقاس عند 450 nm. يُسحب الدم في أنبوب SST الذهبي/الأصفر (منشّط تجلّط وهلام فاصل للمصل) وليس أنبوب SPS الأصفر الشاحب لمزارع الدم الميكروبيولوجية.',
+        en: 'Horseradish peroxidase (HRP) oxidizes TMB substrate to blue; H₂SO₄ stop solution shifts the reaction to stable yellow read at 450 nm. Serum requires a Gold/Yellow SST tube (clot activator + separator gel), distinct from pale-yellow SPS microbiology blood-culture tubes.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\mathrm{S/CO} = \\frac{\\overline{\\mathrm{OD}}_{450}(\\mathrm{Pt})}{\\mathrm{OD}_{450}(\\mathrm{Cutoff})}, \\quad \\mathrm{QC}:\\; \\mathrm{NC}\\le 0.20,\\; \\mathrm{PC}\\ge 1.00',
+      equationCaption: {
+        ar: 'معادلة نسبة العينة إلى الحد الفاصل ومعايير ضبط الجودة الداخلية',
+        en: 'Sample-to-Cutoff (S/CO) ratio equation and internal ELISA QC limits',
+      },
+    };
+  }
+
+  if (mission.id === 'clinical-pcr-electrophoresis') {
+    return {
+      moleculeName: {
+        ar: 'الحمض النووي (DNA) وإنزيم البلمرة Taq Polymerase',
+        en: 'Genomic DNA & Taq DNA Polymerase',
+      },
+      chemicalFormula: 'Purity = A₂₆₀ / A₂₈₀  (1.80–2.00)',
+      moleculeRole: {
+        ar: 'يمتص الحمض النووي عند 260 nm والبروتينات عند 280 nm، ويهاجر DNA السالب نحو القطب الأحمر (+) حسب الطول (bp). يعتمد فحص BCR-ABL1 سريرياً على RT-PCR (تحويل RNA إلى cDNA) بسبب اتساع نقاط الكسر الإنترونية، وتختلف أحجام 250 bp و385 bp باختلاف البادئات؛ بينما يمثّل D21S11 نموذجاً سريعاً لـ QF-PCR (وتُؤكَّد الحالات المتماثلة أو غير الحاسمة بعدة واسمات أو بالتنميط النووي).',
+        en: 'Nucleic acids absorb at 260 nm and proteins at 280 nm; negatively charged DNA migrates toward the Red (+) anode by size (bp). Clinical BCR-ABL1 testing requires RT-PCR (RNA → cDNA) because genomic breakpoints span large introns (250/385 bp are primer-dependent), while D21S11 models rapid QF-PCR (homozygous/uninformative profiles require multi-marker panels or confirmatory karyotyping).',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\mathrm{Purity} = \\frac{A_{260}}{A_{280}}, \\quad \\mu \\propto -\\log_{10}(\\mathrm{bp})',
+      equationCaption: {
+        ar: 'نسبة نقاء DNA وعلاقة الهجرة اللوغاريتمية في هلام 1.5% أجاروز (الأسود − إلى الأحمر +)',
+        en: 'Micro-UV DNA purity ratio and logarithmic migration in 1.5% agarose gel (Black − → Red +)',
+      },
+    };
+  }
+
+  if (mission.id === 'clinical-karyotyping-cytogenetics') {
+    return {
+      moleculeName: {
+        ar: 'الكروماتين البشري وأشرطة G-Banding (Giemsa)',
+        en: 'Human Metaphase Chromatin & G-Banding (Giemsa)',
+      },
+      chemicalFormula: 'MI (%) = (Metaphases ÷ Total Cells) × 100',
+      moleculeRole: {
+        ar: 'توقف مادة Colcemid المغزل في الطور الاستوائي، ويكشف Trypsin + Giemsa الأشرطة المظلمة الغنية بـ A-T والفاتحة الغنية بـ G-C. تصنّف مجموعات Denver الصبغيات من A إلى G+X/Y مع وجود السواتل على 13–15 و21 و22 وغيابها عن Y. تمثّل حالة ليان 47,XX,+21 (مقابل المرجع الذكري 47,XY,+21) وحالة كريم 46,XY,t(9;22)(q34;q11.2).',
+        en: 'Colcemid arrests spindle fibers at metaphase; Trypsin + Giemsa expose AT-rich dark and GC-rich light G-bands. Denver groups span A–G + X/Y, with satellites on 13–15, 21, and 22 (absent on Y). Layan demonstrates female 47,XX,+21 (male reference 47,XY,+21), Karim shows 46,XY,t(9;22)(q34;q11.2), and Sami is 46,XY.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\mathrm{MI\\,(\\%)} = \\frac{N_{\\mathrm{metaphase}}}{N_{\\mathrm{total}}} \\times 100',
+      equationCaption: {
+        ar: 'معادلة المؤشر الانقسامي لتقييم نجاح زراعة الخلايا اللمفاوية بـ PHA',
+        en: 'Mitotic Index equation quantifying PHA-stimulated lymphocyte culture success',
+      },
+    };
+  }
+
+  if (mission.id === 'full-patient-diagnostic-journey') {
+    return {
+      moleculeName: {
+        ar: 'التشخيص السريري المتكامل (CLSI GP41 → ISO 15189)',
+        en: 'Integrated Multi-Modal Diagnostics (CLSI GP41 → ISO 15189)',
+      },
+      chemicalFormula: 'SST (Serum) → Heparin (Cells) → EDTA (DNA)',
+      moleculeRole: {
+        ar: 'وفق معيار CLSI GP41 تُسحب هذه الأنابيب الثلاثة بترتيب الأصفر SST ثم الأخضر Heparin ثم البنفسجي EDTA (وبعد قوارير مزارع الدم والأنبوب الأزرق الفاتح للسترات إن طُلبا) لمنع انتقال أملاح EDTA إلى المصل والزراعة الحية.',
+        en: 'Under CLSI GP41, these three tubes follow Yellow SST → Green Heparin → Purple EDTA (placed after blood-culture bottles and light-blue citrate tubes when ordered) to prevent EDTA carryover into serum and live culture tubes.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\mathrm{SST}\\;\\rightarrow\\;\\mathrm{Heparin}\\;\\rightarrow\\;\\mathrm{EDTA}',
+      equationCaption: {
+        ar: 'التسلسل القياسي CLSI GP41 لسحب الأنابيب الثلاثة في وخزة وريدية واحدة',
+        en: 'CLSI GP41 3-tube venipuncture order preventing cross-additive contamination',
+      },
+    };
+  }
+
   if (mission.id === 'standard-solution-dilution') {
     return {
       moleculeName: {
@@ -311,15 +395,15 @@ export function getMissionScienceSpec(
       },
       chemicalFormula: 'S₂O₈²⁻ + 2I⁻ → 2SO₄²⁻ + I₂',
       moleculeRole: {
-        ar: 'الخطوة البطيئة تحدّد سرعة التفاعل (مرتبة ثانية كلية)، ويزيل S₂O₃²⁻ اليود فور تشكّله حتى يُستهلك كلياً فيظهر الوميض الأزرق-الأسود.',
-        en: 'Rate-determining step is overall 2nd order (m=1, n=1); limiting S₂O₃²⁻ delays blue-black starch–triiodide formation until depletion.',
+        ar: 'الخطوة البطيئة تحدّد سرعة التفاعل (مرتبة ثانية كلية)، ويزيل S₂O₃²⁻ اليود فور تشكّله حتى يُستهلك كلياً فيظهر الوميض الأزرق-الأسود. تُحوَّل الحرارة إلى كلفن T(K) = T(°C) + 273.15 مع ثابت الغازات R = 8.314 J/(mol·K).',
+        en: 'Rate-determining step is overall 2nd order (m=1, n=1); limiting S₂O₃²⁻ delays blue-black starch–triiodide formation until depletion. Arrhenius uses T(K) = T(°C) + 273.15 and R = 8.314 J/(mol·K).',
       },
       sdf: SDF_GLUCOSE,
       equationLatex:
         '\\begin{gathered}\\mathrm{Rate} = k(T)\\,[\\mathrm{I^-}]^1\\,[\\mathrm{S_2O_8^{2-}}]^1\\\\ \\ln k = -\\frac{E_a}{R}\\left(\\frac{1}{T}\\right) + \\ln A\\end{gathered}',
       equationCaption: {
-        ar: 'قانون السرعة من الدرجة الثانية ومعادلة أرينيوس الخطية لاستخراج E_a',
-        en: 'Second-order rate law & linearized Arrhenius equation for activation energy E_a',
+        ar: 'قانون السرعة من الدرجة الثانية ومعادلة أرينيوس الخطية لاستخراج E_a (R = 8.314 J/(mol·K))',
+        en: 'Second-order rate law & linearized Arrhenius equation for activation energy E_a (R = 8.314 J/(mol·K))',
       },
     };
   }
@@ -332,8 +416,8 @@ export function getMissionScienceSpec(
       },
       chemicalFormula: 'AgCl · PbI₂ · [Cu(NH₃)₄]²⁺ · [Fe(SCN)]²⁺',
       moleculeRole: {
-        ar: 'تعتمد الإزاحة اللونية على مبدأ لو شاتيليه (ΔH > 0)، بينما يعتمد الفصل النوعي على شرط الترسيب Q > K_sp والتحكم بدرجة الحرارة وpH.',
-        en: 'Cobalt color reversal demonstrates Le Chatelier stress (ΔH > 0); cation separation exploits Q > K_sp, hot-water solubility, and pH-driven complexation.',
+        ar: 'تعتمد الإزاحة اللونية على مبدأ لو شاتيليه (وردي ⇌ أزرق، ΔH > 0)، بينما يعتمد الفصل النوعي على شرط الترسيب Q > K_sp والتحكم بدرجة الحرارة وpH.',
+        en: 'Cobalt color reversal (pink ⇌ blue) demonstrates Le Chatelier stress (ΔH > 0); cation separation exploits Q > K_sp, hot-water solubility, and pH-driven complexation.',
       },
       sdf: SDF_GLUCOSE,
       equationLatex:
@@ -353,8 +437,8 @@ export function getMissionScienceSpec(
       },
       chemicalFormula: '2MnO₄⁻ + 5C₂O₄²⁻ + 16H⁺ → 2Mn²⁺ + 10CO₂ + 8H₂O',
       moleculeRole: {
-        ar: 'في البرمنغنومترية يعمل MnO₄⁻ كاشفاً ذاتياً في وسط H₂SO₄ الحامضي (بنفسجي إلى عديم اللون)، بينما تعتمد اليودومترية على كاشف النشا قرب نهاية التفاعل لاقتناص I₂ المتبقي.',
-        en: 'In permanganometry, MnO₄⁻ serves as its own self-indicator in acidic H₂SO₄ (purple to colorless); iodometry relies on late starch addition to detect residual I₂.',
+        ar: 'يعمل MnO₄⁻ كاشفاً ذاتياً في وسط H₂SO₄ وتُقرأ الحافة العليا لتقعّره المعتم مقابل القاع الشفاف لـ Na₂S₂O₃. يفشل HCl لأن Cl⁻ يتأكسد إلى Cl₂، بينما يتداخل HNO₃ لأنه مؤكسد قوي منافس.',
+        en: 'MnO₄⁻ self-indicates in H₂SO₄ (read top-of-meniscus vs bottom for clear Na₂S₂O₃). HCl fails because Cl⁻ oxidizes to Cl₂ gas, and HNO₃ interferes as a competing strong oxidizer.',
       },
       sdf: SDF_GLUCOSE,
       equationLatex:
@@ -824,27 +908,6 @@ export function getMissionScienceSpec(
       equationCaption: {
         ar: 'معادلة التركيز بوحدة \u2066CFU/L\u2069 وشرط تأكيد \u2066L-Cysteine\u2069 وفق \u2066ISO 11731\u2069',
         en: 'ISO 11731 membrane concentration CFU/L equation & L-cysteine confirmation rule',
-      },
-    };
-  }
-
-  if (mission.id === 'sandwich-elisa') {
-    return {
-      moleculeName: {
-        ar: 'ركيزة \u2066TMB\u2069 المؤكسدة بإنزيم \u2066HRP\u2069 وحمض \u2066H₂SO₄\u2069',
-        en: 'TMB Chromogen, HRP Conjugate & 1 M H₂SO₄ Stop Solution',
-      },
-      chemicalFormula: 'OD₄₅₀ ≥ Cut-Off (NC + 0.15)',
-      moleculeRole: {
-        ar: 'يحفّز \u2066HRP\u2069 أكسدة \u2066TMB\u2069 إلى أزرق في الظلام، ثم يوقف \u20661 M H₂SO₄\u2069 التفاعل منتجاً لوناً أصفر يُقرأ كمياً عند طول موجي \u2066450 nm\u2069.',
-        en: 'HRP oxidizes TMB to deep blue in the dark; 1 M H₂SO₄ halts catalysis into bright yellow quantified precisely at 450 nm.',
-      },
-      sdf: SDF_PYOCYANIN,
-      equationLatex:
-        '\\begin{gathered}\\mathrm{TMB} + \\mathrm{H_2O_2} \\xrightarrow{\\text{HRP}} \\text{Blue} \\xrightarrow{\\mathrm{1\\,M\\,H_2SO_4}} \\text{Yellow}\\;(\\lambda = 450\\,\\mathrm{nm})\\\\ \\mathrm{Cut\\text{-}Off} = \\overline{\\mathrm{OD}}_{\\mathrm{NC}} + 0.15\\;(\\text{USP } \\langle 1103 \\rangle)\\end{gathered}',
-      equationCaption: {
-        ar: 'التفاعل اللوني لإليزا الشطيري عند \u2066450 nm\u2069 ومعادلة العتبة وفق \u2066USP <1103> / ISO 15189\u2069',
-        en: 'Sandwich ELISA 450 nm colorimetric cascade & Cut-Off rule per USP <1103> / ISO 15189',
       },
     };
   }

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
@@ -33,6 +33,11 @@ import {
   isLabCraftHistoryState,
 } from '../../engine/navHistoryEngine';
 import { StudioTopBar } from '../studio/StudioTopBar';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import { StudioLabPadFab } from '../studio/StudioLabPadFab';
 import {
   StudioComparisonRow,
@@ -119,7 +124,11 @@ export function MobilePhaseWorkbench({
   onCompleted,
 }: MobilePhaseWorkbenchProps) {
   const { t, dir } = useI18n();
+  const isAr = dir === 'rtl';
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
   const { shouldShowAlert, logMistake, markStepDone } =
     useLabToastAndDiagnostics();
 
@@ -136,6 +145,91 @@ export function MobilePhaseWorkbench({
     null
   );
   const [labPadOpen, setLabPadOpen] = useState(false);
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isExamMode || evaluation !== null || labPadOpen) {
+      return null;
+    }
+
+    if (lab.methanolMl < 58) {
+      const id: ReagentKind = 'methanol';
+      return {
+        stepKey: 'mp-pour-meoh',
+        fromSelector: `[data-testid="nozzle-${id}"]`,
+        toSelector: '[data-testid="mp-beaker-dropzone"]',
+        actionType: 'drag',
+        label: isAr ? 'اسكب 60 مل ميثانول' : 'Pour 60 mL MeOH',
+      };
+    }
+    if (lab.waterMl < 38) {
+      const id: ReagentKind = 'water';
+      return {
+        stepKey: 'mp-pour-water',
+        fromSelector: `[data-testid="nozzle-${id}"]`,
+        toSelector: '[data-testid="mp-beaker-dropzone"]',
+        actionType: 'drag',
+        label: isAr ? 'اسكب 40 مل ماء' : 'Pour 40 mL water',
+      };
+    }
+    if (!lab.stirBarInBeaker) {
+      return {
+        stepKey: 'mp-drop-stirbar',
+        fromSelector: '[data-testid="mp-stirbar-tool"]',
+        toSelector: '[data-testid="mp-beaker-dropzone"]',
+        actionType: 'drag',
+        label: isAr ? 'أسقط كبسولة التحريك' : 'Drop stir bar',
+      };
+    }
+    if (lab.mixHomogeneity < 0.85) {
+      return {
+        stepKey: 'mp-stir-mix',
+        fromSelector: '[data-testid="rotary-rpm-dial"]',
+        actionType: 'tap',
+        label: isAr ? 'شغّل المحرك ≤ 1000' : 'Stir ≤ 1000 RPM',
+      };
+    }
+    if (!lab.hasMeasuredPh && !lab.phProbeDipped) {
+      return {
+        stepKey: 'mp-dip-ph',
+        fromSelector: '[data-testid="mp-ph-probe-tool"]',
+        toSelector: '[data-testid="mp-beaker-dropzone"]',
+        actionType: 'drag',
+        label: isAr ? 'اغمس مجس pH' : 'Dip pH probe',
+      };
+    }
+    if (lab.lastReadPh !== null && lab.lastReadPh < 6.7) {
+      const id: ReagentKind = 'baseBuffer';
+      return {
+        stepKey: 'mp-adjust-base',
+        fromSelector: `[data-testid="nozzle-${id}"]`,
+        toSelector: '[data-testid="mp-beaker-dropzone"]',
+        actionType: 'drag',
+        label: isAr ? 'عدّل بقاعدة' : 'Adjust with base',
+      };
+    }
+    if (lab.lastReadPh !== null && lab.lastReadPh > 6.9) {
+      const id: ReagentKind = 'acidBuffer';
+      return {
+        stepKey: 'mp-adjust-acid',
+        fromSelector: `[data-testid="nozzle-${id}"]`,
+        toSelector: '[data-testid="mp-beaker-dropzone"]',
+        actionType: 'drag',
+        label: isAr ? 'عدّل بحمض' : 'Adjust with acid',
+      };
+    }
+    return {
+      stepKey: 'mp-check-result',
+      fromSelector: '[data-testid="mp-check-result-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'تحقق من النتيجة' : 'Check result',
+    };
+  }, [isExamMode, evaluation, labPadOpen, isAr, lab]);
 
   const beakerZoneRef = useRef<HTMLDivElement>(null);
   const activePourRef = useRef<ReagentKind | null>(null);
@@ -1051,6 +1145,19 @@ export function MobilePhaseWorkbench({
         closeTestId="mp-result-close-btn"
         retryTestId="mp-result-retry-btn"
         backTestId="mp-result-back-btn"
+      />
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        idleDelayMs={6000}
+        forceShowTrigger={triggerCount}
+        testId="mp-ghost-cue"
       />
     </div>
   );

@@ -35,6 +35,11 @@ import { applyTouchPointerOffset } from '../../utils/kineticPointer';
 import { playError, playSuccess } from '../../utils/soundEngine';
 import { narrateCue } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -81,6 +86,9 @@ export function UvVisWorkbench({
   const { lang } = useI18n();
   const isAr = lang === 'ar';
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
   const resolvedLabId =
@@ -102,6 +110,153 @@ export function UvVisWorkbench({
     tone: 'ok' | 'warn' | 'err';
     message: { ar: string; en: string };
   } | null>(null);
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (
+      isExamMode ||
+      showReport ||
+      labPadOpen ||
+      state.submittedUnknownConcUgMl !== null
+    ) {
+      return null;
+    }
+
+    if (state.wavelengthNm !== 243) {
+      return {
+        stepKey: 'uvvis-set-wavelength',
+        fromSelector: '[data-testid="uvvis-wavelength-readout"]',
+        actionType: 'tap',
+        label: isAr ? 'اضبط λ = 243 nm' : 'Set λ = 243 nm',
+      };
+    }
+
+    if (!state.isBlanked) {
+      const blankId = 'blank';
+      if (state.holderCuvetteId === blankId) {
+        if (!state.lidClosed) {
+          return {
+            stepKey: 'uvvis-blank-lid',
+            fromSelector: '[data-testid="uvvis-lid-toggle"]',
+            actionType: 'tap',
+            label: isAr ? 'أغلق الغطاء' : 'Close lid',
+          };
+        }
+        return {
+          stepKey: 'uvvis-blank-zero',
+          fromSelector: '[data-testid="uvvis-zero-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'صفّر الجهاز ZERO' : 'Press ZERO / BLANK',
+        };
+      }
+      if (state.cradleCuvetteId === blankId) {
+        if ((state.wipeProgress.blank ?? 0) < 100) {
+          return {
+            stepKey: 'uvvis-blank-wipe',
+            fromSelector: '[data-testid="uvvis-tool-tissue"]',
+            toSelector: `[data-testid="uvvis-cradle-cuvette-${blankId}"]`,
+            actionType: 'drag',
+            label: isAr ? 'امسح الكوفيت' : 'Wipe cuvette',
+          };
+        }
+        return {
+          stepKey: 'uvvis-blank-insert',
+          fromSelector: `[data-testid="uvvis-cradle-cuvette-${blankId}"]`,
+          toSelector: '[data-testid="uvvis-holder-slot"]',
+          actionType: 'drag',
+          label: isAr ? 'ضعها بالحامل' : 'Insert in holder',
+        };
+      }
+      return {
+        stepKey: 'uvvis-blank-cradle',
+        fromSelector: `[data-testid="uvvis-dock-cuvette-${blankId}"]`,
+        toSelector: '[data-testid="uvvis-wipe-cradle"]',
+        actionType: 'drag',
+        label: isAr ? 'انقلها للمسح' : 'Move to cradle',
+      };
+    }
+
+    const order = ['std-5', 'std-10', 'std-15', 'std-20', 'unknown'] as const;
+    const nextId =
+      state.scene === 'unknown'
+        ? state.readings.unknown
+          ? undefined
+          : 'unknown'
+        : order.find((id) => !state.readings[id]);
+
+    if (nextId) {
+      if (state.holderCuvetteId === nextId) {
+        if (!state.lidClosed) {
+          return {
+            stepKey: `uvvis-lid-${nextId}`,
+            fromSelector: '[data-testid="uvvis-lid-toggle"]',
+            actionType: 'tap',
+            label: isAr ? 'أغلق الغطاء' : 'Close lid',
+          };
+        }
+        return {
+          stepKey: `uvvis-read-${nextId}`,
+          fromSelector: '[data-testid="uvvis-read-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'اقرأ الامتصاصية' : 'Read absorbance',
+        };
+      }
+      if (state.cradleCuvetteId === nextId) {
+        if ((state.wipeProgress[nextId] ?? 0) < 100) {
+          return {
+            stepKey: `uvvis-wipe-${nextId}`,
+            fromSelector: '[data-testid="uvvis-tool-tissue"]',
+            toSelector: `[data-testid="uvvis-cradle-cuvette-${nextId}"]`,
+            actionType: 'drag',
+            label: isAr ? 'امسح الكوفيت' : 'Wipe cuvette',
+          };
+        }
+        return {
+          stepKey: `uvvis-insert-${nextId}`,
+          fromSelector: `[data-testid="uvvis-cradle-cuvette-${nextId}"]`,
+          toSelector: '[data-testid="uvvis-holder-slot"]',
+          actionType: 'drag',
+          label: isAr ? 'ضعها بالحامل' : 'Insert in holder',
+        };
+      }
+      return {
+        stepKey: `uvvis-cradle-${nextId}`,
+        fromSelector: `[data-testid="uvvis-dock-cuvette-${nextId}"]`,
+        toSelector: '[data-testid="uvvis-wipe-cradle"]',
+        actionType: 'drag',
+        label: isAr ? 'انقلها للمسح' : 'Move to cradle',
+      };
+    }
+
+    if (state.scene !== 'unknown') {
+      const tabId = 'unknown';
+      return {
+        stepKey: 'uvvis-to-unknown',
+        fromSelector: `[data-testid="uvvis-scene-tab-${tabId}"]`,
+        actionType: 'tap',
+        label: isAr ? 'إلى العينة المجهولة' : 'To Unknown',
+      };
+    }
+    if (!concInput.trim()) {
+      return {
+        stepKey: 'uvvis-input-conc',
+        fromSelector: '[data-testid="uvvis-unknown-conc-input"]',
+        actionType: 'tap',
+        label: isAr ? 'أدخل التركيز' : 'Enter concentration',
+      };
+    }
+    return {
+      stepKey: 'uvvis-confirm-grade',
+      fromSelector: '[data-testid="uvvis-confirm-grade-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Confirm & grade',
+    };
+  }, [isExamMode, showReport, labPadOpen, isAr, state, concInput]);
 
   const cradleRef = useRef<HTMLDivElement | null>(null);
   const holderRef = useRef<HTMLDivElement | null>(null);
@@ -1266,6 +1421,19 @@ export function UvVisWorkbench({
               ? 'العودة للاختبارات'
               : 'Back to Lab Tests'
         }
+      />
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        idleDelayMs={6000}
+        forceShowTrigger={triggerCount}
+        testId="uvvis-ghost-cue"
       />
     </div>
   );

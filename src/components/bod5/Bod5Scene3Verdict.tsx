@@ -589,6 +589,7 @@ export const Bod5Scene3Verdict: React.FC<Bod5Scene3VerdictProps> = ({
 
                 <button
                   type="button"
+                  data-cue="bod5-s3-submit"
                   disabled={!canSubmit}
                   onClick={onSubmitVerdict}
                   className={`w-full py-3 rounded-xl font-extrabold text-sm transition ${

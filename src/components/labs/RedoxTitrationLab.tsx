@@ -19,6 +19,8 @@ import { useI18n } from '../../i18n/I18nContext';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { LabModeToggle } from '../common/LabModeToggle';
 import { ChemText, renderChemBidi } from '../common/ChemText';
+import { GhostDragCue, type GhostPoint } from '../common/GhostDragCue';
+import { PinnedStepBanner } from '../common/PinnedStepBanner';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
   toLabRunMode,
@@ -134,6 +136,11 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
   const [logDrawerOpen, setLogDrawerOpen] = useState(false);
   const [toast, setToast] = useState<RedoxToast | null>(null);
   const [dropPhase, setDropPhase] = useState(0);
+  const [ghostTrigger, setGhostTrigger] = useState(0);
+  const handleShowMe = useCallback(() => {
+    labAudio.playClick();
+    setGhostTrigger((t) => t + 1);
+  }, []);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [activeTool, setActiveTool] = useState<ActiveToolId | null>(null);
@@ -859,10 +866,94 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
     }
 
     return {
-      ar: 'احسب التراكيز المولارية الثلاثة بدقة ±1.5% ثم اعتمد التقرير.',
-      en: 'Calculate all three molarities within ±1.5% QC and submit report.',
+      ar: 'احسب التراكيز المولارية ثم اعتمد التقرير',
+      en: 'Calculate molarities and submit report',
     };
   })();
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    from: GhostPoint;
+    to: GhostPoint;
+    actionType: 'drag' | 'tap' | 'swirl';
+    targetLabel: string;
+  } | null>(() => {
+    if (contextLabMode !== 'training' || lab.scene === 'scene4' || lab.submitted) return null;
+    const pourLbl = isAr ? 'اسكب هنا' : 'Pour here';
+    const dropLbl = isAr ? 'أفلت هنا' : 'Drop here';
+    const swirlLbl = isAr ? 'حرّك دائرياً' : 'Swirl';
+    const curFlaskPos = activeRun.flaskDockedUnderBurette
+      ? layout.underTipDock
+      : activeRun.flaskOnHotplate
+        ? layout.hotplateDock
+        : layout.flaskRest;
+    const flaskNeck = { x: curFlaskPos.x + 50, y: curFlaskPos.y + 18 };
+    const flaskBody = { x: curFlaskPos.x + 50, y: curFlaskPos.y + 56 };
+    const underTipPt = { x: layout.underTipDock.x + 50, y: layout.underTipDock.y + 46 };
+    const wasteDockPt = { x: layout.wasteDock.x + 36, y: layout.wasteDock.y + 30 };
+
+    if (lab.scene === 'scene1') {
+      if (activeRun.buretteFilledMl < 35) {
+        return { stepKey: 'r1-fill', from: layout.shelfTitrant, to: layout.funnelTop, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (activeRun.buretteHasBubble) {
+        return { stepKey: 'r1-bleed', from: { x: layout.wasteRest.x + 36, y: layout.wasteRest.y + 22 }, to: wasteDockPt, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (!activeRun.v0Locked) {
+        return null;
+      }
+      if (activeRun.acidAdded === 'none') {
+        return { stepKey: 'r1-h2so4', from: layout.shelfAcid1, to: flaskNeck, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (activeRun.maxTempReachedC < 55) {
+        return { stepKey: 'r1-heat', from: flaskBody, to: { x: layout.hotplateDock.x + 50, y: layout.hotplateDock.y + 52 }, actionType: 'drag', targetLabel: isAr ? 'سخّن هنا' : 'Heat' };
+      }
+      if (!activeRun.flaskDockedUnderBurette) {
+        return { stepKey: 'r1-dock', from: flaskBody, to: underTipPt, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (!activeRun.vfLocked) {
+        return { stepKey: 'r1-swirl', from: flaskBody, to: flaskBody, actionType: 'swirl', targetLabel: swirlLbl };
+      }
+      return null;
+    }
+
+    if (lab.scene === 'scene2') {
+      if (activeRun.buretteFilledMl < 30) {
+        return { stepKey: 'r2-fill', from: layout.shelfTitrant, to: layout.funnelTop, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (activeRun.buretteHasBubble) {
+        return { stepKey: 'r2-bleed', from: { x: layout.wasteRest.x + 36, y: layout.wasteRest.y + 22 }, to: wasteDockPt, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (activeRun.acidAdded === 'none') {
+        return { stepKey: 'r2-h2so4', from: layout.shelfAcid1, to: flaskNeck, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (!activeRun.flaskDockedUnderBurette) {
+        return { stepKey: 'r2-dock', from: flaskBody, to: underTipPt, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (!activeRun.vfLocked) {
+        return { stepKey: 'r2-swirl', from: flaskBody, to: flaskBody, actionType: 'swirl', targetLabel: swirlLbl };
+      }
+      return null;
+    }
+
+    // Scene 3: Iodometry
+    if (activeRun.buretteFilledMl < 30) {
+      return { stepKey: 'r3-fill', from: layout.shelfTitrant, to: layout.funnelTop, actionType: 'drag', targetLabel: pourLbl };
+    }
+    if (activeRun.buretteHasBubble) {
+      return { stepKey: 'r3-bleed', from: { x: layout.wasteRest.x + 36, y: layout.wasteRest.y + 22 }, to: wasteDockPt, actionType: 'drag', targetLabel: dropLbl };
+    }
+    if (!activeRun.flaskDockedUnderBurette) {
+      return { stepKey: 'r3-dock', from: flaskBody, to: underTipPt, actionType: 'drag', targetLabel: dropLbl };
+    }
+    if (!activeRun.starchAdded && activeRun.deliveredMl >= veq3Ml * 0.8) {
+      return { stepKey: 'r3-starch', from: layout.shelfExtra, to: flaskNeck, actionType: 'drag', targetLabel: isAr ? 'قطّر النشاء' : 'Starch' };
+    }
+    if (!activeRun.vfLocked) {
+      return { stepKey: 'r3-swirl', from: flaskBody, to: flaskBody, actionType: 'swirl', targetLabel: swirlLbl };
+    }
+    return null;
+  }, [contextLabMode, lab.scene, lab.submitted, activeRun, layout, veq3Ml, isAr]);
 
   const isZeroScrollBench = lab.scene !== 'scene4';
   const liveObservedMl = getObservedBuretteReadingMl(
@@ -1041,22 +1132,16 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
         </div>
 
         {/* Permanently Pinned Current-Step Banner */}
-        <div
-          data-testid="redox-guidance-banner"
-          className={`border-t px-2.5 sm:px-4 py-1 ${
-            runMode === 'realistic'
-              ? 'border-amber-300 bg-amber-50 text-amber-950'
-              : 'border-purple-200 bg-purple-50 text-purple-950'
-          }`}
-        >
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-purple-700 shrink-0" aria-hidden="true" />
-              <p className="text-[10.5px] sm:text-xs font-extrabold leading-tight">
-                {renderChemBidi(isAr ? bannerText.ar : bannerText.en, isAr)}
-              </p>
-            </div>
-            {lab.scene !== 'scene4' && (
+        <PinnedStepBanner
+          mode={contextLabMode}
+          isAr={isAr}
+          testId="redox-guidance-banner"
+          showMeTestId="redox-show-me-btn"
+          tone="purple"
+          instruction={renderChemBidi(isAr ? bannerText.ar : bannerText.en, isAr)}
+          onShowMe={ghostCue ? handleShowMe : undefined}
+          rightSlot={
+            lab.scene !== 'scene4' ? (
               <span
                 dir="ltr"
                 data-testid="redox-live-readings-pill"
@@ -1064,9 +1149,9 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
               >
                 {`${activeRun.v0ObservedMl !== null ? activeRun.v0ObservedMl.toFixed(2) : '—'} / ${activeRun.vfObservedMl !== null ? activeRun.vfObservedMl.toFixed(2) : liveObservedMl.toFixed(2)}`}
               </span>
-            )}
-          </div>
-        </div>
+            ) : undefined
+          }
+        />
       </header>
 
       {/* Compact Toast */}
@@ -1437,6 +1522,18 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
                     </text>
                   </g>
                 </g>
+                <GhostDragCue
+                  active={contextLabMode === 'training' && Boolean(ghostCue)}
+                  from={ghostCue?.from ?? { x: 0, y: 0 }}
+                  to={ghostCue?.to ?? { x: 0, y: 0 }}
+                  actionType={ghostCue?.actionType}
+                  targetLabel={ghostCue?.targetLabel}
+                  stepKey={ghostCue?.stepKey}
+                  idleDelayMs={6000}
+                  forceShowTrigger={ghostTrigger}
+                  labelDir={isAr ? 'rtl' : 'ltr'}
+                  testId="redox-ghost-drag-cue"
+                />
               </svg>
             </div>
           </section>

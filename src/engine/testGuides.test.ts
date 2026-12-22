@@ -90,7 +90,12 @@ test('Every PLAYABLE_INSTRUMENT_ID and active mission alias resolves to a valid 
   assert.equal(resolveTestStartGuideId('cosmetics-iso21149-enumeration'), 'cosmetics-iso21149-enumeration');
   assert.equal(resolveTestStartGuideId('bod5-water-demand'), 'bod5-water-demand');
   assert.equal(resolveTestStartGuideId('legionella-iso11731'), 'legionella-iso11731');
-  assert.equal(resolveTestStartGuideId('sandwich-elisa'), 'sandwich-elisa');
+  assert.equal(resolveTestStartGuideId('sandwich-elisa'), 'clinical-elisa-diagnostics');
+  assert.equal(resolveTestStartGuideId('medical-elisa-hormone'), 'clinical-elisa-diagnostics');
+  assert.equal(resolveTestStartGuideId('pcr-gel-electrophoresis'), 'clinical-pcr-electrophoresis');
+  assert.equal(resolveTestStartGuideId('instrument-pcr-cycler'), 'clinical-pcr-electrophoresis');
+  assert.equal(resolveTestStartGuideId('clinical-elisa-diagnostics'), 'clinical-elisa-diagnostics');
+  assert.equal(resolveTestStartGuideId('clinical-pcr-electrophoresis'), 'clinical-pcr-electrophoresis');
   assert.equal(resolveTestStartGuideId('anatomy-cardiac-ecg'), 'anatomy-cardiac-ecg');
   assert.equal(resolveTestStartGuideId('unknown-mission'), null);
 });

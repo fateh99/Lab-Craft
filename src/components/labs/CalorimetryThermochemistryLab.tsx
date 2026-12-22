@@ -28,6 +28,8 @@ import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { LabModeToggle } from '../common/LabModeToggle';
 import { ChemText, renderChemBidi } from '../common/ChemText';
+import { GhostDragCue, type GhostPoint } from '../common/GhostDragCue';
+import { PinnedStepBanner } from '../common/PinnedStepBanner';
 import { InlineCalcCoach } from '../chem/InlineCalcCoach';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import { shouldShowGuidedAlert } from '../../engine/labDiagnosticsEngine';
@@ -150,6 +152,11 @@ export const CalorimetryThermochemistryLab: React.FC<
   const [balanceNoisePhase, setBalanceNoisePhase] = useState(0);
   const [stirOffsetY, setStirOffsetY] = useState(0);
   const [spatulaLoaded, setSpatulaLoaded] = useState(false);
+  const [ghostTrigger, setGhostTrigger] = useState(0);
+  const handleShowMe = useCallback(() => {
+    labAudio.playClick();
+    setGhostTrigger((t) => t + 1);
+  }, []);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [activeTool, setActiveTool] = useState<ActiveDragTool | null>(null);
@@ -900,91 +907,91 @@ export const CalorimetryThermochemistryLab: React.FC<
     if (lab.scene === 'scene1') {
       if (!lab.secondCupNested) {
         return {
-          ar: '1) اسحب الكوب الثاني وضعه داخل الكوب الأول لتشكيل جدار عازل مزدوج.',
-          en: '1) Drag the second foam cup into the first cup to create double-wall insulation.',
+          ar: 'اسحب الكوب الثاني داخل الأول للعزل',
+          en: 'Nest second foam cup inside first',
         };
       }
       if (lab.coldWaterMl < 45) {
         return {
-          ar: '2) اسحب مخبار الماء البارد (50 mL · 22.00 °C) إلى المسعر واسكبه.',
-          en: '2) Drag and hold the cold water cylinder (50.0 mL · 22.00 °C) over the calorimeter.',
+          ar: 'اسكب 50 mL ماء بارد في المسعر',
+          en: 'Pour 50 mL cold water into cup',
         };
       }
       if (lab.warmWaterMl < 45) {
         return {
-          ar: '3) اسكب الماء الساخن (50 mL · 62.00 °C) بسرعة داخل المسعر.',
-          en: '3) Rapidly pour the warm water beaker (50.0 mL · 62.00 °C) into the calorimeter.',
+          ar: 'اسكب 50 mL ماء ساخن في المسعر',
+          en: 'Pour 50 mL warm water into cup',
         };
       }
       if (!lab.calLidClosed) {
         return {
-          ar: '4) اسحب الغطاء العازل لإغلاق المسعر فوراً ومنع فقدان الحرارة.',
-          en: '4) Drag the insulating lid onto the cup rim immediately to minimize heat loss.',
+          ar: 'اسحب الغطاء العازل لإغلاق المسعر',
+          en: 'Place insulating lid on calorimeter',
         };
       }
       if (lab.calProbe === 'out') {
         return {
-          ar: '5) أدخل مسبار المحرار الرقمي في فتحة الغطاء حتى منتصف عمق السائل.',
-          en: '5) Insert the digital thermometer probe through the lid port to mid-liquid depth.',
+          ar: 'أدخل مسبار المحرار في فتحة الغطاء',
+          en: 'Insert probe through lid port',
         };
       }
       if (lab.calStirPct < 70) {
         return {
-          ar: '6) حرّك المحرّك السلكي للأعلى والأسفل باستمرار حتى يصل التجانس ≥ 70%.',
-          en: '6) Stroke the wire stirrer up and down until mixing reaches ≥ 70%.',
+          ar: 'حرّك المحرّك السلكي للأعلى والأسفل',
+          en: 'Stroke wire stirrer up and down',
         };
       }
       if (!lab.calRunDone) {
         return {
-          ar: 'جارٍ تسجيل منحنى الاتزان الحراري (180 s) على الرسم البياني...',
-          en: 'Recording simulated 180 s thermal equilibration curve...',
+          ar: 'جارٍ تسجيل منحنى الاتزان الحراري…',
+          en: 'Recording thermal curve (180 s)…',
         };
       }
       return {
-        ar: '✓ اكتملت المعايرة! أكّد قيمة ثابت المسعر C_cal بالأسفل للانتقال للمرحلة 2.',
-        en: '✓ Calibration complete! Confirm C_cal below to advance to Neutralization.',
+        ar: '✓ أكّد ثابت المسعر C_cal بالأسفل',
+        en: '✓ Confirm C_cal below to continue',
       };
     }
 
     if (lab.scene === 'scene2') {
       if (lab.hclMl < 45) {
         return {
-          ar: '1) اسكب 50.0 mL من حمض 1.000 M HCl داخل المسعر لتسجيل خط الأساس.',
-          en: '1) Pour 50.0 mL of 1.000 M HCl into the calorimeter to establish baseline (22.00 °C).',
+          ar: 'اسكب 50 mL HCl في المسعر',
+          en: 'Pour 50 mL HCl into calorimeter',
         };
       }
       if (lab.naohMl < 45) {
         return {
-          ar: '2) اسكب 50.0 mL من قاعدة 1.000 M NaOH داخل المسعر لبدء التفاعل الطارد للحرارة.',
-          en: '2) Pour 50.0 mL of 1.000 M NaOH into the cup to start the exothermic reaction.',
+          ar: 'اسكب 50 mL NaOH في المسعر',
+          en: 'Pour 50 mL NaOH into calorimeter',
         };
       }
       if (!lab.neutLidClosed) {
         return {
-          ar: '3) أغلق الغطاء العازل فوراً لمنع فقد الحرارة للهواء المحيط.',
-          en: '3) Snap the insulating lid shut immediately to prevent ambient heat loss.',
+          ar: 'أغلق الغطاء العازل على المسعر',
+          en: 'Snap insulating lid shut',
         };
       }
       if (lab.neutProbe === 'out') {
         return {
-          ar: '4) أدخل مسبار المحرار الرقمي إلى منتصف عمق المحلول.',
-          en: '4) Insert the thermometer probe to mid-liquid depth.',
+          ar: 'أدخل مسبار المحرار في المسعر',
+          en: 'Insert thermometer probe into cup',
         };
       }
       if (lab.neutStirPct < 70) {
         return {
-          ar: '5) حرّك المحرّك السلكي للأعلى والأسفل لمتابعة صعود الحرارة نحو ~28.4 °C.',
-          en: '5) Stir continuously as temperature climbs toward ~28.4 °C.',
+          ar: 'حرّك المحرّك السلكي حتى التجانس',
+          en: 'Stir mixture to equilibrate',
         };
       }
       return lab.neutRunDone
         ? {
-            ar: '✓ اكتمل تسجيل منحنى التعادل! الانتقال للذوبان الماص للحرارة.',
-            en: '✓ Exothermic neutralization curve complete! Advancing to Scene 3.',
+            ar: '✓ اكتمل التعادل! انتقل للذوبان',
+            en: '✓ Neutralization done! Go to Dissolve',
           }
         : {
-            ar: 'جارٍ تسجيل ذيل التبريد النيوتني لتفاعل التعادل...',
-            en: 'Recording Newtonian cooling tail for exothermic neutralization...',
+            ar: 'جارٍ تسجيل ذيل التبريد…',
+            en: 'Recording cooling tail…',
           };
     }
 
@@ -992,67 +999,167 @@ export const CalorimetryThermochemistryLab: React.FC<
       if (!lab.saltDumpedToCup) {
         if (!lab.shieldOpen && !lab.boatOnPan) {
           return {
-            ar: '1) افتح باب حاجز الهواء للميزان التحليلي وضع قارب الوزن (1.4500 g).',
-            en: '1) Open the balance draft shield and drag the weighing boat onto the pan.',
+            ar: 'افتح حاجز الميزان وضع قارب الوزن',
+            en: 'Open shield and place boat',
+          };
+        }
+        if (lab.shieldOpen && !lab.boatOnPan) {
+          return {
+            ar: 'اسحب قارب الوزن إلى الكفة',
+            en: 'Drag weighing boat onto pan',
           };
         }
         if (!lab.isTared) {
           return {
-            ar: '2) اضغط زر TARE على الميزان لتصفير قارب الوزن إلى 0.0000 g.',
-            en: '2) Press TARE on the balance to zero the empty boat to 0.0000 g.',
+            ar: 'اضغط زر TARE لتصفير القارب',
+            en: 'Tap TARE to zero boat',
           };
         }
         if (Math.abs(lab.saltAddedGrams - DISS_TARGET_MASS_G) > 0.12) {
           return {
-            ar: '3) اغمس الملعقة في NH₄NO₃ واسكب 8.0040 g (0.1000 mol) فوق القارب.',
-            en: '3) Dip spatula in NH₄NO₃ jar and dose 8.0040 g (0.1000 mol) onto the boat.',
+            ar: 'زن 8.0040 g من NH₄NO₃ بالملعقة',
+            en: 'Scoop 8.0040 g NH₄NO₃ onto boat',
           };
         }
         if (lab.shieldOpen) {
           return {
-            ar: '4) أغلق حاجز الهواء لتثبيت القراءة الرابعة (STABLE).',
-            en: '4) Close the glass draft shield to stabilize the 4th decimal reading.',
+            ar: 'أغلق حاجز الهواء لتثبيت القراءة',
+            en: 'Close draft shield to stabilize',
           };
         }
         return {
-          ar: '5) اسحب قارب الملح الموزون مباشرة إلى داخل المسعر (100 mL ماء مقطّر).',
-          en: '5) Drag the weighed NH₄NO₃ boat directly into the calorimeter (100.0 mL water).',
+          ar: 'اسحب قارب الملح إلى المسعر',
+          en: 'Pour weighed NH₄NO₃ into cup',
         };
       }
       if (!lab.dissLidClosed) {
         return {
-          ar: '6) أغلق الغطاء العازل فوراً لمنع تسرب حرارة الهواء الدافئ إلى المحلول البارد.',
-          en: '6) Snap the lid closed right away to prevent room heat warming the cold cup.',
+          ar: 'أغلق الغطاء العازل فوراً',
+          en: 'Snap insulating lid closed',
         };
       }
       if (lab.dissProbe === 'out') {
         return {
-          ar: '7) أدخل مسبار المحرار الرقمي إلى منتصف عمق المحلول.',
-          en: '7) Insert the digital probe to mid-liquid depth.',
+          ar: 'أدخل مسبار المحرار في المسعر',
+          en: 'Insert probe into calorimeter',
         };
       }
       if (lab.dissStirPct < 70) {
         return {
-          ar: '8) حرّك المحرّك السلكي باستمرار لإذابة بلورات NH₄NO₃ ومراقبة الهبوط إلى ~16.6 °C.',
-          en: '8) Stir continuously to dissolve all NH₄NO₃ crystals as T drops toward ~16.6 °C.',
+          ar: 'حرّك المحرّك لإذابة NH₄NO₃',
+          en: 'Stir to dissolve NH₄NO₃',
         };
       }
       return lab.dissRunDone
         ? {
-            ar: '✓ اكتمل منحنى الذوبان الماص! الانتقال للاستقراء الخطي وحساب ΔH.',
-            en: '✓ Endothermic dissolution curve recorded! Advancing to Scene 4.',
+            ar: '✓ اكتمل الذوبان! انتقل للاستقراء',
+            en: '✓ Dissolution done! Go to Plot',
           }
         : {
-            ar: 'جارٍ تسجيل ذيل التسخين التدريجي لذوبان NH₄NO₃...',
-            en: 'Recording warming tail for endothermic NH₄NO₃ dissolution...',
+            ar: 'جارٍ تسجيل منحنى الذوبان الماص…',
+            en: 'Recording warming tail…',
           };
     }
 
     return {
-      ar: 'اسحب نقطتي المستقيم الأخضر على الذيل الخطي لكل منحنى للاستقراء إلى t₀، ثم أدخل قيمتي ΔH بالإشارة الصحيحة.',
-      en: 'Drag the teal tail anchors on both graphs to back-extrapolate to t₀, then submit signed ΔH_neut & ΔH_sol.',
+      ar: 'اسحب نقاط الاستقراء وأدخل قيمتي ΔH',
+      en: 'Drag tail anchors, submit ΔH values',
     };
-  }, [lab, mode]);
+  }, [lab, labMode]);
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    from: GhostPoint;
+    to: GhostPoint;
+    actionType: 'drag' | 'tap' | 'swirl';
+    targetLabel: string;
+  } | null>(() => {
+    if (labMode !== 'training' || lab.submitted || lab.scene === 'scene4') return null;
+    const pourLbl = isAr ? 'اسكب هنا' : 'Pour here';
+    const dropLbl = isAr ? 'أفلت هنا' : 'Drop here';
+    const tapLbl = isAr ? 'انقر هنا' : 'Tap here';
+    const swirlLbl = isAr ? 'حرّك هنا' : 'Stir';
+    const rimPt = { x: cupRimX, y: cupRimY };
+
+    if (lab.scene === 'scene1') {
+      if (!lab.secondCupNested) {
+        return { stepKey: 's1-nest', from: { x: layout.cupNestRest.x + 28, y: layout.cupNestRest.y + 18 }, to: { x: rimPt.x, y: rimPt.y + 42 }, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (lab.coldWaterMl < 45) {
+        return { stepKey: 's1-cold', from: { x: layout.coldCyl.x + 22, y: layout.coldCyl.y + 20 }, to: rimPt, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (lab.warmWaterMl < 45) {
+        return { stepKey: 's1-warm', from: { x: layout.warmBeaker.x + 30, y: layout.warmBeaker.y + 22 }, to: rimPt, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (!lab.calLidClosed) {
+        return { stepKey: 's1-lid', from: { x: layout.lidRest.x + 28, y: layout.lidRest.y + 8 }, to: rimPt, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (lab.calProbe === 'out') {
+        return { stepKey: 's1-probe', from: { x: layout.probeRest.x + 14, y: layout.probeRest.y + 28 }, to: rimPt, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (lab.calStirPct < 70) {
+        const stirPt = { x: rimPt.x + 26, y: rimPt.y - 12 };
+        return { stepKey: 's1-stir', from: stirPt, to: stirPt, actionType: 'swirl', targetLabel: swirlLbl };
+      }
+      return null;
+    }
+
+    if (lab.scene === 'scene2') {
+      if (lab.hclMl < 45) {
+        return { stepKey: 's2-hcl', from: { x: layout.hclCyl.x + 22, y: layout.hclCyl.y + 20 }, to: rimPt, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (lab.naohMl < 45) {
+        return { stepKey: 's2-naoh', from: { x: layout.naohCyl.x + 22, y: layout.naohCyl.y + 20 }, to: rimPt, actionType: 'drag', targetLabel: pourLbl };
+      }
+      if (!lab.neutLidClosed) {
+        return { stepKey: 's2-lid', from: { x: layout.lidRest.x + 28, y: layout.lidRest.y + 8 }, to: rimPt, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (lab.neutProbe === 'out') {
+        return { stepKey: 's2-probe', from: { x: layout.probeRest.x + 14, y: layout.probeRest.y + 28 }, to: rimPt, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (lab.neutStirPct < 70) {
+        const stirPt = { x: rimPt.x + 26, y: rimPt.y - 12 };
+        return { stepKey: 's2-stir', from: stirPt, to: stirPt, actionType: 'swirl', targetLabel: swirlLbl };
+      }
+      return null;
+    }
+
+    // Scene 3
+    if (!lab.saltDumpedToCup) {
+      const shieldPt = { x: layout.balance.x + 100 * layout.balance.scale, y: layout.balance.y + 80 * layout.balance.scale };
+      const panPt = { x: layout.balance.panCx, y: layout.balance.panCy };
+      if (!lab.shieldOpen && !lab.boatOnPan) {
+        return { stepKey: 's3-open', from: shieldPt, to: shieldPt, actionType: 'tap', targetLabel: tapLbl };
+      }
+      if (lab.shieldOpen && !lab.boatOnPan) {
+        return { stepKey: 's3-boat', from: { x: layout.boatRest.x + 24, y: layout.boatRest.y + 10 }, to: panPt, actionType: 'drag', targetLabel: dropLbl };
+      }
+      if (!lab.isTared) {
+        const tarePt = { x: layout.balance.x + 168 * layout.balance.scale, y: layout.balance.y + 148 * layout.balance.scale };
+        return { stepKey: 's3-tare', from: tarePt, to: tarePt, actionType: 'tap', targetLabel: 'TARE' };
+      }
+      if (Math.abs(lab.saltAddedGrams - DISS_TARGET_MASS_G) > 0.12) {
+        return spatulaLoaded
+          ? { stepKey: 's3-spatula-pan', from: { x: layout.saltJar.x + 28, y: layout.saltJar.y + 30 }, to: panPt, actionType: 'drag', targetLabel: pourLbl }
+          : { stepKey: 's3-spatula-jar', from: { x: layout.spatulaRest.x + 20, y: layout.spatulaRest.y + 10 }, to: { x: layout.saltJar.x + 28, y: layout.saltJar.y + 30 }, actionType: 'drag', targetLabel: isAr ? 'اغمس هنا' : 'Scoop' };
+      }
+      if (lab.shieldOpen) {
+        return { stepKey: 's3-close', from: shieldPt, to: shieldPt, actionType: 'tap', targetLabel: isAr ? 'أغلق الباب' : 'Close' };
+      }
+      return { stepKey: 's3-dump', from: panPt, to: rimPt, actionType: 'drag', targetLabel: pourLbl };
+    }
+    if (!lab.dissLidClosed) {
+      return { stepKey: 's3-lid', from: { x: layout.lidRestS3.x + 28, y: layout.lidRestS3.y + 8 }, to: rimPt, actionType: 'drag', targetLabel: dropLbl };
+    }
+    if (lab.dissProbe === 'out') {
+      return { stepKey: 's3-probe', from: { x: layout.probeRestS3.x + 14, y: layout.probeRestS3.y + 28 }, to: rimPt, actionType: 'drag', targetLabel: dropLbl };
+    }
+    if (lab.dissStirPct < 70) {
+      const stirPt = { x: rimPt.x + 26, y: rimPt.y - 12 };
+      return { stepKey: 's3-stir', from: stirPt, to: stirPt, actionType: 'swirl', targetLabel: swirlLbl };
+    }
+    return null;
+  }, [labMode, lab, layout, cupRimX, cupRimY, isAr, spatulaLoaded]);
 
   const completedStepsCount = [
     scene1CanAdvance,
@@ -1457,22 +1564,16 @@ export const CalorimetryThermochemistryLab: React.FC<
         </div>
 
         {/* Permanently Pinned Current-Step Instruction Bar */}
-        <div
-          data-testid="thermo-guidance-banner"
-          className={`border-t px-2.5 sm:px-4 py-1.5 ${
-            mode === 'realistic'
-              ? 'border-amber-300 bg-amber-50 text-amber-950'
-              : 'border-sky-200 bg-sky-50 text-sky-950'
-          }`}
-        >
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 shrink-0 text-sky-600" aria-hidden="true" />
-              <p className="text-[11px] sm:text-xs font-extrabold leading-snug">
-                {bannerNode}
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+        <PinnedStepBanner
+          mode={labMode}
+          isAr={isAr}
+          testId="thermo-guidance-banner"
+          showMeTestId="thermo-show-me-btn"
+          tone="sky"
+          instruction={bannerNode}
+          onShowMe={ghostCue ? handleShowMe : undefined}
+          rightSlot={
+            <>
               {!lab.submitted && (
                 <span
                   dir="ltr"
@@ -1512,9 +1613,9 @@ export const CalorimetryThermochemistryLab: React.FC<
                   {isAr ? 'التالي' : 'Next'}
                 </button>
               )}
-            </div>
-          </div>
-        </div>
+            </>
+          }
+        />
       </header>
 
       {/* Floating Compact Toast (never pushes SVG height!) */}
@@ -1995,6 +2096,18 @@ export const CalorimetryThermochemistryLab: React.FC<
                     />
                   </g>
                 )}
+                <GhostDragCue
+                  active={labMode === 'training' && Boolean(ghostCue)}
+                  from={ghostCue?.from ?? { x: 0, y: 0 }}
+                  to={ghostCue?.to ?? { x: 0, y: 0 }}
+                  actionType={ghostCue?.actionType}
+                  targetLabel={ghostCue?.targetLabel}
+                  stepKey={ghostCue?.stepKey}
+                  idleDelayMs={6000}
+                  forceShowTrigger={ghostTrigger}
+                  labelDir={isAr ? 'rtl' : 'ltr'}
+                  testId="thermo-ghost-drag-cue"
+                />
               </svg>
             </div>
 

@@ -11,20 +11,20 @@ export const PHARMA_CHEM_LAB_PAD = {
     standardCode: 'USP <621> Chromatography / BP Paracetamol Assay',
     overview: {
       objective: {
-        ar: 'تحضير المحلول القياسي ومستخلص الأقراص المطحونة والترشيح عبر 0.45 µm ثم حقنها في عمود C18 وحساب النسبة المئوية للتركيز الدوائي (% Assay) ومطابقة USP <621>.',
+        ar: 'تحضير المحلول القياسي ومستخلص الأقراص المطحونة والترشيح عبر \u20660.45 µm\u2069 ثم حقنها في عمود \u2066C18\u2069 وحساب النسبة المئوية للتركيز الدوائي (% Assay) ومطابقة USP <621>.',
         en: 'Prepare working standard and filtered 0.45 µm tablet extract, inject onto a reversed-phase C18 column, verify System Suitability (RSD ≤ 2.0%), and compute % Assay potency.',
       },
       importance: {
-        ar: 'اختبار التحقق الكمي الرسمي لضمان أن كل قرص دوائي يحتوي بدقة 90.0%–110.0% من الجرعة المعلنة قبل الإفراج عن التشغيلة الدوائية.',
-        en: 'Core compendial potency assay confirming every pharmaceutical tablet batch contains 90.0%–110.0% of label claim prior to QA release.',
+        ar: 'اختبار التحقق الكمي الرسمي لضمان أن كل قرص دوائي يحتوي بدقة \u206695.0%–105.0%\u2069 من الجرعة المعلنة قبل الإفراج عن التشغيلة الدوائية.',
+        en: 'Core compendial potency assay confirming every pharmaceutical tablet batch contains 95.0%–105.0% of label claim prior to QA release.',
       },
       specimenContext: {
-        ar: 'أقراص باراسيتامول 500 mg مسحوقة ومذابة في الطور المتحرك المائي الميثانولي.',
+        ar: 'أقراص باراسيتامول \u2066500 mg\u2069 مسحوقة ومذابة في الطور المتحرك المائي الميثانولي.',
         en: 'Comminuted 500 mg Paracetamol tablets extracted in aqueous methanol mobile phase.',
       },
       keyEquipment: [
-        { ar: 'ميزان تحليلي بدقة 0.1 mg ودورق حجمي 100 mL وحمام سونيكيتور', en: 'Analytical balance (0.1 mg), 100 mL volumetric flasks & ultrasonic bath' },
-        { ar: 'مرشح حقنة 0.45 µm وفيال حقن ونظام HPLC-UV بعمود C18 عند 243 nm', en: '0.45 µm syringe filter, autosampler vial & C18 HPLC-UV detector at 243 nm' },
+        { ar: 'ميزان تحليلي بدقة \u20660.1 mg\u2069 ودورق حجمي \u2066100 mL\u2069 وحمام سونيكيتور', en: 'Analytical balance (0.1 mg), 100 mL volumetric flasks & ultrasonic bath' },
+        { ar: 'مرشح حقنة \u20660.45 µm\u2069 وفيال حقن ونظام \u2066HPLC-UV\u2069 بعمود \u2066C18\u2069 عند \u2066254 nm\u2069', en: '0.45 µm syringe filter, autosampler vial & C18 HPLC-UV detector at 254 nm' },
       ],
     },
     missions: [
@@ -32,7 +32,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'weigh-and-dilute',
         order: 1,
         guidedTitle: {
-          ar: 'صفّر الميزان (Tare)، زن عينة الأقراص المطحونة بدقة وأذبها بالسونيكيتور حتى الحجم 100 mL.',
+          ar: 'صفّر الميزان (Tare)، زن عينة الأقراص المطحونة بدقة وأذبها بالسونيكيتور حتى الحجم \u2066100 mL\u2069.',
           en: 'Tare analytical balance, weigh tablet powder accurately, sonicate, and dilute to 100 mL mark.',
         },
         realisticTitle: {
@@ -48,7 +48,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'filter-sample-vial',
         order: 2,
         guidedTitle: {
-          ar: 'رشّح مستخلص العينة عبر مرشح حقنة 0.45 µm داخل فيال الحقن لحماية عمود C18.',
+          ar: 'رشّح مستخلص العينة عبر مرشح حقنة \u20660.45 µm\u2069 داخل فيال الحقن لحماية عمود \u2066C18\u2069.',
           en: 'Filter tablet extract through a 0.45 µm syringe filter into the autosampler vial.',
         },
         realisticTitle: {
@@ -75,8 +75,8 @@ export const PHARMA_CHEM_LAB_PAD = {
     ],
     theory: {
       principle: {
-        ar: 'تعتمد الكروماتوغرافيا السائلة معكوسة الطور \u2066(RP-HPLC)\u2069 على توزيع المادة الفعالة غير القطبية نسبياً بين طور ثابت محب للدهون \u2066(C18 / C8 / PFP)\u2069 وطور متحرك قطبي \u2066(H₂O / MeOH)\u2069 مع قياس الامتصاص عند \u2066243 nm / 254 nm\u2069. ويُفضَّل \u2066RP-HPLC\u2069 على الطور العادي \u2066(NP-HPLC)\u2069 في معظم المعايرات الدوائية لتوافقه مع المحاليل المائية، ثباته تجاه الرطوبة، وسهولة ضبط \u2066pH\u2069.',
-        en: 'Reversed-Phase HPLC (RP-HPLC) separates analytes by hydrophobic partitioning between a non-polar stationary phase (C18/C8/PFP) and a polar aqueous-organic mobile phase (H₂O/MeOH), quantifying UV absorbance. RP-HPLC is preferred over Normal-Phase (NP-HPLC) for most pharma assays due to aqueous solubility, moisture stability, pH control, and lower solvent toxicity.',
+        ar: 'تعتمد الكروماتوغرافيا السائلة معكوسة الطور \u2066(RP-HPLC)\u2069 على توزيع المادة الفعالة غير القطبية نسبياً بين طور ثابت محب للدهون \u2066(C18 / C8 / PFP)\u2069 وطور متحرك قطبي \u2066(H₂O / MeOH)\u2069 مع قياس الامتصاص عند \u2066254 nm\u2069. ويُفضَّل \u2066RP-HPLC\u2069 على الطور العادي \u2066(NP-HPLC)\u2069 في معظم المعايرات الدوائية لتوافقه مع المحاليل المائية، ثباته تجاه الرطوبة، وسهولة ضبط \u2066pH\u2069.',
+        en: 'Reversed-Phase HPLC (RP-HPLC) separates analytes by hydrophobic partitioning between a non-polar stationary phase (C18/C8/PFP) and a polar aqueous-organic mobile phase (H₂O/MeOH), quantifying UV absorbance at 254 nm. RP-HPLC is preferred over Normal-Phase (NP-HPLC) for most pharma assays due to aqueous solubility, moisture stability, pH control, and lower solvent toxicity.',
       },
       mechanism: {
         ar: 'تتناسب مساحة القمة \u2066(Peak Area)\u2069 خطياً مع تركيز الباراسيتامول. يوفّر \u2066C18 (ODS)\u2069 أعلى احتجاز وتكرارية للباراسيتامول، بينما يقصّر \u2066C8 (Octyl)\u2069 زمن الاستبقاء \u2066tR\u2069 ويضيف \u2066PFP\u2069 انتقائية عطرية \u2066(π–π)\u2069. أمّا \u2066HILIC\u2069 فيُختار للمركبات شديدة القطبية بنسبة \u2066ACN > 70%\u2069، ويُستخدم \u2066CN (NP-HPLC)\u2069 في المذيبات العضوية غير القطبية مثل الهكسان.',
@@ -106,7 +106,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         },
         {
           parameter: { ar: 'حدود القبول للدواء \u2066(% Assay)\u2069', en: 'Paracetamol Potency Range' },
-          limit: '90.0% – 110.0%',
+          limit: '95.0% – 105.0%',
         },
       ],
       pitfalls: [
@@ -148,8 +148,8 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Finished pharmaceutical tablet composite paired with certified USP reference standard.',
       },
       keyEquipment: [
-        { ar: 'مضخة ثنائية التدرج، حاقن آلي، عمود C18، وكاشف UV-Vis PDA', en: 'Binary HPLC pump, autosampler, C18 column & PDA UV-Vis detector' },
-        { ar: 'مرشح حقنة 0.45 µm، دورق حجمي معايَر، وميزان تحليلي', en: '0.45 µm syringe filter, Class-A volumetric flasks & analytical balance' },
+        { ar: 'مضخة ثنائية التدرج، حاقن آلي، عمود \u2066C18\u2069، وكاشف UV-Vis PDA', en: 'Binary HPLC pump, autosampler, C18 column & PDA UV-Vis detector' },
+        { ar: 'مرشح حقنة \u20660.45 µm\u2069، دورق حجمي معايَر، وميزان تحليلي', en: '0.45 µm syringe filter, Class-A volumetric flasks & analytical balance' },
       ],
     },
     missions: [
@@ -169,7 +169,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'filter-sample-vial',
         order: 2,
         guidedTitle: {
-          ar: 'رشّح العينة عبر مرشح 0.45 µm داخل قارورة الحقن وتأكد من خلوها من الفقاعات.',
+          ar: 'رشّح العينة عبر مرشح \u20660.45 µm\u2069 داخل قارورة الحقن وتأكد من خلوها من الفقاعات.',
           en: 'Filter sample extract through 0.45 µm into an HPLC vial free of trapped bubbles.',
         },
         realisticTitle: {
@@ -181,7 +181,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'inject-and-calculate',
         order: 3,
         guidedTitle: {
-          ar: 'قيّم كروماتوغرام القياسي والعينة وتحقق من N ≥ 2000 و %RSD ≤ 2.0% واحسب % Assay.',
+          ar: 'قيّم كروماتوغرام القياسي والعينة وتحقق من N \u2066≥ 2000\u2069 و %RSD \u2066≤ 2.0%\u2069 واحسب % Assay.',
           en: 'Acquire chromatograms, confirm N ≥ 2000 and %RSD ≤ 2.0%, and compute % Assay.',
         },
         realisticTitle: {
@@ -223,7 +223,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         },
         {
           parameter: { ar: 'مواصفة القوة الدوائية', en: 'Potency Specification' },
-          limit: '90.0% – 110.0%',
+          limit: '95.0% – 105.0%',
         },
       ],
       pitfalls: [
@@ -261,7 +261,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Active HPLC flow path exhibiting pressure oscillation or peak distortion symptoms.',
       },
       keyEquipment: [
-        { ar: 'صمام التصريف Purge، مضخة المذيب، عمود الحماية والعمود C18', en: 'Pump purge valve, solvent reservoir degasser, guard cartridge & C18 column' },
+        { ar: 'صمام التصريف Purge، مضخة المذيب، عمود الحماية والعمود \u2066C18\u2069', en: 'Pump purge valve, solvent reservoir degasser, guard cartridge & C18 column' },
         { ar: 'مقاييس الضغط ومرشح السحب وخط المسار الشعري', en: 'Inline pressure transducer, solvent inlet frit & capillary tubing' },
       ],
     },
@@ -343,27 +343,27 @@ export const PHARMA_CHEM_LAB_PAD = {
   'chem-mobile-phase-prep': {
     labId: 'chem-mobile-phase-prep',
     title: {
-      ar: 'تحضير الطور المتحرك وضبط الـ pH (التحريك والترشيح بالتفريغ)',
+      ar: 'تحضير الطور المتحرك وضبط الـ \u2066pH\u2069 (التحريك والترشيح بالتفريغ)',
       en: 'HPLC Mobile Phase Preparation & pH Calibration',
     },
     trackLabel: { ar: 'الكيمياء التحليلية', en: 'Analytical Chemistry' },
     standardCode: 'USP <621> / Buffer & Solvent Degassing SOP',
     overview: {
       objective: {
-        ar: 'وزن ملح الفوسفات المنظم، إذابته بالمحرك المغناطيسي، معايرة مقياس الـ pH وضبط الحموضة بالضبط ثم الترشيح عبر غشاء 0.45 µm مع التفريغ.',
+        ar: 'وزن ملح الفوسفات المنظم، إذابته بالمحرك المغناطيسي، معايرة مقياس الـ \u2066pH\u2069 وضبط الحموضة بالضبط ثم الترشيح عبر غشاء \u20660.45 µm\u2069 مع التفريغ.',
         en: 'Weigh phosphate buffer salt, dissolve on the magnetic stirrer, calibrate pH probe, titrate to exact target pH, and vacuum-filter through 0.45 µm with degassing.',
       },
       importance: {
-        ar: 'أكثر من 60% من مشاكل انجراف القمم في HPLC ناتجة عن خطأ في ضبط pH المحلول المنظم أو عدم ترشيحه وتفريغ الغازات منه.',
+        ar: 'أكثر من \u206660%\u2069 من مشاكل انجراف القمم في HPLC ناتجة عن خطأ في ضبط \u2066pH\u2069 المحلول المنظم أو عدم ترشيحه وتفريغ الغازات منه.',
         en: 'Over 60% of HPLC retention drift stems from miscalibrated buffer pH or un-degassed, unfiltered mobile phase.',
       },
       specimenContext: {
-        ar: 'محلول منظم فوسفات 50 mM ممتزج مع المذيب العضوي (الأسيتونتريل أو الميثانول).',
+        ar: 'محلول منظم فوسفات \u206650 mM\u2069 ممتزج مع المذيب العضوي (الأسيتونتريل أو الميثانول).',
         en: '50 mM phosphate aqueous buffer blended with organic modifier (Acetonitrile / Methanol).',
       },
       keyEquipment: [
         { ar: 'محرك مغناطيسي (Magnetic Stirrer) وقضيب تحريك PTFE', en: 'Magnetic stirrer plate & PTFE stir bar' },
-        { ar: 'مقياس pH معاير بنقطتين (pH 4.0 / 7.0) ووحدة ترشيح بالتفريغ 0.45 µm', en: 'Two-point calibrated pH meter & 0.45 µm vacuum filtration unit' },
+        { ar: 'مقياس \u2066pH\u2069 معاير بنقطتين (\u2066pH 4.0 / 7.0\u2069) ووحدة ترشيح بالتفريغ \u20660.45 µm\u2069', en: 'Two-point calibrated pH meter & 0.45 µm vacuum filtration unit' },
       ],
     },
     missions: [
@@ -383,7 +383,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'adjust-target-ph',
         order: 2,
         guidedTitle: {
-          ar: 'اغمس قطب الـ pH واضبط الرقم الهيدروجيني بدقة باستخدام حمض الفوسفوريك أو NaOH قبل خلط العضوي.',
+          ar: 'اغمس قطب الـ \u2066pH\u2069 واضبط الرقم الهيدروجيني بدقة باستخدام حمض الفوسفوريك أو \u2066NaOH\u2069 قبل خلط العضوي.',
           en: 'Immerse calibrated pH electrode and adjust accurately before adding organic solvent.',
         },
         realisticTitle: {
@@ -391,7 +391,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Measure and titrate aqueous buffer pH to compendial specification.',
         },
         guidedHint: {
-          ar: 'يُضبط الـ pH دائماً في الطور المائي قبل إضافة الميثانول أو الأسيتونتريل.',
+          ar: 'يُضبط الـ \u2066pH\u2069 دائماً في الطور المائي قبل إضافة الميثانول أو الأسيتونتريل.',
           en: 'Always adjust aqueous buffer pH prior to adding organic solvent.',
         },
       },
@@ -399,7 +399,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'filter-and-degas',
         order: 3,
         guidedTitle: {
-          ar: 'رشّح الطور المتحرك عبر غشاء 0.45 µm بالتفريغ وأتمم إزالة الغازات الذائبة.',
+          ar: 'رشّح الطور المتحرك عبر غشاء \u20660.45 µm\u2069 بالتفريغ وأتمم إزالة الغازات الذائبة.',
           en: 'Vacuum-filter mobile phase across a 0.45 µm membrane and degas thoroughly.',
         },
         realisticTitle: {
@@ -414,7 +414,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Buffer pH governs analyte ionization equilibrium per Henderson-Hasselbalch, stabilizing retention time t_R and suppressing peak splitting.',
       },
       mechanism: {
-        ar: 'الترشيح عبر غشاء 0.45 µm يزيل أي دقائق غير ذائبة قبل دخولها لمضخة HPLC، بينما يطرد التفريغ الغازات المذابة لمنع التكهف (Cavitation).',
+        ar: 'الترشيح عبر غشاء \u20660.45 µm\u2069 يزيل أي دقائق غير ذائبة قبل دخولها لمضخة HPLC، بينما يطرد التفريغ الغازات المذابة لمنع التكهف (Cavitation).',
         en: '0.45 µm vacuum filtration captures sub-micron particulates and concurrently strips dissolved oxygen/nitrogen to prevent pump cavitation.',
       },
       equations: [
@@ -428,8 +428,8 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
       acceptanceCriteria: [
         {
-          parameter: { ar: 'سماحية ضبط الـ pH', en: 'Target pH Tolerance' },
-          limit: '± 0.05 pH units',
+          parameter: { ar: 'سماحية ضبط الـ \u2066pH\u2069', en: 'Target pH Tolerance' },
+          limit: '± 0.10 pH units',
         },
         {
           parameter: { ar: 'مقاس مسام الترشيح', en: 'Filtration Pore Rating' },
@@ -455,7 +455,7 @@ export const PHARMA_CHEM_LAB_PAD = {
     standardCode: 'USP <711> Dissolution — Apparatus II (Paddle)',
     overview: {
       objective: {
-        ar: 'إعداد وسط التحلل 900 mL عند حرارة فسيولوجية 37.0 ± 0.5 °C، إنزال المجداف عند 50 RPM، إسقاط القرص الدوائي دون فقاعات، سحب العينات عند نقاط الزمن وتقدير % التحرر.',
+        ar: 'إعداد وسط التحلل \u2066900 mL\u2069 عند حرارة فسيولوجية \u206637.0 ± 0.5 °C\u2069، إنزال المجداف عند \u206650 RPM\u2069، إسقاط القرص الدوائي دون فقاعات، سحب العينات عند نقاط الزمن وتقدير % التحرر.',
         en: 'Equilibrate 900 mL dissolution medium at 37.0 ± 0.5 °C, run Paddle Apparatus II at 50 RPM, drop tablet cleanly, sample at intervals, and quantify % drug released.',
       },
       importance: {
@@ -463,12 +463,12 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Primary compendial performance test modeling in vivo gastric drug release to ensure batch-to-batch bioavailability.',
       },
       specimenContext: {
-        ar: 'أقراص فموية فورية التحرر في 900 mL وسط فوسفات منظم pH 6.8 (أو 0.1N HCl).',
+        ar: 'أقراص فموية فورية التحرر في \u2066900 mL\u2069 وسط فوسفات منظم \u2066pH 6.8\u2069 (أو \u20660.1N HCl\u2069).',
         en: 'Immediate-release oral tablets tested in 900 mL deaerated dissolution medium at 37.0 °C.',
       },
       keyEquipment: [
-        { ar: 'حوض تحلل سداسي الأوعية ومجداف فولاذي قياسي وسحب عينة بمرشح 0.45 µm', en: '37.0 °C water bath vessels, USP II paddles & 0.45 µm sampling cannula' },
-        { ar: 'مطياف UV-Vis أو كروماتوغرافيا لتحديد % التحرر عند Q+5%', en: 'UV-Vis spectrophotometer for % dissolved quantification' },
+        { ar: 'حوض تحلل سداسي الأوعية ومجداف فولاذي قياسي وسحب عينة بمرشح \u20660.45 µm\u2069', en: '37.0 °C water bath vessels, USP II paddles & 0.45 µm sampling cannula' },
+        { ar: 'مطياف UV-Vis أو كروماتوغرافيا لتحديد % التحرر عند \u2066Q+5%\u2069', en: 'UV-Vis spectrophotometer for % dissolved quantification' },
       ],
     },
     missions: [
@@ -476,7 +476,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'equilibrate-medium',
         order: 1,
         guidedTitle: {
-          ar: 'املأ الوعاء بـ 900 mL من الوسط المنزوع الغاز واضبط الحرارة إلى 37.0 ± 0.5 °C.',
+          ar: 'املأ الوعاء بـ \u2066900 mL\u2069 من الوسط المنزوع الغاز واضبط الحرارة إلى \u206637.0 ± 0.5 °C\u2069.',
           en: 'Fill vessel with 900 mL deaerated medium and equilibrate bath temperature to 37.0 ± 0.5 °C.',
         },
         realisticTitle: {
@@ -488,7 +488,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'drop-tablet-run-paddle',
         order: 2,
         guidedTitle: {
-          ar: 'ثبّت سرعة المجداف (50 RPM)، أسقط القرص برفق وراقب عدم التصاق الفقاعات ثم اسحب عينات السحب الزمني.',
+          ar: 'ثبّت سرعة المجداف (\u206650 RPM\u2069)، أسقط القرص برفق وراقب عدم التصاق الفقاعات ثم اسحب عينات السحب الزمني.',
           en: 'Set paddle to 50 RPM, drop tablet cleanly without surface air bubbles, and pull timed aliquots.',
         },
         realisticTitle: {
@@ -515,7 +515,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Drug dissolution rate follows Noyes-Whitney diffusion kinetics governed by hydrodynamics, surface area, and sink conditions.',
       },
       mechanism: {
-        ar: 'أي فقاعات غاز مذاب تلتصق بالقرص تعيق تبلله بالوسط وتبطئ التحرر كاذباً، بينما يؤدي انحراف الحرارة عن 37 °C لتغيير معامل الانتشار.',
+        ar: 'أي فقاعات غاز مذاب تلتصق بالقرص تعيق تبلله بالوسط وتبطئ التحرر كاذباً، بينما يؤدي انحراف الحرارة عن \u206637 °C\u2069 لتغيير معامل الانتشار.',
         en: 'Adhered gas bubbles block wetting and falsely slow release; off-spec temperatures distort drug solubility and diffusion rates.',
       },
       equations: [
@@ -564,12 +564,12 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Foundational gravimetric-volumetric technique for standardizing pharmacopoeial reagents and assaying pharmaceutical acids/bases.',
       },
       specimenContext: {
-        ar: 'حجم معلوم 25.0 mL من العينة المجهولة داخل دورق مخروطي فوق بلاطة بيضاء للتباين.',
+        ar: 'حجم معلوم \u206625.0 mL\u2069 من العينة المجهولة داخل دورق مخروطي فوق بلاطة بيضاء للتباين.',
         en: '25.0 mL aliquot of unknown acid/base in an Erlenmeyer flask over a high-contrast white porcelain base.',
       },
       keyEquipment: [
-        { ar: 'سحاحة زجاجية مدرجة 50 mL بصنبور تحكم دقيق وقمع ملء', en: '50 mL Class-A graduated glass burette with PTFE stopcock' },
-        { ar: 'دورق مخروطي 250 mL وكواشف لونية (فينول فتالئين / أزرق البروموثيمول / ميثيل برتقالي)', en: '250 mL Erlenmeyer flask & pH indicators (Phenolphthalein / BTB / Methyl Orange)' },
+        { ar: 'سحاحة زجاجية مدرجة \u206650 mL\u2069 بصنبور تحكم دقيق وقمع ملء', en: '50 mL Class-A graduated glass burette with PTFE stopcock' },
+        { ar: 'دورق مخروطي \u2066250 mL\u2069 وكواشف لونية (فينول فتالئين / أزرق البروموثيمول / ميثيل برتقالي)', en: '250 mL Erlenmeyer flask & pH indicators (Phenolphthalein / BTB / Methyl Orange)' },
       ],
     },
     missions: [
@@ -609,7 +609,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Read bottom meniscus at eye level (V_eq) and compute unknown analyte molarity.',
         },
         realisticTitle: {
-          ar: 'اقرأ الحجم المستهلك بدقة 0.05 mL واحسب التركيز النهائي.',
+          ar: 'اقرأ الحجم المستهلك بدقة \u20660.05 mL\u2069 واحسب التركيز النهائي.',
           en: 'Record consumed burette volume to 0.05 mL and report calculated molarity.',
         },
       },
@@ -635,11 +635,11 @@ export const PHARMA_CHEM_LAB_PAD = {
       acceptanceCriteria: [
         {
           parameter: { ar: 'دقة حجم نقطة النهاية', en: 'Endpoint Volume Tolerance' },
-          limit: '± 0.15 mL',
+          limit: '± 0.20 mL',
         },
         {
           parameter: { ar: 'سماحية حساب المولارية', en: 'Calculated Molarity Tolerance' },
-          limit: '± 2.0%',
+          limit: '± 0.0012 M',
         },
       ],
       pitfalls: [
@@ -661,7 +661,7 @@ export const PHARMA_CHEM_LAB_PAD = {
     standardCode: 'USP <857> Ultraviolet-Visible Spectroscopy',
     overview: {
       objective: {
-        ar: 'مسح أوجه كيوفيت الكوارتز، ضبط الطول الموجي λmax، تصفير الجهاز بالكيوفيت المرجعي Blank، قياس سلسلة المعايير لرسم المنحنى الخطي (R² ≥ 0.999) وتقدير العينة المجهولة.',
+        ar: 'مسح أوجه كيوفيت الكوارتز، ضبط الطول الموجي λmax، تصفير الجهاز بالكيوفيت المرجعي Blank، قياس سلسلة المعايير لرسم المنحنى الخطي (R² \u2066≥ 0.999\u2069) وتقدير العينة المجهولة.',
         en: 'Wipe quartz cuvettes, set λmax, zero instrument with Blank, measure standard dilution series to build a linear calibration curve (R² ≥ 0.999), and interpolate unknown concentration.',
       },
       importance: {
@@ -669,11 +669,11 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Workhorse quantitative optical method across pharma QC, biochemistry, and water quality laboratories.',
       },
       specimenContext: {
-        ar: 'سلسلة 5 محاليل قياسية متدرجة وعينة مجهولة التركيز في كيوفيت كوارتز 1.0 cm.',
+        ar: 'سلسلة 5 محاليل قياسية متدرجة وعينة مجهولة التركيز في كيوفيت كوارتز \u20661.0 cm\u2069.',
         en: '5 serial working standards plus an unknown solution measured in 1.0 cm pathlength quartz cuvettes.',
       },
       keyEquipment: [
-        { ar: 'مطياف UV-Vis ثنائي الحزمة وكيوفيتات كوارتز بمسار ضوئي 1.0 cm', en: 'Double-beam UV-Vis spectrophotometer & 1.0 cm pathlength quartz cuvettes' },
+        { ar: 'مطياف UV-Vis ثنائي الحزمة وكيوفيتات كوارتز بمسار ضوئي \u20661.0 cm\u2069', en: 'Double-beam UV-Vis spectrophotometer & 1.0 cm pathlength quartz cuvettes' },
         { ar: 'مناديل تنظيف عدسات خالية من الوبر ومحاليل قياسية متدرجة', en: 'Lint-free optical lens tissues & calibrated serial standards' },
       ],
     },
@@ -706,7 +706,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'measure-unknown-and-solve',
         order: 3,
         guidedTitle: {
-          ar: 'قِس امتصاص العينة المجهولة وتحقق من R² ≥ 0.999 واحسب التركيز عبر ميل الخط المستقيم.',
+          ar: 'قِس امتصاص العينة المجهولة وتحقق من R² \u2066≥ 0.999\u2069 واحسب التركيز عبر ميل الخط المستقيم.',
           en: 'Measure unknown sample absorbance, confirm R² ≥ 0.999, and compute C_x = A / (ε·b).',
         },
         realisticTitle: {
@@ -770,7 +770,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Understanding monochromator optics explains deviations from Beer-Lambert linearity such as stray light and spectral bandwidth broadening.',
       },
       specimenContext: {
-        ar: 'أطوال موجية متغيرة في الطيف المرئي وفوق البنفسجي عبر كيوفيت بمسار 10 mm.',
+        ar: 'أطوال موجية متغيرة في الطيف المرئي وفوق البنفسجي عبر كيوفيت بمسار \u206610 mm\u2069.',
         en: 'Tunable UV-Vis spectrum across a 10 mm optical cuvette cell.',
       },
       keyEquipment: [
@@ -821,7 +821,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Measuring at λmax ensures peak molar absorptivity ε while minimizing error from slight slit/wavelength shifts.',
       },
       mechanism: {
-        ar: 'تمتص الإلكترونات في الجزيئات الفوتونات المطابقة لفجوة الطاقة ΔE = hν فتنخفض شدة الشعاع الخارج I مقارنة بالشعاع الداخل I₀.',
+        ar: 'تمتص الإلكترونات في الجزيئات الفوتونات المطابقة لفجوة الطاقة ΔE = hν فتنخفض شدة الشعاع الخارج I مقارنة بالشعاع الداخل \u2066I₀\u2069.',
         en: 'Electronic π→π* / n→π* transitions absorb resonant photons ΔE = hν, attenuating transmitted beam intensity I relative to I₀.',
       },
       equations: [
@@ -845,7 +845,7 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
       pitfalls: [
         {
-          ar: 'استخدام كيوفيت بلاستيكي في النطاق UV (< 320 nm) يمتص الأشعة قبل وصولها للعينة.',
+          ar: 'استخدام كيوفيت بلاستيكي في النطاق UV (\u2066< 320 nm\u2069) يمتص الأشعة قبل وصولها للعينة.',
           en: 'Using polystyrene cuvettes below 320 nm absorbs UV photons and corrupts readings.',
         },
       ],
@@ -862,7 +862,7 @@ export const PHARMA_CHEM_LAB_PAD = {
     standardCode: 'USP <85> / EP 2.6.14 Bacterial Endotoxins',
     overview: {
       objective: {
-        ar: 'تحضير تخفيفات المنتج ضمن حد التخفيف الأقصى المسموح (MVD)، خلط العينة مع كاشف LAL (الذي حساسيته λ = 0.125 EU/mL) دون فقاعات، حضنها عند 37 °C لمدة 60 دقيقة ثم قلب الأنبوب 180° برفق.',
+        ar: 'تحضير تخفيفات المنتج ضمن حد التخفيف الأقصى المسموح (MVD)، خلط العينة مع كاشف LAL (الذي حساسيته λ = \u20660.125 EU/mL\u2069) دون فقاعات، حضنها عند \u206637 °C\u2069 لمدة 60 دقيقة ثم قلب الأنبوب 180° برفق.',
         en: 'Dilute product within MVD, mix cleanly with LAL lysate (λ = 0.125 EU/mL), incubate at 37 ± 1 °C undisturbed for 60 min, and perform the 180° tube inversion read.',
       },
       importance: {
@@ -875,7 +875,7 @@ export const PHARMA_CHEM_LAB_PAD = {
       },
       keyEquipment: [
         { ar: 'أنابيب زجاجية خالية من البيروجين، كاشف LAL، وماء خالٍ من السموم LRW', en: 'Depyrogenated borosilicate tubes, LAL reagent & LAL Reagent Water (LRW)' },
-        { ar: 'حاضنة جافة ثابتة عند 37.0 ± 1.0 °C دون أي اهتزاز ميكانيكي', en: 'Vibration-free dry heating block calibrated at 37.0 ± 1.0 °C' },
+        { ar: 'حاضنة جافة ثابتة عند \u206637.0 ± 1.0 °C\u2069 دون أي اهتزاز ميكانيكي', en: 'Vibration-free dry heating block calibrated at 37.0 ± 1.0 °C' },
       ],
     },
     missions: [
@@ -895,7 +895,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'incubate-37c-undisturbed',
         order: 2,
         guidedTitle: {
-          ar: 'احضن الأنابيب تماماً لمدة 60 دقيقة عند 37 °C دون هزّ أو اصطدام يكسر الجل.',
+          ar: 'احضن الأنابيب تماماً لمدة 60 دقيقة عند \u206637 °C\u2069 دون هزّ أو اصطدام يكسر الجل.',
           en: 'Incubate tubes at 37 °C for 60 min with zero mechanical vibration.',
         },
         realisticTitle: {
@@ -963,14 +963,14 @@ export const PHARMA_CHEM_LAB_PAD = {
   'standard-solution-dilution': {
     labId: 'standard-solution-dilution',
     title: {
-      ar: 'تحضير المحاليل القياسية والتخفيف الكمي (CuSO₄·5H₂O)',
+      ar: 'تحضير المحاليل القياسية والتخفيف الكمي (\u2066CuSO₄\u2069·5H₂O)',
       en: 'Standard Solutions Preparation & Quantitative Dilution',
     },
     trackLabel: { ar: 'الكيمياء التحليلية', en: 'Analytical Chemistry' },
     standardCode: 'Analytical Gravimetry & Volumetric Dilution (Class A)',
     overview: {
       objective: {
-        ar: 'حساب وتوزين كبريتات النحاس خماسية الهيدرات (6.2420 g)، إذابتها وشطفها كمياً 2× إلى دورق حجمي 250 mL، ضبط التقعّر عند زاوية 0° لتحضير 0.1000 M، ثم تخفيف 20.00 mL إلى 100.0 mL بتركيز 0.0200 M.',
+        ar: 'حساب وتوزين كبريتات النحاس خماسية الهيدرات (\u20666.2420 g\u2069)، إذابتها وشطفها كمياً 2× إلى دورق حجمي \u2066250 mL\u2069، ضبط التقعّر عند زاوية 0° لتحضير \u20660.1000 M\u2069، ثم تخفيف \u206620.00 mL\u2069 إلى \u2066100.0 mL\u2069 بتركيز \u20660.0200 M\u2069.',
         en: 'Weigh primary-grade CuSO₄·5H₂O (6.2420 g), dissolve and 2× quantitatively rinse into a 250 mL Class-A flask, level the meniscus at 0° eye-level for 0.1000 M stock, and dilute 20.00 mL to 100.0 mL (0.0200 M).',
       },
       importance: {
@@ -978,12 +978,12 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Foundational skill for titrimetry and Beer-Lambert spectrophotometry; gravimetric tare, rinse, parallax, or homogenization errors directly skew final molarity.',
       },
       specimenContext: {
-        ar: 'بلورات CuSO₄·5H₂O القياسية (249.68 g/mol) وماء مقطر منزوع الأيونات.',
+        ar: 'بلورات \u2066CuSO₄\u2069·5H₂O القياسية (\u2066249.68 g\u2069/mol) وماء مقطر منزوع الأيونات.',
         en: 'Primary-grade copper(II) sulfate pentahydrate (249.68 g/mol) and deionized distilled water.',
       },
       keyEquipment: [
-        { ar: 'ميزان تحليلي بدقة 0.0001 g وحاجز هواء زجاجي وقارب وزن (1.4500 g)', en: '4-decimal analytical balance (0.1 mg) with glass draft shield and weighing boat' },
-        { ar: 'دوارق حجمية Class A سعة 250 mL و 100 mL وماصة حجمية 20.00 mL وقطارة باستور', en: 'Class-A 250 mL & 100 mL volumetric flasks, 20.00 mL volumetric pipette, and Pasteur dropper' },
+        { ar: 'ميزان تحليلي بدقة \u20660.0001 g\u2069 وحاجز هواء زجاجي وقارب وزن (\u20661.4500 g\u2069)', en: '4-decimal analytical balance (0.1 mg) with glass draft shield and weighing boat' },
+        { ar: 'دوارق حجمية Class A سعة \u2066250 mL\u2069 و \u2066100 mL\u2069 وماصة حجمية \u206620.00 mL\u2069 وقطارة باستور', en: 'Class-A 250 mL & 100 mL volumetric flasks, 20.00 mL volumetric pipette, and Pasteur dropper' },
       ],
     },
     missions: [
@@ -991,15 +991,15 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'weigh-primary-standard',
         order: 1,
         guidedTitle: {
-          ar: 'احسب الكتلة (6.2420 g)، صفّر قارب الوزن (TARE)، زن البلورات، ثم أغلق حاجز الهواء.',
+          ar: 'احسب الكتلة (\u20666.2420 g\u2069)، صفّر قارب الوزن (TARE)، زن البلورات، ثم أغلق حاجز الهواء.',
           en: 'Compute target mass (6.2420 g), tare weighing boat, scoop crystals, and close draft shield.',
         },
         realisticTitle: {
-          ar: 'احسب الكتلة المطلوبة لـ 250 mL بتركيز 0.1000 M وزِنها في الميزان التحليلي.',
+          ar: 'احسب الكتلة المطلوبة لـ \u2066250 mL\u2069 بتركيز \u20660.1000 M\u2069 وزِنها في الميزان التحليلي.',
           en: 'Determine and gravimetrically weigh the CuSO₄·5H₂O mass for 250.0 mL of 0.1000 M stock.',
         },
         guidedHint: {
-          ar: 'إهمال زر TARE يترك 1.4500 g من وزن القارب ضمن القراءة ويخفض التركيز الفعلي -23.2%.',
+          ar: 'إهمال زر TARE يترك \u20661.4500 g\u2069 من وزن القارب ضمن القراءة ويخفض التركيز الفعلي -\u206623.2%\u2069.',
           en: 'Skipping TARE leaves the 1.4500 g boat mass in the reading, cutting real solute by 23.2%.',
         },
       },
@@ -1007,15 +1007,15 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'dissolve-quantitative-transfer',
         order: 2,
         guidedTitle: {
-          ar: 'أذب البلورات بالكامل في البيكر، اسكب عبر القمع إلى الدورق 250 mL، واشطف الجدران مرتين (2×).',
+          ar: 'أذب البلورات بالكامل في البيكر، اسكب عبر القمع إلى الدورق \u2066250 mL\u2069، واشطف الجدران مرتين (2×).',
           en: 'Dissolve crystals completely, pour via funnel into 250 mL flask, and perform 2× quantitative rinses.',
         },
         realisticTitle: {
-          ar: 'أذب العينة وانقل المحلول كميّاً إلى الدورق الحجمي 250 mL.',
+          ar: 'أذب العينة وانقل المحلول كميّاً إلى الدورق الحجمي \u2066250 mL\u2069.',
           en: 'Dissolve weighed crystals and transfer quantitatively into the 250 mL volumetric flask.',
         },
         guidedHint: {
-          ar: 'تجاهل شطف البيكر يترك قطرات زرقاء عالقة تُفقد المحلول ~4.5% من المذاب.',
+          ar: 'تجاهل شطف البيكر يترك قطرات زرقاء عالقة تُفقد المحلول \u2066~4.5%\u2069 من المذاب.',
           en: 'Skipping beaker/funnel rinses leaves blue droplets behind (~4.5% solute loss).',
         },
       },
@@ -1023,7 +1023,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'meniscus-stock-homogenize',
         order: 3,
         guidedTitle: {
-          ar: 'اضبط زاوية النظر على 0°، أكمل للعلامة 250.0 mL بالقطارة دون تجاوز، واقلب الدورق 10 مرات.',
+          ar: 'اضبط زاوية النظر على 0°، أكمل للعلامة \u2066250.0 mL\u2069 بالقطارة دون تجاوز، واقلب الدورق 10 مرات.',
           en: 'Align eye-level to 0°, level concave meniscus to 250.0 mL via dropper, and invert 10 times.',
         },
         realisticTitle: {
@@ -1039,18 +1039,18 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'dilute-c1v1-qc',
         order: 4,
         guidedTitle: {
-          ar: 'احسب V₁ (20.00 mL)، انقلها بالماصة الحجمية 20 mL إلى دورق 100 mL، اضبط التقعّر واقلب 10×.',
+          ar: 'احسب \u2066V₁\u2069 (\u206620.00 mL\u2069)، انقلها بالماصة الحجمية \u206620 mL\u2069 إلى دورق \u2066100 mL\u2069، اضبط التقعّر واقلب 10×.',
           en: 'Solve V₁ = 20.00 mL, transfer with 20 mL pipette into 100 mL flask, level at 0°, and mix 10×.',
         },
         realisticTitle: {
-          ar: 'نفّذ التخفيف الكمي وفق C₁V₁ = C₂V₂ ثم اعتمد تقرير ضبط الجودة.',
+          ar: 'نفّذ التخفيف الكمي وفق \u2066C₁V₁\u2069 = \u2066C₂V₂\u2069 ثم اعتمد تقرير ضبط الجودة.',
           en: 'Execute quantitative C₁V₁ = C₂V₂ dilution and submit your final QC result.',
         },
       },
     ],
     theory: {
       principle: {
-        ar: 'يُحضَّر المحلول القياسي الأولي بوزن مادة نقية مستقرة ذات كتلة مولية عالية (CuSO₄·5H₂O) وإذابتها ونقلها كميّاً مع الشطف المزدوج لضبط الحجم النهائي داخل دورق معاير (TC) عند 20 °C.',
+        ar: 'يُحضَّر المحلول القياسي الأولي بوزن مادة نقية مستقرة ذات كتلة مولية عالية (\u2066CuSO₄\u2069·5H₂O) وإذابتها ونقلها كميّاً مع الشطف المزدوج لضبط الحجم النهائي داخل دورق معاير (TC) عند \u206620 °C\u2069.',
         en: 'Primary standard solutions are prepared by weighing a pure, non-hygroscopic, high-molar-mass reagent, dissolving quantitatively with repeated washings, and leveling to the Class-A calibration mark at 20 °C.',
       },
       mechanism: {
@@ -1061,7 +1061,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         {
           formula: 'm = C · V · M = 0.1000 mol/L × 0.250 L × 249.68 g/mol = 6.2420 g',
           description: {
-            ar: 'معادلة حساب الكتلة الوزنية لتحضير محلول عياري أولي 0.1000 M.',
+            ar: 'معادلة حساب الكتلة الوزنية لتحضير محلول عياري أولي \u20660.1000 M\u2069.',
             en: 'Gravimetric target mass calculation for 250.0 mL of 0.1000 M stock.',
           },
         },
@@ -1075,11 +1075,11 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
       acceptanceCriteria: [
         {
-          parameter: { ar: 'نسبة الخطأ في المحلول الأم (0.1000 M)', en: 'Stock Molarity Error' },
+          parameter: { ar: 'نسبة الخطأ في المحلول الأم (\u20660.1000 M\u2069)', en: 'Stock Molarity Error' },
           limit: '≤ ±1.5%',
         },
         {
-          parameter: { ar: 'نسبة الخطأ في المحلول المخفف (0.0200 M)', en: 'Diluted Molarity Error' },
+          parameter: { ar: 'نسبة الخطأ في المحلول المخفف (\u20660.0200 M\u2069)', en: 'Diluted Molarity Error' },
           limit: '≤ ±1.5%',
         },
         {
@@ -1109,20 +1109,20 @@ export const PHARMA_CHEM_LAB_PAD = {
     standardCode: 'Constant-Pressure Coffee-Cup Calorimetry (First Law)',
     overview: {
       objective: {
-        ar: 'معايرة السعة الحرارية للمسعر C_cal (28.0 J/°C)، وقياس المحتوى الحراري لتعادل حمض قوي مع قاعدة قوية (-57.30 kJ/mol) وإذابة نترات الأمونيوم (+25.70 kJ/mol) باستخدام الاستيفاء العكسي لتبريد نيوتن.',
+        ar: 'معايرة السعة الحرارية للمسعر C_cal (28.0 J/°C)، وقياس المحتوى الحراري لتعادل حمض قوي مع قاعدة قوية (-\u206657.30 kJ\u2069/mol) وإذابة نترات الأمونيوم (+\u206625.70 kJ\u2069/mol) باستخدام الاستيفاء العكسي لتبريد نيوتن.',
         en: 'Calibrate calorimeter heat capacity C_cal (28.0 J/°C), quantify strong acid-base neutralization enthalpy (-57.30 kJ/mol) and NH₄NO₃ dissolution enthalpy (+25.70 kJ/mol) via Newtonian back-extrapolation.',
       },
       importance: {
-        ar: 'يربط المسعر مباشرة بين قياس تغير درجة الحرارة ΔT وحساب الطاقة المنطلقة أو الممتصة في التفاعلات الكيميائية والصيدلانية بدقة ±3.0%.',
+        ar: 'يربط المسعر مباشرة بين قياس تغير درجة الحرارة ΔT وحساب الطاقة المنطلقة أو الممتصة في التفاعلات الكيميائية والصيدلانية بدقة \u2066±3.0%\u2069.',
         en: 'Connects measured temperature shift ΔT directly to reaction heat flow and molar enthalpy ΔH in chemical and pharmaceutical quality control within ±3.0%.',
       },
       specimenContext: {
-        ar: 'محاليل HCl وNaOH بتركيز 1.000 M، وملح نترات الأمونيوم النقي NH₄NO₃ (80.04 g/mol)، وماء مقطر.',
+        ar: 'محاليل \u2066HCl\u2069 و\u2066NaOH\u2069 بتركيز \u20661.000 M\u2069، وملح نترات الأمونيوم النقي \u2066NH₄NO₃\u2069 (\u206680.04 g\u2069/mol)، وماء مقطر.',
         en: '1.000 M HCl and NaOH solutions, analytical-grade NH₄NO₃ salt (80.04 g/mol), and deionized distilled water.',
       },
       keyEquipment: [
         { ar: 'مسعر أكواب بوليسترين مزدوجة مع غطاء عازل بمنفذين ومحرّك سلكي', en: 'Nested double polystyrene cup calorimeter with dual-port insulating lid & wire loop stirrer' },
-        { ar: 'ميزان حراري رقمي بدقة 0.01 °C وميزان تحليلي بدقة 0.0001 g', en: 'Digital thermometer probe (0.01 °C resolution) & 4-decimal analytical balance (0.1 mg)' },
+        { ar: 'ميزان حراري رقمي بدقة \u20660.01 °C\u2069 وميزان تحليلي بدقة \u20660.0001 g\u2069', en: 'Digital thermometer probe (0.01 °C resolution) & 4-decimal analytical balance (0.1 mg)' },
       ],
     },
     missions: [
@@ -1130,7 +1130,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'calibrate-ccal',
         order: 1,
         guidedTitle: {
-          ar: 'ركّب الكوب المزدوج، اخلط 50.0 mL ماء بارد (22.00 °C) مع 50.0 mL ماء ساخن (62.00 °C)، وأغلق الغطاء لتحديد C_cal.',
+          ar: 'ركّب الكوب المزدوج، اخلط \u206650.0 mL\u2069 ماء بارد (\u206622.00 °C\u2069) مع \u206650.0 mL\u2069 ماء ساخن (\u206662.00 °C\u2069)، وأغلق الغطاء لتحديد C_cal.',
           en: 'Nest double cups, mix 50.0 mL cold (22.00 °C) & 50.0 mL warm (62.00 °C) water, cap lid, and calibrate C_cal.',
         },
         realisticTitle: {
@@ -1138,7 +1138,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Assemble the insulated calorimeter and perform thermal calibration to estimate C_cal.',
         },
         guidedHint: {
-          ar: 'تجاهل معايرة C_cal يفرض استخدام 0 J/°C ويسبّب خطأ منهجياً يقارب ~6.3% في قيم ΔH.',
+          ar: 'تجاهل معايرة C_cal يفرض استخدام 0 J/°C ويسبّب خطأ منهجياً يقارب \u2066~6.3%\u2069 في قيم ΔH.',
           en: 'Skipping C_cal sets calorimeter capacity to 0 J/°C, producing ~6.3% systematic enthalpy error.',
         },
       },
@@ -1146,7 +1146,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'exothermic-neutralization',
         order: 2,
         guidedTitle: {
-          ar: 'اسكب 50.0 mL من HCl ثم 50.0 mL من NaOH (1.000 M)، أغلق الغطاء وحرّك السلك لرصد ΔT = +6.42 °C.',
+          ar: 'اسكب \u206650.0 mL\u2069 من \u2066HCl\u2069 ثم \u206650.0 mL\u2069 من \u2066NaOH\u2069 (\u20661.000 M\u2069)، أغلق الغطاء وحرّك السلك لرصد ΔT = +\u20666.42 °C\u2069.',
           en: 'Pour 50.0 mL HCl then 50.0 mL NaOH (1.000 M), close the lid, and stir to capture ΔT = +6.42 °C.',
         },
         realisticTitle: {
@@ -1154,7 +1154,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Run the exothermic neutralization reaction and log the temperature curve.',
         },
         guidedHint: {
-          ar: 'لأن التفاعل يطلق الحرارة إلى المحلول، تكون إشارة ΔH سالبة دائماً (-57.30 kJ/mol).',
+          ar: 'لأن التفاعل يطلق الحرارة إلى المحلول، تكون إشارة ΔH سالبة دائماً (-\u206657.30 kJ\u2069/mol).',
           en: 'Because heat exits the reaction into the solution, ΔH is always negative (-57.30 kJ/mol).',
         },
       },
@@ -1162,7 +1162,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'endothermic-dissolution',
         order: 3,
         guidedTitle: {
-          ar: 'صفّر قارب الوزن (TARE)، زن 8.0040 g من NH₄NO₃، أذبها في 100.0 mL ماء لقياس ΔT = -5.36 °C.',
+          ar: 'صفّر قارب الوزن (TARE)، زن \u20668.0040 g\u2069 من \u2066NH₄NO₃\u2069، أذبها في \u2066100.0 mL\u2069 ماء لقياس ΔT = -\u20665.36 °C\u2069.',
           en: 'TARE the boat, weigh 8.0040 g NH₄NO₃, and dissolve in 100.0 mL water to observe ΔT = -5.36 °C.',
         },
         realisticTitle: {
@@ -1170,7 +1170,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Weigh NH₄NO₃ gravimetrically and record the endothermic dissolution curve.',
         },
         guidedHint: {
-          ar: 'نسيان زر TARE يطرح وزن القارب (1.4500 g) من الملح ويخفض |ΔT| بنسبة -18.1%.',
+          ar: 'نسيان زر TARE يطرح وزن القارب (\u20661.4500 g\u2069) من الملح ويخفض |ΔT| بنسبة -\u206618.1%\u2069.',
           en: 'Skipping TARE leaves 1.4500 g boat mass counted as salt, cutting |ΔT| by -18.1%.',
         },
       },
@@ -1178,7 +1178,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'back-extrapolation-qc',
         order: 4,
         guidedTitle: {
-          ar: 'اسحب نقطتي الاستيفاء العكسي لتبريد نيوتن عند t₀ = 20 s، وأدخل ΔH بإشارته (-57.30 و+25.70 kJ/mol).',
+          ar: 'اسحب نقطتي الاستيفاء العكسي لتبريد نيوتن عند t₀ = \u206620 s\u2069، وأدخل ΔH بإشارته (-57.30 و+\u206625.70 kJ\u2069/mol).',
           en: 'Drag tail anchor dots to extrapolate back to t₀ = 20 s, then submit signed ΔH (-57.30 & +25.70 kJ/mol).',
         },
         realisticTitle: {
@@ -1193,7 +1193,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'At constant atmospheric pressure, reaction heat equals enthalpy change (q_p = ΔH). By the First Law, thermal energy balances between the reaction, aqueous solution, and calorimeter hardware.',
       },
       mechanism: {
-        ar: 'تتعادل شوارد H⁺ وOH⁻ طاردةً للحرارة لتكوين الماء، بينما يمتص تفكك الشبكة البلورية لنترات الأمونيوم طاقة من المحلول فتنخفض درجة حرارته ويظهر تكاثف رطوبة خارج الكوب.',
+        ar: 'تتعادل شوارد \u2066H⁺\u2069 و\u2066OH⁻\u2069 طاردةً للحرارة لتكوين الماء، بينما يمتص تفكك الشبكة البلورية لنترات الأمونيوم طاقة من المحلول فتنخفض درجة حرارته ويظهر تكاثف رطوبة خارج الكوب.',
         en: 'H⁺ + OH⁻ neutralization releases heat into water (warming > 26 °C shimmer), whereas NH₄NO₃ lattice dissociation absorbs heat from water (cooling < 18 °C condensation).',
       },
       equations: [
@@ -1239,7 +1239,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Single cup or open lid amplifies Newtonian cooling loss (k jumps from 0.0018 to 0.0150 s⁻¹).',
         },
         {
-          ar: 'ملامسة مجس الحرارة لقاع الكوب أو جداره تُدخل انحيازاً ثابتاً بمقدار ±0.35 °C.',
+          ar: 'ملامسة مجس الحرارة لقاع الكوب أو جداره تُدخل انحيازاً ثابتاً بمقدار \u2066±0.35 °C\u2069.',
           en: 'Resting the thermometer probe against the bottom wall injects ±0.35 °C bias.',
         },
       ],
@@ -1259,7 +1259,7 @@ export const PHARMA_CHEM_LAB_PAD = {
     standardCode: 'Initial Rates · Arrhenius Kinetics (S₂O₈²⁻ / I⁻)',
     overview: {
       objective: {
-        ar: 'تحديد رتب التفاعل m وn، ثابت السرعة k(25 °C) = 0.01250 M⁻¹s⁻¹، وطاقة التنشيط E_a = 52.00 kJ/mol باستخدام وميض النشا–ثلاثي اليوديد.',
+        ar: 'تحديد رتب التفاعل m وn، ثابت السرعة k(\u206625 °C\u2069) = \u20660.01250 M⁻¹s⁻¹\u2069، وطاقة التنشيط E_a = \u206652.00 kJ/mol\u2069 باستخدام وميض النشا–ثلاثي اليوديد.',
         en: 'Determine orders m & n, second-order k(25 °C) = 0.01250 M⁻¹s⁻¹, and E_a = 52.00 kJ/mol via the starch–triiodide clock reaction.',
       },
       importance: {
@@ -1267,13 +1267,13 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Core kinetic benchmark for initial-rates order determination and temperature-driven shelf-life modeling.',
       },
       specimenContext: {
-        ar: 'محاليل قياسية: 0.200 M KI، و0.100 M Na₂S₂O₈، و0.0040 M Na₂S₂O₃ محدِّد للوقت، و1% كاشف نشا، وماء مقطّر للحفاظ على V_total = 50.0 mL.',
+        ar: 'محاليل قياسية: \u20660.200 M KI\u2069، و\u20660.100 M Na₂S₂O₈\u2069، و\u20660.0040 M Na₂S₂O₃\u2069 محدِّد للوقت، و\u20661%\u2069 كاشف نشا، وماء مقطّر للحفاظ على V_total = \u206650.0 mL\u2069.',
         en: 'Stock reagents: 0.200 M KI, 0.100 M Na₂S₂O₈, limiting 0.0040 M Na₂S₂O₃, 1% starch indicator, and distilled H₂O (V_total = 50.0 mL).',
       },
       keyEquipment: [
-        { ar: 'دورقان إيرلنماير 125 mL (دورق A ودورق B)', en: 'Two 125 mL Erlenmeyer reaction flasks (A & B)' },
-        { ar: 'ساعة إيقاف رقمية بدقة 0.01 s مع سجل أزمنة', en: 'Digital stopwatch (0.01 s resolution) with lap memory' },
-        { ar: 'حمام مائي منظم حرارياً (25.0 / 35.0 / 45.0 °C) وميزان حراري رقمي', en: 'Thermostatic water bath (25.0 / 35.0 / 45.0 °C) & digital probe' },
+        { ar: 'دورقان إيرلنماير \u2066125 mL\u2069 (دورق A ودورق B)', en: 'Two 125 mL Erlenmeyer reaction flasks (A & B)' },
+        { ar: 'ساعة إيقاف رقمية بدقة \u20660.01 s\u2069 مع سجل أزمنة', en: 'Digital stopwatch (0.01 s resolution) with lap memory' },
+        { ar: 'حمام مائي منظم حرارياً (25.0 / 35.0 / \u206645.0 °C\u2069) وميزان حراري رقمي', en: 'Thermostatic water bath (25.0 / 35.0 / 45.0 °C) & digital probe' },
       ],
     },
     missions: [
@@ -1281,15 +1281,15 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'kin-step-1',
         order: 1,
         guidedTitle: {
-          ar: 'التشغيل 1 الأساسي (25.0 °C · وميض 20.00 s)',
+          ar: 'التشغيل 1 الأساسي (\u206625.0 °C\u2069 · وميض \u206620.00 s\u2069)',
           en: 'Baseline Run 1 (25.0 °C · 20.00 s flash)',
         },
         realisticTitle: {
-          ar: 'تنفيذ التشغيل المرجعي عند 25.0 °C وتسجيل الزمن',
+          ar: 'تنفيذ التشغيل المرجعي عند \u206625.0 °C\u2069 وتسجيل الزمن',
           en: 'Execute baseline run at 25.0 °C and time flash',
         },
         guidedHint: {
-          ar: '10 mL KI + 5 mL Na₂S₂O₃ + 2 mL نشا + 23 mL H₂O في A، و10 mL Na₂S₂O₈ في B.',
+          ar: '\u206610 mL KI\u2069 + \u20665 mL Na₂S₂O₃\u2069 + \u20662 mL\u2069 نشا + \u206623 mL H₂O\u2069 في A، و\u206610 mL Na₂S₂O₈\u2069 في B.',
           en: '10 mL KI + 5 mL Na₂S₂O₃ + 2 mL starch + 23 mL H₂O in A; 10 mL Na₂S₂O₈ in B.',
         },
       },
@@ -1297,7 +1297,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'kin-step-2',
         order: 2,
         guidedTitle: {
-          ar: 'التشغيلان 2 و3: مضاعفة [I⁻] ثم [S₂O₈²⁻] (10.00 s)',
+          ar: 'التشغيلان 2 و3: مضاعفة [\u2066I⁻\u2069] ثم [\u2066S₂O₈\u2069²⁻] (\u206610.00 s\u2069)',
           en: 'Runs 2 & 3: Double [I⁻] then [S₂O₈²⁻] (10.00 s)',
         },
         realisticTitle: {
@@ -1305,7 +1305,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Complete initial-rates comparison runs at constant V_total',
         },
         guidedHint: {
-          ar: 'اخفض الماء المقطّر إلى 13.0 mL للحفاظ على V_total = 50.0 mL بالضبط.',
+          ar: 'اخفض الماء المقطّر إلى \u206613.0 mL\u2069 للحفاظ على V_total = \u206650.0 mL\u2069 بالضبط.',
           en: 'Lower distilled water to 13.0 mL so total volume remains exactly 50.0 mL.',
         },
       },
@@ -1313,7 +1313,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'kin-step-3',
         order: 3,
         guidedTitle: {
-          ar: 'الحمام المائي الحراري عند 35.0 °C و45.0 °C',
+          ar: 'الحمام المائي الحراري عند \u206635.0 °C\u2069 و\u206645.0 °C\u2069',
           en: 'Water Bath Equilibration at 35.0 °C & 45.0 °C',
         },
         realisticTitle: {
@@ -1321,7 +1321,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Collect flash times at elevated temperatures',
         },
         guidedHint: {
-          ar: 'انتظر اكتمال الاتزان الحراري (35 °C ≈ 10.12 s، 45 °C ≈ 5.35 s).',
+          ar: 'انتظر اكتمال الاتزان الحراري (\u206635 °C\u2069 \u2066≈ 10.12 s\u2069، \u206645 °C\u2069 \u2066≈ 5.35 s\u2069).',
           en: 'Wait for full thermal equilibration (35 °C ≈ 10.12 s, 45 °C ≈ 5.35 s).',
         },
       },
@@ -1329,7 +1329,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'kin-step-4',
         order: 4,
         guidedTitle: {
-          ar: 'حساب الرتبتين m وn وk(25 °C) وE_a وإصدار التقرير',
+          ar: 'حساب الرتبتين m وn وk(\u206625 °C\u2069) وE_a وإصدار التقرير',
           en: 'Submit orders m, n, k(25 °C), and E_a for QC',
         },
         realisticTitle: {
@@ -1337,23 +1337,23 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Analyze Arrhenius regression and submit rate law',
         },
         guidedHint: {
-          ar: 'm = 1، n = 1، k(25 °C) = 0.01250 M⁻¹s⁻¹، E_a = -slope × 8.314 ≈ 52.00 kJ/mol.',
-          en: 'm = 1, n = 1, k(25 °C) = 0.01250 M⁻¹s⁻¹, E_a = -slope × 8.314 ≈ 52.00 kJ/mol.',
+          ar: 'm = 1، n = 1، k(\u206625 °C\u2069) = \u20660.01250 M⁻¹s⁻¹\u2069، E_a = -slope × \u20668.314 ≈ 52.00 kJ/mol\u2069 (بشرط \u2066T(K) = T(°C) + 273.15\u2069).',
+          en: 'm = 1, n = 1, k(25 °C) = 0.01250 M⁻¹s⁻¹, E_a = -slope × 8.314 ≈ 52.00 kJ/mol using T(K) = T(°C) + 273.15.',
         },
       },
     ],
     theory: {
       principle: {
-        ar: 'يعمل تفاعل الثيوكبريتات السريع على إخفاء اليود المتكوّن في الخطوة البطيئة إلى أن يُستهلك تماماً، فتُقاس السرعة الابتدائية بدقة عالية عبر الزمن t_flash.',
-        en: 'Fast reduction by limiting S₂O₃²⁻ holds off triiodide color until complete depletion, allowing precise initial-rate measurement from t_flash.',
+        ar: 'يعمل تفاعل الثيوكبريتات السريع على إخفاء اليود المتكوّن في الخطوة البطيئة إلى أن يُستهلك تماماً، فتُقاس السرعة الابتدائية بدقة عالية عبر زمن الوميض.',
+        en: 'Fast reduction by limiting S₂O₃²⁻ holds off triiodide color until complete depletion, allowing precise initial-rate measurement from the flash time.',
       },
       mechanism: {
-        ar: 'الخطوة البطيئة: S₂O₈²⁻ + 2I⁻ → 2SO₄²⁻ + I₂. الخطوة السريعة: I₂ + 2S₂O₃²⁻ → 2I⁻ + S₄O₆²⁻. بعد نفاد S₂O₃²⁻ يتشكّل المعقد الأزرق-الأسود للنشا مع I₃⁻ فوراً.',
+        ar: 'الخطوة البطيئة: \u2066S₂O₈²⁻ + 2I⁻ → 2SO₄²⁻ + I₂\u2069. الخطوة السريعة: \u2066I₂ + 2S₂O₃²⁻ → 2I⁻ + S₄O₆²⁻\u2069. بعد نفاد \u2066S₂O₃²⁻\u2069 يتشكّل المعقد الأزرق-الأسود للنشا مع \u2066I₃⁻\u2069 فوراً.',
         en: 'Slow: S₂O₈²⁻ + 2I⁻ → 2SO₄²⁻ + I₂. Fast: I₂ + 2S₂O₃²⁻ → 2I⁻ + S₄O₆²⁻. Once S₂O₃²⁻ is consumed, excess I₃⁻ binds starch instantaneously.',
       },
       equations: [
         {
-          formula: 'Rate = Δ[S₂O₈²⁻] / t_flash = (0.5 × [S₂O₃²⁻]₀) / t_flash',
+          formula: 'Rate = Δ[S₂O₈²⁻] / Δt = (0.5 × [S₂O₃²⁻]₀) / Δt',
           description: {
             ar: 'حساب السرعة الابتدائية من استهلاك الثيوكبريتات المحدِّدة.',
             en: 'Initial reaction rate derived from limiting thiosulfate stoichiometry.',
@@ -1369,19 +1369,19 @@ export const PHARMA_CHEM_LAB_PAD = {
         {
           formula: 'ln k = -(E_a / R) · (1 / T) + ln A',
           description: {
-            ar: 'الصورة الخطية لمعادلة أرينيوس حيث E_a (kJ/mol) = -slope × 8.314 عند الرسم مقابل 1000/T.',
-            en: 'Linearized Arrhenius form: E_a (kJ/mol) = -slope × 8.314 when plotted vs 1000/T (K⁻¹).',
+            ar: 'الصورة الخطية لمعادلة أرينيوس حيث \u2066E_a (kJ/mol) = -slope × 8.314\u2069 مع \u2066R = 8.314 J/(mol·K)\u2069 و\u2066T(K) = T(°C) + 273.15\u2069 عند الرسم مقابل \u20661000/T\u2069.',
+            en: 'Linearized Arrhenius form: E_a (kJ/mol) = -slope × 8.314 with R = 8.314 J/(mol·K) and T(K) = T(°C) + 273.15 vs 1000/T (K⁻¹).',
           },
         },
       ],
       acceptanceCriteria: [
         { parameter: { ar: 'الرتب m وn', en: 'Orders m & n' }, limit: 'm = 1, n = 1' },
-        { parameter: { ar: 'ثابت السرعة k(25 °C)', en: 'k(25 °C)' }, limit: '0.01250 M⁻¹s⁻¹ (±6.0%)' },
+        { parameter: { ar: 'ثابت السرعة k(\u206625 °C\u2069)', en: 'k(25 °C)' }, limit: '0.01250 M⁻¹s⁻¹ (±6.0%)' },
         { parameter: { ar: 'طاقة التنشيط E_a', en: 'Activation Energy E_a' }, limit: '52.00 kJ/mol (±6.0%)' },
       ],
       pitfalls: [
         {
-          ar: 'نسيان Na₂S₂O₃ يسبّب تحوّلاً أزرق-أسود فورياً (<0.4 s) عند السكب.',
+          ar: 'نسيان \u2066Na₂S₂O₃\u2069 يسبّب تحوّلاً أزرق-أسود فورياً (\u2066<0.4 s\u2069) عند السكب.',
           en: 'Omitting Na₂S₂O₃ produces an instant blue-black flash (<0.4 s) on contact.',
         },
         {
@@ -1409,7 +1409,7 @@ export const PHARMA_CHEM_LAB_PAD = {
     standardCode: 'Le Chatelier · Selective K_sp · Cation Scheme',
     overview: {
       objective: {
-        ar: 'اختبار مبدأ لو شاتيليه على معقد الكوبالت الوردي↔الأزرق ثم فصل وتشخيص كاتيونات Ag⁺ وPb²⁺ وCu²⁺ وFe³⁺ باستخدام الطرد المركزي المتوازن وشرط Q > K_sp.',
+        ar: 'اختبار مبدأ لو شاتيليه على معقد الكوبالت الوردي↔الأزرق ثم فصل وتشخيص كاتيونات \u2066Ag⁺\u2069 وPb²⁺ وCu²⁺ وFe³⁺ باستخدام الطرد المركزي المتوازن وشرط Q > K_sp.',
         en: 'Map Le Chatelier shifts on cobalt complexes, then separate and identify Ag⁺, Pb²⁺, Cu²⁺, and Fe³⁺ via selective K_sp precipitation and balanced centrifugation.',
       },
       importance: {
@@ -1421,9 +1421,9 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Training Mode contains all 4 cations; Exam Mode randomly hides 2 or 3 cations from {Ag⁺, Pb²⁺, Cu²⁺, Fe³⁺}.',
       },
       keyEquipment: [
-        { ar: 'حمامان حراريان (80–85 °C ساخن / 0 °C ثلجي)', en: 'Dual thermal baths (80–85 °C hot / 0 °C ice)' },
+        { ar: 'حمامان حراريان (\u206680–85 °C\u2069 ساخن / \u20660 °C\u2069 ثلجي)', en: 'Dual thermal baths (80–85 °C hot / 0 °C ice)' },
         { ar: 'جهاز طرد مركزي مكتبي (يتطلب موازنة أنبوب CB)', en: 'Benchtop mini centrifuge (requires CB counterbalance)' },
-        { ar: 'أشرطة مؤشر pH العالمية وقطّارات كواشف دقيقة', en: 'Universal pH indicator strips & calibrated reagent droppers' },
+        { ar: 'أشرطة مؤشر \u2066pH\u2069 العالمية وقطّارات كواشف دقيقة', en: 'Universal pH indicator strips & calibrated reagent droppers' },
       ],
     },
     missions: [
@@ -1439,7 +1439,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Determine ΔH sign from pink↔blue reversal',
         },
         guidedHint: {
-          ar: 'Conc. HCl والتسخين (80 °C) يعطيان الأزرق الملكي [CoCl₄]²⁻؛ أما H₂O وAgNO₃ والتبريد (0 °C) فيعيدان الوردي.',
+          ar: 'Conc. \u2066HCl\u2069 والتسخين (\u206680 °C\u2069) يعطيان الأزرق الملكي [\u2066CoCl₄\u2069]²⁻؛ أما \u2066H₂O\u2069 و\u2066AgNO₃\u2069 والتبريد (\u20660 °C\u2069) فيعيدان الوردي.',
           en: 'Conc. HCl & heating (80 °C) yield royal blue [CoCl₄]²⁻; H₂O, AgNO₃ & cooling (0 °C) restore pink.',
         },
       },
@@ -1447,15 +1447,15 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'eq-step-2',
         order: 2,
         guidedTitle: {
-          ar: 'فصل المجموعة الأولى (Ag⁺ وPb²⁺) بالطرد والحمام الساخن',
+          ar: 'فصل المجموعة الأولى (\u2066Ag⁺\u2069 وPb²⁺) بالطرد والحمام الساخن',
           en: 'Group I separation with centrifuge & 85 °C bath',
         },
         realisticTitle: {
-          ar: 'ترسيب انتقائي للكلوريدات وفصل PbCl₂ الساخن',
+          ar: 'ترسيب انتقائي للكلوريدات وفصل \u2066PbCl₂\u2069 الساخن',
           en: 'Selective chloride precipitation & hot PbCl₂ extraction',
         },
         guidedHint: {
-          ar: '6 M HCl أولاً ثم موازنة المجهول مع CB، فصل S1، التسخين عند 85 °C، فحص KI (أصفر ذهبي) ثم NH₃/HNO₃ (أبيض معاد).',
+          ar: '\u20666 M HCl\u2069 أولاً ثم موازنة المجهول مع CB، فصل S1، التسخين عند \u206685 °C\u2069، فحص KI (أصفر ذهبي) ثم \u2066NH₃\u2069/\u2066HNO₃\u2069 (أبيض معاد).',
           en: '6 M HCl first, balanced spin, decant S1, heat at 85 °C, confirm golden PbI₂ (KI) and white AgCl (NH₃/HNO₃).',
         },
       },
@@ -1463,7 +1463,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'eq-step-3',
         order: 3,
         guidedTitle: {
-          ar: 'فحص pH وفصل Cu²⁺ وFe³⁺',
+          ar: 'فحص \u2066pH\u2069 وفصل Cu²⁺ وFe³⁺',
           en: 'pH control & Cu²⁺/Fe³⁺ confirmatory tests',
         },
         realisticTitle: {
@@ -1471,7 +1471,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Excess NH₃ complexation & KSCN iron confirmation',
         },
         guidedHint: {
-          ar: 'NaOH ثم فائض 6 M NH₃ حتى pH ≥ 10 للحصول على الأزرق الياقوتي [Cu(NH₃)₄]²⁺، ثم إذابة Fe(OH)₃ بـ HCl وإضافة KSCN.',
+          ar: '\u2066NaOH\u2069 ثم فائض \u20666 M NH₃\u2069 حتى \u2066pH ≥ 10\u2069 للحصول على الأزرق الياقوتي [\u2066Cu(NH₃)₄\u2069]²⁺، ثم إذابة \u2066Fe(OH)₃\u2069 بـ \u2066HCl\u2069 وإضافة KSCN.',
           en: 'NaOH then excess 6 M NH₃ (pH ≥ 10) for sapphire [Cu(NH₃)₄]²⁺; acidify Fe(OH)₃ with HCl and add KSCN.',
         },
       },
@@ -1482,14 +1482,14 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Selective precipitation begins once the ion product Q exceeds K_sp; differential hot-water solubility and ligand complexation enable clean separations.',
       },
       mechanism: {
-        ar: '[Co(H₂O)₆]²⁺ (وردي) + 4Cl⁻ ⇌ [CoCl₄]²⁻ (أزرق) + 6H₂O تفاعل ماص للحرارة (ΔH > 0). ترسيب AgCl وPbCl₂ يعتمد على انخفاض K_sp.',
+        ar: '[\u2066Co(H₂O)₆\u2069]²⁺ (وردي) + 4Cl⁻ ⇌ [\u2066CoCl₄\u2069]²⁻ (أزرق) + 6H₂O تفاعل ماص للحرارة (ΔH > 0). ترسيب \u2066AgCl\u2069 و\u2066PbCl₂\u2069 يعتمد على انخفاض K_sp.',
         en: '[Co(H₂O)₆]²⁺ (pink) + 4Cl⁻ ⇌ [CoCl₄]²⁻ (blue) + 6H₂O is endothermic (ΔH > 0). Adding HCl precipitates insoluble Group I chlorides first.',
       },
       equations: [
         {
           formula: '[Co(H₂O)₆]²⁺ + 4Cl⁻ ⇌ [CoCl₄]²⁻ + 6H₂O   (ΔH > 0)',
           description: {
-            ar: 'اتزان معقد الكوبالت الحساس لتركيز Cl⁻ ودرجة الحرارة.',
+            ar: 'اتزان معقد الكوبالت الحساس لتركيز \u2066Cl⁻\u2069 ودرجة الحرارة.',
             en: 'Cobalt hexaaqua–tetrachloro equilibrium driven by Cl⁻ and heat.',
           },
         },
@@ -1515,7 +1515,7 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
       pitfalls: [
         {
-          ar: 'إضافة NaOH أو NH₃ قبل 6 M HCl تكوّن راسباً طينياً مختلطاً يُفسد فصل المجموعة الأولى.',
+          ar: 'إضافة \u2066NaOH\u2069 أو \u2066NH₃\u2069 قبل \u20666 M HCl\u2069 تكوّن راسباً طينياً مختلطاً يُفسد فصل المجموعة الأولى.',
           en: 'Adding base before 6 M HCl precipitates mixed hydroxides as muddy sludge.',
         },
         {
@@ -1523,7 +1523,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Spinning the centrifuge without the CB water tube vibrates the rotor and disturbs the pellet.',
         },
         {
-          ar: 'تخطّي الحمام الساخن (85 °C) يُبقي PbCl₂ محبوساً مع AgCl فيعطي نتيجة سلبية كاذبة لـ Pb²⁺.',
+          ar: 'تخطّي الحمام الساخن (\u206685 °C\u2069) يُبقي \u2066PbCl₂\u2069 محبوساً مع \u2066AgCl\u2069 فيعطي نتيجة سلبية كاذبة لـ Pb²⁺.',
           en: 'Skipping the 85 °C hot bath traps PbCl₂ inside the AgCl pellet, causing a false-negative Pb²⁺ test.',
         },
       ],
@@ -1542,7 +1542,7 @@ export const PHARMA_CHEM_LAB_PAD = {
     standardCode: 'KMnO₄ 2:5 / 1:5 · Iodometry 1:2',
     overview: {
       objective: {
-        ar: 'تقييس محلول KMnO₄ القياسي بأوكسالات الصوديوم الساخنة، وتعيين تركيز Fe²⁺ المجهول دون تسخين، وتقدير تركيز I₂ المجهول بالثيوكبريتات وكاشف النشا المتأخر ضمن دقة ±1.5%.',
+        ar: 'تقييس محلول \u2066KMnO₄\u2069 القياسي بأوكسالات الصوديوم الساخنة، وتعيين تركيز Fe²⁺ المجهول دون تسخين، وتقدير تركيز \u2066I₂\u2069 المجهول بالثيوكبريتات وكاشف النشا المتأخر ضمن دقة \u2066±1.5%\u2069.',
         en: 'Standardize KMnO₄ against hot sodium oxalate, assay unknown Fe²⁺ at room temperature, and determine unknown I₂ by iodometry with delayed starch addition within ±1.5% QC tolerance.',
       },
       importance: {
@@ -1550,13 +1550,13 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Redox titrations are cornerstone analytical techniques in pharmaceutical QC, water monitoring, iron assays, and oxidizer quantification.',
       },
       specimenContext: {
-        ar: 'في التدريب: [KMnO₄]=0.02000 M و[Fe²⁺]=0.0800 M و[I₂]=0.0400 M. في الامتحان: تتغير التراكيز عشوائياً مع إخفاء التلميحات وتفعيل أخطاء HCl وفقاعة السحاحة والنشا المبكر.',
+        ar: 'في التدريب: [\u2066KMnO₄\u2069]=\u20660.02000 M\u2069 و[Fe²⁺]=\u20660.0800 M\u2069 و[\u2066I₂\u2069]=\u20660.0400 M\u2069. في الامتحان: تتغير التراكيز عشوائياً مع إخفاء التلميحات وتفعيل أخطاء \u2066HCl\u2069 وفقاعة السحاحة والنشا المبكر.',
         en: 'Training uses fixed nominal concentrations; Exam randomizes unknowns, hides hints, and enforces real chemical deviations from HCl, air bubbles, unheated oxalate, and early starch.',
       },
       keyEquipment: [
-        { ar: 'سحاحة زجاجية 50.00 mL بصنبور دوراني ومكبر هلالة بمؤشر عين', en: '50.00 mL glass burette with rotary stopcock & eye-level meniscus loupe' },
-        { ar: 'سخان كهربائي ومقياس حرارة رقمي (60–70 °C للأوكسالات)', en: 'Compact hotplate & digital thermometer (60–70 °C for oxalate)' },
-        { ar: 'قوارير KMnO₄ وNa₂S₂O₃ وH₂SO₄ وHCl المشتت وقطارة النشا 1%', en: 'KMnO₄, Na₂S₂O₃, 1 M H₂SO₄, distractor 1 M HCl, and 1% starch dropper' },
+        { ar: 'سحاحة زجاجية \u206650.00 mL\u2069 بصنبور دوراني ومكبر هلالة بمؤشر عين', en: '50.00 mL glass burette with rotary stopcock & eye-level meniscus loupe' },
+        { ar: 'سخان كهربائي ومقياس حرارة رقمي (\u206660–70 °C\u2069 للأوكسالات)', en: 'Compact hotplate & digital thermometer (60–70 °C for oxalate)' },
+        { ar: 'قوارير \u2066KMnO₄\u2069 و\u2066Na₂S₂O₃\u2069 و\u2066H₂SO₄\u2069 و\u2066HCl\u2069 المشتت وقطارة النشا \u20661%\u2069', en: 'KMnO₄, Na₂S₂O₃, 1 M H₂SO₄, distractor 1 M HCl, and 1% starch dropper' },
       ],
     },
     missions: [
@@ -1564,7 +1564,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'redox-step-1',
         order: 1,
         guidedTitle: {
-          ar: 'تقييس KMnO₄ بأوكسالات الصوديوم (2:5)',
+          ar: 'تقييس \u2066KMnO₄\u2069 بأوكسالات الصوديوم (2:5)',
           en: 'Standardize KMnO₄ with Na₂C₂O₄ (2:5)',
         },
         realisticTitle: {
@@ -1572,7 +1572,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Burette conditioning & primary standardization',
         },
         guidedHint: {
-          ar: 'أخرج فقاعة الطرف داخل النفايات، أضف 1 M H₂SO₄، سخّن إلى 60–70 °C، وعاير حتى وردي باهت.',
+          ar: 'أخرج فقاعة الطرف داخل النفايات، أضف \u20661 M H₂SO₄\u2069، سخّن إلى \u206660–70 °C\u2069، وعاير حتى وردي باهت.',
           en: 'Bleed tip bubble into waste, acidify with 1 M H₂SO₄, heat to 60–70 °C, and titrate to pale pink.',
         },
       },
@@ -1588,7 +1588,7 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Iron(II) redox titration in proper acid medium',
         },
         guidedHint: {
-          ar: 'استخدم 1 M H₂SO₄ فقط وتجنّب HCl (الذي يطلق Cl₂ ويضخم الحجم +8.5%)، ولا تسخّن الدورق.',
+          ar: 'استخدم \u20661 M H₂SO₄\u2069 فقط وتجنّب \u2066HCl\u2069 (الذي يطلق \u2066Cl₂\u2069 ويضخم الحجم +\u20668.5%\u2069)، ولا تسخّن الدورق.',
           en: 'Use 1 M H₂SO₄ (avoid HCl which produces Cl₂ and +8.5% error); do not heat Fe²⁺.',
         },
       },
@@ -1596,7 +1596,7 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'redox-step-3',
         order: 3,
         guidedTitle: {
-          ar: 'اليودومترية: Na₂S₂O₃ مقابل I₂ (1:2)',
+          ar: 'اليودومترية: \u2066Na₂S₂O₃\u2069 مقابل \u2066I₂\u2069 (1:2)',
           en: 'Iodometry: Na₂S₂O₃ vs unknown I₂ (1:2)',
         },
         realisticTitle: {
@@ -1604,25 +1604,25 @@ export const PHARMA_CHEM_LAB_PAD = {
           en: 'Execute iodometric titration and pinpoint endpoint',
         },
         guidedHint: {
-          ar: 'اقرأ قاع الهلالة الشفافة عند 0°، أضف النشا بعد الأصفر الباهت (~70% V_eq)، ثم أكمل نقطة بنقطة.',
-          en: 'Read bottom concave meniscus at 0°, add starch at pale straw (~70% V_eq), finish dropwise.',
+          ar: 'اقرأ قاع الهلالة الشفافة عند \u20660°\u2069، أضف النشا بعد الأصفر الباهت (\u2066~70%\u2069 من حجم التكافؤ)، ثم أكمل نقطة بنقطة.',
+          en: 'Read bottom concave meniscus at 0°, add starch at pale straw (~70% equivalence volume), finish dropwise.',
         },
       },
     ],
     theory: {
       principle: {
-        ar: 'تعتمد البرمنغنومترية على الاختزال الذاتي لـ MnO₄⁻ البنفسجي إلى Mn²⁺ عديم اللون في وسط H₂SO₄ الحامضي، بينما تستخدم اليودومترية كاشف النشا المتأخر لاقتناص بقايا I₂ بدقة عالية.',
+        ar: 'تعتمد البرمنغنومترية على الاختزال الذاتي لـ \u2066MnO₄⁻\u2069 البنفسجي إلى Mn²⁺ عديم اللون في وسط \u2066H₂SO₄\u2069 الحامضي، بينما تستخدم اليودومترية كاشف النشا المتأخر لاقتناص بقايا \u2066I₂\u2069 بدقة عالية.',
         en: 'Permanganometry exploits self-indicating reduction of purple MnO₄⁻ to colorless Mn²⁺ in H₂SO₄; iodometry uses delayed starch addition to pinpoint trace residual I₂.',
       },
       mechanism: {
-        ar: 'تتطلب تفاعلات البرمنغنات وسطاً حامضياً قوياً غير مختزل (H₂SO₄) لمنع ترسب MnO₂ البني وتفادي أكسدة الكلوريد Cl⁻ عند استخدام HCl. في اليودومترية يؤدي النشا المبكر إلى احتجاز I₂ داخل لولب الأميلوز.',
+        ar: 'تتطلب تفاعلات البرمنغنات وسطاً حامضياً قوياً غير مختزل (\u2066H₂SO₄\u2069) لمنع ترسب \u2066MnO₂\u2069 البني وتفادي أكسدة الكلوريد \u2066Cl⁻\u2069 عند استخدام \u2066HCl\u2069. في اليودومترية يؤدي النشا المبكر إلى احتجاز \u2066I₂\u2069 داخل لولب الأميلوز.',
         en: 'Permanganate requires a strong non-reducing acid (H₂SO₄) to prevent brown MnO₂ precipitation and avoid Cl⁻ oxidation caused by HCl. Early starch locks I₂ into a slow-reacting amylose complex.',
       },
       equations: [
         {
           formula: '2MnO₄⁻ + 5C₂O₄²⁻ + 16H⁺ → 2Mn²⁺ + 10CO₂ + 8H₂O',
           description: {
-            ar: 'معايرة KMnO₄ القياسية بأوكسالات الصوديوم (نسبة مولية 2:5).',
+            ar: 'معايرة \u2066KMnO₄\u2069 القياسية بأوكسالات الصوديوم (نسبة مولية 2:5).',
             en: 'KMnO₄ standardization with sodium oxalate (2:5 molar ratio).',
           },
         },
@@ -1648,23 +1648,23 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
       pitfalls: [
         {
-          ar: 'استخدام HCl بدل H₂SO₄ يسبب أكسدة الكلوريد إلى غاز Cl₂ ويُدخل خطأ +8.5% في حجم التكافؤ.',
-          en: 'Using HCl instead of H₂SO₄ oxidizes Cl⁻ to Cl₂ gas, inflating V_eq by +8.5%.',
+          ar: 'استخدام \u2066HCl\u2069 يؤكسد الكلوريد إلى \u2066Cl₂\u2069 (+ \u20668.5%\u2069 خطأ)، واستخدام \u2066HNO₃\u2069 يتداخل كمؤكسد قوي منافس؛ لذا يُشترط \u2066H₂SO₄\u2069 فقط.',
+          en: 'Using HCl oxidizes Cl⁻ to Cl₂ gas (+8.5% error), and HNO₃ interferes as a competing strong oxidizer; use H₂SO₄ exclusively.',
         },
         {
-          ar: 'غياب H₂SO₄ ينتج راسب MnO₂ البني ويمنع الوصول لنقطة النهاية الوردية الصافية.',
+          ar: 'غياب \u2066H₂SO₄\u2069 ينتج راسب \u2066MnO₂\u2069 البني ويمنع الوصول لنقطة النهاية الوردية الصافية.',
           en: 'Omitting H₂SO₄ precipitates brown MnO₂ instead of forming colorless Mn²⁺.',
         },
         {
-          ar: 'ترك فقاعة هواء في طرف السحاحة يضيف خطأً وهمياً قدره +1.20 mL للحجم المقروء.',
+          ar: 'ترك فقاعة هواء في طرف السحاحة يضيف خطأً وهمياً قدره +\u20661.20 mL\u2069 للحجم المقروء.',
           en: 'Leaving an air bubble in the burette tip creates a +1.20 mL phantom volume error.',
         },
         {
-          ar: 'إضافة النشا مبكراً (قبل 70% من التكافؤ) تثبّت معقد اليود–النشا وتؤخّر النهاية بنحو +4.5%.',
+          ar: 'إضافة النشا مبكراً (قبل \u206670%\u2069 من التكافؤ) تثبّت معقد اليود–النشا وتؤخّر النهاية بنحو +\u20664.5%\u2069.',
           en: 'Adding starch before 70% equivalence locks up I₂ inside the starch helix (+4.5% overshoot).',
         },
         {
-          ar: 'القراءة بزاوية مائلة (±15°) تُدخل خطأ اختلاف المنظر (±0.25 إلى ±0.45 mL).',
+          ar: 'القراءة بزاوية مائلة (\u2066±15\u2069°) تُدخل خطأ اختلاف المنظر (\u2066±0.25\u2069 إلى \u2066±0.45 mL\u2069).',
           en: 'Reading off eye level (±15°) introduces ±0.25–0.45 mL parallax error.',
         },
       ],

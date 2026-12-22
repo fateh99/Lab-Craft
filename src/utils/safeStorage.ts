@@ -1,5 +1,6 @@
 import { PlayerProgress } from '../types/lab';
 import { StorageLike } from '../engine/welcomeSplashState';
+import { resolveLabId } from '../data/labRegistry';
 
 /**
  * Safely resolves `window.localStorage` without throwing SecurityError in
@@ -103,6 +104,7 @@ export const EMPTY_PLAYER_PROGRESS: PlayerProgress = {
 /**
  * Validates and normalizes parsed `PlayerProgress` from storage so corrupted
  * payloads (e.g. `"null"`, arrays, NaN scores, or prototype keys) never crash UI.
+ * Also maps retired legacy lab IDs through `LEGACY_LAB_ID_ALIASES`.
  */
 export function sanitizePlayerProgress(raw: unknown): PlayerProgress {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
@@ -113,10 +115,12 @@ export function sanitizePlayerProgress(raw: unknown): PlayerProgress {
   const completedMissionIds: string[] = Array.isArray(obj.completedMissionIds)
     ? Array.from(
         new Set(
-          obj.completedMissionIds.filter(
-            (id): id is string =>
-              typeof id === 'string' && /^[a-z0-9_-]{1,80}$/i.test(id)
-          )
+          obj.completedMissionIds
+            .filter(
+              (id): id is string =>
+                typeof id === 'string' && /^[a-z0-9_-]{1,80}$/i.test(id)
+            )
+            .map((id) => resolveLabId(id))
         )
       )
     : [];
@@ -140,7 +144,8 @@ export function sanitizePlayerProgress(raw: unknown): PlayerProgress {
         v >= 0 &&
         v <= 100
       ) {
-        bestScores[k] = v;
+        const canonicalKey = resolveLabId(k);
+        bestScores[canonicalKey] = Math.max(bestScores[canonicalKey] ?? 0, v);
       }
     }
   }

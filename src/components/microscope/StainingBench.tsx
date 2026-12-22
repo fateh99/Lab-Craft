@@ -33,6 +33,11 @@ import { labAudio } from '../../utils/audio';
 import { playError, playSuccess } from '../../utils/soundEngine';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { StudioTopBar } from '../studio/StudioTopBar';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface StainingBenchProps {
   protocol: MicroscopeStainType;
@@ -81,6 +86,8 @@ export function StainingBench({
   const organism = getCompendialOrganism(organismId);
   const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const [stainState, setStainState] = useState(() =>
     createInitialStainingState(organismId, protocol)
@@ -716,6 +723,56 @@ export function StainingBench({
     setStainState(createInitialStainingState(organismId, protocol));
   };
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    const isAr = lang === 'ar';
+
+    if (equippedReagent) {
+      return {
+        stepKey: `stain-apply-${equippedReagent}`,
+        fromSelector: `[data-testid="stain-drag-${equippedReagent}"]`,
+        toSelector: '[data-testid="staining-slide-zone"]',
+        actionType: 'drag',
+        label: isAr ? 'طبّق على الشريحة' : 'Apply to slide',
+      };
+    }
+
+    if (highlightedTool === 'slide') {
+      return {
+        stepKey: 'stain-heat-fix',
+        fromSelector: '[data-testid="staining-slide-zone"]',
+        toSelector: '[data-testid="staining-bunsen-zone"]',
+        actionType: 'drag',
+        label: isAr ? 'مرّر باللهب' : 'Pass in flame',
+      };
+    }
+
+    if (highlightedTool) {
+      return {
+        stepKey: `stain-pick-${highlightedTool}`,
+        fromSelector: `[data-testid="stain-drag-${highlightedTool}"]`,
+        actionType: 'tap',
+        label: isAr ? 'اختر الأداة' : 'Pick tool',
+      };
+    }
+
+    if (canMoveToMicroscope) {
+      return {
+        stepKey: 'stain-to-microscope',
+        fromSelector: '[data-testid="move-slide-to-microscope-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'للمجهر' : 'To microscope',
+      };
+    }
+
+    return null;
+  }, [canMoveToMicroscope, equippedReagent, highlightedTool, lang]);
+
   return (
     <div
       data-testid="staining-bench-view"
@@ -1247,6 +1304,20 @@ export function StainingBench({
           </span>
         </div>
       )}
+
+      {/* Training-Only Universal Ghost-Hand Guidance Overlay */}
+      <DomGhostDragCue
+        active={!isRealistic && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={lang === 'ar' ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="staining-ghost-cue"
+      />
     </div>
   );
 }

@@ -63,6 +63,11 @@ import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { labAudio } from '../../utils/audio';
 import { StudioTopBar } from '../studio/StudioTopBar';
 import { StudioLabPadFab } from '../studio/StudioLabPadFab';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -128,6 +133,8 @@ export function DissolutionWorkbench({
 
   const isExamMode = diagnostics?.mode === 'realistic';
   const hazardLoggedRef = useRef(false);
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const evaluation = useMemo(() => evaluateDissolutionRun(state), [state]);
   const formulation = useMemo(
@@ -775,6 +782,223 @@ export function DissolutionWorkbench({
     },
   ];
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    const isAr = lang === 'ar';
+    if (showResult || labPadOpen) return null;
+
+    if (activeScene === 'media') {
+      if (state.benchMode === 'pharmacopeial') {
+        if (!state.saltAddedToVessel && state.saltWeighedG < 6.6) {
+          return {
+            stepKey: 'diss-weigh-salt',
+            fromSelector: '[data-testid="diss-weigh-salt-btn"]',
+            actionType: 'tap',
+            label: isAr ? 'زن الملح' : 'Weigh salt',
+          };
+        }
+        if (!state.saltAddedToVessel && state.saltWeighedG >= 6.6) {
+          return {
+            stepKey: 'diss-transfer-salt',
+            fromSelector: '[data-testid="diss-salt-drag-btn"]',
+            toSelector: '[data-testid="diss-vol-readout"]',
+            actionType: 'drag',
+            label: isAr ? 'انقل للوعاء' : 'Add to vessel',
+          };
+        }
+        if (state.saltAddedToVessel && state.mediaVolumeMl < 885) {
+          return {
+            stepKey: 'diss-pour-water',
+            fromSelector: '[data-testid="diss-pour-btn"]',
+            actionType: 'tap',
+            label: isAr ? 'اسكب الماء' : 'Pour water',
+          };
+        }
+        if (state.mediaVolumeMl >= 885 && !state.bufferPhVerified) {
+          return {
+            stepKey: 'diss-verify-ph',
+            fromSelector: '[data-testid="diss-verify-ph-btn"]',
+            actionType: 'tap',
+            label: isAr ? 'افحص pH' : 'Verify pH',
+          };
+        }
+      } else if (!isMediaVolumeInSpec(state.mediaVolumeMl)) {
+        return {
+          stepKey: 'diss-pour-media',
+          fromSelector: '[data-testid="diss-pour-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'اسكب 900 mL' : 'Pour 900 mL',
+        };
+      }
+
+      if (!state.degassed) {
+        return {
+          stepKey: 'diss-degas',
+          fromSelector: '[data-testid="diss-degas-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'انزع الغازات' : 'Degas',
+        };
+      }
+      if (!isBathTempInSpec(state.bathTempC)) {
+        return {
+          stepKey: 'diss-temp',
+          fromSelector: '[data-testid="diss-temp-controller"]',
+          actionType: 'tap',
+          label: isAr ? 'اضبط 37°C' : 'Set 37°C',
+        };
+      }
+      return {
+        stepKey: 'diss-goto-paddle',
+        fromSelector: '[data-testid="diss-nav-paddle"]',
+        actionType: 'tap',
+        label: isAr ? 'التالي: الذوبان' : 'Next: Run',
+      };
+    }
+
+    if (activeScene === 'paddle') {
+      if (!state.tabletDropped) {
+        return {
+          stepKey: 'diss-drop-unit',
+          fromSelector: '[data-testid="diss-tablet-drag"]',
+          toSelector: '[data-testid="diss-vessel-dropzone"]',
+          actionType: 'drag',
+          label: isAr ? 'أسقط الوحدة' : 'Drop unit',
+        };
+      }
+      if (!state.paddleLowered) {
+        return {
+          stepKey: 'diss-lower-shaft',
+          fromSelector: '[data-testid="diss-lower-paddle-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'أنزل المجذاف' : 'Lower shaft',
+        };
+      }
+      if (state.runStatus === 'idle') {
+        return {
+          stepKey: 'diss-start-run',
+          fromSelector: '[data-testid="diss-start-run-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'ابدأ الذوبان' : 'Start run',
+        };
+      }
+      if (state.runStatus === 'complete' && !state.sampleWithdrawn) {
+        return {
+          stepKey: 'diss-withdraw-sample',
+          fromSelector: '[data-testid="diss-syringe-plunger"]',
+          toSelector: '[data-testid="diss-syringe-ml"]',
+          actionType: 'drag',
+          label: isAr ? 'اسحب 10 mL' : 'Draw 10 mL',
+        };
+      }
+      if (state.sampleWithdrawn) {
+        return {
+          stepKey: 'diss-goto-quantify',
+          fromSelector: '[data-testid="diss-goto-quantify"]',
+          actionType: 'tap',
+          label: isAr ? 'التالي: القياس' : 'Next: Analyze',
+        };
+      }
+      return null;
+    }
+
+    if (activeScene === 'quantify') {
+      if (!state.selectedAnalyzer) {
+        const recTestId =
+          formulation.recommendedAnalyzer === 'hplc'
+            ? 'diss-route-hplc'
+            : 'diss-route-uv';
+        return {
+          stepKey: `diss-pick-${formulation.recommendedAnalyzer}`,
+          fromSelector: `[data-testid="${recTestId}"]`,
+          actionType: 'tap',
+          label: isAr ? 'اختر الجهاز' : 'Pick analyzer',
+        };
+      }
+      if (state.selectedAnalyzer === 'uv_vis') {
+        if (!state.uvCuvetteWiped) {
+          return {
+            stepKey: 'diss-uv-wipe',
+            fromSelector: '[data-testid="diss-uv-tool-tissue"]',
+            toSelector: '[data-testid="diss-uv-cuvette-sample"]',
+            actionType: 'drag',
+            label: isAr ? 'امسح الخلية' : 'Wipe cuvette',
+          };
+        }
+        if (!state.uvBlankZeroed) {
+          return {
+            stepKey: 'diss-uv-zero',
+            fromSelector: '[data-testid="diss-uv-cuvette-blank"]',
+            toSelector: '[data-testid="diss-uv-hw-zero-btn"]',
+            actionType: 'drag',
+            label: isAr ? 'صفّر بالبلانك' : 'Zero blank',
+          };
+        }
+        if (!state.uvSampleInserted) {
+          return {
+            stepKey: 'diss-uv-read',
+            fromSelector: '[data-testid="diss-uv-cuvette-sample"]',
+            toSelector: '[data-testid="diss-uv-hw-read-btn"]',
+            actionType: 'drag',
+            label: isAr ? 'اقرأ العينة' : 'Read sample',
+          };
+        }
+        return {
+          stepKey: 'diss-uv-profile',
+          fromSelector: '[data-testid="diss-goto-profile"]',
+          actionType: 'tap',
+          label: isAr ? 'عرض المنحنى' : 'View profile',
+        };
+      }
+      if (!state.hplcVialFilled) {
+        return {
+          stepKey: 'diss-hplc-fill',
+          fromSelector: '[data-testid="diss-hplc-syringe"]',
+          toSelector: '[data-testid="diss-hplc-vial-zone"]',
+          actionType: 'drag',
+          label: isAr ? 'املأ القارورة' : 'Fill vial',
+        };
+      }
+      if (!state.hplcVialInAutosampler) {
+        return {
+          stepKey: 'diss-hplc-load',
+          fromSelector: '[data-testid="diss-hplc-vial"]',
+          toSelector: '[data-testid="diss-hplc-autosampler-slot"]',
+          actionType: 'drag',
+          label: isAr ? 'حمّل العينة' : 'Load vial',
+        };
+      }
+      if (state.hplcRunStatus === 'idle') {
+        return {
+          stepKey: 'diss-hplc-inject',
+          fromSelector: '[data-testid="diss-hplc-inject-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'ابدأ الحقن' : 'Inject',
+        };
+      }
+      if (state.hplcRunStatus === 'complete') {
+        return {
+          stepKey: 'diss-hplc-profile',
+          fromSelector: '[data-testid="diss-goto-profile"]',
+          actionType: 'tap',
+          label: isAr ? 'عرض المنحنى' : 'View profile',
+        };
+      }
+      return null;
+    }
+
+    return {
+      stepKey: 'diss-inspect-report',
+      fromSelector: '[data-testid="diss-inspect-report-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'افتح التقرير' : 'Open report',
+    };
+  }, [activeScene, formulation.recommendedAnalyzer, labPadOpen, lang, showResult, state]);
+
   return (
     <div
       dir={dir}
@@ -1022,6 +1246,20 @@ export function DissolutionWorkbench({
         closeTestId="diss-result-close-btn"
         retryTestId="diss-result-retry-btn"
         backTestId="diss-result-back-btn"
+      />
+
+      {/* Training-Only Universal Ghost-Hand Guidance Overlay */}
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={lang === 'ar' ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="diss-ghost-cue"
       />
     </div>
   );

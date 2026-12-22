@@ -5,6 +5,7 @@ import {
   BookOpen,
   CheckCircle2,
   Droplets,
+  Eye,
   HelpCircle,
   RotateCcw,
   ShieldAlert,
@@ -55,6 +56,11 @@ import { LegionellaLabPadModal } from './LegionellaLabPadModal';
 import { LegionellaScene1Elution } from './LegionellaScene1Elution';
 import { LegionellaScene2Pretreat } from './LegionellaScene2Pretreat';
 import { LegionellaScene3ConfirmVerdict } from './LegionellaScene3ConfirmVerdict';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface LegionellaWorkbenchProps {
   muted: boolean;
@@ -156,6 +162,8 @@ export const LegionellaWorkbench: React.FC<LegionellaWorkbenchProps> = ({
   const toastCounterRef = useRef(1);
   const diagnostics = useLabDiagnosticsOptional();
   const { isRealistic, handleSopDeviation } = useLabToastAndDiagnostics();
+  const { triggerCount, triggerShowMe } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const showToast = useCallback(
     (tone: BilingualToastTone, msgOrAr: LocalizedText | string, en?: string) => {
@@ -482,6 +490,149 @@ export const LegionellaWorkbench: React.FC<LegionellaWorkbenchProps> = ({
   const activeStepNum =
     scene === 'elution' ? 1 : scene === 'pretreat' ? 2 : scene === 'verdict' ? 3 : 0;
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (scene === 'setup' || resultModalOpen || labPadOpen) return null;
+
+    if (scene === 'elution') {
+      if (!scene1.membraneMounted) {
+        return {
+          stepKey: 'leg-membrane',
+          fromSelector: '[data-cue="leg-s1-membrane"]',
+          toSelector: '[data-cue="leg-s1-manifold"]',
+          actionType: 'drag',
+          label: isAr ? 'ركّب الغشاء' : 'Mount filter',
+        };
+      }
+      if (!scene1.funnelLocked) {
+        return {
+          stepKey: 'leg-funnel',
+          fromSelector: '[data-cue="leg-s1-funnel"]',
+          toSelector: '[data-cue="leg-s1-manifold"]',
+          actionType: 'drag',
+          label: isAr ? 'أغلق القمع' : 'Lock funnel',
+        };
+      }
+      if (scene1.waterPouredPct < 100) {
+        return {
+          stepKey: 'leg-pour',
+          fromSelector: '[data-cue="leg-s1-bottle"]',
+          toSelector: '[data-cue="leg-s1-manifold"]',
+          actionType: 'drag',
+          label: isAr ? 'اسكب العينة' : 'Pour sample',
+        };
+      }
+      if (scene1.vacuumFilteredPct < 100) {
+        return {
+          stepKey: 'leg-vacuum',
+          fromSelector: '[data-cue="leg-s1-vacuum"]',
+          actionType: 'tap',
+          label: isAr ? 'اضغط للتفريغ' : 'Hold vacuum',
+        };
+      }
+      if (!scene1.funnelRemoved || !scene1.membraneInEluate) {
+        return {
+          stepKey: 'leg-eluate-transfer',
+          fromSelector: '[data-cue="leg-s1-manifold"]',
+          toSelector: '[data-cue="leg-s1-eluate"]',
+          actionType: 'drag',
+          label: isAr ? 'انقل للأنبوب' : 'To eluate',
+        };
+      }
+      if (scene1.eluateShakenPct < 100) {
+        return {
+          stepKey: 'leg-shake',
+          fromSelector: '[data-cue="leg-s1-eluate"]',
+          actionType: 'tap',
+          label: isAr ? 'رجّ للإذابة' : 'Shake tube',
+        };
+      }
+      return null;
+    }
+
+    if (scene === 'pretreat') {
+      if (scene2.mountedTipId === null) {
+        return {
+          stepKey: 'leg-tip',
+          fromSelector: '[data-cue="leg-s2-tip-box"]',
+          actionType: 'tap',
+          label: isAr ? 'ركّب طرفاً' : 'Attach tip',
+        };
+      }
+      if (!scene2.untreatedAliquoted) {
+        return {
+          stepKey: 'leg-aliquot-eluate',
+          fromSelector: '[data-cue="leg-s2-pipette"]',
+          toSelector: '[data-cue="leg-s2-eluate"]',
+          actionType: 'drag',
+          label: isAr ? 'اسحب المستخلص' : 'Aspirate',
+        };
+      }
+      if (!scene2.heatTubeInBath && scene2.heatAliquoted) {
+        return {
+          stepKey: 'leg-heat-bath',
+          fromSelector: '[data-cue="leg-s2-heat"]',
+          toSelector: '[data-cue="leg-s2-bath"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع في 50°C' : 'To 50°C bath',
+        };
+      }
+      if (!scene2.acidBufferAdded && scene2.acidAliquoted) {
+        return {
+          stepKey: 'leg-acid-buffer',
+          fromSelector: '[data-cue="leg-s2-pipette"]',
+          toSelector: '[data-cue="leg-s2-acid-bottle"]',
+          actionType: 'drag',
+          label: isAr ? 'أضف HCl–KCl' : 'Add acid',
+        };
+      }
+      if (
+        (scene2.platedBcyeDrop && scene2.spreadBcyePct < 100) ||
+        (scene2.platedGvpcHeatDrop && scene2.spreadGvpcHeatPct < 100) ||
+        (scene2.platedGvpcAcidDrop && scene2.spreadGvpcAcidPct < 100)
+      ) {
+        return {
+          stepKey: 'leg-spread',
+          fromSelector: '[data-cue="leg-s2-spreader"]',
+          toSelector: '[data-cue="leg-s2-incubator"]',
+          actionType: 'drag',
+          label: isAr ? 'افرد بالناشر' : 'Spread drop',
+        };
+      }
+      return null;
+    }
+
+    if (!scene3.pickedColonyWithLoop || scene3.streakedPlusCysPct < 100 || scene3.streakedMinusCysPct < 100) {
+      return {
+        stepKey: 'leg-split-streak',
+        fromSelector: '[data-cue="leg-s3-loop"]',
+        toSelector: '[data-cue="leg-s3-split-plate"]',
+        actionType: 'drag',
+        label: isAr ? 'خطّط النصفين' : 'Streak halves',
+      };
+    }
+    if (!scene3.latexAgglutinationTested) {
+      return {
+        stepKey: 'leg-latex',
+        fromSelector: '[data-cue="leg-s3-latex-dropper"]',
+        toSelector: '[data-cue="leg-s3-latex-card"]',
+        actionType: 'drag',
+        label: isAr ? 'اسحب القطّارة' : 'Drop SG1',
+      };
+    }
+    return {
+      stepKey: 'leg-submit',
+      fromSelector: '[data-cue="leg-s3-submit"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [isAr, labPadOpen, resultModalOpen, scene, scene1, scene2, scene3]);
+
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
@@ -542,6 +693,21 @@ export const LegionellaWorkbench: React.FC<LegionellaWorkbenchProps> = ({
           <div className="hidden md:block">
             <LabModeToggle compact testIdPrefix="legionella-header-mode-toggle" />
           </div>
+
+          {!isRealistic && scene !== 'setup' && (
+            <button
+              type="button"
+              data-testid="legionella-show-me-btn"
+              onClick={() => {
+                labAudio.playClick();
+                triggerShowMe();
+              }}
+              className="h-8 px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold inline-flex items-center gap-1 transition cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{isAr ? '؟ أرني' : '? Show Me'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -778,6 +944,20 @@ export const LegionellaWorkbench: React.FC<LegionellaWorkbenchProps> = ({
           }}
         />
       )}
+
+      {/* Training-Only Universal Ghost-Hand Guidance Overlay */}
+      <DomGhostDragCue
+        active={!isRealistic && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="legionella-ghost-cue"
+      />
     </div>
   );
 };

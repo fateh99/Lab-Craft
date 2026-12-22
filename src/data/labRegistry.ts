@@ -573,18 +573,60 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
   // CLINICAL DIAGNOSTICS & MOLECULAR BIOTECH
   // =========================================================================
   {
-    id: 'sandwich-elisa',
-    slug: 'sandwich-elisa',
+    id: 'clinical-elisa-diagnostics',
+    slug: 'clinical-elisa-diagnostics',
     title: {
-      ar: 'اختبار الإليزا — المقايسة المناعية المرتبطة بالإنزيم (Sandwich ELISA)',
-      en: 'Sandwich ELISA Assay (Enzyme-Linked Immunosorbent Assay)',
+      ar: 'سحب الدم الوريدي واختبار ELISA السريري التشخيصي (TSH / HBsAg)',
+      en: 'Clinical Diagnostic ELISA & Phlebotomy (TSH / HBsAg)',
     },
     domain: 'clinical-diagnostics',
-    standards: ['USP <1103>', 'ISO 15189', 'CLSI EP12'],
+    standards: ['ISO 15189', 'CLSI GP41', 'CLSI EP12'],
     hasMediaGuide: false,
     hasCalculator: true,
-    hasFullExamPhysics: false,
-    readinessTier: 'needs-upgrade',
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
+  },
+  {
+    id: 'clinical-pcr-electrophoresis',
+    slug: 'clinical-pcr-electrophoresis',
+    title: {
+      ar: 'استخلاص DNA وتضخيم PCR والرحلان الكهربائي (BCR-ABL1 / D21S11)',
+      en: 'DNA Extraction, PCR & Agarose Gel Electrophoresis (BCR-ABL1 / D21S11)',
+    },
+    domain: 'clinical-diagnostics',
+    standards: ['CLSI MM03', 'MIQE', 'ISO 15189'],
+    hasMediaGuide: false,
+    hasCalculator: true,
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
+  },
+  {
+    id: 'clinical-karyotyping-cytogenetics',
+    slug: 'clinical-karyotyping-cytogenetics',
+    title: {
+      ar: 'الوراثة الخلوية والتنميط النووي الكامل لـ 46 صبغياً (G-Banding)',
+      en: 'Cytogenetics, G-Banding & Full 46-Chromosome Karyotyping',
+    },
+    domain: 'clinical-diagnostics',
+    standards: ['ISCN', 'CAP Cytogenetics', 'ISO 15189'],
+    hasMediaGuide: false,
+    hasCalculator: true,
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
+  },
+  {
+    id: 'full-patient-diagnostic-journey',
+    slug: 'full-patient-diagnostic-journey',
+    title: {
+      ar: 'رحلة التشخيص الطبي المتكاملة (CLSI 3-Tube → ELISA → PCR → Karyotype)',
+      en: 'Full Patient Diagnostic Journey (CLSI 3-Tube → ELISA → PCR → Karyotype)',
+    },
+    domain: 'clinical-diagnostics',
+    standards: ['CLSI GP41', 'ISO 15189', 'MIQE', 'ISCN'],
+    hasMediaGuide: false,
+    hasCalculator: true,
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
   },
   {
     id: 'bio-mitosis-microscopy',
@@ -614,43 +656,24 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     hasFullExamPhysics: false,
     readinessTier: 'needs-upgrade',
   },
-  {
-    id: 'pcr-gel-electrophoresis',
-    slug: 'pcr-gel-electrophoresis',
-    title: {
-      ar: 'تفاعل PCR والترحيل الكهربائي للـ DNA',
-      en: 'PCR Amplification & Gel Electrophoresis',
-    },
-    domain: 'molecular-biotech',
-    standards: ['CLSI MM03', 'MIQE'],
-    hasMediaGuide: false,
-    hasCalculator: false,
-    hasFullExamPhysics: false,
-    readinessTier: 'needs-upgrade',
-  },
-  {
-    id: 'instrument-pcr-cycler',
-    slug: 'instrument-pcr-cycler',
-    title: {
-      ar: 'جهاز تفاعل البوليميراز المتسلسل PCR',
-      en: 'Thermal Cycler (PCR)',
-    },
-    domain: 'molecular-biotech',
-    standards: ['CLSI MM03', 'MIQE'],
-    hasMediaGuide: false,
-    hasCalculator: false,
-    hasFullExamPhysics: false,
-    readinessTier: 'needs-upgrade',
-  },
 ];
 
 const LAB_REGISTRY_MAP: ReadonlyMap<string, LabRegistryEntry> = new Map(
   LAB_REGISTRY.map((entry) => [entry.id, entry])
 );
 
-const LEGACY_ID_ALIASES: Readonly<Record<string, string>> = {
-  'medical-elisa-hormone': 'sandwich-elisa',
+export const LEGACY_LAB_ID_ALIASES: Readonly<Record<string, string>> = {
+  'sandwich-elisa': 'clinical-elisa-diagnostics',
+  'medical-elisa-hormone': 'clinical-elisa-diagnostics',
+  'pcr-gel-electrophoresis': 'clinical-pcr-electrophoresis',
+  'instrument-pcr-cycler': 'clinical-pcr-electrophoresis',
+  'pcr-electrophoresis': 'clinical-pcr-electrophoresis',
+  'pcr-gel': 'clinical-pcr-electrophoresis',
 };
+
+export function resolveLabId(id: string): string {
+  return LEGACY_LAB_ID_ALIASES[id] ?? id;
+}
 
 /**
  * Derived read-only ID sets computed directly from `LAB_REGISTRY` flags.
@@ -673,8 +696,7 @@ export function getLabById(
   id: string | null | undefined
 ): LabRegistryEntry | undefined {
   if (!id) return undefined;
-  const resolvedId = LEGACY_ID_ALIASES[id] ?? id;
-  return LAB_REGISTRY_MAP.get(resolvedId);
+  return LAB_REGISTRY_MAP.get(resolveLabId(id));
 }
 
 export function getLabsByDomain(domain: LabDomain): LabRegistryEntry[] {
@@ -683,6 +705,5 @@ export function getLabsByDomain(domain: LabDomain): LabRegistryEntry[] {
 
 export function shouldShowMediaGuide(id: string | null | undefined): boolean {
   if (!id) return false;
-  const resolvedId = LEGACY_ID_ALIASES[id] ?? id;
-  return MEDIA_GUIDE_LAB_IDS.has(resolvedId);
+  return MEDIA_GUIDE_LAB_IDS.has(resolveLabId(id));
 }

@@ -11,7 +11,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     standardCode: 'USP <71> / EP 2.6.1 Sterility Testing',
     overview: {
       objective: {
-        ar: 'تطهير عنق الأمبولات، ترشيح القارورة الدوائية عبر عبوتي ترشيح 0.45 µm، غسل الأغشية لإزالة أثر الدواء المثبط، ملء وسطي FTM (لاهوائي) و SCDM/TSB (هوائي/فطري) ثم الحضن 14 يوماً.',
+        ar: 'تطهير عنق الأمبولات، ترشيح القارورة الدوائية عبر عبوتي ترشيح \u20660.45 µm\u2069، غسل الأغشية لإزالة أثر الدواء المثبط، ملء وسطي FTM (لاهوائي) و SCDM/TSB (هوائي/فطري) ثم الحضن 14 يوماً.',
         en: 'Disinfect vial septa, membrane-filter product across dual 0.45 µm canisters, rinse residues with Peptone buffer, fill FTM & TSB media, and incubate 14 days.',
       },
       importance: {
@@ -23,8 +23,8 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         en: 'Sterile injectable product vials processed inside an ISO Class 5 laminar airflow hood.',
       },
       keyEquipment: [
-        { ar: 'مضخة تمعجية مزدوجة القنوات، وعبوتا ترشيح مغلقتان بغشاء 0.45 µm', en: 'Peristaltic pump & dual closed 0.45 µm canister filtration set' },
-        { ar: 'وسط FTM عند 30–35 °C ووسط TSB/SCDM عند 20–25 °C لمدة 14 يوماً', en: 'FTM (30–35 °C) & TSB/SCDM (20–25 °C) media for 14-day incubation' },
+        { ar: 'مضخة تمعجية مزدوجة القنوات، وعبوتا ترشيح مغلقتان بغشاء \u20660.45 µm\u2069', en: 'Peristaltic pump & dual closed 0.45 µm canister filtration set' },
+        { ar: 'وسط FTM عند \u206630–35 °C\u2069 ووسط TSB/SCDM عند \u206620–25 °C\u2069 لمدة 14 يوماً', en: 'FTM (30–35 °C) & TSB/SCDM (20–25 °C) media for 14-day incubation' },
       ],
     },
     missions: [
@@ -32,7 +32,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'sanitize-and-filter',
         order: 1,
         guidedTitle: {
-          ar: 'طهر أسطح القوارير بـ 70% كحول، صل إبر النقل المزدوجة، ورشّح العينة عبر غشائي 0.45 µm.',
+          ar: 'طهر أسطح القوارير بـ \u206670%\u2069 كحول، صل إبر النقل المزدوجة، ورشّح العينة عبر غشائي \u20660.45 µm\u2069.',
           en: 'Swab septa with 70% IPA, puncture via twin needles, and filter batch equally across dual canisters.',
         },
         realisticTitle: {
@@ -44,7 +44,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'rinse-and-fill-media',
         order: 2,
         guidedTitle: {
-          ar: 'اغسل الأغشية بماء الببتون (3×100 mL) ثم املأ العبوة الأولى بـ FTM والثانية بـ TSB.',
+          ar: 'اغسل الأغشية بماء الببتون (3×\u2066100 mL\u2069) ثم املأ العبوة الأولى بـ FTM والثانية بـ TSB.',
           en: 'Rinse membranes with Fluid A/D (3×100 mL) to strip inhibitors, then fill Canister 1 with FTM and Canister 2 with TSB.',
         },
         realisticTitle: {
@@ -71,7 +71,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     ],
     theory: {
       principle: {
-        ar: 'يفصل الغشاء 0.45 µm البكتيريا والفطريات من المحلول الدوائي ثم يُغسل المحفّز المثبط قبل تغذيتها بوسط لا هوائي (FTM) ووسط هوائي/فطري (TSB).',
+        ar: 'يفصل الغشاء \u20660.45 µm\u2069 البكتيريا والفطريات من المحلول الدوائي ثم يُغسل المحفّز المثبط قبل تغذيتها بوسط لا هوائي (FTM) ووسط هوائي/فطري (TSB).',
         en: '0.45 µm filtration captures microbes while inhibitory solutes pass to waste; rinsing removes drug carryover prior to FTM and TSB nourishment.',
       },
       mechanism: {
@@ -129,7 +129,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
       },
       keyEquipment: [
         { ar: 'أطباق آغار مطعمة بسلالة مرجعية وثاقب آبار معقم وماصة دقيقة', en: 'Seeded assay plates, sterile cork borer & micropipette' },
-        { ar: 'مسطرة قياس إلكترونية بدقة 0.1 mm وحاضنة قياسية', en: 'Digital zone caliper (0.1 mm resolution) & incubator' },
+        { ar: 'مسطرة قياس إلكترونية بدقة \u20660.1 mm\u2069 وحاضنة قياسية', en: 'Digital zone caliper (0.1 mm resolution) & incubator' },
       ],
     },
     missions: [
@@ -161,7 +161,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'measure-compute-potency',
         order: 3,
         guidedTitle: {
-          ar: 'قِس أقطار الهالات الأربعة بدقة 0.1 mm واحسب النسبة المئوية للفعالية الحيوية.',
+          ar: 'قِس أقطار الهالات الأربعة بدقة \u20660.1 mm\u2069 واحسب النسبة المئوية للفعالية الحيوية.',
           en: 'Measure all four zone diameters to 0.1 mm and calculate biological % Potency.',
         },
         realisticTitle: {
@@ -191,7 +191,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
       acceptanceCriteria: [
         {
           parameter: { ar: 'فعالية المضاد الحيوي المقبولة', en: 'USP Biological Potency Range' },
-          limit: '90.0% – 125.0% (or monograph spec)',
+          limit: '90.0% – 115.0% (or monograph spec)',
         },
       ],
       pitfalls: [
@@ -213,7 +213,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     standardCode: 'USP <61> / <62> / EP 2.6.12 Media Qualification',
     overview: {
       objective: {
-        ar: 'تطعيم تشغيلة الآغار الجديدة بأقل من 100 CFU من السلالات المرجعية (S. aureus, P. aeruginosa, B. subtilis, C. albicans) وحساب نسبة الاسترداد مقارنة بالوسط المرجعي المعتمد (50%–200%).',
+        ar: 'تطعيم تشغيلة الآغار الجديدة بأقل من 100 CFU من السلالات المرجعية (S. aureus, P. aeruginosa, B. subtilis, C. albicans) وحساب نسبة الاسترداد مقارنة بالوسط المرجعي المعتمد (\u206650%–200%\u2069).',
         en: 'Inoculate new agar media batch with ≤ 100 CFU of compendial ATCC strains, incubate alongside previously approved control agar, and verify 50%–200% recovery ratio.',
       },
       importance: {
@@ -225,8 +225,8 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         en: 'Newly prepared/received media lot tested head-to-head against a validated reference lot.',
       },
       keyEquipment: [
-        { ar: 'معلقات بكتيرية وفطرية معايرة (< 100 CFU/0.1 mL) وناشر L معقم', en: 'Standardized ≤ 100 CFU suspensions & sterile L-spreaders' },
-        { ar: 'أطباق الاختبار وأطباق المرجع المعتمد وحاضنتان (30–35 °C و 20–25 °C)', en: 'Test/Reference agar plates & dual incubators (30–35 °C / 20–25 °C)' },
+        { ar: 'معلقات بكتيرية وفطرية معايرة (< 100 CFU/\u20660.1 mL\u2069) وناشر L معقم', en: 'Standardized ≤ 100 CFU suspensions & sterile L-spreaders' },
+        { ar: 'أطباق الاختبار وأطباق المرجع المعتمد وحاضنتان (\u206630–35 °C\u2069 و \u206620–25 °C\u2069)', en: 'Test/Reference agar plates & dual incubators (30–35 °C / 20–25 °C)' },
       ],
     },
     missions: [
@@ -246,7 +246,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'incubate-strains',
         order: 2,
         guidedTitle: {
-          ar: 'احضن البكتيريا عند 30–35 °C (≤ 3 أيام) والفطريات عند 20–25 °C (≤ 5 أيام).',
+          ar: 'احضن البكتيريا عند \u206630–35 °C\u2069 (\u2066≤ 3\u2069 أيام) والفطريات عند \u206620–25 °C\u2069 (\u2066≤ 5\u2069 أيام).',
           en: 'Incubate bacteria at 30–35 °C (≤ 3 days) and fungi/yeast at 20–25 °C (≤ 5 days).',
         },
         realisticTitle: {
@@ -258,7 +258,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'compute-recovery-ratio',
         order: 3,
         guidedTitle: {
-          ar: 'عدّ المستعمرات على الطبقين واحسب نسبة الاسترداد للتأكد من وقوعها بين 50% و 200%.',
+          ar: 'عدّ المستعمرات على الطبقين واحسب نسبة الاسترداد للتأكد من وقوعها بين \u206650%\u2069 و \u2066200%\u2069.',
           en: 'Enumerate colonies on both batches and confirm Recovery Ratio falls within 50%–200%.',
         },
         realisticTitle: {
@@ -269,11 +269,11 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     ],
     theory: {
       principle: {
-        ar: 'استخدام تحدٍ منخفض الشدة (≤ 100 CFU) يضمن قدرة الوسط على إنماء الخلية المفردة التالفة وليس فقط المزارع الكثيفة.',
+        ar: 'استخدام تحدٍ منخفض الشدة (\u2066≤ 100\u2069 CFU) يضمن قدرة الوسط على إنماء الخلية المفردة التالفة وليس فقط المزارع الكثيفة.',
         en: 'Challenging with ≤ 100 CFU verifies sensitivity to trace stressed cells rather than robust high-density inocula.',
       },
       mechanism: {
-        ar: 'يتم قبول الدفعة إذا تحقق عامل المقارنة بين 0.5 و 2.0 (50%–200%) مع تطابق مظهر المستعمرات المميز.',
+        ar: 'يتم قبول الدفعة إذا تحقق عامل المقارنة بين 0.5 و 2.0 (\u206650%–200%\u2069) مع تطابق مظهر المستعمرات المميز.',
         en: 'Media passes when colony counts on the test lot achieve 0.5× to 2.0× (50%–200%) of the previously approved lot.',
       },
       equations: [
@@ -314,7 +314,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     standardCode: 'USP <51> Antimicrobial Effectiveness Testing',
     overview: {
       objective: {
-        ar: 'تطعيم المنتج الدوائي متعدد الجرعات بـ 10⁵–10⁶ CFU/mL من 5 سلالات (E. coli, P. aeruginosa, S. aureus, C. albicans, A. brasiliensis)، سحب العينات عند الأيام 7 و 14 و 28 مع المعادلة وحساب Log₁₀ Reduction.',
+        ar: 'تطعيم المنتج الدوائي متعدد الجرعات بـ 10⁵–\u206610⁶ CFU/mL\u2069 من 5 سلالات (E. coli, P. aeruginosa, S. aureus, C. albicans, A. brasiliensis)، سحب العينات عند الأيام 7 و 14 و 28 مع المعادلة وحساب Log₁₀ Reduction.',
         en: 'Challenge multi-dose formulation with 10⁵–10⁶ CFU/mL across 5 USP organisms, sample/neutralize at Days 7, 14, and 28, and evaluate Log₁₀ reduction against Category 1–4 thresholds.',
       },
       importance: {
@@ -334,7 +334,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'inoculate-5-strains',
         order: 1,
         guidedTitle: {
-          ar: 'طعم كل عبوة بـ 10⁵–10⁶ CFU/mL من السلالة المخصصة وسجّل التركيز الابتدائي (Day 0).',
+          ar: 'طعم كل عبوة بـ 10⁵–\u206610⁶ CFU/mL\u2069 من السلالة المخصصة وسجّل التركيز الابتدائي (Day 0).',
           en: 'Inoculate separate vessels to 10⁵–10⁶ CFU/mL per compendial strain and verify Day-0 baseline.',
         },
         realisticTitle: {
@@ -369,7 +369,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     ],
     theory: {
       principle: {
-        ar: 'يقيس الاختبار قدرة المادة الحافظة على خفض البكتيريا بمقدار ≥ 1.0–3.0 Log₁₀ خلال 7–14 يوماً دون أي ارتداد للنمو حتى اليوم 28.',
+        ar: 'يقيس الاختبار قدرة المادة الحافظة على خفض البكتيريا بمقدار \u2066≥ 1.0\u2069–3.0 Log₁₀ خلال 7–14 يوماً دون أي ارتداد للنمو حتى اليوم 28.',
         en: 'Measures lethal kill kinetics (≥ 1.0 to 3.0 Log₁₀ bacterial drop by Days 7–14) plus zero fungal or bacterial regrowth ("No Increase") at Day 28.',
       },
       mechanism: {
@@ -414,7 +414,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     standardCode: 'ISO 18593 / GMP Surface Sampling',
     overview: {
       objective: {
-        ar: 'تحديد مساحة القالب 10×10 cm (100 cm²)، المسح بمسحة مشبعة بمعادل بزاوية متقاطعة، استخلاص الخلايا في المرق، والعد على أطباق التلامس RODAC والأطباق العادية مع مقارنة حدود CIP.',
+        ar: 'تحديد مساحة القالب 10×\u206610 cm\u2069 (\u2066100 cm\u2069²)، المسح بمسحة مشبعة بمعادل بزاوية متقاطعة، استخلاص الخلايا في المرق، والعد على أطباق التلامس RODAC والأطباق العادية مع مقارنة حدود CIP.',
         en: 'Frame a 100 cm² template, swab with horizontal/vertical/diagonal strokes, vortex-elute into neutralizing broth, sample flat surfaces via RODAC plates, and calculate CFU/cm².',
       },
       importance: {
@@ -422,11 +422,11 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         en: 'Validates Cleaning-In-Place (CIP) sanitation across stainless production surfaces before releasing equipment for manufacturing.',
       },
       specimenContext: {
-        ar: 'سطح فولاذ مقاوم للصدأ 316L في منطقة التحضير بعد دورة التنظيف والتعقيم.',
+        ar: 'سطح فولاذ مقاوم للصدأ \u2066316L\u2069 في منطقة التحضير بعد دورة التنظيف والتعقيم.',
         en: 'Sanitized 316L stainless steel food/pharma contact surface post-CIP.',
       },
       keyEquipment: [
-        { ar: 'قالب مساحة معقم 100 cm²، مسحة قطنية/إسفنجية بمعادل D/E، وطبق تلامس RODAC 25 cm²', en: '100 cm² sterile template, neutralizing swab & 25 cm² RODAC contact plate' },
+        { ar: 'قالب مساحة معقم \u2066100 cm\u2069²، مسحة قطنية/إسفنجية بمعادل D/E، وطبق تلامس RODAC \u206625 cm\u2069²', en: '100 cm² sterile template, neutralizing swab & 25 cm² RODAC contact plate' },
       ],
     },
     missions: [
@@ -434,7 +434,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'swab-100cm2-template',
         order: 1,
         guidedTitle: {
-          ar: 'ضع قالب 100 cm² وامسح السطح باتجاهات متعامدة مع تدوير المسحة لالتقاط 100% من المنطقة.',
+          ar: 'ضع قالب \u2066100 cm\u2069² وامسح السطح باتجاهات متعامدة مع تدوير المسحة لالتقاط \u2066100%\u2069 من المنطقة.',
           en: 'Place 100 cm² template and swab in orthogonal overlapping strokes while rotating tip.',
         },
         realisticTitle: {
@@ -458,7 +458,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'calculate-cfu-per-cm2',
         order: 3,
         guidedTitle: {
-          ar: 'عدّ المستعمرات واقسم على المساحة (100 cm² للمسحة أو 25 cm² لـ RODAC) وقارن بحدود النظافة.',
+          ar: 'عدّ المستعمرات واقسم على المساحة (\u2066100 cm\u2069² للمسحة أو \u206625 cm\u2069² لـ RODAC) وقارن بحدود النظافة.',
           en: 'Count colonies, normalize per cm² (100 cm² swab / 25 cm² RODAC), and issue CIP hygiene verdict.',
         },
         realisticTitle: {
@@ -518,7 +518,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         en: 'Mandatory EU/global safety dossier requirement proving water-based cosmetics resist consumer-introduced contamination.',
       },
       specimenContext: {
-        ar: 'مستحضر كريمي أو غسول في 5 حاويات تحدي خلال 28 يوماً عند 22.5 °C.',
+        ar: 'مستحضر كريمي أو غسول في 5 حاويات تحدي خلال 28 يوماً عند \u206622.5 °C\u2069.',
         en: 'Cosmetic emulsion aliquots challenged across 28 days at 22.5 ± 2.5 °C.',
       },
       keyEquipment: [
@@ -554,7 +554,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'evaluate-criterion-a-b',
         order: 3,
         guidedTitle: {
-          ar: 'احسب Log₁₀ R وصنّف النتيجة: معيار A (≥ 3 Log للبكتيريا عند D7 و ≥ 1 للخميرة) أو B أو فشل.',
+          ar: 'احسب Log₁₀ R وصنّف النتيجة: معيار A (\u2066≥ 3\u2069 Log للبكتيريا عند D7 و \u2066≥ 1\u2069 للخميرة) أو B أو فشل.',
           en: 'Compute Log₁₀ reduction per organism and classify against ISO 11930 Criteria A, B, or Fail.',
         },
         realisticTitle: {
@@ -565,7 +565,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     ],
     theory: {
       principle: {
-        ar: 'يحتم المعيار A قتل ≥ 99.9% (3 Log) من البكتيريا بحلول اليوم السابع واستمرار الانخفاض بدون ارتداد حتى اليوم 28.',
+        ar: 'يحتم المعيار A قتل \u2066≥ 99.9%\u2069 (3 Log) من البكتيريا بحلول اليوم السابع واستمرار الانخفاض بدون ارتداد حتى اليوم 28.',
         en: 'Criterion A requires rapid ≥ 3 Log₁₀ bacterial kill by Day 7, ≥ 1 Log₁₀ Candida drop by D7, and zero regrowth through Day 28.',
       },
       mechanism: {
@@ -610,7 +610,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     standardCode: 'USP <1116> / EU GMP Annex 1 Cleanroom Grades A–D',
     overview: {
       objective: {
-        ar: 'تنفيذ حزمة الرقابة الميكروبية والفيزيائية في منطقة التصنيع المعقم (درجات A, B, C): أخذ عينات الهواء النشط، أطباق الترسيب 4 ساعات، بصمات القفازات، وعدّ الجسيمات 0.5 µm ثم مقارنة حدود Action/Alert.',
+        ar: 'تنفيذ حزمة الرقابة الميكروبية والفيزيائية في منطقة التصنيع المعقم (درجات A, B, C): أخذ عينات الهواء النشط، أطباق الترسيب 4 ساعات، بصمات القفازات، وعدّ الجسيمات \u20660.5 µm\u2069 ثم مقارنة حدود Action/Alert.',
         en: 'Execute aseptic cleanroom EM across Grade A–C zones: Active Air sampling (1 m³), 4-hr Settle Plates, 5-finger Glove Dabs, and Non-Viable Particle counting against Annex 1 limits.',
       },
       importance: {
@@ -622,7 +622,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         en: 'Grade A laminar filling zone surrounded by Grade B aseptic cleanroom.',
       },
       keyEquipment: [
-        { ar: 'جهاز سحب هواء نشط (Active Air Sampler 1000 L)، أطباق ترسيب TSA، وعداد جسيمات ليزري', en: 'Active Air Impactor (1,000 L), 90 mm Settle Plates, RODAC & Laser Particle Counter' },
+        { ar: 'جهاز سحب هواء نشط (Active Air Sampler \u20661000 L\u2069)، أطباق ترسيب TSA، وعداد جسيمات ليزري', en: 'Active Air Impactor (1,000 L), 90 mm Settle Plates, RODAC & Laser Particle Counter' },
       ],
     },
     missions: [
@@ -630,7 +630,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'active-air-and-particles',
         order: 1,
         guidedTitle: {
-          ar: 'شغّل جهاز سحب الهواء النشط (1 m³) وعدّاد الجسيمات ≥ 0.5 µm في نقاط الدرجات A و B و C.',
+          ar: 'شغّل جهاز سحب الهواء النشط (1 m³) وعدّاد الجسيمات \u2066≥ 0.5 µm\u2069 في نقاط الدرجات A و B و C.',
           en: 'Run 1 m³ Active Air impactor and laser non-viable particle counter across Grade A/B/C sites.',
         },
         realisticTitle: {
@@ -665,7 +665,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     ],
     theory: {
       principle: {
-        ar: 'تُلزم الدرجة A بالصفر الميكروبي الموصى به (< 1 CFU) مع جسيمات ≥ 0.5 µm لا تتجاوز 3,520/m³ أثناء التشغيل لحماية الأمبولات المفتوحة.',
+        ar: 'تُلزم الدرجة A بالصفر الميكروبي الموصى به (< 1 CFU) مع جسيمات \u2066≥ 0.5 µm\u2069 لا تتجاوز 3,520/m³ أثناء التشغيل لحماية الأمبولات المفتوحة.',
         en: 'Grade A mandates zero recovered CFUs (< 1 CFU average / no contamination) and ≤ 3,520 particles (≥ 0.5 µm)/m³ to protect exposed sterile product.',
       },
       mechanism: {
@@ -710,7 +710,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     standardCode: 'ISO 21149:2017 Cosmetics — Aerobic Mesophilic Enumeration',
     overview: {
       objective: {
-        ar: 'استخلاص 1 g أو 1 mL من المستحضر التجميلي في 9 mL مرق تعادل مخصص (Eugon LT 100 / Polysorbate 80 + Lecithin) لإبطال المواد الحافظة، إجراء التخفيف العشري، الزرع السطحي أو العميق وعدّ المستعمرات ضمن حدود الفئة 1 و 2.',
+        ar: 'استخلاص \u20661 g\u2069 أو \u20661 mL\u2069 من المستحضر التجميلي في \u20669 mL\u2069 مرق تعادل مخصص (Eugon LT 100 / Polysorbate 80 + Lecithin) لإبطال المواد الحافظة، إجراء التخفيف العشري، الزرع السطحي أو العميق وعدّ المستعمرات ضمن حدود الفئة 1 و 2.',
         en: 'Disperse 1 g cosmetic sample into 9 mL neutralizing diluent (Eugon LT 100 / Tween-80 + Lecithin), prepare serial dilutions, plate on TSA, and verify compliance against ISO 17516 Category 1 (≤ 100 CFU/g) or Category 2 (≤ 1000 CFU/g).',
       },
       importance: {
@@ -730,7 +730,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'neutralize-and-disperse',
         order: 1,
         guidedTitle: {
-          ar: 'وزن 1.0 g من المستحضر وامزجه جيداً في 9 mL مرق Eugon LT 100 المعادل لإذابة الدهون والمواد الحافظة.',
+          ar: 'وزن \u20661.0 g\u2069 من المستحضر وامزجه جيداً في \u20669 mL\u2069 مرق Eugon LT 100 المعادل لإذابة الدهون والمواد الحافظة.',
           en: 'Weigh 1.0 g product into 9 mL Eugon LT 100 broth and vortex-disperse to neutralize preservatives.',
         },
         realisticTitle: {
@@ -742,7 +742,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'dilute-and-plate-tsa',
         order: 2,
         guidedTitle: {
-          ar: 'حضّر التخفيفات 10⁻² و 10⁻³ وازرع على TSA (مع تأكيد سلبية الشواهد) ثم احضن عند 32.5 °C.',
+          ar: 'حضّر التخفيفات 10⁻² و 10⁻³ وازرع على TSA (مع تأكيد سلبية الشواهد) ثم احضن عند \u206632.5 °C\u2069.',
           en: 'Prepare 10⁻² and 10⁻³ serial dilutions, plate onto TSA, and incubate at 32.5 ± 2.5 °C for 72 h.',
         },
         realisticTitle: {
@@ -754,7 +754,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'calculate-iso17516',
         order: 3,
         guidedTitle: {
-          ar: 'عدّ الأطباق في المدى 30–300، احسب CFU/g أو CFU/mL وقارن بحد الفئة (≤ 10² أو ≤ 10³).',
+          ar: 'عدّ الأطباق في المدى 30–300، احسب CFU/g أو CFU/mL وقارن بحد الفئة (\u2066≤ 10\u2069² أو \u2066≤ 10\u2069³).',
           en: 'Enumerate valid plates, calculate CFU/g, and check compliance with ISO 17516 Category 1 or 2.',
         },
         realisticTitle: {
@@ -769,7 +769,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         en: 'Lipophilic emulsions and preservatives inhibit stressed microbes unless inactivated immediately in Tween-80 + Lecithin neutralizing broth.',
       },
       mechanism: {
-        ar: 'يفرض معيار ISO 17516 حدوداً أكثر صرامة لمستحضرات العين والأطفال (≤ 100 CFU/g) مقارنة ببقية المستحضرات (≤ 1,000 CFU/g).',
+        ar: 'يفرض معيار ISO 17516 حدوداً أكثر صرامة لمستحضرات العين والأطفال (\u2066≤ 100 CFU/g\u2069) مقارنة ببقية المستحضرات (\u2066≤ 1,000 CFU/g\u2069).',
         en: 'ISO 17516 sets a strict ≤ 10² CFU/g cap for eye/mucous/infant items and ≤ 10³ CFU/g for general topical cosmetics.',
       },
       equations: [
@@ -810,7 +810,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     standardCode: 'EN 1276 (≥ 5 Log) / EN 13697 (≥ 4 Log) / USP <1072>',
     overview: {
       objective: {
-        ar: 'اختبار الكفاءة القاتلة للمطهّر بوجود مادة عضوية متداخلة (BSA نظيف 0.3 g/L أو متسخ 3.0 g/L) مقابل شاهد ماء صلب، ضبط زمن التلامس 5 دقائق بالضبط، التعادل الفوري في مرق D/E، وحساب Log₁₀ Reduction.',
+        ar: 'اختبار الكفاءة القاتلة للمطهّر بوجود مادة عضوية متداخلة (BSA نظيف \u20660.3 g/L\u2069 أو متسخ \u20663.0 g/L\u2069) مقابل شاهد ماء صلب، ضبط زمن التلامس 5 دقائق بالضبط، التعادل الفوري في مرق D/E، وحساب Log₁₀ Reduction.',
         en: 'Challenge disinfectant against ATCC flora under BSA organic soil (0.3 / 3.0 g/L) vs. Hard Water Control, enforce exact 5:00 min contact time, quench immediately in D/E Neutralizer, plate onto TSA, and calculate Log₁₀ reduction.',
       },
       importance: {
@@ -818,7 +818,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         en: 'Governing European & compendial qualification standard validating hospital, cleanroom, and food-plant disinfectants against vegetative bacteria.',
       },
       specimenContext: {
-        ar: 'مسار المعلّق EN 1276 (الهدف ≥ 5.0 Log) أو مسار أقراص الفولاذ 316L الجافة EN 13697 (الهدف ≥ 4.0 Log).',
+        ar: 'مسار المعلّق EN 1276 (الهدف \u2066≥ 5.0\u2069 Log) أو مسار أقراص الفولاذ \u2066316L\u2069 الجافة EN 13697 (الهدف \u2066≥ 4.0\u2069 Log).',
         en: 'Quantitative Suspension track (EN 1276, ≥ 5.0 Log) or Dried 316L Stainless Coupon track (EN 13697, ≥ 4.0 Log).',
       },
       keyEquipment: [
@@ -831,7 +831,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'prep-bsa-and-inoculum',
         order: 1,
         guidedTitle: {
-          ar: 'ركّب طرف ماصة معقّم، أضف BSA أولاً ثم لقّح السلالة ATCC (جفف القرص 100% في مسار EN 13697).',
+          ar: 'ركّب طرف ماصة معقّم، أضف BSA أولاً ثم لقّح السلالة ATCC (جفف القرص \u2066100%\u2069 في مسار EN 13697).',
           en: 'Mount fresh sterile tips, dispense BSA soil first, then inoculate ATCC strain (dry coupon 100% for EN 13697).',
         },
         realisticTitle: {
@@ -859,7 +859,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'quench-in-de-broth',
         order: 3,
         guidedTitle: {
-          ar: 'عند 5:00 دقائق انقل فوراً إلى مرق التعادل D/E لإيقاف التفاعل ورجّ الخرز الزجاجي حتى 100%.',
+          ar: 'عند 5:00 دقائق انقل فوراً إلى مرق التعادل D/E لإيقاف التفاعل ورجّ الخرز الزجاجي حتى \u2066100%\u2069.',
           en: 'Promptly at 5:00 min, transfer into D/E Neutralizing Broth and vortex with glass beads to 100%.',
         },
         realisticTitle: {
@@ -871,7 +871,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'plate-and-spread',
         order: 4,
         guidedTitle: {
-          ar: 'ازرع من الشاهد (N₀) والعينة (Nₐ) على TSA، افرد بناشر L واحضن عند 36 °C لمدة 48 ساعة.',
+          ar: 'ازرع من الشاهد (\u2066N₀\u2069) والعينة (Nₐ) على TSA، افرد بناشر L واحضن عند \u206636 °C\u2069 لمدة 48 ساعة.',
           en: 'Plate Water Control (N₀) and Neutralized Test (Nₐ) onto TSA, sweep with L-spreader, and incubate 48 h at 36 °C.',
         },
         realisticTitle: {
@@ -883,7 +883,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'compute-log-reduction',
         order: 5,
         guidedTitle: {
-          ar: 'عدّ مستعمرات N₀ و Nₐ واحسب Log₁₀ R = Log₁₀(N₀) − Log₁₀(Nₐ) وأصدر القرار الدستوري.',
+          ar: 'عدّ مستعمرات \u2066N₀\u2069 و Nₐ واحسب Log₁₀ R = Log₁₀(\u2066N₀\u2069) − Log₁₀(Nₐ) وأصدر القرار الدستوري.',
           en: 'Count N₀ and Nₐ colonies, calculate Log₁₀ R = Log₁₀(N₀) − Log₁₀(Nₐ), and issue Pass/Fail verdict.',
         },
         realisticTitle: {
@@ -894,7 +894,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
     ],
     theory: {
       principle: {
-        ar: 'يجب أن يحقق المطهّر السريع خفضاً لوغاريتمياً ≥ 5.0 Log (قتل 99.999%) في المعلق EN 1276 أو ≥ 4.0 Log (قتل 99.99%) على سطح الفولاذ EN 13697 رغم وجود عبء البروتين BSA.',
+        ar: 'يجب أن يحقق المطهّر السريع خفضاً لوغاريتمياً \u2066≥ 5.0\u2069 Log (قتل \u206699.999%\u2069) في المعلق EN 1276 أو \u2066≥ 4.0\u2069 Log (قتل \u206699.99%\u2069) على سطح الفولاذ EN 13697 رغم وجود عبء البروتين BSA.',
         en: 'Passable disinfectants must deliver ≥ 5.0 Log₁₀ kill (99.999%) in suspension (EN 1276) or ≥ 4.0 Log₁₀ kill (99.99%) on dried stainless steel (EN 13697) despite protein BSA interference.',
       },
       mechanism: {
@@ -905,7 +905,7 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         {
           formula: 'Log₁₀ Reduction (R) = Log₁₀(N₀) − Log₁₀(Nₐ)',
           description: {
-            ar: 'معادلة الكفاءة القاتلة للمطهّر مقارنة بشاهد الماء الصلب N₀.',
+            ar: 'معادلة الكفاءة القاتلة للمطهّر مقارنة بشاهد الماء الصلب \u2066N₀\u2069.',
             en: 'Quantitative bactericidal reduction relative to Hard Water Control (N₀).',
           },
         },

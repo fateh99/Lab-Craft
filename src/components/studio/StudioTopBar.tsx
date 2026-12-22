@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Calculator,
+  Eye,
   HelpCircle,
   RotateCcw,
   Volume2,
@@ -13,6 +14,7 @@ import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { labAudio } from '../../utils/audio';
 import { LabModeToggle } from '../LabModeToggle';
 import { useTestGuide } from './TestGuideContext';
+import { useGhostGuideTrigger } from '../common/GhostGuideContext';
 import { VoiceNarratorIndicator } from './VoiceNarratorIndicator';
 import { renderChemBidi } from '../common/ChemText';
 
@@ -65,6 +67,8 @@ export function StudioTopBar({
   const { lang, setLang, t } = useI18n();
   const { canOpenGuide, openGuide } = useTestGuide();
   const diagCtx = useLabDiagnosticsOptional();
+  const { triggerShowMe } = useGhostGuideTrigger();
+  const isTrainingMode = (diagCtx?.labMode ?? 'training') === 'training';
   const BackIcon = lang === 'ar' ? ArrowRight : ArrowLeft;
   const resolvedResetLabel = resetLabel ?? t('mobilePhase.resetBtn');
   const guideLabel = lang === 'ar' ? 'دليل' : 'Guide';
@@ -72,6 +76,11 @@ export function StudioTopBar({
     lang === 'ar'
       ? 'فتح دليل البدء السريع للاختبار'
       : 'Open Pre-Lab Quick Start Guide';
+  const showMeLabel = lang === 'ar' ? '؟ أرني' : '? Show Me';
+  const showMeAriaLabel =
+    lang === 'ar'
+      ? 'إظهار إرشاد بصري للخطوة الحالية'
+      : 'Show visual cue for current step';
   const calcAriaLabel = lang === 'ar' ? 'آلة حاسبة' : 'Calculator';
 
   return (
@@ -169,6 +178,23 @@ export function StudioTopBar({
             </button>
           )}
           {extraRightSlot}
+
+          {isTrainingMode && (
+            <button
+              type="button"
+              data-testid="studio-show-me-btn"
+              onClick={() => {
+                labAudio.playClick();
+                triggerShowMe();
+              }}
+              aria-label={showMeAriaLabel}
+              title={showMeAriaLabel}
+              className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-bold text-[10.5px] sm:text-xs inline-flex items-center justify-center gap-1 cursor-pointer transition-all shadow-xs whitespace-nowrap shrink-0"
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{showMeLabel}</span>
+            </button>
+          )}
 
           {canOpenGuide && (
             <button

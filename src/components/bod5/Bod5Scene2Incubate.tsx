@@ -579,22 +579,24 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
           />
 
           {/* Light-Tight Dark 20 °C BOD Incubator */}
-          <DarkIncubatorSvg
-            x={layout.incubator.x}
-            y={layout.incubator.y}
-            width={layout.incubator.width}
-            height={layout.incubator.height}
-            lang={lang}
-            blankLoaded={state.blankInIncubator}
-            sampleLoaded={state.sampleInIncubator}
-            doorClosed={state.incubatorDoorClosed}
-            incubationDay={state.incubationDay}
-            highlightDrop={readyToLoad}
-            highlightDoor={state.blankInIncubator && state.sampleInIncubator && !state.incubatorDoorClosed}
-            highlightDial={state.incubatorDoorClosed && state.incubationDay < 4.95}
-            onDoorPointerDown={handleDoorInteract}
-            onDialPointerDown={startDrag('dial')}
-          />
+          <g data-cue="bod5-s2-incubator">
+            <DarkIncubatorSvg
+              x={layout.incubator.x}
+              y={layout.incubator.y}
+              width={layout.incubator.width}
+              height={layout.incubator.height}
+              lang={lang}
+              blankLoaded={state.blankInIncubator}
+              sampleLoaded={state.sampleInIncubator}
+              doorClosed={state.incubatorDoorClosed}
+              incubationDay={state.incubationDay}
+              highlightDrop={readyToLoad}
+              highlightDoor={state.blankInIncubator && state.sampleInIncubator && !state.incubatorDoorClosed}
+              highlightDial={state.incubatorDoorClosed && state.incubationDay < 4.95}
+              onDoorPointerDown={handleDoorInteract}
+              onDialPointerDown={startDrag('dial')}
+            />
+          </g>
 
           {/* Blank Bottle on bench until loaded into incubator */}
           {!state.blankInIncubator && (
@@ -717,13 +719,15 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
           </text>
 
           {/* Draggable Optical/Clark DO Probe */}
-          <DoProbeSvg
-            x={doProbePos.x}
-            y={doProbePos.y}
-            stirring={dragItem === 'do-probe' && probeHoverBottle !== null}
-            highlight={!state.blankDo1Measured || !state.sampleDo1Measured}
-            onPointerDown={startDrag('do-probe')}
-          />
+          <g data-cue="bod5-s2-do-probe">
+            <DoProbeSvg
+              x={doProbePos.x}
+              y={doProbePos.y}
+              stirring={dragItem === 'do-probe' && probeHoverBottle !== null}
+              highlight={!state.blankDo1Measured || !state.sampleDo1Measured}
+              onPointerDown={startDrag('do-probe')}
+            />
+          </g>
 
           {/* Live probe stabilization progress bar when dipping */}
           {dragItem === 'do-probe' && probeHoverBottle && probeHoldPct > 0 && probeHoldPct < 100 && (
@@ -734,24 +738,28 @@ export const Bod5Scene2Incubate: React.FC<Bod5Scene2IncubateProps> = ({
           )}
 
           {/* Draggable Distilled Water Wash Bottle */}
-          <WashBottleSvg
-            x={washPos.x}
-            y={washPos.y}
-            squeezing={dragItem === 'wash-bottle' && washHoverBottle !== null}
-            highlight={needWaterSeal}
-            label={isAr ? 'ختم مائي' : 'Water Seal'}
-            onPointerDown={startDrag('wash-bottle')}
-          />
+          <g data-cue="bod5-s2-wash-bottle">
+            <WashBottleSvg
+              x={washPos.x}
+              y={washPos.y}
+              squeezing={dragItem === 'wash-bottle' && washHoverBottle !== null}
+              highlight={needWaterSeal}
+              label={isAr ? 'ختم مائي' : 'Water Seal'}
+              onPointerDown={startDrag('wash-bottle')}
+            />
+          </g>
 
           {/* Draggable Evaporation Over-Caps */}
-          <OverCapToolSvg
-            x={capPos.x}
-            y={capPos.y}
-            remaining={capsRemaining}
-            highlight={needCaps}
-            label={isAr ? 'غطاء تبخر' : 'Over-Cap'}
-            onPointerDown={startDrag('over-cap')}
-          />
+          <g data-cue="bod5-s2-over-cap">
+            <OverCapToolSvg
+              x={capPos.x}
+              y={capPos.y}
+              remaining={capsRemaining}
+              highlight={needCaps}
+              label={isAr ? 'غطاء تبخر' : 'Over-Cap'}
+              onPointerDown={startDrag('over-cap')}
+            />
+          </g>
         </svg>
       </div>
     </div>

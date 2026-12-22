@@ -549,7 +549,7 @@ export const DisinfectantScene1Challenge: React.FC<DisinfectantScene1ChallengePr
                 isControl
               />
 
-              <g onPointerDown={handleCouponDown} style={{ cursor: state.inoculumInTest && state.couponDriedPct < 99 ? 'grab' : 'default' }}>
+              <g data-cue="dis-s1-test-target" onPointerDown={handleCouponDown} style={{ cursor: state.inoculumInTest && state.couponDriedPct < 99 ? 'grab' : 'default' }}>
                 <StainlessCouponCarrierSvg
                   x={activeTestPos.x}
                   y={activeTestPos.y}
@@ -586,31 +586,33 @@ export const DisinfectantScene1Challenge: React.FC<DisinfectantScene1ChallengePr
             </>
           ) : (
             <>
-              <ReactionTubeSvg
-                x={layout.testVessel.x}
-                y={layout.testVessel.y}
-                scale={layout.testVessel.scale}
-                label={isAr ? 'أنبوب الاختبار' : 'Test Tube (10 mL)'}
-                subLabel={
-                  state.disinfectantApplied
-                    ? `${DISINFECTANT_AGENTS[agentId].shortCode} ✓`
-                    : state.inoculumInTest
-                      ? `${DISINFECTANT_STRAINS[strainId].atccCode} ✓`
-                      : state.bsaAddedToTest
-                        ? 'BSA ✓'
-                        : isAr
-                          ? 'فارغ'
-                          : 'Empty'
-                }
-                hasBsa={state.bsaAddedToTest}
-                hasInoculum={state.inoculumInTest}
-                hasDisinfectant={state.disinfectantApplied}
-                highlight={
-                  (state.pipetteLoad === 'bsa' && !state.bsaAddedToTest) ||
-                  (state.pipetteLoad === 'atcc' && !state.inoculumInTest) ||
-                  (state.pipetteLoad === 'disinfectant' && !state.disinfectantApplied)
-                }
-              />
+              <g data-cue="dis-s1-test-target">
+                <ReactionTubeSvg
+                  x={layout.testVessel.x}
+                  y={layout.testVessel.y}
+                  scale={layout.testVessel.scale}
+                  label={isAr ? 'أنبوب الاختبار' : 'Test Tube (10 mL)'}
+                  subLabel={
+                    state.disinfectantApplied
+                      ? `${DISINFECTANT_AGENTS[agentId].shortCode} ✓`
+                      : state.inoculumInTest
+                        ? `${DISINFECTANT_STRAINS[strainId].atccCode} ✓`
+                        : state.bsaAddedToTest
+                          ? 'BSA ✓'
+                          : isAr
+                            ? 'فارغ'
+                            : 'Empty'
+                  }
+                  hasBsa={state.bsaAddedToTest}
+                  hasInoculum={state.inoculumInTest}
+                  hasDisinfectant={state.disinfectantApplied}
+                  highlight={
+                    (state.pipetteLoad === 'bsa' && !state.bsaAddedToTest) ||
+                    (state.pipetteLoad === 'atcc' && !state.inoculumInTest) ||
+                    (state.pipetteLoad === 'disinfectant' && !state.disinfectantApplied)
+                  }
+                />
+              </g>
 
               <ReactionTubeSvg
                 x={layout.controlVessel.x}
@@ -641,65 +643,75 @@ export const DisinfectantScene1Challenge: React.FC<DisinfectantScene1ChallengePr
           )}
 
           {/* Tray Items: Tip Box, BSA, ATCC, Disinfectant, Biohazard Bin */}
-          <SterileTipBoxSvg
-            x={layout.tipBox.x}
-            y={layout.tipBox.y}
-            label={isAr ? 'أطراف معقمة' : 'Sterile Tips'}
-            highlight={!state.hasFreshTip}
-          />
+          <g data-cue="dis-s1-tip-box">
+            <SterileTipBoxSvg
+              x={layout.tipBox.x}
+              y={layout.tipBox.y}
+              label={isAr ? 'أطراف معقمة' : 'Sterile Tips'}
+              highlight={!state.hasFreshTip}
+            />
+          </g>
 
-          <ReagentVialSvg
-            x={layout.bsaVial.x}
-            y={layout.bsaVial.y}
-            codeLabel="BSA"
-            subLabel={DISINFECTANT_SOILS[soilId].bsaConcLabel}
-            liquidFill="url(#de-bsa-liquid)"
-            capFill="#d97706"
-            highlight={state.hasFreshTip && state.pipetteLoad === null && (!state.bsaAddedToTest || !state.bsaAddedToControl)}
-          />
+          <g data-cue="dis-s1-bsa">
+            <ReagentVialSvg
+              x={layout.bsaVial.x}
+              y={layout.bsaVial.y}
+              codeLabel="BSA"
+              subLabel={DISINFECTANT_SOILS[soilId].bsaConcLabel}
+              liquidFill="url(#de-bsa-liquid)"
+              capFill="#d97706"
+              highlight={state.hasFreshTip && state.pipetteLoad === null && (!state.bsaAddedToTest || !state.bsaAddedToControl)}
+            />
+          </g>
 
-          <ReagentVialSvg
-            x={layout.atccVial.x}
-            y={layout.atccVial.y}
-            codeLabel="ATCC"
-            subLabel="10⁸ CFU/mL"
-            liquidFill="url(#de-atcc-liquid)"
-            capFill="#ca8a04"
-            highlight={
-              state.hasFreshTip &&
-              state.pipetteLoad === null &&
-              state.bsaAddedToTest &&
-              state.bsaAddedToControl &&
-              (!state.inoculumInTest || !state.inoculumInControl)
-            }
-          />
+          <g data-cue="dis-s1-inoculum">
+            <ReagentVialSvg
+              x={layout.atccVial.x}
+              y={layout.atccVial.y}
+              codeLabel="ATCC"
+              subLabel="10⁸ CFU/mL"
+              liquidFill="url(#de-atcc-liquid)"
+              capFill="#ca8a04"
+              highlight={
+                state.hasFreshTip &&
+                state.pipetteLoad === null &&
+                state.bsaAddedToTest &&
+                state.bsaAddedToControl &&
+                (!state.inoculumInTest || !state.inoculumInControl)
+              }
+            />
+          </g>
 
-          <ReagentVialSvg
-            x={layout.disinfVial.x}
-            y={layout.disinfVial.y}
-            codeLabel={agentId === 'ipa70' ? 'IPA' : agentId === 'qac' ? 'QAC' : 'NaOCl'}
-            subLabel={DISINFECTANT_AGENTS[agentId].shortCode}
-            liquidFill="url(#de-disinfectant-liquid)"
-            capFill="#0284c7"
-            highlight={
-              state.hasFreshTip &&
-              state.pipetteLoad === null &&
-              state.inoculumInTest &&
-              state.inoculumInControl &&
-              (!isSurface || state.couponDriedPct >= 99) &&
-              !state.disinfectantApplied
-            }
-          />
+          <g data-cue="dis-s1-agent">
+            <ReagentVialSvg
+              x={layout.disinfVial.x}
+              y={layout.disinfVial.y}
+              codeLabel={agentId === 'ipa70' ? 'IPA' : agentId === 'qac' ? 'QAC' : 'NaOCl'}
+              subLabel={DISINFECTANT_AGENTS[agentId].shortCode}
+              liquidFill="url(#de-disinfectant-liquid)"
+              capFill="#0284c7"
+              highlight={
+                state.hasFreshTip &&
+                state.pipetteLoad === null &&
+                state.inoculumInTest &&
+                state.inoculumInControl &&
+                (!isSurface || state.couponDriedPct >= 99) &&
+                !state.disinfectantApplied
+              }
+            />
+          </g>
 
-          <TipEjectBinSvg
-            x={layout.ejectBin.x}
-            y={layout.ejectBin.y}
-            label={isAr ? 'طرد الطرف' : 'Eject Tip'}
-            highlight={state.hasFreshTip && state.tipContaminant !== null && state.pipetteLoad === null}
-          />
+          <g data-cue="dis-s1-eject-bin">
+            <TipEjectBinSvg
+              x={layout.ejectBin.x}
+              y={layout.ejectBin.y}
+              label={isAr ? 'طرد الطرف' : 'Eject Tip'}
+              highlight={state.hasFreshTip && state.tipContaminant !== null && state.pipetteLoad === null}
+            />
+          </g>
 
           {/* Draggable Micropipette */}
-          <g onPointerDown={handlePipetteDown}>
+          <g data-cue="dis-s1-pipette" onPointerDown={handlePipetteDown}>
             <MicropipetteSvg
               x={activePipettePos.x}
               y={activePipettePos.y}

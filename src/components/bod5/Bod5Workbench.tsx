@@ -35,6 +35,11 @@ import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { applyBod5RealisticConsequences } from '../../engine/labDiagnosticsEngine';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { LabModeToggle } from '../LabModeToggle';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
@@ -152,6 +157,8 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
   const toastCounterRef = useRef(1);
   const diagnostics = useLabDiagnosticsOptional();
   const { isRealistic, handleSopDeviation } = useLabToastAndDiagnostics();
+  const { triggerCount, triggerShowMe } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const showToast = useCallback(
     (tone: BilingualToastTone, msgOrAr: LocalizedText | string, en?: string) => {
@@ -461,6 +468,117 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
   const BackIcon = isRtl ? ArrowRight : ArrowLeft;
   const activeStepNum = scene === 'prep' ? 1 : scene === 'incubate' ? 2 : scene === 'verdict' ? 3 : 0;
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isRealistic || resultModalOpen || labPadOpen || scene3.submitted) return null;
+
+    if (scene === 'setup') {
+      return {
+        stepKey: 'bod5-setup',
+        fromSelector: '[data-testid="bod5-matrix-municipal"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر العينة' : 'Select matrix',
+      };
+    }
+
+    if (scene === 'prep') {
+      if (!scene1.phChecked) {
+        return {
+          stepKey: 'bod5-s1-ph',
+          fromSelector: '[data-cue="bod5-s1-ph-probe"]',
+          toSelector: '[data-cue="bod5-s1-beaker"]',
+          actionType: 'drag',
+          label: isAr ? 'قس pH هنا' : 'Check pH',
+        };
+      }
+      if (!scene1.phNeutralized) {
+        return {
+          stepKey: 'bod5-s1-neut',
+          fromSelector: '[data-cue="bod5-s1-dropper"]',
+          toSelector: '[data-cue="bod5-s1-beaker"]',
+          actionType: 'drag',
+          label: isAr ? 'عادل pH' : 'Adjust pH',
+        };
+      }
+      if (!scene1.sampleDispensed) {
+        return {
+          stepKey: 'bod5-s1-pipette',
+          fromSelector: '[data-cue="bod5-s1-pipette"]',
+          toSelector: '[data-cue="bod5-s1-beaker"]',
+          actionType: 'drag',
+          label: isAr ? 'انقل العينة' : 'Add sample',
+        };
+      }
+      if (scene1.sampleFillPct < 99 || scene1.blankFillPct < 99) {
+        return {
+          stepKey: 'bod5-s1-siphon',
+          fromSelector: '[data-cue="bod5-s1-siphon"]',
+          actionType: 'tap',
+          label: isAr ? 'املأ الزجاجات' : 'Fill bottles',
+        };
+      }
+      return {
+        stepKey: 'bod5-s1-next',
+        fromSelector: '[data-testid="bod5-scene1-advance-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (scene === 'incubate') {
+      if (!scene2.blankDo1Measured || !scene2.sampleDo1Measured) {
+        return {
+          stepKey: 'bod5-s2-do1',
+          fromSelector: '[data-cue="bod5-s2-do-probe"]',
+          actionType: 'tap',
+          label: isAr ? 'قس DO₁' : 'Measure DO₁',
+        };
+      }
+      if (scene2.blankWaterSealPct < 99 || scene2.sampleWaterSealPct < 99) {
+        return {
+          stepKey: 'bod5-s2-seal',
+          fromSelector: '[data-cue="bod5-s2-wash-bottle"]',
+          actionType: 'tap',
+          label: isAr ? 'أضف الختم' : 'Add water seal',
+        };
+      }
+      if (!scene2.blankCapOn || !scene2.sampleCapOn) {
+        return {
+          stepKey: 'bod5-s2-cap',
+          fromSelector: '[data-cue="bod5-s2-over-cap"]',
+          actionType: 'tap',
+          label: isAr ? 'ركّب الغطاء' : 'Fit over-cap',
+        };
+      }
+      if (!scene2.blankInIncubator || !scene2.sampleInIncubator || scene2.incubationDay < 4.95) {
+        return {
+          stepKey: 'bod5-s2-incubate',
+          fromSelector: '[data-cue="bod5-s2-incubator"]',
+          actionType: 'tap',
+          label: isAr ? 'احضن 5 أيام' : 'Incubate 5 d',
+        };
+      }
+      return {
+        stepKey: 'bod5-s2-next',
+        fromSelector: '[data-testid="bod5-scene2-advance-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    return {
+      stepKey: 'bod5-s3-submit',
+      fromSelector: '[data-cue="bod5-s3-submit"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [isRealistic, resultModalOpen, labPadOpen, isAr, scene, scene1, scene2, scene3.submitted]);
+
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
@@ -521,6 +639,17 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
           <div className="hidden md:block">
             <LabModeToggle compact testIdPrefix="bod5-header-mode-toggle" />
           </div>
+
+          {!isRealistic && scene !== 'setup' && (
+            <button
+              type="button"
+              onClick={triggerShowMe}
+              data-testid="bod5-show-me-btn"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs font-extrabold cursor-pointer"
+            >
+              <span>{isAr ? '؟ أرني' : '? Show Me'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -752,6 +881,19 @@ export const Bod5Workbench: React.FC<Bod5WorkbenchProps> = ({
           stopNarration();
           onExit();
         }}
+      />
+
+      <DomGhostDragCue
+        active={!isRealistic && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isRtl ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="bod5-ghost-cue"
       />
     </div>
   );

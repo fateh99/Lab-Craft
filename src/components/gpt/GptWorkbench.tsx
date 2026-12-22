@@ -57,6 +57,11 @@ import { GptLabPadModal } from './GptLabPadModal';
 import { GptScene1Inoculation } from './GptScene1Inoculation';
 import { GptScene2Counting } from './GptScene2Counting';
 import { GptScene3Verdict } from './GptScene3Verdict';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 
 export interface GptWorkbenchProps {
@@ -94,8 +99,11 @@ export function GptWorkbench({
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const [state, setState] = useState<GptState>(() => {
     const q = resolveGptQueryParams();
@@ -560,6 +568,183 @@ export function GptWorkbench({
 
   const numericScene = state.activeScene === 'track-select' ? 0 : state.activeScene;
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isExamMode || resultModalOpen || labPadOpen || state.submitted) return null;
+
+    if (state.activeScene === 'track-select') {
+      return {
+        stepKey: 'gpt-select-track',
+        fromSelector: '[data-testid="gpt-select-track-tsa"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.activeScene === 1) {
+      for (const pid of ['test', 'control'] as const) {
+        const plate = state.plates[pid];
+        if (!plate.dropletDeposited) {
+          if (state.tipState === 'used') {
+            return {
+              stepKey: `gpt-s1-eject-${pid}`,
+              fromSelector: '[data-testid="gpt-pipette"]',
+              toSelector: '[data-testid="gpt-eject-bin"]',
+              actionType: 'drag',
+              label: isAr ? 'تخلّص هنا' : 'Eject here',
+            };
+          }
+          if (state.tipState === 'none') {
+            return {
+              stepKey: `gpt-s1-tip-${pid}`,
+              fromSelector: '[data-testid="gpt-pipette"]',
+              toSelector: '[data-testid="gpt-tip-box"]',
+              actionType: 'drag',
+              label: isAr ? 'ركّب هنا' : 'Attach tip',
+            };
+          }
+          if (state.tipState === 'sterile') {
+            return {
+              stepKey: `gpt-s1-asp-${pid}`,
+              fromSelector: '[data-testid="gpt-pipette"]',
+              toSelector: '[data-testid="gpt-inoculum-vial"]',
+              actionType: 'drag',
+              label: isAr ? 'اسحب هنا' : 'Aspirate here',
+            };
+          }
+          return {
+            stepKey: `gpt-s1-disp-${pid}`,
+            fromSelector: '[data-testid="gpt-pipette"]',
+            toSelector: `[data-testid="gpt-plate-${pid}"]`,
+            actionType: 'drag',
+            label: isAr ? 'اسكب هنا' : 'Dispense here',
+          };
+        }
+        if (!plate.spreadDone) {
+          const needsFresh =
+            (pid === 'control' && state.spreaderState === 'used_test') ||
+            (pid === 'test' && state.spreaderState === 'used_control');
+          if (needsFresh) {
+            return {
+              stepKey: `gpt-s1-fresh-spreader-${pid}`,
+              fromSelector: '[data-testid="gpt-fresh-spreader"]',
+              actionType: 'tap',
+              label: isAr ? 'موزّع جديد' : 'Fresh spreader',
+            };
+          }
+          return {
+            stepKey: `gpt-s1-spread-${pid}`,
+            fromSelector: '[data-testid="gpt-spreader"]',
+            toSelector: `[data-testid="gpt-plate-${pid}"]`,
+            actionType: 'drag',
+            label: isAr ? 'انشر هنا' : 'Spread here',
+          };
+        }
+      }
+      const unincPlate = (['test', 'control', 'negative'] as const).find(
+        (pid) => !state.plates[pid].inIncubator
+      );
+      if (unincPlate) {
+        return {
+          stepKey: `gpt-s1-inc-${unincPlate}`,
+          fromSelector: `[data-testid="gpt-plate-${unincPlate}"]`,
+          toSelector: '[data-testid="gpt-incubator"]',
+          actionType: 'drag',
+          label: isAr ? 'أفلت هنا' : 'Drop here',
+        };
+      }
+      if (!state.incubated) {
+        return {
+          stepKey: 'gpt-s1-incubate',
+          fromSelector: '[data-testid="gpt-incubator"]',
+          actionType: 'tap',
+          label: isAr ? 'اضغط هنا' : 'Incubate here',
+        };
+      }
+      return {
+        stepKey: 'gpt-s1-next',
+        fromSelector: '[data-testid="gpt-next-scene2"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.activeScene === 2) {
+      if (state.plates.test.confirmedCount === null) {
+        return {
+          stepKey: 'gpt-s2-count-test',
+          fromSelector: '[data-testid="gpt-count-card-test"]',
+          actionType: 'tap',
+          label: isAr ? 'عدّ الطبق' : 'Count plate',
+        };
+      }
+      if (state.plates.control.confirmedCount === null) {
+        return {
+          stepKey: 'gpt-s2-count-control',
+          fromSelector: '[data-testid="gpt-count-card-control"]',
+          actionType: 'tap',
+          label: isAr ? 'عدّ الطبق' : 'Count plate',
+        };
+      }
+      if (state.negativeObservedSterile === null) {
+        return {
+          stepKey: 'gpt-s2-count-neg',
+          fromSelector: '[data-testid="gpt-count-card-negative"]',
+          actionType: 'tap',
+          label: isAr ? 'افحص الضابط' : 'Inspect control',
+        };
+      }
+      return {
+        stepKey: 'gpt-s2-next',
+        fromSelector: '[data-testid="gpt-next-scene3"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.selectedRecoveryPct === null) {
+      return {
+        stepKey: 'gpt-s3-recovery',
+        fromSelector: '[data-testid="gpt-summary-test-cfu"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر الاسترداد' : 'Pick % recovery',
+      };
+    }
+    if (state.selectedVerdict === null) {
+      return {
+        stepKey: 'gpt-s3-verdict',
+        fromSelector: '[data-testid="gpt-verdict-pass"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر القرار' : 'Select verdict',
+      };
+    }
+    return {
+      stepKey: 'gpt-s3-submit',
+      fromSelector: '[data-testid="gpt-submit-verdict"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [
+    isExamMode,
+    resultModalOpen,
+    labPadOpen,
+    isAr,
+    state.submitted,
+    state.activeScene,
+    state.plates,
+    state.tipState,
+    state.spreaderState,
+    state.incubated,
+    state.negativeObservedSterile,
+    state.selectedRecoveryPct,
+    state.selectedVerdict,
+  ]);
+
   return (
     <div
       data-testid="gpt-workbench"
@@ -852,6 +1037,19 @@ export function GptWorkbench({
           onClose={() => closeOverlayCleanly(() => setResultModalOpen(false))}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isRtl ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="gpt-ghost-cue"
+      />
     </div>
   );
 }

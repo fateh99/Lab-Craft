@@ -62,6 +62,11 @@ import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../u
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { LabModeToggle } from '../LabModeToggle';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface MicMicrodilutionWorkbenchProps {
   muted: boolean;
@@ -132,6 +137,222 @@ export function MicMicrodilutionWorkbench({
   const diagnostics = useLabDiagnosticsOptional();
   const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount, triggerShowMe } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (
+      isRealistic ||
+      resultModalOpen ||
+      labPadOpen ||
+      state.submitted ||
+      state.scene === 'setup'
+    ) {
+      return null;
+    }
+
+    if (state.scene === 1) {
+      if (!state.pipette.hasTip) {
+        return {
+          stepKey: 'mic-s1-tip',
+          fromSelector: '[data-testid="mic-pipette"]',
+          toSelector: '[data-testid="mic-tip-box"]',
+          actionType: 'drag',
+          label: isAr ? 'ركّب رأساً معقماً' : 'Mount sterile tip',
+        };
+      }
+      if (!state.camhbLoadedAll) {
+        const nextCamhbWell = state.wells.find((w) => !w.hasCamhb);
+        if (state.pipette.liquid !== 'camhb') {
+          return {
+            stepKey: 'mic-s1-asp-camhb',
+            fromSelector: '[data-testid="mic-pipette"]',
+            toSelector: '[data-testid="mic-camhb-reservoir"]',
+            actionType: 'drag',
+            label: isAr ? 'اسحب CAMHB' : 'Aspirate CAMHB',
+          };
+        }
+        if (nextCamhbWell) {
+          return {
+            stepKey: `mic-s1-disp-camhb-${nextCamhbWell.id}`,
+            fromSelector: '[data-testid="mic-pipette"]',
+            toSelector: `[data-testid="mic-well-${nextCamhbWell.id}"]`,
+            actionType: 'drag',
+            label: isAr ? 'وزّع المرق' : 'Dispense broth',
+          };
+        }
+      }
+      if (!state.stockLoadedA1) {
+        if (
+          state.pipette.tipKind !== 'stock' &&
+          state.pipette.tipKind !== 'none'
+        ) {
+          return {
+            stepKey: 'mic-s1-eject-for-stock',
+            fromSelector: '[data-testid="mic-pipette"]',
+            toSelector: '[data-testid="mic-waste-bin"]',
+            actionType: 'drag',
+            label: isAr ? 'تخلّص من الرأس' : 'Eject tip',
+          };
+        }
+        if (state.pipette.liquid !== 'stock') {
+          return {
+            stepKey: 'mic-s1-asp-stock',
+            fromSelector: '[data-testid="mic-pipette"]',
+            toSelector: '[data-testid="mic-stock-vial"]',
+            actionType: 'drag',
+            label: isAr ? 'اسحب المضاد' : 'Aspirate stock',
+          };
+        }
+        const a1Id = MIC_WELL_IDS[0];
+        return {
+          stepKey: 'mic-s1-disp-a1',
+          fromSelector: '[data-testid="mic-pipette"]',
+          toSelector: `[data-testid="mic-well-${a1Id}"]`,
+          actionType: 'drag',
+          label: isAr ? 'أضف لـ A1' : 'Add to A1',
+        };
+      }
+      if (state.pendingMixWell !== null) {
+        const mw = state.wells[state.pendingMixWell];
+        if (mw) {
+          return {
+            stepKey: `mic-s1-mix-${mw.id}`,
+            fromSelector: `[data-testid="mic-well-${mw.id}"]`,
+            actionType: 'tap',
+            label: isAr ? 'امزج 3 مرات' : 'Mix 3×',
+          };
+        }
+      }
+      if (!state.final50DiscardedToWaste) {
+        if (state.serialCursor < 10) {
+          const srcId = MIC_WELL_IDS[state.serialCursor];
+          if (state.pipette.liquid !== 'serial-50') {
+            return {
+              stepKey: `mic-s1-asp-ser-${srcId}`,
+              fromSelector: '[data-testid="mic-pipette"]',
+              toSelector: `[data-testid="mic-well-${srcId}"]`,
+              actionType: 'drag',
+              label: isAr ? 'اسحب 50 µL' : 'Aspirate 50 µL',
+            };
+          }
+          if (state.serialCursor < 9) {
+            const dstId = MIC_WELL_IDS[state.serialCursor + 1];
+            return {
+              stepKey: `mic-s1-disp-ser-${dstId}`,
+              fromSelector: '[data-testid="mic-pipette"]',
+              toSelector: `[data-testid="mic-well-${dstId}"]`,
+              actionType: 'drag',
+              label: isAr ? 'انقل 50 µL' : 'Transfer 50 µL',
+            };
+          }
+        }
+        return {
+          stepKey: 'mic-s1-discard-50',
+          fromSelector: '[data-testid="mic-pipette"]',
+          toSelector: '[data-testid="mic-waste-bin"]',
+          actionType: 'drag',
+          label: isAr ? 'تخلّص من 50 µL' : 'Discard 50 µL',
+        };
+      }
+      return {
+        stepKey: 'mic-s1-next',
+        fromSelector: '[data-testid="mic-advance-scene2-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'المشهد التالي' : 'Next scene',
+      };
+    }
+
+    if (state.scene === 2) {
+      if (state.inoculatedCount < 11) {
+        if (!state.pipette.hasTip) {
+          return {
+            stepKey: 'mic-s2-tip',
+            fromSelector: '[data-testid="mic-s2-pipette"]',
+            toSelector: '[data-testid="mic-s2-tip-box"]',
+            actionType: 'drag',
+            label: isAr ? 'ركّب رأساً' : 'Mount tip',
+          };
+        }
+        if (state.pipette.liquid !== 'inoculum') {
+          return {
+            stepKey: 'mic-s2-asp-inoc',
+            fromSelector: '[data-testid="mic-s2-pipette"]',
+            toSelector: '[data-testid="mic-inoculum-tube"]',
+            actionType: 'drag',
+            label: isAr ? 'اسحب اللقاح' : 'Aspirate inoculum',
+          };
+        }
+        const dstId = MIC_WELL_IDS[state.inoculatedCount];
+        return {
+          stepKey: `mic-s2-inoc-${dstId}`,
+          fromSelector: '[data-testid="mic-s2-pipette"]',
+          toSelector: `[data-testid="mic-well-${dstId}"]`,
+          actionType: 'drag',
+          label: isAr ? 'لقّح البئر' : 'Inoculate well',
+        };
+      }
+      if (!state.plateSealed) {
+        const midWellId = MIC_WELL_IDS[5];
+        return {
+          stepKey: 'mic-s2-seal',
+          fromSelector: '[data-testid="mic-plate-seal"]',
+          toSelector: `[data-testid="mic-well-${midWellId}"]`,
+          actionType: 'drag',
+          label: isAr ? 'أغلق الصفيحة' : 'Seal plate',
+        };
+      }
+      if (!state.plateIncubated) {
+        return {
+          stepKey: 'mic-s2-incubate',
+          fromSelector: '[data-testid="mic-sealed-plate-drag"]',
+          toSelector: '[data-testid="mic-incubator"]',
+          actionType: 'drag',
+          label: isAr ? 'أدخل الحاضنة' : 'Incubate plate',
+        };
+      }
+      return {
+        stepKey: 'mic-s2-next',
+        fromSelector: '[data-testid="mic-advance-scene3-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اقرأ MIC' : 'Read MIC',
+      };
+    }
+
+    if (state.inspectedWellIndices.length < 2) {
+      const gcId = MIC_WELL_IDS[10];
+      return {
+        stepKey: 'mic-s3-inspect',
+        fromSelector: `[data-testid="mic-read-well-${gcId}"]`,
+        actionType: 'tap',
+        label: isAr ? 'افحص الآبار' : 'Inspect wells',
+      };
+    }
+    if (
+      state.selectedVerdict === null ||
+      state.gcControlReport === null ||
+      state.scControlReport === null
+    ) {
+      return {
+        stepKey: 'mic-s3-report',
+        fromSelector: '[data-testid="mic-open-report-cta"]',
+        actionType: 'tap',
+        label: isAr ? 'افتح التقرير' : 'Open report',
+      };
+    }
+    return {
+      stepKey: 'mic-s3-submit',
+      fromSelector: '[data-testid="mic-submit-report-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [isRealistic, resultModalOpen, labPadOpen, isAr, state]);
 
   const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
     if ((tone === 'warning' || tone === 'error') && !shouldShowAlert) return;
@@ -733,6 +954,17 @@ export function MicMicrodilutionWorkbench({
             <span className="hidden sm:inline">LabPad</span>
           </button>
 
+          {!isRealistic && state.scene !== 'setup' && (
+            <button
+              type="button"
+              onClick={triggerShowMe}
+              data-testid="mic-show-me-btn"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs font-extrabold cursor-pointer"
+            >
+              <span>{isAr ? '؟ أرني' : '? Show Me'}</span>
+            </button>
+          )}
+
           {onRequestTour && (
             <button
               type="button"
@@ -1060,6 +1292,19 @@ export function MicMicrodilutionWorkbench({
           onBack={onExit}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isRealistic && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        idleDelayMs={6000}
+        forceShowTrigger={triggerCount}
+        testId="mic-ghost-cue"
+      />
     </div>
   );
 }

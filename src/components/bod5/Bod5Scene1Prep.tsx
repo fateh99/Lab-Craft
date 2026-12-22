@@ -476,17 +476,19 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
           />
 
           {/* Sample Beaker */}
-          <SampleBeakerSvg
-            x={layout.beaker.x}
-            y={layout.beaker.y}
-            scale={layout.beaker.scale}
-            label={isAr ? 'عينة المياه' : 'Sample'}
-            isIndustrial={isIndustrial}
-            currentPh={state.currentPh}
-            phChecked={state.phChecked}
-            phNeutralized={state.phNeutralized}
-            highlight={currentCue === 'ph-probe' || currentCue === 'dropper'}
-          />
+          <g data-cue="bod5-s1-beaker">
+            <SampleBeakerSvg
+              x={layout.beaker.x}
+              y={layout.beaker.y}
+              scale={layout.beaker.scale}
+              label={isAr ? 'عينة المياه' : 'Sample'}
+              isIndustrial={isIndustrial}
+              currentPh={state.currentPh}
+              phChecked={state.phChecked}
+              phNeutralized={state.phNeutralized}
+              highlight={currentCue === 'ph-probe' || currentCue === 'dropper'}
+            />
+          </g>
 
           {/* Sample 300 mL BOD Bottle */}
           <Bod300BottleSvg
@@ -631,38 +633,46 @@ export const Bod5Scene1Prep: React.FC<Bod5Scene1PrepProps> = ({
           </text>
 
           {/* Draggable Lab Tools (rendered on top for crisp z-order) */}
-          <PhProbeSvg
-            x={phProbePos.x}
-            y={phProbePos.y}
-            active={currentCue === 'ph-probe'}
-            onPointerDown={startToolDrag('ph-probe')}
-          />
+          <g data-cue="bod5-s1-ph-probe">
+            <PhProbeSvg
+              x={phProbePos.x}
+              y={phProbePos.y}
+              active={currentCue === 'ph-probe'}
+              onPointerDown={startToolDrag('ph-probe')}
+            />
+          </g>
 
-          <NeutralizerDropperSvg
-            x={dropperPos.x}
-            y={dropperPos.y}
-            formula={matrix.neutralizerFormula}
-            dripping={activeTool === 'dropper' && dropperOverBeaker && !state.phNeutralized}
-            highlight={currentCue === 'dropper'}
-            onPointerDown={startToolDrag('dropper')}
-          />
+          <g data-cue="bod5-s1-dropper">
+            <NeutralizerDropperSvg
+              x={dropperPos.x}
+              y={dropperPos.y}
+              formula={matrix.neutralizerFormula}
+              dripping={activeTool === 'dropper' && dropperOverBeaker && !state.phNeutralized}
+              highlight={currentCue === 'dropper'}
+              onPointerDown={startToolDrag('dropper')}
+            />
+          </g>
 
-          <GraduatedPipetteSvg
-            x={pipettePos.x}
-            y={pipettePos.y}
-            volumeMl={matrix.sampleVolumeMl}
-            filled={!state.sampleDispensed}
-            highlight={currentCue === 'pipette'}
-            onPointerDown={startToolDrag('pipette')}
-          />
+          <g data-cue="bod5-s1-pipette">
+            <GraduatedPipetteSvg
+              x={pipettePos.x}
+              y={pipettePos.y}
+              volumeMl={matrix.sampleVolumeMl}
+              filled={!state.sampleDispensed}
+              highlight={currentCue === 'pipette'}
+              onPointerDown={startToolDrag('pipette')}
+            />
+          </g>
 
-          <SiphonSpoutSvg
-            x={siphonPos.x}
-            y={siphonPos.y}
-            pouring={activeTool === 'siphon' && siphonTarget !== null}
-            highlight={currentCue === 'siphon-sample' || currentCue === 'siphon-blank'}
-            onPointerDown={startToolDrag('siphon')}
-          />
+          <g data-cue="bod5-s1-siphon">
+            <SiphonSpoutSvg
+              x={siphonPos.x}
+              y={siphonPos.y}
+              pouring={activeTool === 'siphon' && siphonTarget !== null}
+              highlight={currentCue === 'siphon-sample' || currentCue === 'siphon-blank'}
+              onPointerDown={startToolDrag('siphon')}
+            />
+          </g>
         </svg>
       </div>
     </div>

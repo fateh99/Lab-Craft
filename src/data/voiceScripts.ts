@@ -244,32 +244,6 @@ export const VOICE_SCRIPTS = {
     },
   },
 
-  // 7. PCR & Gel Electrophoresis
-  'pcr-stage': {
-    id: 'pcr-stage',
-    category: 'spotlight',
-    text: {
-      ar: 'رَكِّبْ طَرَفًا مُعَقَّمًا لِلْمَاصَّةِ الدَّقِيقَةِ، وَأَضِفْ كَوَاشِفَ بِي سِي آر فِي أُنْبُوبِ التَّفَاعُلِ، مَعَ تَبْدِيلِ الطَّرَفِ بَعْدَ كُلِّ كَاشِفٍ.',
-      en: 'Mount a sterile micropipette tip, dispense each PCR reagent, and eject tips between transfers.',
-    },
-  },
-  'pcr-nav': {
-    id: 'pcr-nav',
-    category: 'spotlight',
-    text: {
-      ar: 'انْتَقِلْ بِالتَّرْتِيبِ مِنْ تَحْضِيرِ الخَلِيطِ، إِلَى التَّدْوِيرِ الحَرَارِيِّ، ثُمَّ الفَصْلِ الكَهْرَبَائِيِّ عَلَى هُلَامِ الآغَارُوز.',
-      en: 'Progress sequentially from master mix setup to thermal cycling and agarose gel electrophoresis.',
-    },
-  },
-  'pcr-labpad': {
-    id: 'pcr-labpad',
-    category: 'spotlight',
-    text: {
-      ar: 'افْتَحِ اللَّوْحَ المَخْبَرِيَّ، لِمُرَاجَعَةِ حُجُومِ الكَوَاشِفِ، وَدَرَجَاتِ التَّدْوِيرِ، وَسُلَّمِ الحِمْضِ النَّوَوِيِّ القِيَاسِيِّ.',
-      en: 'Open LabPad for reagent volumes, thermal cycling profiles, and DNA ladder references.',
-    },
-  },
-
   // 8. USP <711> Dissolution
   'diss-stage': {
     id: 'diss-stage',
@@ -432,40 +406,6 @@ export const VOICE_SCRIPTS = {
     },
   },
 
-  // 13. Sandwich ELISA Immunoassay (USP <1103> / ISO 15189)
-  'elisa-strip-hero': {
-    id: 'elisa-strip-hero',
-    category: 'spotlight',
-    text: {
-      ar: 'وَزِّعْ مِئَةَ مَايْكْرُولِتْر مِنَ الشَّاهِدِ السَّالِبِ، وَالمُوجَبِ، وَعَيِّنَةِ المَرِيضِ دَاخِلَ آبَارِ الشَّرِيطِ، ثُمَّ أَضِفْ إِنْزِيمَ إِتْش آر بِي وَاحْضُنْهُ.',
-      en: 'Dispense 100 microliters of negative control, positive control, and patient sample into the strip wells, then add HRP conjugate.',
-    },
-  },
-  'elisa-pipette-dock': {
-    id: 'elisa-pipette-dock',
-    category: 'spotlight',
-    text: {
-      ar: 'بَدِّلْ طَرَفَ المَاصَّةِ الدَّقِيقَةِ المُعَقَّمَ بَيْنَ كُلِّ كَاشِفٍ لِمَنْعِ التَّلَوُّثِ المُتَبَادَلِ، ثُمَّ نَفِّذْ ثَلَاثَ دَوْرَاتِ غَسِيلٍ كَامِلَةٍ لِإِزَالَةِ الإِنْزِيمِ الحُرِّ.',
-      en: 'Change to a fresh sterile tip between every reagent to avoid cross-contamination, then complete three full wash cycles.',
-    },
-  },
-  'elisa-color-stage': {
-    id: 'elisa-color-stage',
-    category: 'spotlight',
-    text: {
-      ar: 'أَضِفْ رَكِيزَةَ تِي إِم بِي وَاحْضُنْهَا فِي الظَّلَامِ لِظُهُورِ اللَّوْنِ الأَزْرَقِ، ثُمَّ أَوْقِفِ التَّفَاعُلَ بِحِمْضِ الكِبْرِيتِيكِ لِيَتَحَوَّلَ فَوْرًا إِلَى الأَصْفَرِ.',
-      en: 'Add TMB substrate for dark blue development, then add sulfuric acid stop solution for an instant shift to bright yellow.',
-    },
-  },
-  'elisa-labpad': {
-    id: 'elisa-labpad',
-    category: 'spotlight',
-    text: {
-      ar: 'افْتَحِ اللَّوْحَ المَخْبَرِيَّ، لِمُرَاجَعَةِ مَبْدَأِ إِلَايْزَا الشَّطِيرِيِّ، وَمُعَادَلَةِ العَتَبَةِ، وَقِرَاءَاتِ الكَثَافَةِ الضَّوْئِيَّةِ عِنْدَ أَرْبَعِمِئَةٍ وَخَمْسِينَ نَانُومِتْرًا.',
-      en: 'Open LabPad anytime to review Sandwich ELISA theory, the cut-off formula, and your 450 nanometer optical density log.',
-    },
-  },
-
   // 14. Rapid Biochemical Identification Bench (Catalase, Oxidase & Coagulase)
   'biochem-stage': {
     id: 'biochem-stage',
@@ -607,14 +547,6 @@ export const VOICE_SCRIPTS = {
       en: 'Five-day R2A agar incubation is complete. Proceed now to count visible colonies directly on the gridded membrane.',
     },
   },
-  step_elisa_washed: {
-    id: 'step_elisa_washed',
-    category: 'step-complete',
-    text: {
-      ar: 'اكْتَمَلَتْ ثَلَاثُ دَوْرَاتِ غَسِيلٍ نَظِيفَةٍ بِنَجَاحٍ. انْتَقِلِ الآنَ لِإِضَافَةِ رَكِيزَةِ تِي إِم بِي اللَّوْنِيَّةِ، وَالحَضْنِ فِي الظَّلَامِ.',
-      en: 'Three clean plate wash cycles complete. Proceed now to dispense TMB substrate and begin dark incubation.',
-    },
-  },
   step_biochem_catalase: {
     id: 'step_biochem_catalase',
     category: 'step-complete',
@@ -669,14 +601,6 @@ export const VOICE_SCRIPTS = {
     text: {
       ar: 'انْتَهَى الحَضْنُ عِنْدَ خَمْسٍ وَثَلَاثِينَ دَرَجَةً مِئَوِيَّةً، وَظَهَرَتْ هَالَاتُ التَّثْبِيطِ بِوُضُوحٍ. انْتَقِلِ الآنَ لِقِيَاسِ الأَقْطَارِ بِالمِسْطَرَةِ المِلِّيمِتْرِيَّةِ.',
       en: 'Incubation at 35 degrees Celsius is complete and clear zones of inhibition have formed. Proceed now to measure each zone diameter with the millimeter ruler.',
-    },
-  },
-  step_elisa_stopped: {
-    id: 'step_elisa_stopped',
-    category: 'step-complete',
-    text: {
-      ar: 'تَوَقَّفَ التَّفَاعُلُ الإِنْزِيمِيُّ، وَثَبَتَ اللَّوْنُ الأَصْفَرُ السَّاطِعُ. أَدْخِلِ الشَّرِيطَ الآنَ فِي قَارِئِ إِلَايْزَا عِنْدَ أَرْبَعِمِئَةٍ وَخَمْسِينَ نَانُومِتْرًا.',
-      en: 'The enzymatic reaction has stopped and stabilized bright yellow. Insert the strip into the 450 nanometer microplate reader.',
     },
   },
   step_lal_dispensed: {
@@ -791,22 +715,6 @@ export const VOICE_SCRIPTS = {
     text: {
       ar: 'تَحْتَاجُ التَّجْرِبَةُ إِلَى مُرَاجَعَةٍ. تَحَقَّقْ مِنْ إِطْفَاءِ التَّفْرِيغِ، وَالدَّحْرَجَةِ بِلَا فُقَّاعَاتٍ، وَعَدِّ المُسْتَعْمَرَاتِ مُقَارَنَةً بِحَدِّ مِيَاهِ الحَقْنِ.',
       en: 'This run requires review. Check vacuum shutoff safety, bubble-free R2A transfer, and colony counting against the WFI limit.',
-    },
-  },
-  verdict_elisa_pass: {
-    id: 'verdict_elisa_pass',
-    category: 'verdict',
-    text: {
-      ar: 'تَنْفِيذٌ مَنَاعِيٌّ مُتْقَنٌ لِاخْتِبَارِ إِلَايْزَا الشَّطِيرِيِّ. جَمِيعُ الضَّوَابِطِ صَالِحَةٌ، وَقَرَارُكَ السَّرِيرِيُّ مُطَابِقٌ تَمَامًا لِقِرَاءَةِ أَرْبَعِمِئَةٍ وَخَمْسِينَ نَانُومِتْرًا.',
-      en: 'Textbook Sandwich ELISA execution. All assay controls are valid and your clinical verdict matches the 450 nanometer readout.',
-    },
-  },
-  verdict_elisa_fail: {
-    id: 'verdict_elisa_fail',
-    category: 'verdict',
-    text: {
-      ar: 'تَحْتَاجُ النَّتِيجَةُ إِلَى مُرَاجَعَةٍ. تَحَقَّقْ مِنْ تَبْدِيلِ أَطْرَافِ المَاصَّةِ الدَّقِيقَةِ، وَثَلَاثِ دَوْرَاتِ الغَسِيلِ، وَمُقَارَنَةِ عَيِّنَةِ المَرِيضِ بِقِيمَةِ العَتَبَةِ.',
-      en: 'This assay run requires review. Check fresh tip hygiene, three full wash cycles, and your comparison against the cut-off threshold.',
     },
   },
   verdict_biochem_pass: {
@@ -2707,6 +2615,99 @@ export const VOICE_SCRIPTS = {
     text: {
       ar: 'رَاجِعْ مَوَاضِعَ الأَقْطَابِ وَقِيَمَ الفَتَرَاتِ الطَّبِيعِيَّةِ ثُمَّ أَعِدِ التَّقْيِيمَ.',
       en: 'Review the electrode placements and normal interval bounds, then try the assessment again.',
+    },
+  },
+  // Clinical PCR & Agarose Gel Electrophoresis (Batch 3)
+  'clinical-pcr-intro': {
+    id: 'clinical-pcr-intro',
+    category: 'spotlight',
+    text: {
+      ar: 'اسْحَبْ أُنْبُوبَ إِي دِي تِي إِيه البَنَفْسَجِيَّ لِاسْتِخْلَاصِ الحَمْضِ النَّوَوِيِّ، ثُمَّ اضْبُطِ المَبْرَمِجَ الحَرَارِيَّ عَلَى ثَمَانٍ وَخَمْسِينَ دَرَجَةً مِئَوِيَّةً.',
+      en: 'Draw the Purple EDTA tube for DNA extraction, then dial the thermal cycler annealing temperature to 58 degrees Celsius.',
+    },
+  },
+  'clinical-pcr-gel': {
+    id: 'clinical-pcr-gel',
+    category: 'spotlight',
+    text: {
+      ar: 'اسْحَبِ المِشْطَ لِلْأَعْلَى، وَصِلِ القَابِسَ الأَسْوَدَ بِالأَعْلَى وَالأَحْمَرَ بِالأَسْفَلِ، ثُمَّ قِسِ الحُزَمَ بِالمِسْطَرَةِ تَحْتَ الأَشِعَّةِ فَوْقَ البَنَفْسَجِيَّةِ.',
+      en: 'Pull the gel comb up, connect the Black plug at the top and Red plug at the bottom, then measure bands under UV light.',
+    },
+  },
+
+  // ==================== WAVE-1 CHEMISTRY LABS (VOICE SCRIPTS) ====================
+  'standard-solution-dilution': {
+    id: 'standard-solution-dilution',
+    category: 'spotlight',
+    text: {
+      ar: 'افْتَحْ حَاجِزَ الهَوَاءِ، ضَعْ قَارِبَ الوَزْنِ وَاضْغَطْ تَصْفِيرَ، ثُمَّ زِنْ سِتَّةً وَمِئَتَيْنِ وَاثْنَيْنِ وَأَرْبَعِينَ جُزْءًا مِنَ الأَلْفِ غِرَامًا مِنْ كِبْرِيتَاتِ النُّحَاسِ المَائِيَّةِ. أَذِبِ البَلُّورَاتِ وَاشْطُفِ الكَأْسَ مَرَّتَيْنِ فِي دَوْرَقِ مِئَتَيْنِ وَخَمْسِينَ مِلِّيلِتْرًا، ثُمَّ اضْبُطِ التَّقَعُّرَ عِنْدَ صِفْرِ دَرَجَةٍ وَاقْلِبْهُ عَشْرَ مَرَّاتٍ قَبْلَ تَخْفِيفِ عِشْرِينَ مِلِّيلِتْرًا إِلَى مِئَةِ مِلِّيلِتْرٍ.',
+      en: 'Open the draft shield, seat the weighing boat, press TARE, and weigh 6.2420 grams of copper sulfate pentahydrate. Dissolve and rinse twice into the 250 mL flask, level the meniscus at 0 degrees, invert 10 times, then pipette 20.00 mL into the 100 mL flask and mix 10 times.',
+    },
+  },
+  'calorimetry-thermochemistry': {
+    id: 'calorimetry-thermochemistry',
+    category: 'spotlight',
+    text: {
+      ar: 'أَدْخِلِ الكُوبَ الثَّانِيَ لِلْعَزْلِ الحَرَارِيِّ وَعَايِرِ السَّعَةَ الحَرَارِيَّةَ لِلْمُسَعِّرِ بِالمَاءِ البَارِدِ وَالسَّاخِنِ. بَعْدَ ذَلِكَ قِسْ حَرَارَةَ تَعَادُلِ الحِمْضِ وَالقَاعِدَةِ الطَّارِدَةِ بِإِشَارَةٍ سَالِبَةٍ، وَحَرَارَةَ إِذَابَةِ نِتْرَاتِ الأَمُونْيُومِ المَاصَّةِ بِإِشَارَةٍ مُوجَبَةٍ، ثُمَّ نَفِّذِ الاسْتِيفَاءَ العَكْسِيَّ لِمَنْحَنَى التَّبْرِيدِ.',
+      en: 'Nest the inner polystyrene cup for insulation and calibrate the calorimeter heat capacity with cold and warm water. Measure exothermic acid-base neutralization with a negative sign and endothermic ammonium nitrate dissolution with a positive sign, then back-extrapolate both cooling curves to zero time.',
+    },
+  },
+  'iodine-clock-kinetics': {
+    id: 'iodine-clock-kinetics',
+    category: 'spotlight',
+    text: {
+      ar: 'حَضِّرْ مَحَالِيلَ الدَّوْرَقَيْنِ أَلِفٍ وَبَاءٍ بِثَبَاتِ الحَجْمِ الكُلِّيِّ عِنْدَ خَمْسِينَ مِلِّيلِتْرًا، ثُمَّ اسْكُبْ بَاءً فِي أَلِفٍ وَقِسْ زَمَنَ الوَمِيضِ الأَزْرَقِ الدَّاكِنِ. كَرِّرِ القِيَاسَ عِنْدَ خَمْسَةٍ وَثَلَاثِينَ وَخَمْسَةٍ وَأَرْبَعِينَ دَرَجَةً مِئَوِيَّةً، وَحَوِّلِ الحَرَارَةَ إِلَى كَلْفِن لِحِسَابِ طَاقَةِ التَّنْشِيطِ.',
+      en: 'Prepare flasks A and B keeping total volume constant at 50.0 mL, pour B into A, and time the blue-black flash. Repeat in the water bath at 35 and 45 degrees Celsius, convert temperatures to Kelvin, and solve the orders, rate constant, and activation energy.',
+    },
+  },
+  'equilibrium-ksp-qualitative': {
+    id: 'equilibrium-ksp-qualitative',
+    category: 'spotlight',
+    text: {
+      ar: 'رَاقِبْ تَحَوُّلَ مُعَقَّدِ الكُوبَالْتِ بَيْنَ الوَرْدِيِّ وَالأَزْرَقِ وِفْقَ مَبْدَأِ لُو شَاتِيلْيِه. بَعْدَ ذَلِكَ افْصِلِ الكَاتِيُونَاتِ بِإِضَافَةِ حِمْضِ الهِيدْرُوكْلُورِيكِ، وَوَازِنْ جِهَازَ الطَّرْدِ المَرْكَزِيِّ بِأُنْبُوبِ المَاءِ، ثُمَّ أَكِّدْ وُجُودَ الرَّصَاصِ وَالفِضَّةِ وَالنُّحَاسِ وَالحَدِيدِ بِالقَطَّارَاتِ التَّأْكِيدِيَّةِ.',
+      en: 'Observe pink-to-blue shifts of the cobalt complex under Le Chatelier stress. Then add 6 M HCl, balance the centrifuge with the water counterbalance tube, decant cleanly, and confirm lead, silver, copper, and iron ions sequentially.',
+    },
+  },
+  'redox-titration': {
+    id: 'redox-titration',
+    category: 'spotlight',
+    text: {
+      ar: 'امْلَأِ السَّحَاحَةَ بِمَحْلُولِ البَرْمَنْغَنَاتِ وَأَخْرِجْ فَقَّاعَةَ الهَوَاءِ مِنَ الطَّرَفِ. حَمِّضْ بِحِمْضِ الكِبْرِيتِيكِ فَقَطْ، وَسَخِّنِ الأُوكْسَالَاتِ قَبْلَ المُعَايَرَةِ حَتَّى اللَّوْنِ الوَرْدِيِّ البَاهِتِ، وَاقْرَأِ الحَافَّةَ العُلْيَا لِلْهَلَالَةِ المُعْتِمَةِ. فِي المُعَايَرَةِ اليُودِيَّةِ أَخِّرْ إِضَافَةَ النَّشَا حَتَّى اللَّوْنِ الأَصْفَرِ القَشِّيِّ البَاهِتِ.',
+      en: 'Fill the burette with permanganate and bleed the air bubble from the tip. Acidify exclusively with sulfuric acid, heat oxalate before titrating to faint pink, and read the top edge of the opaque meniscus. In iodometry, delay starch until pale straw yellow.',
+    },
+  },
+
+  // ==================== CLINICAL MOLECULAR & CYTOGENETICS (VOICE SCRIPTS) ====================
+  'clinical-elisa-diagnostics': {
+    id: 'clinical-elisa-diagnostics',
+    category: 'spotlight',
+    text: {
+      ar: 'تَحَقَّقْ مِنْ بَارْكُودِ المَرِيضِ، ثُمَّ طَبِّقِ الرِّبَاطَ الضَّاغِطَ وَعَقِّمْ بِالكُحُولِ السَّبْعِينِيِّ. اسْحَبِ الدَّمَ فِي أُنْبُوبِ إِس إِس تِي الذَّهَبِيِّ الأَصْفَرِ لِفَصْلِ المَصْلِ، وَاقْلِبْهُ بِلُطْفٍ دُونَ رَجٍّ لِتَفَادِي الانْحِلَالِ الدَّمَوِيِّ. وَازِنِ الطَّارِدَ المَرْكَزِيَّ، ثُمَّ نَفِّذْ مَقَايَسَةَ إِلَايْزَا بِأَطْرَافٍ جَدِيدَةٍ، وَاغْسِلْ ثَلَاثَ مَرَّاتٍ، وَأَوْقِفِ التَّفَاعُلَ قَبْلَ قِرَاءَةِ أَرْبَعِمِئَةٍ وَخَمْسِينَ نَانُومِتْرًا.',
+      en: 'Verify the patient barcode, apply the tourniquet, and wipe in circles with 70 percent alcohol. Draw into the Gold Yellow SST tube for serum separation, invert gently without shaking to prevent hemolysis, balance the centrifuge, then run ELISA with fresh tips, 3 washes, H2SO4 stop solution, and read at 450 nanometers.',
+    },
+  },
+  'clinical-pcr-electrophoresis': {
+    id: 'clinical-pcr-electrophoresis',
+    category: 'spotlight',
+    text: {
+      ar: 'اسْحَبِ الدَّمَ فِي أُنْبُوبِ إِي دِي تِي إِيه البَنَفْسَجِيِّ وَاسْتَخْلِصِ الحَمْضَ النَّوَوِيَّ مَعَ قِيَاسِ نَقَاوَةِ الجِهَازِ الضَّوْئِيِّ. أَضِفْ خَلِيطَ التَّفَاعُلِ وَاضْبُطْ حَرَارَةَ الالْتِحَامِ عَلَى ثَمَانٍ وَخَمْسِينَ دَرَجَةً مِئَوِيَّةً. بَعْدَ الرَّحَلَانِ مِنَ القُطْبِ الأَسْوَدِ السَّالِبِ إِلَى الأَحْمَرِ المُوجَبِ، تَحَقَّقْ مِنْ خُلُوِّ الشَّاهِدِ السَّلْبِيِّ وَقِسْ أَحْجَامَ الحُزَمِ تَحْتَ الأَشِعَّةِ فَوْقَ البَنَفْسَجِيَّةِ.',
+      en: 'Draw whole blood into the Purple EDTA tube, extract DNA, and verify purity on the Micro-UV spectrophotometer. Load reaction reagents, dial annealing to 58 degrees Celsius, migrate DNA from Black negative to Red positive on 1.5 percent agarose gel, confirm a clean NTC, and size bands under UV light.',
+    },
+  },
+  'clinical-karyotyping-cytogenetics': {
+    id: 'clinical-karyotyping-cytogenetics',
+    category: 'spotlight',
+    text: {
+      ar: 'اسْحَبِ الدَّمَ فِي أُنْبُوبِ الهِيبَارِينِ الأَخْضَرِ لِزِرَاعَةِ الخَلَايَا اللِّمْفَاوِيَّةِ فِي وَسَطِ آر بِي إِم آي مَعَ مُحَفِّزِ بِي إِتْش إِيه. أَوْقِفِ الانْقِسَامَ بِالكُولْسِيمِيد، وَعَالِجْ بِكْلُورِيدِ البُوتَاسْيُومِ وَمُثَبِّتِ كَارْنُوي، ثُمَّ أَسْقِطِ المَعْلَّقَ مِنِ ارْتِفَاعِ أَرْبَعِينَ إِلَى سِتِّينَ سَنْتِمِتْرًا وَلَوِّنْ بِالتِّرِبْسِينِ وَجِيمْزَا. رَتِّبِ الصَّبْغِيَّاتِ فِي المَجْمُوعَاتِ الثَّمَانِي مَعَ تَوْجِيهِ الذِّرَاعِ القَصِيرِ لِلْأَعْلَى، وَأَصْدِرْ صِيغَةَ آي إِس سِي إِنْ النِّهَائِيَّةَ.',
+      en: 'Collect live lymphocytes in Green Sodium Heparin and culture in RPMI-1640 with PHA. Arrest metaphase with Colcemid, swell in 0.075 M KCl, fix in Carnoy solution, drop from 40 to 60 centimeters, and G-band with Trypsin and Giemsa. Pair all eight chromosome groups with short p-arms facing up and submit the ISCN formula.',
+    },
+  },
+  'full-patient-diagnostic-journey': {
+    id: 'full-patient-diagnostic-journey',
+    category: 'spotlight',
+    text: {
+      ar: 'ابْدَأْ بِسَحْبٍ وَرِيدِيٍّ وَاحِدٍ وِفْقَ تَرْتِيبِ سِي إِلْ إِس آي القِيَاسِيِّ: الأُنْبُوبُ الأَصْفَرُ إِس إِس تِي أَوَّلًا، ثُمَّ الأَخْضَرُ هِيبَارِين، ثُمَّ البَنَفْسَجِيُّ إِي دِي تِي إِيه، وَاقْلِبْ كُلَّ أُنْبُوبٍ بِلُطْفٍ. وَجِّهْ كُلَّ عَيِّنَةٍ إِلَى غُرْفَتِهَا الصَّحِيحَةِ، وَأَكْمِلْ إِلَايْزَا وَالتَّفَاعُلَ المُتَسَلْسِلَ وَالتَّنْمِيطَ النَّوَوِيَّ، ثُمَّ ارْبِطِ النَّتَائِجَ الثَّلَاثَ فِي قَرَارٍ سَرِيرِيٍّ مُوَحَّدٍ.',
+      en: 'Begin with a single CLSI GP41 venipuncture in exact order: Yellow SST first, Green Heparin second, and Purple EDTA third, inverting each tube gently. Route each specimen to its matching room, complete ELISA, PCR and gel electrophoresis, and karyotyping, then synthesize all three findings into one unified clinical decision.',
     },
   },
 } as const satisfies Record<string, VoiceScriptEntry>;

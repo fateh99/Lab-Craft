@@ -38,6 +38,11 @@ import {
   StudioDiagnosisItem,
   StudioResultModal,
 } from '../studio/StudioResultModal';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import { TitrationBenchSvg } from './TitrationBenchSvg';
 import { TitrationCurveSvg } from './TitrationCurveSvg';
 import {
@@ -60,9 +65,12 @@ export function TitrationWorkbench({
   onExit,
   onCompleted,
 }: TitrationWorkbenchProps) {
-  const { t, dir } = useI18n();
+  const { lang, t, dir } = useI18n();
   const diagnostics = useLabDiagnosticsOptional();
   const { logMistakeByCode, markStepDone } = useLabToastAndDiagnostics();
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const [state, setState] = useState<TitrationState>(() =>
     createInitialTitrationState('acid-in-flask')
@@ -352,6 +360,17 @@ export function TitrationWorkbench({
           ? t('titration.indMoName')
           : t('titration.noneLabel');
 
+  const expectedColorStateId =
+    state.flaskIndicator === 'phenolphthalein'
+      ? state.direction === 'acid-in-flask'
+        ? 'faint_pink'
+        : 'colorless'
+      : state.flaskIndicator === 'bromothymol_blue'
+        ? 'emerald_green'
+        : state.flaskIndicator === 'methyl_orange'
+          ? 'orange_peach'
+          : null;
+
   const resultRows: StudioComparisonRow[] = [
     {
       id: 'eqVol',
@@ -363,25 +382,21 @@ export function TitrationWorkbench({
     {
       id: 'finalPh',
       parameter: t('titration.rowFinalPh'),
-      target: 'pH 7.00',
+      target: `pH ${evaluation.equivalencePh.toFixed(2)} (3.4–10.6)`,
       yours: `pH ${evaluation.finalPh.toFixed(2)}`,
-      inSpec: evaluation.volumeInSpec,
+      inSpec: Math.abs(evaluation.finalPh - evaluation.equivalencePh) <= 3.6,
     },
     {
       id: 'colorState',
       parameter: t('titration.rowColorState'),
       target:
-        state.flaskIndicator === 'phenolphthalein'
-          ? state.direction === 'acid-in-flask'
-            ? t('titration.color_faint_pink')
-            : t('titration.color_colorless')
-          : state.flaskIndicator === 'bromothymol_blue'
-            ? t('titration.color_emerald_green')
-            : state.flaskIndicator === 'methyl_orange'
-              ? t('titration.color_orange_peach')
-              : t('titration.targetIndicatorRequired'),
+        expectedColorStateId !== null
+          ? t(`titration.color_${expectedColorStateId}` as TranslationKey)
+          : t('titration.targetIndicatorRequired'),
       yours: activeColorLabel,
-      inSpec: evaluation.passed,
+      inSpec:
+        expectedColorStateId !== null &&
+        evaluation.colorStateId === expectedColorStateId,
       monoValues: false,
     },
     {
@@ -389,7 +404,7 @@ export function TitrationWorkbench({
       parameter: t('titration.rowCalcMolarity'),
       target: `${evaluation.trueMolarity.toFixed(4)} M`,
       yours: `${evaluation.calculatedMolarity.toFixed(4)} M`,
-      inSpec: evaluation.molarityInSpec && evaluation.hasIndicator,
+      inSpec: evaluation.molarityInSpec,
     },
     {
       id: 'indicator',
@@ -474,6 +489,59 @@ export function TitrationWorkbench({
       },
     ];
   }, [evaluation, state, t]);
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    const isAr = lang === 'ar';
+    if (showResult || labPadOpen) return null;
+
+    if (state.indicatorDrops < TITRATION_MIN_INDICATOR_DROPS) {
+      return {
+        stepKey: 'titration-indicator',
+        fromSelector: '[data-testid="titration-bottle-phenolphthalein"]',
+        toSelector: '[data-testid="titration-flask-target"]',
+        actionType: 'drag',
+        label: isAr ? 'أضف الكاشف' : 'Add indicator',
+      };
+    }
+    if (state.volumeDispensedMl < 0.05) {
+      return {
+        stepKey: 'titration-open-stopcock',
+        fromSelector: '[data-testid="titration-stopcock-handle"]',
+        toSelector: '[data-testid="titration-flask-target"]',
+        actionType: 'drag',
+        label: isAr ? 'افتح الصنبور' : 'Open stopcock',
+      };
+    }
+    if (nearEquivalence && state.manualSwirlCount < 1) {
+      return {
+        stepKey: 'titration-swirl',
+        fromSelector: '[data-testid="titration-flask-target"]',
+        actionType: 'tap',
+        label: isAr ? 'حرّك الدورق' : 'Swirl flask',
+      };
+    }
+    if (Math.abs(state.volumeDispensedMl - state.equivalenceVolumeMl) <= 0.35) {
+      return {
+        stepKey: 'titration-record',
+        fromSelector: '[data-testid="titration-record-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'سجّل النقطة' : 'Record endpoint',
+      };
+    }
+    return {
+      stepKey: 'titration-drip',
+      fromSelector: '[data-testid="titration-stopcock-handle"]',
+      toSelector: '[data-testid="titration-flask-target"]',
+      actionType: 'drag',
+      label: isAr ? 'قطّر ببطء' : 'Add dropwise',
+    };
+  }, [labPadOpen, lang, nearEquivalence, showResult, state]);
 
   return (
     <div
@@ -659,6 +727,20 @@ export function TitrationWorkbench({
             ? t('titration.backToInstruments')
             : t('titration.backToLabs')
         }
+      />
+
+      {/* Training-Only Universal Ghost-Hand Guidance Overlay */}
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={lang === 'ar' ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="titration-ghost-cue"
       />
     </div>
   );

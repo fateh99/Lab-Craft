@@ -199,7 +199,7 @@ export interface HplcEvaluationResult {
   smpPeakArea: number;
   /** USP/BP calculated % Potency (Acceptance Criteria: 95.0% – 105.0%) */
   assayPercent: number;
-  /** USP Tailing Factor (ideal ~1.05; > 1.8 indicates incomplete dissolution/tailing) */
+  /** USP Tailing Factor (ideal ~1.08; > 2.0 fails USP <621> symmetry / indicates tailing) */
   tailingFactor: number;
   /** Baseline noise mAU peak-to-peak */
   baselineNoiseMau: number;

@@ -50,6 +50,11 @@ import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics
 import { labAudio } from '../../utils/audio';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -84,6 +89,9 @@ export function FoodPlateCountWorkbench({
   const { lang } = useI18n();
   const isAr = lang === 'ar';
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
 
@@ -100,6 +108,199 @@ export function FoodPlateCountWorkbench({
   const ignoringPopRef = useRef(false);
   const narratedBlendDoneRef = useRef(false);
   const narratedIncubDoneRef = useRef(false);
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isExamMode || resultModalOpen || labPadOpen || state.submitted) {
+      return null;
+    }
+
+    if (state.scene === 1) {
+      if (!state.bagOnBalance) {
+        return {
+          stepKey: 'food-s1-bag',
+          fromSelector: '[data-testid="food-bag-source"]',
+          toSelector: '[data-testid="food-balance-unit"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع الكيس' : 'Place bag',
+        };
+      }
+      if (!state.balanceTared) {
+        return {
+          stepKey: 'food-s1-tare',
+          fromSelector: '[data-testid="food-tare-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'صفّر الميزان' : 'Tare balance',
+        };
+      }
+      if (state.sampleMassG < 25) {
+        return {
+          stepKey: 'food-s1-scoop',
+          fromSelector: '[data-testid="food-sample-scoop"]',
+          toSelector: '[data-testid="food-bag-on-pan"]',
+          actionType: 'drag',
+          label: isAr ? 'أضف 25 غ' : 'Add 25 g',
+        };
+      }
+      if (state.bpwVolumeMl < 225) {
+        return {
+          stepKey: 'food-s1-bpw',
+          fromSelector: '[data-testid="food-bpw-bottle-svg"]',
+          toSelector: '[data-testid="food-bag-on-pan"]',
+          actionType: 'drag',
+          label: isAr ? 'اسكب 225 مل' : 'Pour 225 mL',
+        };
+      }
+      if (!state.bagInBlender) {
+        return {
+          stepKey: 'food-s1-load',
+          fromSelector: '[data-testid="food-bag-on-pan"]',
+          toSelector: '[data-testid="food-blender-chamber"]',
+          actionType: 'drag',
+          label: isAr ? 'أدخل للخالط' : 'Load blender',
+        };
+      }
+      if (!state.blenderDoorClosed) {
+        return {
+          stepKey: 'food-s1-door',
+          fromSelector: '[data-testid="food-latch-door-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'أغلق الباب' : 'Latch door',
+        };
+      }
+      if (!state.homogenizationDone) {
+        return {
+          stepKey: 'food-s1-blend',
+          fromSelector: '[data-testid="food-start-blender-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'ابدأ التجانس' : 'Start blender',
+        };
+      }
+      return {
+        stepKey: 'food-s1-next',
+        fromSelector: '[data-testid="food-goto-scene2-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'المشهد التالي' : 'Next scene',
+      };
+    }
+
+    if (state.scene === 2) {
+      if (state.incubationDone) {
+        return {
+          stepKey: 'food-s2-next',
+          fromSelector: '[data-testid="food-goto-scene3-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'اقرأ الأطباق' : 'Count plates',
+        };
+      }
+      const levels: readonly DilutionLevelId[] = ['10-2', '10-3', '10-4'];
+      const nextTransfer = levels.find((d) => !state.dilutions[d].transferred);
+      if (nextTransfer) {
+        if (!state.tipMounted || state.tipContaminated) {
+          return {
+            stepKey: `food-s2-tip-${nextTransfer}`,
+            fromSelector: '[data-testid="food-mount-tip-btn"]',
+            actionType: 'tap',
+            label: isAr ? 'ركّب رأساً' : 'Mount tip',
+          };
+        }
+        return {
+          stepKey: `food-s2-xfer-${nextTransfer}`,
+          fromSelector: '[data-testid="food-transfer-next-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'انقل 1 مل' : 'Transfer 1 mL',
+        };
+      }
+      const nextVortex = levels.find((d) => !state.dilutions[d].vortexed);
+      if (nextVortex) {
+        return {
+          stepKey: `food-s2-vortex-${nextVortex}`,
+          fromSelector: '[data-testid="food-vortex-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'امزج بالفورتكس' : 'Vortex tube',
+        };
+      }
+      const nextInoc = levels.find((d) => !state.plates[d].inoculated);
+      if (nextInoc) {
+        if (!state.tipMounted) {
+          return {
+            stepKey: `food-s2-inoc-tip-${nextInoc}`,
+            fromSelector: '[data-testid="food-mount-tip-btn"]',
+            actionType: 'tap',
+            label: isAr ? 'ركّب رأساً' : 'Mount tip',
+          };
+        }
+        return {
+          stepKey: `food-s2-inoc-${nextInoc}`,
+          fromSelector: '[data-testid="food-inoculate-next-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'لقّح الطبق' : 'Inoculate plate',
+        };
+      }
+      if (levels.some((d) => !state.plates[d].pcaPoured)) {
+        return {
+          stepKey: 'food-s2-pca',
+          fromSelector: '[data-testid="food-pour-pca-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'اسكب PCA' : 'Pour PCA',
+        };
+      }
+      if (!areAllPlatesSwirled(state)) {
+        return {
+          stepKey: 'food-s2-swirl',
+          fromSelector: '[data-testid="food-swirl-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'دوّر بشكل 8' : 'Figure-8 swirl',
+        };
+      }
+      if (!state.platesInverted) {
+        return {
+          stepKey: 'food-s2-incubate',
+          fromSelector: '[data-testid="food-incubate-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'اقلب واحضن' : 'Invert & incubate',
+        };
+      }
+      return null;
+    }
+
+    if (!state.selectedPlate) {
+      const targetPlate: DilutionLevelId = '10-3';
+      return {
+        stepKey: 'food-s3-select-plate',
+        fromSelector: `[data-testid="food-select-plate-${targetPlate}"]`,
+        actionType: 'tap',
+        label: isAr ? 'اختر طبقاً للعدّ' : 'Select plate',
+      };
+    }
+    if (state.autoScannedCount === null && state.countedDotIds.length === 0) {
+      return {
+        stepKey: 'food-s3-count',
+        fromSelector: '[data-testid="food-open-magnifier-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'عدّ المستعمرات' : 'Count colonies',
+      };
+    }
+    if (state.selectedVerdict === null) {
+      return {
+        stepKey: 'food-s3-verdict',
+        fromSelector: '[data-testid="food-verdict-pass"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر القرار' : 'Select verdict',
+      };
+    }
+    return {
+      stepKey: 'food-s3-submit',
+      fromSelector: '[data-testid="food-submit-verdict-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [isExamMode, resultModalOpen, labPadOpen, isAr, state]);
 
   const showToast = useCallback(
     (tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
@@ -811,6 +1012,19 @@ export function FoodPlateCountWorkbench({
         }}
         retryLabel={isAr ? 'عينة غذائية جديدة' : 'New Food Batch'}
         backLabel={isAr ? 'العودة لمكتبة المختبرات' : 'Back to Lab Catalog'}
+      />
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        idleDelayMs={6000}
+        forceShowTrigger={triggerCount}
+        testId="food-ghost-cue"
       />
     </div>
   );

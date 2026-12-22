@@ -501,49 +501,54 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
           </text>
 
           {/* Filtration Manifold */}
-          <FiltrationManifoldSvg
-            x={layout.manifold.x}
-            y={layout.manifold.y}
-            scale={layout.manifold.scale}
-            lang={lang}
-            membraneMounted={state.membraneMounted}
-            funnelLocked={state.funnelLocked}
-            funnelRemoved={state.funnelRemoved}
-            waterPct={state.waterPouredPct}
-            vacuumPct={state.vacuumFilteredPct}
-            highlight={state.membraneInEluate ? 'done' : 'active'}
-            onFunnelPointerDown={
-              state.funnelLocked && !state.funnelRemoved ? handlePointerDown('manifold-funnel') : undefined
-            }
-            onMembranePointerDown={
-              state.membraneMounted && state.funnelRemoved && !state.membraneInEluate
-                ? handlePointerDown('manifold-membrane')
-                : undefined
-            }
-            funnelCursor={state.vacuumFilteredPct >= 100 ? 'grab' : 'default'}
-          />
+          <g data-cue="leg-s1-manifold">
+            <FiltrationManifoldSvg
+              x={layout.manifold.x}
+              y={layout.manifold.y}
+              scale={layout.manifold.scale}
+              lang={lang}
+              membraneMounted={state.membraneMounted}
+              funnelLocked={state.funnelLocked}
+              funnelRemoved={state.funnelRemoved}
+              waterPct={state.waterPouredPct}
+              vacuumPct={state.vacuumFilteredPct}
+              highlight={state.membraneInEluate ? 'done' : 'active'}
+              onFunnelPointerDown={
+                state.funnelLocked && !state.funnelRemoved ? handlePointerDown('manifold-funnel') : undefined
+              }
+              onMembranePointerDown={
+                state.membraneMounted && state.funnelRemoved && !state.membraneInEluate
+                  ? handlePointerDown('manifold-membrane')
+                  : undefined
+              }
+              funnelCursor={state.vacuumFilteredPct >= 100 ? 'grab' : 'default'}
+            />
+          </g>
 
           {/* 10 mL Page's Saline Elution Tube */}
-          <PagesSalineTubeSvg
-            x={eluatePos.x}
-            y={eluatePos.y}
-            lang={lang}
-            hasMembrane={state.membraneInEluate}
-            shakePct={state.eluateShakenPct}
-            highlight={
-              state.eluateShakenPct >= 100 ? 'done' : state.funnelRemoved ? 'active' : 'idle'
-            }
-            onPointerDown={
-              state.membraneInEluate && state.eluateShakenPct < 100
-                ? handlePointerDown('eluate-tube')
-                : undefined
-            }
-            cursor={state.membraneInEluate && state.eluateShakenPct < 100 ? 'grab' : 'default'}
-          />
+          <g data-cue="leg-s1-eluate">
+            <PagesSalineTubeSvg
+              x={eluatePos.x}
+              y={eluatePos.y}
+              lang={lang}
+              hasMembrane={state.membraneInEluate}
+              shakePct={state.eluateShakenPct}
+              highlight={
+                state.eluateShakenPct >= 100 ? 'done' : state.funnelRemoved ? 'active' : 'idle'
+              }
+              onPointerDown={
+                state.membraneInEluate && state.eluateShakenPct < 100
+                  ? handlePointerDown('eluate-tube')
+                  : undefined
+              }
+              cursor={state.membraneInEluate && state.eluateShakenPct < 100 ? 'grab' : 'default'}
+            />
+          </g>
 
           {/* Tray Item 1: 0.2 um Filter Supply + Forceps */}
           {!state.membraneMounted && (
             <g
+              data-cue="leg-s1-membrane"
               transform={`translate(${layout.membraneSupply.x}, ${layout.membraneSupply.y})`}
               onPointerDown={handlePointerDown('membrane-supply')}
               style={{ cursor: 'grab' }}
@@ -570,6 +575,7 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
           {/* Tray Item 2: Funnel Stand */}
           {(!state.funnelLocked || state.funnelRemoved) && (
             <g
+              data-cue="leg-s1-funnel"
               transform={`translate(${layout.funnelStand.x}, ${layout.funnelStand.y})`}
               onPointerDown={!state.funnelLocked ? handlePointerDown('funnel-stand') : undefined}
               style={{ cursor: !state.funnelLocked ? 'grab' : 'default' }}
@@ -603,16 +609,18 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
           )}
 
           {/* Tray Item 3: Sample Water Bottle */}
-          <WaterSampleBottleSvg
-            x={bottlePos.x}
-            y={bottlePos.y}
-            lang={lang}
-            volumeMl={matrix.volumeFilteredMl}
-            waterPctRemaining={100 - state.waterPouredPct}
-            tilted={dragging === 'bottle' && hoverPour}
-            onPointerDown={state.waterPouredPct < 100 ? handlePointerDown('bottle') : undefined}
-            cursor={state.waterPouredPct < 100 ? 'grab' : 'default'}
-          />
+          <g data-cue="leg-s1-bottle">
+            <WaterSampleBottleSvg
+              x={bottlePos.x}
+              y={bottlePos.y}
+              lang={lang}
+              volumeMl={matrix.volumeFilteredMl}
+              waterPctRemaining={100 - state.waterPouredPct}
+              tilted={dragging === 'bottle' && hoverPour}
+              onPointerDown={state.waterPouredPct < 100 ? handlePointerDown('bottle') : undefined}
+              cursor={state.waterPouredPct < 100 ? 'grab' : 'default'}
+            />
+          </g>
 
           {/* Pouring Water Stream */}
           {dragging === 'bottle' && hoverPour && state.waterPouredPct < 100 && (
@@ -628,6 +636,7 @@ export const LegionellaScene1Elution: React.FC<LegionellaScene1ElutionProps> = (
 
           {/* Tray Item 4: Hardware Vacuum Pump Valve (Press-and-Hold Switch) */}
           <g
+            data-cue="leg-s1-vacuum"
             transform={`translate(${layout.vacuumValve.x}, ${layout.vacuumValve.y})`}
             onPointerDown={(e) => {
               e.stopPropagation();

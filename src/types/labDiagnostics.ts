@@ -10,11 +10,9 @@ export const ALL_LAB_IDS = [
   'micro-gram-stain',
   'chem-hplc-paracetamol-assay',
   'chem-mobile-phase-prep',
-  'pcr-gel-electrophoresis',
   'usp-dissolution-paddle',
   'acid-base-titration',
   'pharma-hplc-assay',
-  'sandwich-elisa',
   'bio-mitosis-microscopy',
   'uv-vis-calibration-curve',
   'lal-gel-clot',
@@ -22,7 +20,6 @@ export const ALL_LAB_IDS = [
   'water-membrane-filtration',
   'physics-uv-vis-optics',
   'troubleshoot-hplc-gc',
-  'instrument-pcr-cycler',
   'rapid-biochem-id',
   'food-plate-count',
   'kirby-bauer-ast',
@@ -47,6 +44,11 @@ export const ALL_LAB_IDS = [
   'iodine-clock-kinetics',
   'equilibrium-ksp-qualitative',
   'redox-titration',
+  'anatomy-cardiac-ecg',
+  'clinical-elisa-diagnostics',
+  'clinical-pcr-electrophoresis',
+  'clinical-karyotyping-cytogenetics',
+  'full-patient-diagnostic-journey',
 ] as const;
 
 export type LabId = (typeof ALL_LAB_IDS)[number];

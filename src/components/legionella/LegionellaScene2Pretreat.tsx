@@ -580,47 +580,55 @@ export const LegionellaScene2Pretreat: React.FC<LegionellaScene2PretreatProps> =
           <rect x={0} y={layout.trayY} width={vbW} height={vbH - layout.trayY} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={1.5} />
 
           {/* 10 mL Eluate Tube */}
-          <PagesSalineTubeSvg
-            x={layout.eluate.x}
-            y={layout.eluate.y}
-            lang={lang}
-            hasMembrane
-            shakePct={100}
-            highlight={state.untreatedAliquoted && state.heatAliquoted && state.acidAliquoted ? 'done' : 'active'}
-          />
+          <g data-cue="leg-s2-eluate">
+            <PagesSalineTubeSvg
+              x={layout.eluate.x}
+              y={layout.eluate.y}
+              lang={lang}
+              hasMembrane
+              shakePct={100}
+              highlight={state.untreatedAliquoted && state.heatAliquoted && state.acidAliquoted ? 'done' : 'active'}
+            />
+          </g>
 
           {/* Acid Buffer HCl-KCl pH 2.2 */}
-          <AcidBufferBottleSvg
-            x={layout.acidBottle.x}
-            y={layout.acidBottle.y}
-            lang={lang}
-            highlight={!state.acidBufferAdded && state.acidAliquoted ? 'active' : 'idle'}
-          />
+          <g data-cue="leg-s2-acid-bottle">
+            <AcidBufferBottleSvg
+              x={layout.acidBottle.x}
+              y={layout.acidBottle.y}
+              lang={lang}
+              highlight={!state.acidBufferAdded && state.acidAliquoted ? 'active' : 'idle'}
+            />
+          </g>
 
           {/* Tube 1: Untreated */}
-          <PretreatTubeSvg
-            x={layout.untreatedTube.x}
-            y={layout.untreatedTube.y}
-            label={isAr ? 'دون معالجة' : 'Untreated'}
-            subLabel={isAr ? 'بلا حرارة/حمض' : 'No Heat/Acid'}
-            hasEluate={state.untreatedAliquoted}
-            liquidColor="#38BDF8"
-            highlight={state.platedBcyeDrop ? 'done' : state.untreatedAliquoted ? 'active' : 'idle'}
-          />
+          <g data-cue="leg-s2-untreated">
+            <PretreatTubeSvg
+              x={layout.untreatedTube.x}
+              y={layout.untreatedTube.y}
+              label={isAr ? 'دون معالجة' : 'Untreated'}
+              subLabel={isAr ? 'بلا حرارة/حمض' : 'No Heat/Acid'}
+              hasEluate={state.untreatedAliquoted}
+              liquidColor="#38BDF8"
+              highlight={state.platedBcyeDrop ? 'done' : state.untreatedAliquoted ? 'active' : 'idle'}
+            />
+          </g>
 
           {/* Tube 2: Heat (placed on rack until dragged to Water Bath) */}
           {!state.heatTubeInBath && (
-            <PretreatTubeSvg
-              x={dragging === 'heat-tube' ? dragPos.x : layout.heatTube.x}
-              y={dragging === 'heat-tube' ? dragPos.y : layout.heatTube.y}
-              label={isAr ? 'حراري' : 'Heat'}
-              subLabel={isAr ? 'اسحب → 50 °C' : 'Drag → 50 °C'}
-              hasEluate={state.heatAliquoted}
-              liquidColor="#38BDF8"
-              highlight={state.heatAliquoted ? 'active' : 'idle'}
-              onPointerDown={state.heatAliquoted ? handlePointerDown('heat-tube') : undefined}
-              cursor={state.heatAliquoted ? 'grab' : 'default'}
-            />
+            <g data-cue="leg-s2-heat">
+              <PretreatTubeSvg
+                x={dragging === 'heat-tube' ? dragPos.x : layout.heatTube.x}
+                y={dragging === 'heat-tube' ? dragPos.y : layout.heatTube.y}
+                label={isAr ? 'حراري' : 'Heat'}
+                subLabel={isAr ? 'اسحب → 50 °C' : 'Drag → 50 °C'}
+                hasEluate={state.heatAliquoted}
+                liquidColor="#38BDF8"
+                highlight={state.heatAliquoted ? 'active' : 'idle'}
+                onPointerDown={state.heatAliquoted ? handlePointerDown('heat-tube') : undefined}
+                cursor={state.heatAliquoted ? 'grab' : 'default'}
+              />
+            </g>
           )}
 
           {/* Tube 3: Acid */}
@@ -662,30 +670,34 @@ export const LegionellaScene2Pretreat: React.FC<LegionellaScene2PretreatProps> =
           />
 
           {/* 50 C Thermostatic Water Bath */}
-          <ThermostaticWaterBathSvg
-            x={layout.waterBath.x}
-            y={layout.waterBath.y}
-            lang={lang}
-            tempC={state.bathTempC}
-            hasHeatTube={state.heatTubeInBath}
-            progressPct={state.heatProgressPct}
-            heatDone={state.heatDone}
-            onTempChange={handleWaterBathTemp}
-          />
+          <g data-cue="leg-s2-bath">
+            <ThermostaticWaterBathSvg
+              x={layout.waterBath.x}
+              y={layout.waterBath.y}
+              lang={lang}
+              tempC={state.bathTempC}
+              hasHeatTube={state.heatTubeInBath}
+              progressPct={state.heatProgressPct}
+              heatDone={state.heatDone}
+              onTempChange={handleWaterBathTemp}
+            />
+          </g>
 
           {/* 36 C Humidified Box */}
-          <HumidifiedIncubatorSvg
-            x={layout.incubator.x}
-            y={layout.incubator.y}
-            lang={lang}
-            platesCount={
-              (state.bcyeIncubated ? 1 : 0) +
-              (state.gvpcHeatIncubated ? 1 : 0) +
-              (state.gvpcAcidIncubated ? 1 : 0)
-            }
-            incubationDays={state.incubationDays}
-            complete={state.incubationComplete}
-          />
+          <g data-cue="leg-s2-incubator">
+            <HumidifiedIncubatorSvg
+              x={layout.incubator.x}
+              y={layout.incubator.y}
+              lang={lang}
+              platesCount={
+                (state.bcyeIncubated ? 1 : 0) +
+                (state.gvpcHeatIncubated ? 1 : 0) +
+                (state.gvpcAcidIncubated ? 1 : 0)
+              }
+              incubationDays={state.incubationDays}
+              complete={state.incubationComplete}
+            />
+          </g>
 
           {/* 3 Jet-Black Charcoal Plates */}
           {!state.bcyeIncubated && (
@@ -776,33 +788,37 @@ export const LegionellaScene2Pretreat: React.FC<LegionellaScene2PretreatProps> =
           )}
 
           {/* Tray Tools */}
-          <SterileTipBoxSvg
-            x={layout.tipBox.x}
-            y={layout.tipBox.y}
-            lang={lang}
-            highlight={state.mountedTipId === null}
-            onPointerDown={handleTapMountTip}
-          />
+          <g data-cue="leg-s2-tip-box">
+            <SterileTipBoxSvg
+              x={layout.tipBox.x}
+              y={layout.tipBox.y}
+              lang={lang}
+              highlight={state.mountedTipId === null}
+              onPointerDown={handleTapMountTip}
+            />
+          </g>
           <TipEjectBinSvg
             x={layout.ejectBin.x}
             y={layout.ejectBin.y}
             lang={lang}
             onPointerDown={handleTapEjectTip}
           />
-          <MicropipetteSvg
-            x={pipettePos.x}
-            y={pipettePos.y}
-            hasTip={state.mountedTipId !== null}
-            tipContaminated={state.tipContaminated}
-            liquidColor={
-              state.aspiratedSource === 'acid-buffer' || state.aspiratedSource === 'acid-tube'
-                ? '#FBBF24'
-                : state.aspiratedSource
-                  ? '#38BDF8'
-                  : undefined
-            }
-            onPointerDown={handlePointerDown('pipette')}
-          />
+          <g data-cue="leg-s2-pipette">
+            <MicropipetteSvg
+              x={pipettePos.x}
+              y={pipettePos.y}
+              hasTip={state.mountedTipId !== null}
+              tipContaminated={state.tipContaminated}
+              liquidColor={
+                state.aspiratedSource === 'acid-buffer' || state.aspiratedSource === 'acid-tube'
+                  ? '#FBBF24'
+                  : state.aspiratedSource
+                    ? '#38BDF8'
+                    : undefined
+              }
+              onPointerDown={handlePointerDown('pipette')}
+            />
+          </g>
           <text
             x={layout.pipetteHome.x}
             y={vbH - 12}
@@ -815,11 +831,13 @@ export const LegionellaScene2Pretreat: React.FC<LegionellaScene2PretreatProps> =
             {isAr ? 'الماصة (100 µL)' : '100 µL Pipette'}
           </text>
 
-          <SterileLSpreaderSvg
-            x={spreaderPos.x}
-            y={spreaderPos.y}
-            onPointerDown={handlePointerDown('spreader')}
-          />
+          <g data-cue="leg-s2-spreader">
+            <SterileLSpreaderSvg
+              x={spreaderPos.x}
+              y={spreaderPos.y}
+              onPointerDown={handlePointerDown('spreader')}
+            />
+          </g>
           <text
             x={layout.spreaderHome.x}
             y={vbH - 12}

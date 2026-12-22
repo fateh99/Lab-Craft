@@ -67,6 +67,11 @@ import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../u
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { LabModeToggle } from '../LabModeToggle';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface CleanroomEmWorkbenchProps {
   muted: boolean;
@@ -146,6 +151,8 @@ export function CleanroomEmWorkbench({
   const diagnostics = useLabDiagnosticsOptional();
   const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount, triggerShowMe } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const scenario = useMemo(() => buildEmScenario(zoneId, scenarioId), [zoneId, scenarioId]);
   const zone = CLEANROOM_ZONES[zoneId];
@@ -808,6 +815,262 @@ export function CleanroomEmWorkbench({
     verdict: 3,
   };
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isRealistic || resultModalOpen || labPadOpen) return null;
+
+    if (scene === 'setup') {
+      return {
+        stepKey: 'em-setup-start',
+        fromSelector: '[data-testid="cleanroom-start-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (scene === 'air') {
+      if (!scene1.samplerHeadOpen) {
+        return {
+          stepKey: 'em-s1-open-head',
+          fromSelector: '[data-testid="cleanroom-sampler-head"]',
+          actionType: 'tap',
+          label: isAr ? 'افتح الرأس' : 'Open head',
+        };
+      }
+      if (!scene1.activePlateUncapped) {
+        return {
+          stepKey: 'em-s1-uncap-active',
+          fromSelector: '[data-testid="cleanroom-active-plate-tray"]',
+          actionType: 'tap',
+          label: isAr ? 'افتح الغطاء' : 'Uncap plate',
+        };
+      }
+      if (!scene1.activePlateSeated) {
+        return {
+          stepKey: 'em-s1-seat-active',
+          fromSelector: '[data-testid="cleanroom-active-plate-tray"]',
+          toSelector: '[data-testid="cleanroom-sampler-sensor"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع الطبق هنا' : 'Seat plate',
+        };
+      }
+      if (!scene1.samplerHeadLocked) {
+        return {
+          stepKey: 'em-s1-lock-head',
+          fromSelector: '[data-testid="cleanroom-detached-head"]',
+          toSelector: '[data-testid="cleanroom-sampler-sensor"]',
+          actionType: 'drag',
+          label: isAr ? 'أغلق الرأس' : 'Lock head',
+        };
+      }
+      if (!scene1.airSampleDone) {
+        return {
+          stepKey: 'em-s1-sample-air',
+          fromSelector: '[data-testid="cleanroom-sampler-head"]',
+          actionType: 'tap',
+          label: isAr ? 'شغّل السحب' : 'Sample 1000 L',
+        };
+      }
+      if (!scene1.activePlateRemoved) {
+        return {
+          stepKey: 'em-s1-remove-active',
+          fromSelector: '[data-testid="cleanroom-seated-active-plate"]',
+          actionType: 'tap',
+          label: isAr ? 'أخرج الطبق' : 'Remove plate',
+        };
+      }
+      if (!scene1.activePlateRecapped) {
+        return {
+          stepKey: 'em-s1-recap-active',
+          fromSelector: '[data-testid="cleanroom-active-lid-waiting"]',
+          toSelector: '[data-testid="cleanroom-active-plate-tray"]',
+          actionType: 'drag',
+          label: isAr ? 'غطِّ الطبق' : 'Recap plate',
+        };
+      }
+      if (!scene1.settlePlatePlaced) {
+        return {
+          stepKey: 'em-s1-place-settle',
+          fromSelector: '[data-testid="cleanroom-settle-plate-tray"]',
+          toSelector: '[data-testid="cleanroom-settle-zone"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع هنا' : 'Place here',
+        };
+      }
+      if (!scene1.settleLidOpened) {
+        return {
+          stepKey: 'em-s1-open-settle',
+          fromSelector: '[data-testid="cleanroom-settle-plate-placed"]',
+          actionType: 'tap',
+          label: isAr ? 'افتح الغطاء' : 'Open lid',
+        };
+      }
+      if (scene1.settleExposureHours < 4) {
+        return {
+          stepKey: 'em-s1-expose-settle',
+          fromSelector: '[data-testid="cleanroom-settle-plate-placed"]',
+          actionType: 'tap',
+          label: isAr ? 'عرّض 4 س' : 'Expose 4 h',
+        };
+      }
+      if (!scene1.settleRecapped) {
+        return {
+          stepKey: 'em-s1-recap-settle',
+          fromSelector: '[data-testid="cleanroom-settle-lid-waiting"]',
+          toSelector: '[data-testid="cleanroom-settle-plate-placed"]',
+          actionType: 'drag',
+          label: isAr ? 'غطِّ الطبق' : 'Recap plate',
+        };
+      }
+      return {
+        stepKey: 'em-s1-next',
+        fromSelector: '[data-testid="cleanroom-scene1-next-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (scene === 'surface') {
+      if (!scene2.rodacUncapped) {
+        return {
+          stepKey: 'em-s2-uncap-rodac',
+          fromSelector: '[data-testid="cleanroom-rodac-tray"]',
+          actionType: 'tap',
+          label: isAr ? 'افتح الغطاء' : 'Uncap RODAC',
+        };
+      }
+      if (!scene2.rodacPlaced) {
+        return {
+          stepKey: 'em-s2-place-rodac',
+          fromSelector: '[data-testid="cleanroom-rodac-tray"]',
+          toSelector: '[data-testid="cleanroom-rodac-spot"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع هنا' : 'Place here',
+        };
+      }
+      if (!scene2.rodacSampled) {
+        return {
+          stepKey: 'em-s2-press-rodac',
+          fromSelector: '[data-testid="cleanroom-rodac-active"]',
+          actionType: 'tap',
+          label: isAr ? 'اضغط عمودياً' : 'Press firmly',
+        };
+      }
+      if (!scene2.rodacRecapped) {
+        return {
+          stepKey: 'em-s2-recap-rodac',
+          fromSelector: '[data-testid="cleanroom-rodac-lid-return"]',
+          toSelector: '[data-testid="cleanroom-rodac-active"]',
+          actionType: 'drag',
+          label: isAr ? 'غطِّ الطبق' : 'Recap plate',
+        };
+      }
+      if (!scene2.ipaWipeDone) {
+        return {
+          stepKey: 'em-s2-ipa-wipe',
+          fromSelector: '[data-testid="cleanroom-ipa-wipe"]',
+          toSelector: '[data-testid="cleanroom-rodac-spot"]',
+          actionType: 'drag',
+          label: isAr ? 'امسح بالكحول' : 'Wipe 70% IPA',
+        };
+      }
+      if (!scene2.glovePlateUncapped) {
+        return {
+          stepKey: 'em-s2-uncap-glove',
+          fromSelector: '[data-testid="cleanroom-glove-plate-station"]',
+          actionType: 'tap',
+          label: isAr ? 'افتح الغطاء' : 'Uncap plate',
+        };
+      }
+      const nextFinger = (['thumb', 'index', 'middle', 'ring', 'little'] as const).find(
+        (f) => !scene2.fingersPrinted[f]
+      );
+      if (nextFinger) {
+        return {
+          stepKey: `em-s2-finger-${nextFinger}`,
+          fromSelector: `[data-testid="cleanroom-finger-${nextFinger}"]`,
+          toSelector: '[data-testid="cleanroom-glove-plate-station"]',
+          actionType: 'drag',
+          label: isAr ? 'اطبع هنا' : 'Print here',
+        };
+      }
+      if (!scene2.glovePlateRecapped) {
+        return {
+          stepKey: 'em-s2-recap-glove',
+          fromSelector: '[data-testid="cleanroom-glove-lid-return"]',
+          toSelector: '[data-testid="cleanroom-glove-plate-station"]',
+          actionType: 'drag',
+          label: isAr ? 'غطِّ الطبق' : 'Recap plate',
+        };
+      }
+      const nextIncPlate = (['activeAir', 'settle', 'glove'] as const).find(
+        (pt) => !scene2.incubatedPlates[pt]
+      );
+      if (nextIncPlate) {
+        return {
+          stepKey: `em-s2-inc-${nextIncPlate}`,
+          fromSelector: `[data-testid="cleanroom-inc-plate-${nextIncPlate}"]`,
+          toSelector: '[data-testid="cleanroom-dual-incubator"]',
+          actionType: 'drag',
+          label: isAr ? 'أفلت هنا' : 'Drop here',
+        };
+      }
+      if (scene2.incubationPct < 100) {
+        return {
+          stepKey: 'em-s2-run-inc',
+          fromSelector: '[data-testid="cleanroom-dual-incubator"]',
+          actionType: 'tap',
+          label: isAr ? 'اضغط هنا' : 'Incubate here',
+        };
+      }
+      return {
+        stepKey: 'em-s2-next',
+        fromSelector: '[data-testid="cleanroom-scene2-next-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (selectedBreachedPoints.length === 0 && !selectedAllCompliant) {
+      return {
+        stepKey: 'em-s3-breach',
+        fromSelector: '[data-testid="cleanroom-breach-opt-none"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر النتيجة' : 'Pick finding',
+      };
+    }
+    if (selectedVerdict === null) {
+      return {
+        stepKey: 'em-s3-verdict',
+        fromSelector: '[data-testid="cleanroom-verdict-pass"]',
+        actionType: 'tap',
+        label: isAr ? 'اختر القرار' : 'Select verdict',
+      };
+    }
+    return {
+      stepKey: 'em-s3-submit',
+      fromSelector: '[data-testid="cleanroom-submit-verdict-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [
+    isRealistic,
+    resultModalOpen,
+    labPadOpen,
+    isAr,
+    scene,
+    scene1,
+    scene2,
+    selectedBreachedPoints.length,
+    selectedAllCompliant,
+    selectedVerdict,
+  ]);
+
   return (
     <div
       className="h-[100dvh] w-full flex flex-col bg-slate-50 overflow-hidden select-none"
@@ -853,6 +1116,17 @@ export function CleanroomEmWorkbench({
           <div className="hidden md:block">
             <LabModeToggle compact testIdPrefix="cleanroom-header-mode" />
           </div>
+
+          {!isRealistic && scene !== 'setup' && (
+            <button
+              type="button"
+              onClick={triggerShowMe}
+              data-testid="cleanroom-show-me-btn"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs font-extrabold cursor-pointer"
+            >
+              <span>{isAr ? '؟ أرني' : '? Show Me'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1167,6 +1441,19 @@ export function CleanroomEmWorkbench({
           onBack={onExit}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isRealistic && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="cleanroom-ghost-cue"
+      />
     </div>
   );
 }

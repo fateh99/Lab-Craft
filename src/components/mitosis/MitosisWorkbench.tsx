@@ -51,6 +51,11 @@ import {
   Microscope3DCanvasHandle,
 } from '../microscope/Microscope3DCanvas';
 import { StudioTopBar } from '../studio/StudioTopBar';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -152,6 +157,9 @@ export function MitosisWorkbench({
   const { lang } = useI18n();
   const isAr = lang === 'ar';
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
 
@@ -195,6 +203,165 @@ export function MitosisWorkbench({
     () => computeMitosisTagSummary(cells, taggedCells),
     [cells, taggedCells]
   );
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isExamMode || showReport || labPadOpen) {
+      return null;
+    }
+
+    if (scene === 'prep') {
+      if (prep.specimenId === 'onion-root') {
+        if (prep.cutZone !== 'apical-meristem') {
+          return {
+            stepKey: 'mitosis-cut',
+            fromSelector: '[data-testid="mitosis-tool-scalpel"]',
+            toSelector: '[data-testid="mitosis-root-cut-zone"]',
+            actionType: 'drag',
+            label: isAr ? 'اقطع القمة النامية' : 'Cut root tip',
+          };
+        }
+        if (!prep.hclApplied) {
+          return {
+            stepKey: 'mitosis-hcl',
+            fromSelector: '[data-testid="mitosis-tool-hcl"]',
+            toSelector: '[data-testid="mitosis-glass-slide"]',
+            actionType: 'drag',
+            label: isAr ? 'أضف HCl' : 'Add HCl',
+          };
+        }
+        if (!prep.rinsed) {
+          return {
+            stepKey: 'mitosis-rinse',
+            fromSelector: '[data-testid="mitosis-tool-water"]',
+            toSelector: '[data-testid="mitosis-glass-slide"]',
+            actionType: 'drag',
+            label: isAr ? 'اشطف بالماء' : 'Rinse slide',
+          };
+        }
+        if (!prep.stainApplied) {
+          return {
+            stepKey: 'mitosis-stain',
+            fromSelector: '[data-testid="mitosis-tool-stain"]',
+            toSelector: '[data-testid="mitosis-glass-slide"]',
+            actionType: 'drag',
+            label: isAr ? 'أضف الصبغة' : 'Add stain',
+          };
+        }
+        if (!prep.coverslipPlaced) {
+          return {
+            stepKey: 'mitosis-cover',
+            fromSelector: '[data-testid="mitosis-tool-coverslip"]',
+            toSelector: '[data-testid="mitosis-glass-slide"]',
+            actionType: 'drag',
+            label: isAr ? 'ضع الساتر' : 'Add coverslip',
+          };
+        }
+        if (prep.squashPressurePct < 35) {
+          return {
+            stepKey: 'mitosis-squash',
+            fromSelector: '[data-testid="mitosis-squash-gauge"]',
+            actionType: 'tap',
+            label: isAr ? 'اسحق بلطف' : 'Gentle squash',
+          };
+        }
+        return {
+          stepKey: 'mitosis-to-scope',
+          fromSelector: '[data-testid="mitosis-proceed-microscope-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'افحص بالمجهر' : 'Inspect scope',
+        };
+      }
+
+      if (!prep.sectionMounted) {
+        return {
+          stepKey: 'mitosis-blastula',
+          fromSelector: '[data-testid="mitosis-tool-blastula"]',
+          toSelector: '[data-testid="mitosis-glass-slide"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع الشريحة' : 'Mount section',
+        };
+      }
+      if (!prep.rinsed) {
+        return {
+          stepKey: 'mitosis-rinse-animal',
+          fromSelector: '[data-testid="mitosis-tool-water"]',
+          toSelector: '[data-testid="mitosis-glass-slide"]',
+          actionType: 'drag',
+          label: isAr ? 'اشطف بالماء' : 'Rinse slide',
+        };
+      }
+      if (!prep.stainApplied) {
+        return {
+          stepKey: 'mitosis-stain-animal',
+          fromSelector: '[data-testid="mitosis-tool-stain"]',
+          toSelector: '[data-testid="mitosis-glass-slide"]',
+          actionType: 'drag',
+          label: isAr ? 'أضف الصبغة' : 'Add stain',
+        };
+      }
+      if (!prep.coverslipPlaced) {
+        return {
+          stepKey: 'mitosis-cover-animal',
+          fromSelector: '[data-testid="mitosis-tool-coverslip"]',
+          toSelector: '[data-testid="mitosis-glass-slide"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع الساتر' : 'Add coverslip',
+        };
+      }
+      return {
+        stepKey: 'mitosis-to-scope-animal',
+        fromSelector: '[data-testid="mitosis-proceed-microscope-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'افحص بالمجهر' : 'Inspect scope',
+      };
+    }
+
+    if (!ocularExpanded) {
+      if (tagSummary.totalTagged >= 4) {
+        return {
+          stepKey: 'mitosis-submit-report',
+          fromSelector: '[data-testid="mitosis-submit-report-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'اعتمد التقرير' : 'Submit report',
+        };
+      }
+      return {
+        stepKey: 'mitosis-open-ocular',
+        fromSelector: '[data-testid="mitosis-expand-ocular-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'افتح العينية' : 'Open eyepiece',
+      };
+    }
+    if (tagSummary.totalTagged >= 4) {
+      return {
+        stepKey: 'mitosis-ocular-done',
+        fromSelector: '[data-testid="mitosis-ocular-finish-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'أنهِ الوسم' : 'Finish tagging',
+      };
+    }
+    return {
+      stepKey: 'mitosis-tag-cell',
+      fromSelector: '[data-testid="mitosis-ocular-interactive-canvas"]',
+      actionType: 'tap',
+      label: isAr ? 'وسّم الخلايا' : 'Tag a cell',
+    };
+  }, [
+    isExamMode,
+    showReport,
+    labPadOpen,
+    scene,
+    prep,
+    ocularExpanded,
+    tagSummary.totalTagged,
+    isAr,
+  ]);
 
   const evaluation = useMemo(
     () => evaluateMitosisLab(prep, microscopeState, cells, taggedCells),
@@ -1296,6 +1463,19 @@ export function MitosisWorkbench({
         onBack={handleBackNavigation}
         backLabel={isAr ? 'العودة لقائمة المختبرات' : 'Back to Lab Library'}
         retryLabel={isAr ? 'تجربة عينة أخرى / إعادة' : 'Try Another Specimen / Retry'}
+      />
+
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        idleDelayMs={6000}
+        forceShowTrigger={triggerCount}
+        testId="mitosis-ghost-cue"
       />
     </div>
   );

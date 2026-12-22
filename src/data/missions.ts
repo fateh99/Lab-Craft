@@ -7,6 +7,7 @@ import {
   LocalizedText,
   MissionDefinition,
 } from '../types/lab';
+import { resolveLabId } from './labRegistry';
 import {
   LEGACY_MICRO_MISSION_ALIASES,
   MICRO_PROTOCOL_PRESETS,
@@ -448,55 +449,6 @@ export const MISSIONS: MissionDefinition[] = [
     ],
   },
   {
-    id: 'pcr-gel-electrophoresis',
-    category: 'tests',
-    track: 'medical',
-    discipline: 'biochemistry',
-    subCategories: ['molecular-biology', 'biochem-immunology'],
-    level: 'university',
-    thumbnailKey: 'pcr-gel',
-    techniques: [
-      { ar: 'الماصة الدقيقة وتبديل الرؤوس', en: 'Micropipetting & Tip Hygiene' },
-      { ar: 'التدوير الحراري PCR (30 دورة)', en: '30-Cycle Thermal Cycling' },
-      { ar: 'الترحيل الكهربائي والتصوير بالـ UV', en: 'Agarose Gel & UV Imaging' },
-    ],
-    order: 5,
-    title: {
-      ar: 'تفاعل PCR والترحيل الكهربائي للـ DNA',
-      en: 'PCR Amplification & Gel Electrophoresis',
-    },
-    subtitle: {
-      ar: 'تحضير الخليط على الثلج، برمجة 95/58/72 °C، والترحيل نحو القطب الأحمر (+) بجهد 100V',
-      en: 'Ice-Cold Reaction Prep, 95/58/72 °C Thermal Cycling & 100V Run-to-Red UV Gel Analysis',
-    },
-    difficulty: 'intermediate',
-    isFree: true,
-    xpReward: 380,
-    estimatedMinutes: 6,
-    storyCase: {
-      ar: 'مختبر التشخيص الجيني يحتاج تأكيد وجود مقطع جيني مستهدف بطول 500 bp في عينة مريض، مع التحقق من نظافة الشاهد السالب (Negative Control) وتجنب التلوث المتبادل.',
-      en: 'The molecular diagnostics lab must confirm a 500 bp target gene amplicon in a clinical DNA sample while maintaining a spotless Negative Control with zero cross-contamination.',
-    },
-    scientificBrief: {
-      ar: 'حضّر أنبوبي Sample DNA وNegative Control على الثلج باستخدام الماصة الدقيقة (10 µL) مع تبديل الرؤوس المعقمة، ثم برمج جهاز التدوير الحراري (95 / 58 / 72 °C) لـ 30 دورة، ورحّل النواتج على هلام الأغاروز بجهد 100V مع ربط الأقطاب بقاعدة «الهجرة نحو الأحمر (+)» وافحص الحزم تحت الأشعة فوق البنفسجية UV.',
-      en: 'Prepare Sample DNA and Negative Control micro-tubes on ice with a 10 µL micropipette and sterile tip changes, program the 96-well thermal cycler (95 / 58 / 72 °C) for 30 cycles, load the agarose gel wells, wire the electrodes following the "Run to Red" rule at 100V, and inspect fluorescent bands on the UV transilluminator.',
-    },
-    learningObjectives: [
-      {
-        ar: 'تطبيق تقنية الماصة الدقيقة وتفريغ الرؤوس المعقمة لمنع التلوث المتبادل للشاهد السالب',
-        en: 'Practice aseptic micropipetting and tip ejection to prevent Negative Control false positives',
-      },
-      {
-        ar: 'برمجة مراحل المسخ (95°C) والارتباط الحرج (58°C) والاستطالة (72°C) وفهم أثر الانحراف الحراري',
-        en: 'Program Denaturation (95°C), critical Annealing (58°C), and Extension (72°C) stages and diagnose thermal errors',
-      },
-      {
-        ar: 'تحميل آبار الهلام وربط الأقطاب (أسود عند الآبار، أحمر بالأسفل) وتفسير حزم 500 bp تحت الـ UV',
-        en: 'Load agarose wells, wire cathode/anode polarity correctly, and interpret 500 bp UV fluorescence bands',
-      },
-    ],
-  },
-  {
     id: 'usp-dissolution-paddle',
     category: 'tests',
     track: 'pharma-qc',
@@ -638,47 +590,6 @@ export const MISSIONS: MissionDefinition[] = [
         ar: 'حساب تلقائي لـ %RSD و Tailing Factor و Theoretical Plates وفق دستور الأدوية USP',
         en: 'Automated USP System Suitability checks (%RSD, tailing factor, theoretical plates)',
       },
-    ],
-  },
-  {
-    id: 'sandwich-elisa',
-    category: 'tests',
-    track: 'medical',
-    discipline: 'industrial',
-    secondaryDisciplines: ['biochemistry'],
-    subCategories: ['immunology-biochem', 'biochem-immunology', 'clinical-medical'],
-    level: 'university',
-    thumbnailKey: 'sandwich-elisa',
-    techniques: [
-      { ar: 'الإليزا الشطيري (HRP + TMB)', en: 'Sandwich ELISA (HRP + TMB)' },
-      { ar: 'غسيل 3× و H₂SO₄', en: '3× Wash & H₂SO₄ Stop' },
-      { ar: 'قارئ 450 nm و Cut-Off', en: '450 nm Reader & Cut-Off' },
-    ],
-    order: 8,
-    title: {
-      ar: 'اختبار الإليزا — المقايسة المناعية المرتبطة بالإنزيم (Sandwich ELISA)',
-      en: 'Sandwich ELISA Assay (Enzyme-Linked Immunosorbent Assay)',
-    },
-    subtitle: {
-      ar: 'السحب بأطراف معقّمة، إنزيم HRP، الغسيل 3×، تفاعل TMB (أزرق ← أصفر بـ H₂SO₄)، وقراءة OD 450 nm مقابل العتبة',
-      en: 'Fresh-tip pipetting, HRP conjugate, 3× plate washing, TMB/H₂SO₄ (Blue → Yellow) colorimetry & 450 nm OD Cut-Off verdict',
-    },
-    difficulty: 'intermediate',
-    isFree: true,
-    xpReward: 420,
-    estimatedMinutes: 7,
-    storyCase: {
-      ar: 'يطلب المختبر الطبي والسريري فحص عينة مريض مجهولة عبر مقايسة الإليزا الشطيرية (Sandwich ELISA) وفق USP <1103> و ISO 15189 / CLSI EP12 للتحقق من وجود المستضد المستهدف بدقة عالية.',
-      en: 'Clinical & Biopharma QC requires assaying a patient specimen via Sandwich ELISA per USP <1103> and ISO 15189 / CLSI EP12 to verify target antigen presence at 450 nm.',
-    },
-    scientificBrief: {
-      ar: 'وزّع 100 µL من الشاهد السالب (NC) والموجب (PC) وعينة المريض (S) مع تبديل طرف الماصة المعقّم بعد كل كاشف، أضف إنزيم HRP واحضن عند 37 °C، اغسل الشريط 3 دورات كاملة، أضف ركيزة TMB (حضن مظلم ← أزرق) ثم محلول الإيقاف 1M H₂SO₄ (تحوّل فوري ← أصفر)، واقرأ الامتصاصية عند 450 nm لمقارنتها بعتبة Cut-Off = NC + 0.15.',
-      en: 'Dispense 100 µL of NC, PC, and Patient Sample (S) using fresh sterile tips, add HRP-conjugate and incubate at 37 °C, execute 3 full wash cycles, develop TMB substrate in the dark (clear → deep blue), stop with 1M H₂SO₄ (instant blue → bright yellow), and read OD 450 nm against Cut-Off = NC + 0.15.',
-    },
-    learningObjectives: [
-      { ar: 'إتقان تبديل أطراف الماصة المعقّمة وتنفيذ 3 دورات غسيل لمنع التلوث المتبادل والإيجابية الكاذبة', en: 'Master fresh sterile tip hygiene and 3× plate washing to prevent cross-contamination and false-positive background' },
-      { ar: 'رصد التفاعل الإنزيمي اللوني TMB (شفاف ← أزرق في الظلام) والتحوّل الفوري بـ 1M H₂SO₄ (أزرق ← أصفر ساطع)', en: 'Observe TMB dark colorimetry (clear → deep blue) and instant 1M H₂SO₄ stop shift (blue → bright yellow)' },
-      { ar: 'قراءة OD 450 nm، التحقق من صلاحية NC (< 0.15) و PC (≥ 0.80)، وتطبيق معادلة العتبة (Cut-Off = NC + 0.15)', en: 'Read 450 nm OD, verify NC (< 0.15) and PC (≥ 0.80) validity, and apply Cut-Off = NC + 0.15 for the clinical verdict' },
     ],
   },
   {
@@ -980,42 +891,6 @@ export const MISSIONS: MissionDefinition[] = [
       { ar: 'تمييز فقاعات المضخة عن انسداد الفلتر أو العمود', en: 'Differentiate pump air bubbles from frit or column clogs' },
       { ar: 'تنفيذ تفريغ صمام التنفيس (Purge Valve) بأمان', en: 'Execute pump purge procedures without column shock' },
       { ar: 'استعادة تناسق القمم وتقليل Tailing Factor', en: 'Restore peak symmetry and reduce tailing factor' },
-    ],
-  },
-  {
-    id: 'instrument-pcr-cycler',
-    category: 'instruments',
-    track: 'medical',
-    discipline: 'biochemistry',
-    subCategories: ['molecular-biology', 'biochem-immunology'],
-    level: 'university',
-    thumbnailKey: 'biochem-elisa',
-    techniques: [
-      { ar: 'التدوير الحراري PCR', en: 'Thermal Cycling' },
-      { ar: 'ضبط درجة الالتحام Tm', en: 'Primer Annealing (Tm)' },
-      { ar: 'تضخيم الحمض النووي', en: 'DNA Amplification' },
-    ],
-    order: 14,
-    title: {
-      ar: 'جهاز تفاعل البوليميراز المتسلسل PCR',
-      en: 'Thermal Cycler (PCR)',
-    },
-    subtitle: {
-      ar: 'برمجة دورات المسخ والالتحام والاستطالة وتجنّب التلوث المتبادل',
-      en: 'Denaturation, Primer Annealing & Extension Cycle Programming',
-    },
-    difficulty: 'intermediate',
-    isFree: false,
-    xpReward: 380,
-    estimatedMinutes: 7,
-    scientificBrief: {
-      ar: 'برمج جهاز التدوير الحراري لمضاعفة مقطع جيني مستهدف عبر 35 دورة دقيقة مع ضبط حرارة التحام البادئات (Annealing Tm).',
-      en: 'Program a 35-cycle thermal protocol for target gene amplification, calibrating primer annealing temperatures and extension timing.',
-    },
-    learningObjectives: [
-      { ar: 'ضبط درجات حرارة المسخ (95°C) والالتحام والاستطالة (72°C)', en: 'Configure denaturation (95°C), annealing, and extension (72°C) stages' },
-      { ar: 'تحضير خليط Master Mix وتفادي فقاعات أنابيب PCR الدقيقة', en: 'Prepare Master Mix reactions cleanly without micro-tube air bubbles' },
-      { ar: 'تفسير أثر خطأ درجة الالتحام على نوعية الناتج الجيني', en: 'Diagnose nonspecific bands caused by incorrect annealing temperature' },
     ],
   },
   {
@@ -2110,6 +1985,206 @@ export const MISSIONS: MissionDefinition[] = [
       },
     ],
   },
+  {
+    id: 'clinical-elisa-diagnostics',
+    category: 'tests',
+    track: 'medical',
+    discipline: 'biochemistry',
+    subCategories: ['clinical-medical', 'immunology-biochem', 'molecular-biology'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'sandwich-elisa',
+    techniques: [
+      { ar: 'سحب الدم الوريدي واختيار الأنبوب', en: 'Venipuncture & Tube Selection' },
+      { ar: 'الطرد المركزي المتوازن', en: 'Balanced Centrifugation' },
+      { ar: 'ELISA عند 450 nm واتخاذ القرار السريري', en: '450 nm ELISA & Dual Decision' },
+    ],
+    order: 43,
+    title: {
+      ar: 'سحب الدم الوريدي واختبار ELISA السريري التشخيصي (TSH / HBsAg)',
+      en: 'Clinical Diagnostic ELISA & Phlebotomy (TSH / HBsAg)',
+    },
+    subtitle: {
+      ar: 'من السحب الوريدي (SST أصفر) والطرد المركزي إلى قراءة OD₄₅₀ والقرار المخبري والسريري',
+      en: 'From SST venipuncture and balanced centrifugation to OD₄₅₀ QC & dual clinical decision',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 620,
+    estimatedMinutes: 14,
+    storyCase: {
+      ar: 'تستقبل منضدة التشخيص السريري حالات حقيقية (رضيعة مشتبه بقصور درقية/متلازمة داون، ومريض CML قبل علاج TKI) لإجراء السحب الوريدي وتجهيز المصل وتنفيذ ELISA الكمي والنوعي وإصدار قرار مخبري وسريري مزدوج.',
+      en: 'The clinical diagnostics bench receives real patient cases (infant TSH screen ahead of Karyotyping, adult CML pre-TKI HBsAg screen) requiring venipuncture, serum prep, 96-well ELISA, QC verdict, and clinical next-step decision.',
+    },
+    scientificBrief: {
+      ar: 'محاكاة لمسية خالصة من 4 مراحل بدون أزرار تنفيذ مخبرية: تحقق من الباركود واسحب الدم بأنبوب SST الأصفر، افصل المصل في طارد مركزي متوازن، نفّذ ELISA بالماصّة الدقيقة ومشط الغسيل والحاضنة وقارئ 450 nm، ثم احسب S/CO وقدّم القرار المزدوج وراجع جسر الواقع.',
+      en: 'Four-scene tactile clinical workflow with zero button-based lab actions: verify ID & draw into Yellow SST, balance-centrifuge serum, execute micropipette/tip-change/wash/incubator/450 nm reader ELISA, then compute S/CO, submit Dual Decision & explore the Reality Bridge.',
+    },
+    learningObjectives: [
+      {
+        ar: 'اختيار أنبوب Vacutainer الصحيح (SST للـ ELISA، EDTA للـ PCR، Heparin للـ Karyotyping) وتفادي الانحلال الدموي',
+        en: 'Select the proper Vacutainer tube (Yellow SST for ELISA, EDTA for PCR, Heparin for Karyotyping) and avoid hemolysis',
+      },
+      {
+        ar: 'ضبط جودة ELISA عبر تغيير الأطراف المعقّمة والغسيل 3× وإضافة H₂SO₄ قبل القراءة عند 450 nm',
+        en: 'Maintain ELISA QC with fresh tips, 3× PBST washing, and H₂SO₄ stop solution prior to 450 nm reading',
+      },
+      {
+        ar: 'تفسير نسبة S/CO وضوابط NC/PC وإصدار حكم مختبر صحيح مع قرار سريري مناسب لكل حالة',
+        en: 'Interpret S/CO ratio and NC/PC controls to issue both a valid lab QC verdict and appropriate clinical action',
+      },
+    ],
+  },
+  {
+    id: 'clinical-pcr-electrophoresis',
+    category: 'tests',
+    track: 'medical',
+    discipline: 'biochemistry',
+    subCategories: ['clinical-medical', 'molecular-biology'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'pcr-gel',
+    techniques: [
+      { ar: 'استخلاص DNA بعمود السيليكا وMicro-UV', en: 'Spin-Column DNA & Micro-UV Spec' },
+      { ar: 'تفاعل PCR والمبرمج الحراري', en: 'PCR Master Mix & Thermal Cycler' },
+      { ar: 'رحلان 1.5% أجاروز وUV', en: '1.5% Agarose Gel & UV Sizing' },
+    ],
+    order: 44,
+    title: {
+      ar: 'استخلاص DNA وتضخيم PCR والرحلان الكهربائي (BCR-ABL1 / D21S11)',
+      en: 'DNA Extraction, PCR & Agarose Gel Electrophoresis (BCR-ABL1 / D21S11)',
+    },
+    subtitle: {
+      ar: 'من أنبوب EDTA البنفسجي وقياس A₂₆₀/A₂₈₀ إلى 35 دورة PCR وقراءة الحزم تحت UV',
+      en: 'From Purple EDTA & A₂₆₀/A₂₈₀ purity to 35-cycle PCR and UV bp band sizing',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 640,
+    estimatedMinutes: 16,
+    storyCase: {
+      ar: 'تستقبل وحدة التشخيص الجزيئي عينات مرضى CML (BCR-ABL1) ومتلازمة داون (D21S11) والشاهد السليم لتنفيذ السحب بأنبوب EDTA، واستخلاص DNA، وإعداد PCR، والرحلان الكهربائي وقراءة UV وإصدار القرار المزدوج.',
+      en: 'The molecular diagnostics bench processes CML (BCR-ABL1), Down syndrome (D21S11), and healthy control specimens through EDTA phlebotomy, spin-column extraction, PCR setup, 1.5% agarose gel electrophoresis, UV sizing, and dual clinical verdict.',
+    },
+    scientificBrief: {
+      ar: 'محاكاة لمسية خالصة من 4 مراحل بدون أزرار تنفيذ مخبرية: اسحب أنبوب EDTA، استخلص DNA وقس A₂₆₀/A₂₈₀، اضبط حرارة الالتحام على 58 °C في المبرمج الحراري، اسحب مشط الهلام وصِل الأقطاب (Run to Red)، ثم قِس الحزم بالمسطّرة تحت UV.',
+      en: 'Four-scene tactile molecular workflow with zero button-based lab actions: draw Purple EDTA, extract DNA & read Micro-UV purity, set 58 °C annealing on the cycler, pull gel comb & plug electrodes (Run to Red), and size bands with the draggable bp ruler under UV.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تفسير أهمية أنبوب EDTA البنفسجي مقابل تثبيط Heparin لإنزيم Taq وفشل SST في توفير DNA',
+        en: 'Explain why Purple EDTA protects DNA while Green Heparin poisons Taq and Yellow SST yields negligible DNA',
+      },
+      {
+        ar: 'ضبط درجة الالتحام المثلى (58 °C) وتغيير أطراف الماصّة لتفادي تلوّث الشاهد السلبي NTC',
+        en: 'Dial optimal 58 °C annealing and eject tips to prevent NTC carryover contamination',
+      },
+      {
+        ar: 'تطبيق قاعدة Run to Red (− → +) وتحديد أحجام الحزم بوحدة bp وإصدار قرار مخبري وسريري مزدوج',
+        en: 'Apply Run to Red (− → +), measure bands in bp against a 100–1000 bp ladder, and submit a dual verdict',
+      },
+    ],
+  },
+  {
+    id: 'clinical-karyotyping-cytogenetics',
+    category: 'tests',
+    track: 'medical',
+    discipline: 'biochemistry',
+    subCategories: ['clinical-medical', 'molecular-biology'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'bio-physics',
+    techniques: [
+      { ar: 'زراعة RPMI-1640 وPHA', en: 'RPMI-1640 & PHA Lymphocyte Culture' },
+      { ar: 'حصاد Colcemid / KCl / G-Banding', en: 'Colcemid, KCl & G-Banding' },
+      { ar: 'تنميط 46/47 صبغياً وISCN', en: '46/47-Chromosome Karyogram & ISCN' },
+    ],
+    order: 45,
+    title: {
+      ar: 'الوراثة الخلوية والتنميط النووي الكامل (G-Banding & 46-Chromosome Karyotyping)',
+      en: 'Cytogenetics, G-Banding & Full 46-Chromosome Karyotyping',
+    },
+    subtitle: {
+      ar: 'من أنبوب Heparin الأخضر وزراعة 72 ساعة إلى ترتيب 46/47 صبغياً وقراءة صيغة ISCN',
+      en: 'From Green Heparin & 72h culture to full 46/47 pairing and ISCN nomenclature',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 680,
+    estimatedMinutes: 18,
+    storyCase: {
+      ar: 'تستقبل وحدة الوراثة الخلوية عينات ليان (47,XX,+21)، وكريم (46,XY,t(9;22)(q34;q11.2))، وسامي (46,XY) لإجراء زراعة الخلايا اللمفاوية، والحصاد، وتلوين G-Banding، وترتيب كامل الصبغيات، وحساب المؤشر الانقسامي، وإصدار القرار المزدوج.',
+      en: 'The cytogenetics bench processes Layan (47,XX,+21), Karim (46,XY,t(9;22)(q34;q11.2)), and Sami (46,XY) through live lymphocyte culture, harvest, G-banding, full 46/47-chromosome pairing, Mitotic Index calculation, and dual clinical decision-making.',
+    },
+    scientificBrief: {
+      ar: 'تجربة لمسية كاملة بدون أزرار تنفيذ مخبرية: اسحب أنبوب Heparin الأخضر، ازرع الخلايا في RPMI-1640 مع PHA، عالجها بـ Colcemid وKCl وCarnoy، أسقط المعلّق من ارتفاع 40–60 cm، لوّن بـ Trypsin + Giemsa، ورتّب المجموعات الثماني (A–G+Sex) بالعدسة 1.8× مع التدوير 180°.',
+      en: 'Zero-button tactile cytogenetics workflow: draw Green Sodium Heparin, culture in RPMI-1640 + PHA, arrest & swell with Colcemid/KCl/Carnoy, drop from 40–60 cm onto chilled glass, G-band with Trypsin + Giemsa, and sort all 8 chromosome groups (A–G+Sex) with a 1.8× loupe and tap-to-flip 180°.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تفسير ضرورة أنبوب Heparin الأخضر مقابل فشل EDTA وSST في إعطاء أطوار استوائية',
+        en: 'Explain why Green Sodium Heparin yields live metaphases while EDTA and SST yield 0 metaphases',
+      },
+      {
+        ar: 'ربط ارتفاع إسقاط الشريحة وتلوين Trypsin + Giemsa بجودة الانتشار وأشرطة G-Bands',
+        en: 'Connect slide drop height (40–60 cm) and Trypsin + Giemsa staining to spread clarity and G-banding',
+      },
+      {
+        ar: 'تمييز تثلث الصبغي 21 وانتقال فيلادلفيا der(9)/der(22) وحساب المؤشر الانقسامي وصيغة ISCN',
+        en: 'Identify Trisomy 21 and Philadelphia der(9)/der(22), calculate Mitotic Index, and report ISCN nomenclature',
+      },
+    ],
+  },
+  {
+    id: 'full-patient-diagnostic-journey',
+    category: 'tests',
+    track: 'medical',
+    discipline: 'biochemistry',
+    subCategories: ['clinical-medical', 'molecular-biology'],
+    level: 'university',
+    secondaryLevels: ['professional'],
+    thumbnailKey: 'bio-physics',
+    techniques: [
+      { ar: 'سحب CLSI ثلاثي الأنابيب', en: 'CLSI 3-Tube Order of Draw' },
+      { ar: 'ELISA + PCR / Gel + Karyotyping', en: 'ELISA + PCR / Gel + Karyotyping' },
+      { ar: 'قرار سريري موحّد', en: 'Unified Hospital Decision' },
+    ],
+    order: 46,
+    title: {
+      ar: 'رحلة التشخيص الطبي المتكاملة (سحب الدم → ELISA → PCR → Karyotype)',
+      en: 'Full Patient Diagnostic Journey (CLSI Draw → ELISA → PCR → Karyotype)',
+    },
+    subtitle: {
+      ar: 'حالة مستشفى واحدة تبدأ بسحب CLSI وتصل إلى التقرير التشخيصي الموحّد عبر الغرف الثلاث',
+      en: 'One hospital case from a single CLSI 3-tube draw to a unified 3-modality diagnostic report',
+    },
+    difficulty: 'advanced',
+    isFree: true,
+    xpReward: 900,
+    estimatedMinutes: 25,
+    storyCase: {
+      ar: 'تابع حالة المريض (ليان أو كريم أو الشاهد السليم) منذ سحب الدم الوريدي الثلاثي بترتيب CLSI عبر غرف ELISA وPCR/Gel والتنميط النووي، وانتهاءً بالتقرير الطبي الموحّد الذي يدمج جميع النتائج في خطة علاجية واحدة.',
+      en: 'Follow one patient (Layan, Karim, or Healthy Control) from a single CLSI 3-tube venipuncture through connected ELISA, PCR/Gel, and Karyotyping rooms into a single unified hospital report.',
+    },
+    scientificBrief: {
+      ar: 'مسار تشخيصي متصل ينقل حالة الأنابيب الفعلية (الترتيب CLSI، والانحلال الدموي، وأي تبديل بين الغرف) عبر المحطات الثلاث تلقائياً حتى إصدار القرار السريري الموحّد وكشف أطلس الواقع المدمج.',
+      en: 'Connected diagnostic workflow carrying real tube state (CLSI order-of-draw, hemolysis, and room label assignments) directly into ELISA, PCR/Gel, and Karyotyping before the final integrated clinical verdict and combined Reality Bridge atlas.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تطبيق ترتيب CLSI الصحيح: الأصفر SST ثم الأخضر Heparin ثم البنفسجي EDTA لمنع التلوث المتبادل',
+        en: 'Execute exact CLSI Order of Draw (Yellow SST → Green Heparin → Purple EDTA) to prevent additive carryover',
+      },
+      {
+        ar: 'تتبّع أثر تبديل الأنابيب أو الانحلال الدموي عبر الغرف المخبرية الثلاث المترابطة',
+        en: 'Trace how swapped tube assignments or hemolysis propagate into ELISA, PCR/Gel, and Karyotyping rooms',
+      },
+      {
+        ar: 'دمج نتائج S/CO وحزم bp وصيغة ISCN في قرار سريري نهائي موحّد وآمن للمريض',
+        en: 'Synthesize S/CO, bp bands, and ISCN nomenclature into one safe unified patient action plan',
+      },
+    ],
+  },
 ];
 
 /**
@@ -2127,7 +2202,7 @@ export function isInDevelopmentMission(missionId: string): boolean {
 }
 
 export function getMissionById(id: string): MissionDefinition | undefined {
-  const normalizedId = id === 'medical-elisa-hormone' ? 'sandwich-elisa' : id;
+  const normalizedId = resolveLabId(id);
   const direct = MISSIONS.find((m) => m.id === normalizedId);
   if (direct) return direct;
 

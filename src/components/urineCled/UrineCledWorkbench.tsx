@@ -58,6 +58,11 @@ import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../u
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { LabModeToggle } from '../LabModeToggle';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface UrineCledWorkbenchProps {
   muted: boolean;
@@ -125,6 +130,8 @@ export function UrineCledWorkbench({
   const diagnostics = useLabDiagnosticsOptional();
   const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
     useLabToastAndDiagnostics();
+  const { triggerCount, triggerShowMe } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
 
   const order = URINE_ORDERS[state.orderId];
   const scenario = URINE_SCENARIOS[state.scenarioId];
@@ -615,6 +622,149 @@ export function UrineCledWorkbench({
     { id: 3 as const, label: isAr ? '٣. العدّ و CFU/mL' : '3. Count & CFU/mL' },
   ];
 
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (isRealistic || resultModalOpen || labPadOpen || state.submitted) return null;
+
+    if (state.scene === 'setup') {
+      return {
+        stepKey: 'urine-setup-start',
+        fromSelector: '[data-testid="urine-start-run-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.scene === 1) {
+      if (!state.mixed) {
+        return {
+          stepKey: 'urine-s1-mix',
+          fromSelector: '[data-testid="urine-specimen-cup"]',
+          actionType: 'tap',
+          label: isAr ? 'امزج العينة' : 'Mix sample',
+        };
+      }
+      if (!state.capOpen) {
+        return {
+          stepKey: 'urine-s1-cap',
+          fromSelector: '[data-testid="urine-cup-cap"]',
+          actionType: 'tap',
+          label: isAr ? 'افتح الغطاء' : 'Open cap',
+        };
+      }
+      if (!state.loopDipped) {
+        return {
+          stepKey: 'urine-s1-dip',
+          fromSelector: '[data-testid="urine-calibrated-loop"]',
+          toSelector: '[data-testid="urine-specimen-cup"]',
+          actionType: 'drag',
+          label: isAr ? 'اغمس عمودياً' : 'Dip vertically',
+        };
+      }
+      return {
+        stepKey: 'urine-s1-next',
+        fromSelector: '[data-testid="urine-advance-scene2-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (state.scene === 2) {
+      if (!state.centerLineDone || !state.crossStreakDone) {
+        return {
+          stepKey: state.centerLineDone ? 'urine-s2-cross' : 'urine-s2-center',
+          fromSelector: '[data-testid="cled-streak-loop"]',
+          toSelector: '[data-testid="cled-agar-plate"]',
+          actionType: 'drag',
+          label: isAr ? 'خطّط هنا' : 'Streak here',
+        };
+      }
+      if (!state.plateRotated90) {
+        return {
+          stepKey: 'urine-s2-rotate',
+          fromSelector: '[data-testid="cled-rotate-handle"]',
+          actionType: 'tap',
+          label: isAr ? 'دوّر 90°' : 'Rotate 90°',
+        };
+      }
+      if (!state.streakingComplete) {
+        return {
+          stepKey: 'urine-s2-final',
+          fromSelector: '[data-testid="cled-streak-loop"]',
+          toSelector: '[data-testid="cled-agar-plate"]',
+          actionType: 'drag',
+          label: isAr ? 'خطّط هنا' : 'Streak here',
+        };
+      }
+      if (!state.cledIncubated) {
+        return {
+          stepKey: 'urine-s2-incubate',
+          fromSelector: '[data-testid="cled-agar-plate"]',
+          toSelector: '[data-testid="cled-incubator"]',
+          actionType: 'drag',
+          label: isAr ? 'أفلت هنا' : 'Drop here',
+        };
+      }
+      return {
+        stepKey: 'urine-s2-next',
+        fromSelector: '[data-testid="urine-advance-scene3-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'اضغط هنا' : 'Tap here',
+      };
+    }
+
+    if (!state.plateInspected) {
+      return {
+        stepKey: 'urine-s3-inspect',
+        fromSelector: '[data-testid="urine-open-lens-btn"]',
+        actionType: 'tap',
+        label: isAr ? 'افتح العدسة' : 'Open lens',
+      };
+    }
+    if (
+      state.selectedMorphology === null ||
+      state.selectedCfuOptionId === null ||
+      state.selectedVerdict === null
+    ) {
+      return {
+        stepKey: 'urine-s3-report',
+        fromSelector: '[data-testid="urine-clinical-report-panel"]',
+        actionType: 'tap',
+        label: isAr ? 'أكمل التقرير' : 'Complete report',
+      };
+    }
+    return {
+      stepKey: 'urine-s3-submit',
+      fromSelector: '[data-testid="urine-submit-report-btn"]',
+      actionType: 'tap',
+      label: isAr ? 'اعتمد التقرير' : 'Submit report',
+    };
+  }, [
+    isRealistic,
+    resultModalOpen,
+    labPadOpen,
+    isAr,
+    state.submitted,
+    state.scene,
+    state.mixed,
+    state.capOpen,
+    state.loopDipped,
+    state.centerLineDone,
+    state.crossStreakDone,
+    state.plateRotated90,
+    state.streakingComplete,
+    state.cledIncubated,
+    state.plateInspected,
+    state.selectedMorphology,
+    state.selectedCfuOptionId,
+    state.selectedVerdict,
+  ]);
+
   return (
     <div
       className="h-[100dvh] w-full flex flex-col bg-slate-50 overflow-hidden select-none"
@@ -657,6 +807,17 @@ export function UrineCledWorkbench({
           <div className="hidden md:block">
             <LabModeToggle compact testIdPrefix="urine-header-mode" />
           </div>
+
+          {!isRealistic && state.scene !== 'setup' && (
+            <button
+              type="button"
+              onClick={triggerShowMe}
+              data-testid="urine-show-me-btn"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-teal-50 hover:bg-teal-100 border border-teal-200 text-teal-900 text-xs font-extrabold cursor-pointer"
+            >
+              <span>{isAr ? '؟ أرني' : '? Show Me'}</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -993,6 +1154,19 @@ export function UrineCledWorkbench({
           onBack={onExit}
         />
       )}
+
+      <DomGhostDragCue
+        active={!isRealistic && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="urine-ghost-cue"
+      />
     </div>
   );
 }

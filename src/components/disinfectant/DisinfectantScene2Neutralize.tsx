@@ -614,7 +614,7 @@ export const DisinfectantScene2Neutralize: React.FC<DisinfectantScene2Neutralize
           </text>
 
           {/* 1. Tactile Contact Timer Dial */}
-          <g onPointerDown={(e) => startDrag('timer-dial', e)}>
+          <g data-cue="dis-s2-timer" onPointerDown={(e) => startDrag('timer-dial', e)}>
             <ContactTimerDialSvg
               x={layout.timerDial.x}
               y={layout.timerDial.y}
@@ -701,6 +701,7 @@ export const DisinfectantScene2Neutralize: React.FC<DisinfectantScene2Neutralize
 
           {/* 3. Purple D/E Neutralizing Broth Tube (Draggable to Shake!) */}
           <g
+            data-cue="dis-s2-neutralizer"
             onPointerDown={(e) => {
               if (state.transferredToNeutralizer && state.neutralizerShakenPct < 100) {
                 startDrag('de-shake', e);
@@ -744,6 +745,7 @@ export const DisinfectantScene2Neutralize: React.FC<DisinfectantScene2Neutralize
           {/* 4. TSA Recovery Plates (Test & Water Control) */}
           {!state.testIncubated && (
             <g
+              data-cue="dis-s2-plate-test"
               onPointerDown={(e) => {
                 if (state.testPlatedOnTsa && state.testSpreadPct >= 99) {
                   startDrag('plate-test', e);
@@ -809,16 +811,18 @@ export const DisinfectantScene2Neutralize: React.FC<DisinfectantScene2Neutralize
           )}
 
           {/* 5. Incubator 36 °C */}
-          <IncubatorChamberSvg
-            x={layout.incubator.x}
-            y={layout.incubator.y}
-            scale={layout.incubator.scale}
-            title={isAr ? 'الحاضنة (36°م)' : '36 °C Incubator'}
-            hours={state.incubationHours}
-            platesInside={(state.controlIncubated ? 1 : 0) + (state.testIncubated ? 1 : 0)}
-            highlight={state.controlSpreadPct >= 99 && state.testSpreadPct >= 99 && !bothIncubated}
-            lang={lang}
-          />
+          <g data-cue="dis-s2-incubator">
+            <IncubatorChamberSvg
+              x={layout.incubator.x}
+              y={layout.incubator.y}
+              scale={layout.incubator.scale}
+              title={isAr ? 'الحاضنة (36°م)' : '36 °C Incubator'}
+              hours={state.incubationHours}
+              platesInside={(state.controlIncubated ? 1 : 0) + (state.testIncubated ? 1 : 0)}
+              highlight={state.controlSpreadPct >= 99 && state.testSpreadPct >= 99 && !bothIncubated}
+              lang={lang}
+            />
+          </g>
 
           {/* 6. Tray Tools: Forceps, Pipette, Spreader */}
           {isSurface && (
@@ -833,7 +837,7 @@ export const DisinfectantScene2Neutralize: React.FC<DisinfectantScene2Neutralize
             </g>
           )}
 
-          <g onPointerDown={(e) => startDrag('pipette', e)}>
+          <g data-cue="dis-s2-pipette" onPointerDown={(e) => startDrag('pipette', e)}>
             <MicropipetteSvg
               x={activePipettePos.x}
               y={activePipettePos.y}
@@ -844,7 +848,7 @@ export const DisinfectantScene2Neutralize: React.FC<DisinfectantScene2Neutralize
             />
           </g>
 
-          <g onPointerDown={(e) => startDrag('spreader', e)}>
+          <g data-cue="dis-s2-spreader" onPointerDown={(e) => startDrag('spreader', e)}>
             <SterileSpreaderSvg
               x={activeSpreaderPos.x}
               y={activeSpreaderPos.y}

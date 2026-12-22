@@ -37,9 +37,6 @@ const MobilePhaseWorkbench = lazy(() =>
 const MicroscopeWorkbench = lazy(() =>
   import('./components/microscope/MicroscopeWorkbench').then((m) => ({ default: m.MicroscopeWorkbench }))
 );
-const PcrGelWorkbench = lazy(() =>
-  import('./components/pcr/PcrGelWorkbench').then((m) => ({ default: m.PcrGelWorkbench }))
-);
 const DissolutionWorkbench = lazy(() =>
   import('./components/dissolution/DissolutionWorkbench').then((m) => ({ default: m.DissolutionWorkbench }))
 );
@@ -60,9 +57,6 @@ const SterilityWorkbench = lazy(() =>
 );
 const WaterFiltrationWorkbench = lazy(() =>
   import('./components/waterFiltration/WaterFiltrationWorkbench').then((m) => ({ default: m.WaterFiltrationWorkbench }))
-);
-const SandwichElisaWorkbench = lazy(() =>
-  import('./components/elisa/SandwichElisaWorkbench').then((m) => ({ default: m.SandwichElisaWorkbench }))
 );
 const RapidBiochemWorkbench = lazy(() =>
   import('./components/biochem/RapidBiochemWorkbench').then((m) => ({ default: m.RapidBiochemWorkbench }))
@@ -136,6 +130,26 @@ const EquilibriumKspQualitativeLab = lazy(() =>
 const RedoxTitrationLab = lazy(() =>
   import('./components/labs/RedoxTitrationLab').then((m) => ({ default: m.RedoxTitrationLab }))
 );
+const ClinicalElisaDiagnosticsLab = lazy(() =>
+  import('./components/labs/ClinicalElisaDiagnosticsLab').then((m) => ({
+    default: m.ClinicalElisaDiagnosticsLab,
+  }))
+);
+const ClinicalPcrGelLab = lazy(() =>
+  import('./components/labs/ClinicalPcrGelLab').then((m) => ({
+    default: m.ClinicalPcrGelLab,
+  }))
+);
+const ClinicalKaryotypingLab = lazy(() =>
+  import('./components/labs/ClinicalKaryotypingLab').then((m) => ({
+    default: m.ClinicalKaryotypingLab,
+  }))
+);
+const FullPatientJourneyLab = lazy(() =>
+  import('./components/labs/FullPatientJourneyLab').then((m) => ({
+    default: m.FullPatientJourneyLab,
+  }))
+);
 import { SafetyBriefingModal } from './components/SafetyBriefingModal';
 import { ComingSoonPreviewModal } from './components/ComingSoonPreviewModal';
 import { AdminLoginModal } from './components/AdminLoginModal';
@@ -159,6 +173,7 @@ import {
 import { WelcomeSplashScreen } from './components/WelcomeSplashScreen';
 import { LabErrorBoundary } from './components/LabErrorBoundary';
 import { TestGuideProvider } from './components/studio/TestGuideContext';
+import { GhostGuideProvider } from './components/common/GhostGuideContext';
 import { resolveSpotlightTourId } from './data/spotlightTours';
 import {
   EMPTY_PLAYER_PROGRESS,
@@ -421,8 +436,6 @@ function LabCraftShell({
       activeMission?.id === 'pharma-hplc-assay' ||
       activeMission?.id === 'troubleshoot-hplc-gc' ||
       activeMission?.id === 'chem-mobile-phase-prep' ||
-      activeMission?.id === 'pcr-gel-electrophoresis' ||
-      activeMission?.id === 'instrument-pcr-cycler' ||
       activeMission?.id === 'usp-dissolution-paddle' ||
       activeMission?.id === 'physics-uv-vis-optics' ||
       activeMission?.id === 'acid-base-titration' ||
@@ -431,7 +444,6 @@ function LabCraftShell({
       activeMission?.id === 'lal-gel-clot' ||
       activeMission?.id === 'sterility-membrane-filtration' ||
       activeMission?.id === 'water-membrane-filtration' ||
-      activeMission?.id === 'sandwich-elisa' ||
       activeMission?.id === 'rapid-biochem-id' ||
       activeMission?.id === 'food-plate-count' ||
       activeMission?.id === 'kirby-bauer-ast' ||
@@ -451,7 +463,11 @@ function LabCraftShell({
       activeMission?.id === 'calorimetry-thermochemistry' ||
       activeMission?.id === 'iodine-clock-kinetics' ||
       activeMission?.id === 'equilibrium-ksp-qualitative' ||
-      activeMission?.id === 'redox-titration'
+      activeMission?.id === 'redox-titration' ||
+      activeMission?.id === 'clinical-elisa-diagnostics' ||
+      activeMission?.id === 'clinical-pcr-electrophoresis' ||
+      activeMission?.id === 'clinical-karyotyping-cytogenetics' ||
+      activeMission?.id === 'full-patient-diagnostic-journey'
     ) {
       return;
     }
@@ -540,8 +556,6 @@ function LabCraftShell({
       mission.id !== 'pharma-hplc-assay' &&
       mission.id !== 'troubleshoot-hplc-gc' &&
       mission.id !== 'chem-mobile-phase-prep' &&
-      mission.id !== 'pcr-gel-electrophoresis' &&
-      mission.id !== 'instrument-pcr-cycler' &&
       mission.id !== 'usp-dissolution-paddle' &&
       mission.id !== 'physics-uv-vis-optics' &&
       mission.id !== 'acid-base-titration' &&
@@ -550,7 +564,6 @@ function LabCraftShell({
       mission.id !== 'lal-gel-clot' &&
       mission.id !== 'sterility-membrane-filtration' &&
       mission.id !== 'water-membrane-filtration' &&
-      mission.id !== 'sandwich-elisa' &&
       mission.id !== 'rapid-biochem-id' &&
       mission.id !== 'food-plate-count' &&
       mission.id !== 'kirby-bauer-ast' &&
@@ -573,7 +586,11 @@ function LabCraftShell({
       mission.id !== 'calorimetry-thermochemistry' &&
       mission.id !== 'iodine-clock-kinetics' &&
       mission.id !== 'equilibrium-ksp-qualitative' &&
-      mission.id !== 'redox-titration'
+      mission.id !== 'redox-titration' &&
+      mission.id !== 'clinical-elisa-diagnostics' &&
+      mission.id !== 'clinical-pcr-electrophoresis' &&
+      mission.id !== 'clinical-karyotyping-cytogenetics' &&
+      mission.id !== 'full-patient-diagnostic-journey'
     ) {
       window.history.pushState(createHistoryState(1, 'mission_bench'), '');
     }
@@ -869,42 +886,6 @@ function LabCraftShell({
   }
 
   if (
-    activeInstrumentSimulatorId === 'generic_pcr_thermal_cycler' ||
-    activeInstrumentSimulatorId === 'generic_electrophoresis_system' ||
-    activeMission?.id === 'pcr-gel-electrophoresis' ||
-    activeMission?.id === 'instrument-pcr-cycler'
-  ) {
-    const launchedFromInstruments =
-      activeInstrumentSimulatorId === 'generic_pcr_thermal_cycler' ||
-      activeInstrumentSimulatorId === 'generic_electrophoresis_system' ||
-      activeMission?.id === 'instrument-pcr-cycler';
-    const exitPcr = () => {
-      setActiveInstrumentSimulatorId(null);
-      setActiveMission(null);
-      if (launchedFromInstruments) {
-        setActiveCategory('instruments');
-      }
-    };
-    return (
-      <LabErrorBoundary
-        scope="simulation"
-        resetKey="pcr-gel-electrophoresis"
-        onBack={exitPcr}
-      >
-        <PcrGelWorkbench
-          muted={muted}
-          launchedFromInstruments={launchedFromInstruments}
-          onToggleMute={handleToggleMute}
-          onExit={exitPcr}
-          onCompleted={(score, passed) => {
-            recordCompletedMission('pcr-gel-electrophoresis', score, passed, 380);
-          }}
-        />
-      </LabErrorBoundary>
-    );
-  }
-
-  if (
     activeInstrumentSimulatorId === 'generic_uv_vis' ||
     activeMission?.id === 'uv-vis-calibration-curve' ||
     activeMission?.id === 'physics-uv-vis-optics'
@@ -1108,29 +1089,6 @@ function LabCraftShell({
               passed,
               390
             );
-          }}
-        />
-      </LabErrorBoundary>
-    );
-  }
-
-  if (activeMission?.id === 'sandwich-elisa') {
-    const exitElisa = () => {
-      setActiveInstrumentSimulatorId(null);
-      setActiveMission(null);
-    };
-    return (
-      <LabErrorBoundary
-        scope="simulation"
-        resetKey="sandwich-elisa"
-        onBack={exitElisa}
-      >
-        <SandwichElisaWorkbench
-          muted={muted}
-          onToggleMute={handleToggleMute}
-          onExit={exitElisa}
-          onCompleted={(score, passed) => {
-            recordCompletedMission('sandwich-elisa', score, passed, 420);
           }}
         />
       </LabErrorBoundary>
@@ -1769,6 +1727,128 @@ function LabCraftShell({
     );
   }
 
+  if (activeMission?.id === 'clinical-elisa-diagnostics') {
+    const exitClinicalElisa = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="clinical-elisa-diagnostics"
+        onBack={exitClinicalElisa}
+      >
+        <ClinicalElisaDiagnosticsLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitClinicalElisa}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'clinical-elisa-diagnostics',
+              score,
+              passed,
+              620
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (
+    activeInstrumentSimulatorId === 'generic_pcr_thermal_cycler' ||
+    activeInstrumentSimulatorId === 'generic_electrophoresis_system' ||
+    activeMission?.id === 'clinical-pcr-electrophoresis'
+  ) {
+    const launchedFromInstruments =
+      activeInstrumentSimulatorId === 'generic_pcr_thermal_cycler' ||
+      activeInstrumentSimulatorId === 'generic_electrophoresis_system';
+    const exitClinicalPcr = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+      if (launchedFromInstruments) {
+        setActiveCategory('instruments');
+      }
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="clinical-pcr-electrophoresis"
+        onBack={exitClinicalPcr}
+      >
+        <ClinicalPcrGelLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitClinicalPcr}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'clinical-pcr-electrophoresis',
+              score,
+              passed,
+              640
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'clinical-karyotyping-cytogenetics') {
+    const exitKaryotyping = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="clinical-karyotyping-cytogenetics"
+        onBack={exitKaryotyping}
+      >
+        <ClinicalKaryotypingLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitKaryotyping}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'clinical-karyotyping-cytogenetics',
+              score,
+              passed,
+              680
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'full-patient-diagnostic-journey') {
+    const exitJourney = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="full-patient-diagnostic-journey"
+        onBack={exitJourney}
+      >
+        <FullPatientJourneyLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitJourney}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'full-patient-diagnostic-journey',
+              score,
+              passed,
+              900
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
   if (activeMission && !isInDevelopmentMission(activeMission.id)) {
     return (
       <LabErrorBoundary
@@ -1956,12 +2036,7 @@ function LabCraftShell({
   return (
     <TestGuideProvider
       activeGuideId={activeGuideId}
-      suppressAutoOpen={
-        safetyModalOpen ||
-        welcomeVisible ||
-        sessionEnded ||
-        activeLabMode === 'exam'
-      }
+      suppressAutoOpen={true}
     >
       <LabDiagnosticsProvider
         labId={resolvedDiagnosticsLabId}
@@ -1971,15 +2046,17 @@ function LabCraftShell({
           setMissionMode(next === 'realistic' ? 'exam' : 'guided')
         }
       >
-        <div
-          data-lab-mode={activeLabMode}
-          data-testid="lab-workspace-mode-shell"
-          className="contents"
-        >
-          <Suspense fallback={<WorkbenchLoadingFallback />}>
-            {renderActiveView()}
-          </Suspense>
-        </div>
+        <GhostGuideProvider mode={activeLabMode} isAr={lang === 'ar'}>
+          <div
+            data-lab-mode={activeLabMode}
+            data-testid="lab-workspace-mode-shell"
+            className="contents"
+          >
+            <Suspense fallback={<WorkbenchLoadingFallback />}>
+              {renderActiveView()}
+            </Suspense>
+          </div>
+        </GhostGuideProvider>
       </LabDiagnosticsProvider>
       <PwaUpdateBanner
         open={pwaUpdate.updateAvailable}

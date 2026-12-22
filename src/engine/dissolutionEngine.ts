@@ -1033,6 +1033,8 @@ export interface DissolutionEvaluation {
   uspStage1Pass: boolean;
   /** True when the 30-min dissolved % criterion alone (≥ Q + 5% = 85%) is met for every API */
   releasePctInSpec: boolean;
+  /** True when no water-on-concentrated-acid safety violation occurred */
+  safetyPassed: boolean;
   accuracyScore: number; // 0..100
   releaseAt30MinPct: number;
   releaseApi2At30MinPct: number | null;
@@ -1369,6 +1371,7 @@ export function evaluateDissolutionRun(
     passed,
     uspStage1Pass,
     releasePctInSpec: bothApisMeetStage1,
+    safetyPassed: !state.waterOnAcidHazardTriggered,
     accuracyScore,
     releaseAt30MinPct: reportedRelease1,
     releaseApi2At30MinPct,

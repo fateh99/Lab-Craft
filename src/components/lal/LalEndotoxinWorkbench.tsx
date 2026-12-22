@@ -59,6 +59,11 @@ import { LalLabPadModal } from './LalLabPadModal';
 import { BilingualMessage, BilingualToastState, toLocalizedToast } from '../../utils/bilingualToast';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { DomGhostDragCue } from '../common/DomGhostDragCue';
+import {
+  useGhostGuideTrigger,
+  useRegisterCustomGhostCue,
+} from '../common/GhostGuideContext';
 
 export interface LalEndotoxinWorkbenchProps {
   muted: boolean;
@@ -194,6 +199,9 @@ export function LalEndotoxinWorkbench({
   const { lang } = useI18n();
   const isAr = lang === 'ar';
   const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const { triggerCount } = useGhostGuideTrigger();
+  useRegisterCustomGhostCue();
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
 
@@ -789,6 +797,122 @@ export function LalEndotoxinWorkbench({
     0,
     Math.min(1, (activeTube.inversionAngleDeg - 75) / 95)
   );
+
+  const ghostCue = useMemo<{
+    stepKey: string;
+    fromSelector: string;
+    toSelector?: string;
+    actionType: 'drag' | 'tap';
+    label: string;
+  } | null>(() => {
+    if (resultModalOpen || labPadOpen) return null;
+
+    if (state.scene === 'setup') {
+      if (areAllLalTubesPrepared(state)) {
+        return {
+          stepKey: 'lal-rack-to-incubator',
+          fromSelector: '[data-testid="lal-tube-rack"]',
+          toSelector: '[data-testid="lal-incubator-bay"]',
+          actionType: 'drag',
+          label: isAr ? 'ضع في الحاضنة' : 'Incubate 37°C',
+        };
+      }
+      if (!state.pipette.hasTip) {
+        return {
+          stepKey: 'lal-attach-tip',
+          fromSelector: '[data-testid="lal-tip-box"]',
+          actionType: 'tap',
+          label: isAr ? 'ركّب طرفاً' : 'Attach tip',
+        };
+      }
+      if (state.pipette.loadedSource === null) {
+        if (tipNeedsEjectWarning) {
+          return {
+            stepKey: 'lal-eject-tip',
+            fromSelector: '[data-testid="lal-eject-tip"]',
+            actionType: 'tap',
+            label: isAr ? 'تخلّص من الطرف' : 'Eject tip',
+          };
+        }
+        const neededSource: LalSourceId =
+          state.tubes.nc.baseSource === null
+            ? 'lrw'
+            : state.tubes.pc.baseSource === null
+              ? 'cse'
+              : state.tubes.s.baseSource === null
+                ? 'sample'
+                : 'lal';
+        return {
+          stepKey: `lal-asp-${neededSource}`,
+          fromSelector: `[data-testid="lal-vial-${neededSource}"]`,
+          toSelector: '[data-testid="lal-draggable-pipette"]',
+          actionType: 'drag',
+          label: isAr ? 'اسحب المحلول' : 'Aspirate',
+        };
+      }
+      const targetTube: LalTubeId =
+        state.pipette.loadedSource === 'lrw'
+          ? 'nc'
+          : state.pipette.loadedSource === 'cse'
+            ? 'pc'
+            : state.pipette.loadedSource === 'sample'
+              ? 's'
+              : !state.tubes.nc.lalAdded
+                ? 'nc'
+                : !state.tubes.pc.lalAdded
+                  ? 'pc'
+                  : 's';
+      return {
+        stepKey: `lal-disp-${state.pipette.loadedSource}-${targetTube}`,
+        fromSelector: '[data-testid="lal-draggable-pipette"]',
+        toSelector: `[data-testid="lal-tube-${targetTube}"]`,
+        actionType: 'drag',
+        label: isAr ? 'أفرغ هنا' : 'Dispense here',
+      };
+    }
+
+    if (state.scene === 'incubate') {
+      if (state.incubationComplete) {
+        return {
+          stepKey: 'lal-lift-rack',
+          fromSelector: '[data-testid="lal-lift-rack"]',
+          actionType: 'tap',
+          label: isAr ? 'أخرج الحامل' : 'Lift rack',
+        };
+      }
+      return null;
+    }
+
+    const unreadTube = (['nc', 'pc', 's'] as LalTubeId[]).find(
+      (id) => !state.tubes[id].invertedRead
+    );
+    if (unreadTube) {
+      if (activeTubeId !== unreadTube) {
+        return {
+          stepKey: `lal-select-${unreadTube}`,
+          fromSelector: `[data-testid="lal-select-tube-${unreadTube}"]`,
+          actionType: 'tap',
+          label: isAr ? 'اختر الأنبوب' : 'Select tube',
+        };
+      }
+      return {
+        stepKey: `lal-invert-${unreadTube}`,
+        fromSelector: '[data-testid="lal-inversion-slider"]',
+        toSelector: '[data-testid="lal-inversion-tube"]',
+        actionType: 'drag',
+        label: isAr ? 'اقلب 180°' : 'Invert 180°',
+      };
+    }
+    if (state.selectedVerdict === null) {
+      return {
+        stepKey: 'lal-verdict',
+        fromSelector: '[data-testid="lal-verdict-pass"]',
+        actionType: 'tap',
+        label: isAr ? 'سجّل القرار' : 'Submit verdict',
+      };
+    }
+    return null;
+  }, [activeTubeId, isAr, labPadOpen, resultModalOpen, state, tipNeedsEjectWarning]);
 
   return (
     <div
@@ -1976,6 +2100,20 @@ export function LalEndotoxinWorkbench({
           closeOverlayCleanly(() => setResultModalOpen(false));
           onExit();
         }}
+      />
+
+      {/* Training-Only Universal Ghost-Hand Guidance Overlay */}
+      <DomGhostDragCue
+        active={!isExamMode && Boolean(ghostCue)}
+        stepKey={ghostCue?.stepKey}
+        fromSelector={ghostCue?.fromSelector}
+        toSelector={ghostCue?.toSelector}
+        actionType={ghostCue?.actionType ?? 'tap'}
+        label={ghostCue?.label}
+        labelDir={isAr ? 'rtl' : 'ltr'}
+        forceShowTrigger={triggerCount}
+        idleDelayMs={6000}
+        testId="lal-ghost-cue"
       />
     </div>
   );
