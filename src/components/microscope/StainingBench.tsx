@@ -1,13 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   AlertTriangle,
   ArrowRight,
+  Check,
   CheckCircle2,
   Clock,
-  Flame,
   Info,
   Microscope,
   Sparkles,
+  X,
 } from 'lucide-react';
 import {
   CompendialOrganismId,
@@ -38,6 +40,17 @@ import {
   useGhostGuideTrigger,
   useRegisterCustomGhostCue,
 } from '../common/GhostGuideContext';
+import {
+  BlottingPaperSvg,
+  BunsenBurnerSvg,
+  CoverslipSvg,
+  DropperBottleSvg,
+  GRAM_BOTTLE_SPECS,
+  GlassSlideArtwork,
+  LPCB_BOTTLE_SPEC,
+  ReactionTimerRing,
+  WashBottleSvg,
+} from './StainingLabSvgs';
 
 export interface StainingBenchProps {
   protocol: MicroscopeStainType;
@@ -67,12 +80,108 @@ interface DropParticle {
   color: string;
 }
 
+interface ActiveDragState {
+  tool: Exclude<DraggableBenchTool, null>;
+  pointerId: number;
+  sourceEl: HTMLElement | null;
+  /** Visual center of dragged object in viewport coords (thumb-lift applied) */
+  x: number;
+  y: number;
+  /** Resting slot center for smooth spring-back */
+  originX: number;
+  originY: number;
+  /** Initial pointer-to-center grab offset so item never jumps sideways */
+  grabOffsetX: number;
+  grabOffsetY: number;
+  /** Raw pointer start coords for tap vs drag discrimination */
+  startClientX: number;
+  startClientY: number;
+  /** Upward clearance for touch pointers so finger doesn't hide object */
+  thumbLiftY: number;
+  /** Exact pixel dimensions matching resting slot */
+  width: number;
+  height: number;
+  /** True once user moves >= 7px from touch-down */
+  hasMoved: boolean;
+}
+
+interface SpringBackState {
+  tool: Exclude<DraggableBenchTool, null>;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  width: number;
+  height: number;
+  started: boolean;
+}
+
+const TOUCH_THUMB_LIFT_PX = 22;
+
+const GRAM_SHELF_ITEMS: ReadonlyArray<{
+  id: 'crystal-violet' | 'iodine' | 'decolorizer' | 'safranin';
+  labelAr: string;
+  labelEn: string;
+  time: string;
+  warn?: boolean;
+}> = [
+  {
+    id: 'crystal-violet',
+    labelAr: 'بنفسج بلوري',
+    labelEn: 'Crystal Violet',
+    time: '60 s',
+  },
+  {
+    id: 'iodine',
+    labelAr: 'يود غرام',
+    labelEn: 'Iodine',
+    time: '60 s',
+  },
+  {
+    id: 'decolorizer',
+    labelAr: 'كحول مزيل',
+    labelEn: 'Alcohol',
+    time: '10–15 s',
+    warn: true,
+  },
+  {
+    id: 'safranin',
+    labelAr: 'صفرانين',
+    labelEn: 'Safranin',
+    time: '45–60 s',
+  },
+];
+
+const REAGENT_COLORS: Record<string, string> = {
+  'crystal-violet': '#6D28D9',
+  iodine: '#B45309',
+  decolorizer: '#38BDF8',
+  safranin: '#E11D48',
+  water: '#38BDF8',
+  lpcb: '#2563EB',
+};
+
+function getTargetSecondsForReagent(
+  reagent: 'none' | 'crystal-violet' | 'iodine' | 'decolorizer' | 'safranin' | 'lpcb'
+): number {
+  switch (reagent) {
+    case 'crystal-violet':
+      return STAIN_TIMING_TARGETS.crystalVioletTargetSec;
+    case 'iodine':
+      return STAIN_TIMING_TARGETS.iodineTargetSec;
+    case 'decolorizer':
+      return STAIN_TIMING_TARGETS.decolorizerTargetSec;
+    case 'safranin':
+      return STAIN_TIMING_TARGETS.safraninTargetSec;
+    default:
+      return 60;
+  }
+}
+
 /**
  * Dedicated Hands-On Staining Workbench (Gram Stain & Fungal LPCB).
- * STRICTLY ZERO LAB ACTION BUTTONS: Every physical action (heat fixing by
- * passing slide through flame, tilting reagent droppers, rinsing with water
- * wash bottle, blotting dry, lowering 45-degree LPCB coverslip) is performed
- * directly via pointer drag & tilt.
+ * Clean 5-zone zero-overlap mobile-first flex layout with true 1:1 physical
+ * drag-and-drop in an unclipped topmost fixed layer.
  */
 export function StainingBench({
   protocol,
@@ -83,6 +192,7 @@ export function StainingBench({
   onComplete,
 }: StainingBenchProps) {
   const { t, lang } = useI18n();
+  const isAr = lang === 'ar';
   const organism = getCompendialOrganism(organismId);
   const { isRealistic, shouldShowAlert, logMistake, markStepDone } =
     useLabToastAndDiagnostics();
@@ -92,12 +202,16 @@ export function StainingBench({
   const [stainState, setStainState] = useState(() =>
     createInitialStainingState(organismId, protocol)
   );
-  const [activeTool, setActiveTool] = useState<DraggableBenchTool>(null);
+  const [dragState, setDragState] = useState<ActiveDragState | null>(null);
+  const [springBack, setSpringBack] = useState<SpringBackState | null>(null);
   const [equippedReagent, setEquippedReagent] =
     useState<Exclude<DraggableBenchTool, 'slide'>>(null);
-  const [pointerPos, setPointerPos] = useState({ x: 0, y: 0 });
   const [hoverZone, setHoverZone] = useState<'flame' | 'slide' | null>(null);
   const [drops, setDrops] = useState<DropParticle[]>([]);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [heatPulse, setHeatPulse] = useState(false);
+  const [rinsePulse, setRinsePulse] = useState(false);
+  const [blotPulse, setBlotPulse] = useState(false);
   const [banner, setBanner] = useState<{
     key: TranslationKey;
     tone: 'info' | 'warning' | 'success';
@@ -106,11 +220,26 @@ export function StainingBench({
 
   const slideZoneRef = useRef<HTMLDivElement | null>(null);
   const flameZoneRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<ActiveDragState | null>(null);
+  const hoverZoneRef = useRef<'flame' | 'slide' | null>(null);
   const inFlameRef = useRef(false);
   const lastFrameRef = useRef<number>(0);
+  const lastHoverDropRef = useRef<number>(0);
   const dragTrailRef = useRef<Array<{ x: number; y: number }>>([]);
   const dropIdRef = useRef(1);
   const bannerTimerRef = useRef<number | null>(null);
+  const pulseTimerRef = useRef<number | null>(null);
+  const springTimerRef = useRef<number | null>(null);
+  const infoPopoverRef = useRef<HTMLDivElement | null>(null);
+
+  dragRef.current = dragState;
+  hoverZoneRef.current = hoverZone;
+
+  const airborneTool: DraggableBenchTool = dragState?.hasMoved
+    ? dragState.tool
+    : springBack
+      ? springBack.tool
+      : null;
 
   const nextStage = useMemo(
     () =>
@@ -125,6 +254,18 @@ export function StainingBench({
     [stainState]
   );
 
+  const triggerPulse = (kind: 'heat' | 'rinse' | 'blot', ms = 480) => {
+    if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+    if (kind === 'heat') setHeatPulse(true);
+    if (kind === 'rinse') setRinsePulse(true);
+    if (kind === 'blot') setBlotPulse(true);
+    pulseTimerRef.current = window.setTimeout(() => {
+      setHeatPulse(false);
+      setRinsePulse(false);
+      setBlotPulse(false);
+    }, ms);
+  };
+
   const showNotice = (
     key: TranslationKey,
     tone: 'info' | 'warning' | 'success' = 'info'
@@ -132,8 +273,27 @@ export function StainingBench({
     if (tone === 'warning' && !shouldShowAlert) return;
     setBanner({ key, tone });
     if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
-    bannerTimerRef.current = window.setTimeout(() => setBanner(null), 3600);
+    bannerTimerRef.current = window.setTimeout(() => setBanner(null), 3400);
   };
+
+  // Close info popover automatically when switching to Exam Mode or clicking outside
+  useEffect(() => {
+    if (isRealistic) setInfoOpen(false);
+  }, [isRealistic]);
+
+  useEffect(() => {
+    if (!infoOpen) return;
+    const onOutside = (e: PointerEvent) => {
+      if (
+        infoPopoverRef.current &&
+        !infoPopoverRef.current.contains(e.target as Node)
+      ) {
+        setInfoOpen(false);
+      }
+    };
+    window.addEventListener('pointerdown', onOutside);
+    return () => window.removeEventListener('pointerdown', onOutside);
+  }, [infoOpen]);
 
   useEffect(() => {
     if (stainState.heatFixed || (protocol === 'lpcb' && stainState.lpcbDropApplied)) {
@@ -166,6 +326,8 @@ export function StainingBench({
   useEffect(() => {
     return () => {
       if (bannerTimerRef.current) window.clearTimeout(bannerTimerRef.current);
+      if (pulseTimerRef.current) window.clearTimeout(pulseTimerRef.current);
+      if (springTimerRef.current) window.clearTimeout(springTimerRef.current);
     };
   }, []);
 
@@ -185,7 +347,7 @@ export function StainingBench({
     return () => window.clearInterval(id);
   }, [stainState.activeReagent]);
 
-  // Trigger real-time warning banner if decolorizer crosses >20s
+  // Real-time warning if decolorizer crosses >20s
   const prevOverDecolRef = useRef(false);
   useEffect(() => {
     if (outcome.overDecolorized && !prevOverDecolRef.current) {
@@ -215,274 +377,94 @@ export function StainingBench({
     }
   }, [outcome.overDecolorized, isRealistic, logMistake]);
 
-  // Spawn animated reagent / water drops while hovering over the glass slide
-  const spawnDrop = (color: string) => {
+  // Spawn animated reagent / water drops falling onto the glass slide
+  const spawnDrop = (color: string, fromX?: number, fromY?: number) => {
     const rect = slideZoneRef.current?.getBoundingClientRect();
-    if (!rect) return;
     const id = dropIdRef.current++;
-    const x = rect.left + rect.width * (0.35 + Math.random() * 0.3);
-    const y = rect.top + rect.height * 0.35;
+    const x =
+      fromX ??
+      (rect ? rect.left + rect.width * (0.4 + Math.random() * 0.25) : 200);
+    const y = fromY ?? (rect ? rect.top + rect.height * 0.25 : 300);
     setDrops((prev) => [...prev.slice(-8), { id, x, y, color }]);
     window.setTimeout(() => {
       setDrops((prev) => prev.filter((d) => d.id !== id));
-    }, 450);
+    }, 440);
   };
 
-  // Global pointer drag engine for all staining tools & glass slide
-  useEffect(() => {
-    if (!activeTool) return;
-
-    const hitRect = (
-      el: HTMLElement | null,
-      x: number,
-      y: number,
-      pad = 22
-    ): boolean => {
-      if (!el) return false;
-      const r = el.getBoundingClientRect();
-      return (
-        x >= r.left - pad &&
-        x <= r.right + pad &&
-        y >= r.top - pad &&
-        y <= r.bottom + pad
-      );
-    };
-
-    lastFrameRef.current = performance.now();
-
-    const onMove = (e: PointerEvent) => {
-      const now = performance.now();
-      const dtMs = Math.min(120, Math.max(10, now - lastFrameRef.current));
-      lastFrameRef.current = now;
-
-      setPointerPos({ x: e.clientX, y: e.clientY });
-      dragTrailRef.current.push({ x: e.clientX, y: e.clientY });
-      if (dragTrailRef.current.length > 8) dragTrailRef.current.shift();
-
-      if (activeTool === 'coverslip' && dragTrailRef.current.length >= 2) {
-        const first = dragTrailRef.current[0];
-        const last = dragTrailRef.current[dragTrailRef.current.length - 1];
-        const dx = Math.abs(last.x - first.x);
-        const dy = Math.abs(last.y - first.y);
-        if (dx + dy > 8) {
-          const deg = Math.round((Math.atan2(dy, Math.max(1, dx)) * 180) / Math.PI);
-          setLiveCoverslipDeg(deg);
-        }
-      }
-
-      if (activeTool === 'slide' && protocol === 'gram') {
-        const overFlame = hitRect(flameZoneRef.current, e.clientX, e.clientY, 26);
-        setHoverZone(overFlame ? 'flame' : null);
-
-        if (overFlame) {
-          const enteredNow = !inFlameRef.current;
-          inFlameRef.current = true;
-          if (enteredNow) {
-            labAudio.playSterileChime();
-          }
-          setStainState((prev) => {
-            const next = recordHeatFixDwell(prev, dtMs, enteredNow);
-            if (!prev.heatScorched && next.heatScorched) {
-              logMistake?.({
-                id: 'mistake-gram-heat-scorched',
-                code: 'gram-heat-scorched',
-                severity: 'major',
-                stepNumber: 1,
-                whatWentWrong: {
-                  ar: 'تم حرق اللطاخة البكتيرية في اللهب (Heat Scorching) أثناء التثبيت.',
-                  en: 'Bacterial smear was heat-scorched inside the Bunsen flame during fixation.',
-                },
-                whyThisHappened: {
-                  ar: 'تجاوز زمن المكوث في اللهب يتلف مورفولوجيا الخلية ويفجّر الجدار البكتيري.',
-                  en: 'Excessive flame dwell lyses cell walls and distorts cellular morphology.',
-                },
-                whatIsCorrect: {
-                  ar: 'مرّر الشريحة 3 تمريرات سريعة لطيفة فوق اللهب فقط دون إبقائها ثابتة.',
-                  en: 'Pass the slide gently 3 quick times through the flame without dwelling.',
-                },
-              });
-              if (!isRealistic) {
-                playError();
-                showNotice('staining.warnScorched', 'warning');
-              }
-            }
-            return next;
-          });
-        } else {
-          inFlameRef.current = false;
-        }
-      } else {
-        const overSlide = hitRect(slideZoneRef.current, e.clientX, e.clientY, 26);
-        setHoverZone(overSlide ? 'slide' : null);
-      }
-    };
-
-    const onUp = (e: PointerEvent) => {
-      const overSlide = hitRect(slideZoneRef.current, e.clientX, e.clientY, 28);
-      inFlameRef.current = false;
-
-      if (overSlide) {
-        if (
-          activeTool === 'crystal-violet' ||
-          activeTool === 'iodine' ||
-          activeTool === 'decolorizer' ||
-          activeTool === 'safranin' ||
-          activeTool === 'lpcb'
-        ) {
-          const dropColor =
-            activeTool === 'crystal-violet'
-              ? '#6D28D9'
-              : activeTool === 'iodine'
-                ? '#92400E'
-                : activeTool === 'decolorizer'
-                  ? '#BAE6FD'
-                  : activeTool === 'safranin'
-                    ? '#E11D48'
-                    : '#1D4ED8';
-          spawnDrop(dropColor);
-          labAudio.playSterileChime();
-          setStainState((prev) => applyStainReagent(prev, activeTool));
-        } else if (activeTool === 'water') {
-          spawnDrop('#38BDF8');
-          labAudio.playClick();
-          setStainState((prev) => {
-            const next = rinseSlideWithWater(prev);
-            if (
-              !prev.heatFixed &&
-              prev.heatPasses === 0 &&
-              prev.activeReagent !== 'none'
-            ) {
-              logMistake?.({
-                id: 'mistake-gram-unfixed-wash',
-                code: 'gram-unfixed-wash',
-                severity: 'critical',
-                stepNumber: 1,
-                whatWentWrong: {
-                  ar: 'تم شطف الشريحة بالماء قبل التثبيت الحراري فانجرفت اللطاخة من على الزجاج.',
-                  en: 'Slide was rinsed with water before heat fixation, washing the smear off the glass.',
-                },
-                whyThisHappened: {
-                  ar: 'التثبيت الحراري يلصق البروتينات البكتيرية بالزجاج؛ بدونه يزيل تيار الماء كل الخلايا.',
-                  en: 'Heat fixation coagulates surface proteins onto glass; without it, rinsing removes the entire specimen.',
-                },
-                whatIsCorrect: {
-                  ar: 'ثبّت اللطاخة بتمرير الشريحة 3 مرات فوق لهب بنزن قبل إضافة الصبغات والشطف.',
-                  en: 'Heat-fix the smear with 3 quick flame passes prior to staining and rinsing.',
-                },
-              });
-              if (!isRealistic) {
-                playError();
-                showNotice('staining.warnNoHeatFix', 'warning');
-              }
-            }
-            return next;
-          });
-        } else if (activeTool === 'blot') {
-          labAudio.playSterileChime();
-          setStainState((prev) => ({
-            ...prev,
-            blottedDry: true,
-            activeReagent: 'none',
-            activeReagentSec: 0,
-          }));
-          playSuccess();
-        } else if (activeTool === 'coverslip' && protocol === 'lpcb') {
-          let angleDeg = 45;
-          if (dragTrailRef.current.length >= 2) {
-            const a = dragTrailRef.current[0];
-            const b = dragTrailRef.current[dragTrailRef.current.length - 1];
-            const dx = Math.abs(b.x - a.x);
-            const dy = Math.abs(b.y - a.y);
-            angleDeg =
-              dx + dy > 10
-                ? (Math.atan2(dy, Math.max(1, dx)) * 180) / Math.PI
-                : 88;
-          }
-          setStainState((prev) => {
-            const next = lowerCoverslipOntoSlide(prev, angleDeg);
-            if (next.airBubbles) {
-              logMistake?.({
-                id: 'mistake-lpcb-air-bubbles',
-                code: 'lpcb-air-bubbles',
-                severity: 'minor',
-                stepNumber: 3,
-                whatWentWrong: {
-                  ar: 'انحصرت فقاعات هواء تحت ساترة الشريحة عند إنزالها بزاوية خاطئة.',
-                  en: 'Air bubbles were trapped beneath the coverslip during steep/flat placement.',
-                },
-                whyThisHappened: {
-                  ar: 'إنزال الساترة عمودياً يحبس الهواء ويشابه الأبواغ الدائرية فيحجب تفاصيل الخيوط الفطرية.',
-                  en: 'Dropping the coverslip flat traps air pockets that mimic conidia under microscopy.',
-                },
-                whatIsCorrect: {
-                  ar: 'أنزل الساترة بزاوية 45° مائلة لطرد الهواء تدريجياً خارج قطرة LPCB.',
-                  en: 'Lower the coverslip gently at a 45° angle to expel air smoothly.',
-                },
-              });
-              if (!isRealistic) {
-                playError();
-                showNotice('staining.warnAirBubbles', 'warning');
-              }
-            } else {
-              playSuccess();
-              showNotice('staining.cleanCoverslipOk', 'success');
-            }
-            return next;
-          });
-        }
-      }
-
-      setActiveTool(null);
-      setHoverZone(null);
-      dragTrailRef.current = [];
-    };
-
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-    };
-  }, [activeTool, protocol, t]);
-
-  const startDrag = (tool: DraggableBenchTool) => (e: React.PointerEvent) => {
-    e.preventDefault();
-    labAudio.playClick();
-    dragTrailRef.current = [{ x: e.clientX, y: e.clientY }];
-    setPointerPos({ x: e.clientX, y: e.clientY });
-    setActiveTool(tool);
+  const logScorchedMistake = () => {
+    logMistake?.({
+      id: 'mistake-gram-heat-scorched',
+      code: 'gram-heat-scorched',
+      severity: 'major',
+      stepNumber: 1,
+      whatWentWrong: {
+        ar: 'تم حرق اللطاخة البكتيرية في اللهب (Heat Scorching) أثناء التثبيت.',
+        en: 'Bacterial smear was heat-scorched inside the Bunsen flame during fixation.',
+      },
+      whyThisHappened: {
+        ar: 'تجاوز زمن المكوث في اللهب يتلف مورفولوجيا الخلية ويفجّر الجدار البكتيري.',
+        en: 'Excessive flame dwell lyses cell walls and distorts cellular morphology.',
+      },
+      whatIsCorrect: {
+        ar: 'مرّر الشريحة 3 تمريرات سريعة لطيفة فوق اللهب فقط دون إبقائها ثابتة.',
+        en: 'Pass the slide gently 3 quick times through the flame without dwelling.',
+      },
+    });
+    if (!isRealistic) {
+      playError();
+      showNotice('staining.warnScorched', 'warning');
+    }
   };
 
-  // Tap-to-Apply the equipped reagent directly onto the hero Glass Slide (zero drag/scroll conflict!)
-  const handleApplyEquippedToSlide = () => {
-    if (!equippedReagent) return;
+  const logUnfixedWashMistake = () => {
+    logMistake?.({
+      id: 'mistake-gram-unfixed-wash',
+      code: 'gram-unfixed-wash',
+      severity: 'critical',
+      stepNumber: 1,
+      whatWentWrong: {
+        ar: 'تم شطف الشريحة بالماء قبل التثبيت الحراري فانجرفت اللطاخة من على الزجاج.',
+        en: 'Slide was rinsed with water before heat fixation, washing the smear off the glass.',
+      },
+      whyThisHappened: {
+        ar: 'التثبيت الحراري يلصق البروتينات البكتيرية بالزجاج؛ بدونه يزيل تيار الماء كل الخلايا.',
+        en: 'Heat fixation coagulates surface proteins onto glass; without it, rinsing removes the entire specimen.',
+      },
+      whatIsCorrect: {
+        ar: 'ثبّت اللطاخة بتمرير الشريحة 3 مرات فوق لهب بنزن قبل إضافة الصبغات والشطف.',
+        en: 'Heat-fix the smear with 3 quick flame passes prior to staining and rinsing.',
+      },
+    });
+    if (!isRealistic) {
+      playError();
+      showNotice('staining.warnNoHeatFix', 'warning');
+    }
+  };
+
+  const applyToolOntoSlide = (
+    tool: Exclude<DraggableBenchTool, null | 'slide'>,
+    dropOrigin?: { x: number; y: number }
+  ) => {
     if (
-      equippedReagent === 'crystal-violet' ||
-      equippedReagent === 'iodine' ||
-      equippedReagent === 'decolorizer' ||
-      equippedReagent === 'safranin' ||
-      equippedReagent === 'lpcb'
+      tool === 'crystal-violet' ||
+      tool === 'iodine' ||
+      tool === 'decolorizer' ||
+      tool === 'safranin' ||
+      tool === 'lpcb'
     ) {
-      const dropColor =
-        equippedReagent === 'crystal-violet'
-          ? '#6D28D9'
-          : equippedReagent === 'iodine'
-            ? '#92400E'
-            : equippedReagent === 'decolorizer'
-              ? '#BAE6FD'
-              : equippedReagent === 'safranin'
-                ? '#E11D48'
-                : '#1D4ED8';
-      spawnDrop(dropColor);
+      const dropColor = REAGENT_COLORS[tool] ?? '#6D28D9';
+      spawnDrop(dropColor, dropOrigin?.x, dropOrigin?.y);
+      spawnDrop(dropColor, dropOrigin ? dropOrigin.x + 8 : undefined, dropOrigin ? dropOrigin.y + 6 : undefined);
       labAudio.playSterileChime();
-      setStainState((prev) => applyStainReagent(prev, equippedReagent));
+      setStainState((prev) => applyStainReagent(prev, tool));
       setEquippedReagent(null);
       return;
     }
-    if (equippedReagent === 'water') {
-      spawnDrop('#38BDF8');
+
+    if (tool === 'water') {
+      spawnDrop('#38BDF8', dropOrigin?.x, dropOrigin?.y);
+      spawnDrop('#7DD3FC', dropOrigin ? dropOrigin.x - 10 : undefined, dropOrigin ? dropOrigin.y + 4 : undefined);
+      triggerPulse('rinse', 520);
       labAudio.playClick();
       setStainState((prev) => {
         const next = rinseSlideWithWater(prev);
@@ -491,35 +473,16 @@ export function StainingBench({
           prev.heatPasses === 0 &&
           prev.activeReagent !== 'none'
         ) {
-          logMistake?.({
-            id: 'mistake-gram-unfixed-wash',
-            code: 'gram-unfixed-wash',
-            severity: 'critical',
-            stepNumber: 1,
-            whatWentWrong: {
-              ar: 'تم شطف الشريحة بالماء قبل التثبيت الحراري فانجرفت اللطاخة من على الزجاج.',
-              en: 'Slide was rinsed with water before heat fixation, washing the smear off the glass.',
-            },
-            whyThisHappened: {
-              ar: 'التثبيت الحراري يلصق البروتينات البكتيرية بالزجاج؛ بدونه يزيل تيار الماء كل الخلايا.',
-              en: 'Heat fixation coagulates surface proteins onto glass; without it, rinsing removes the entire specimen.',
-            },
-            whatIsCorrect: {
-              ar: 'ثبّت اللطاخة بتمرير الشريحة 3 مرات فوق لهب بنزن قبل إضافة الصبغات والشطف.',
-              en: 'Heat-fix the smear with 3 quick flame passes prior to staining and rinsing.',
-            },
-          });
-          if (!isRealistic) {
-            playError();
-            showNotice('staining.warnNoHeatFix', 'warning');
-          }
+          logUnfixedWashMistake();
         }
         return next;
       });
       setEquippedReagent(null);
       return;
     }
-    if (equippedReagent === 'blot') {
+
+    if (tool === 'blot') {
+      triggerPulse('blot', 520);
       labAudio.playSterileChime();
       setStainState((prev) => ({
         ...prev,
@@ -531,52 +494,312 @@ export function StainingBench({
       setEquippedReagent(null);
       return;
     }
-    if (equippedReagent === 'coverslip' && protocol === 'lpcb') {
+
+    if (tool === 'coverslip' && protocol === 'lpcb') {
+      let angleDeg = 45;
+      if (dragTrailRef.current.length >= 2) {
+        const a = dragTrailRef.current[0];
+        const b = dragTrailRef.current[dragTrailRef.current.length - 1];
+        const dx = Math.abs(b.x - a.x);
+        const dy = Math.abs(b.y - a.y);
+        angleDeg =
+          dx + dy > 10
+            ? (Math.atan2(dy, Math.max(1, dx)) * 180) / Math.PI
+            : 45;
+      }
       setStainState((prev) => {
-        const next = lowerCoverslipOntoSlide(prev, 45);
-        playSuccess();
-        showNotice('staining.cleanCoverslipOk', 'success');
+        const next = lowerCoverslipOntoSlide(prev, angleDeg);
+        if (next.airBubbles) {
+          logMistake?.({
+            id: 'mistake-lpcb-air-bubbles',
+            code: 'lpcb-air-bubbles',
+            severity: 'minor',
+            stepNumber: 3,
+            whatWentWrong: {
+              ar: 'انحصرت فقاعات هواء تحت ساترة الشريحة عند إنزالها بزاوية خاطئة.',
+              en: 'Air bubbles were trapped beneath the coverslip during steep/flat placement.',
+            },
+            whyThisHappened: {
+              ar: 'إنزال الساترة عمودياً يحبس الهواء ويشابه الأبواغ الدائرية فيحجب تفاصيل الخيوط الفطرية.',
+              en: 'Dropping the coverslip flat traps air pockets that mimic conidia under microscopy.',
+            },
+            whatIsCorrect: {
+              ar: 'أنزل الساترة بزاوية 45° مائلة لطرد الهواء تدريجياً خارج قطرة LPCB.',
+              en: 'Lower the coverslip gently at a 45° angle to expel air smoothly.',
+            },
+          });
+          if (!isRealistic) {
+            playError();
+            showNotice('staining.warnAirBubbles', 'warning');
+          }
+        } else {
+          playSuccess();
+          showNotice('staining.cleanCoverslipOk', 'success');
+        }
         return next;
       });
       setEquippedReagent(null);
     }
   };
 
+  const launchSpringBack = (
+    current: ActiveDragState,
+    toX = current.originX,
+    toY = current.originY
+  ) => {
+    if (springTimerRef.current) window.clearTimeout(springTimerRef.current);
+    setSpringBack({
+      tool: current.tool,
+      fromX: current.x,
+      fromY: current.y,
+      toX,
+      toY,
+      width: current.width,
+      height: current.height,
+      started: false,
+    });
+    // Kick CSS transition on next frame so browser animates from exact release point
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        setSpringBack((prev) => (prev ? { ...prev, started: true } : null));
+      });
+    });
+    springTimerRef.current = window.setTimeout(() => {
+      setSpringBack(null);
+    }, 200);
+  };
+
+  // Hit-testing helper using the exact visual center of the dragged object
+  const hitRect = (
+    el: HTMLElement | null,
+    x: number,
+    y: number,
+    pad = 26
+  ): boolean => {
+    if (!el) return false;
+    const r = el.getBoundingClientRect();
+    return (
+      x >= r.left - pad &&
+      x <= r.right + pad &&
+      y >= r.top - pad &&
+      y <= r.bottom + pad
+    );
+  };
+
+  // Begin true 1:1 physical drag with source pointer capture + grab offset preservation
+  const handleToolPointerDown =
+    (tool: Exclude<DraggableBenchTool, null>) =>
+    (e: React.PointerEvent<HTMLElement>) => {
+      // Allow primary button / touch only
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (tool === 'slide' && equippedReagent) return;
+      if (tool === 'slide' && protocol !== 'gram') return;
+
+      e.stopPropagation();
+      const sourceEl = e.currentTarget;
+      const rect = sourceEl.getBoundingClientRect();
+      const originX = rect.left + rect.width / 2;
+      const originY = rect.top + rect.height / 2;
+      const thumbLiftY = e.pointerType === 'touch' ? TOUCH_THUMB_LIFT_PX : 0;
+
+      // Capture pointer on the original resting slot so mobile Safari/Chrome never cancel mid-drag
+      try {
+        sourceEl.setPointerCapture(e.pointerId);
+      } catch {
+        // Synthetic events may throw
+      }
+
+      if (springTimerRef.current) {
+        window.clearTimeout(springTimerRef.current);
+        setSpringBack(null);
+      }
+
+      const initial: ActiveDragState = {
+        tool,
+        pointerId: e.pointerId,
+        sourceEl,
+        x: originX,
+        y: originY,
+        originX,
+        originY,
+        grabOffsetX: e.clientX - originX,
+        grabOffsetY: e.clientY - originY,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        thumbLiftY,
+        width: rect.width,
+        height: rect.height,
+        hasMoved: false,
+      };
+
+      lastFrameRef.current = performance.now();
+      dragTrailRef.current = [{ x: e.clientX, y: e.clientY }];
+      setDragState(initial);
+    };
+
+  // Global pointer move/up/cancel engine synced with captured pointerId
+  useEffect(() => {
+    if (!dragState) return;
+
+    const onMove = (e: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || e.pointerId !== cur.pointerId) return;
+
+      const now = performance.now();
+      const dtMs = Math.min(120, Math.max(10, now - lastFrameRef.current));
+      lastFrameRef.current = now;
+
+      const dist = Math.hypot(
+        e.clientX - cur.startClientX,
+        e.clientY - cur.startClientY
+      );
+      const hasMoved = cur.hasMoved || dist >= 7;
+
+      // Visual center subtracts grab offset AND applies upward thumb clearance on touch
+      const nextX = e.clientX - cur.grabOffsetX;
+      const nextY = e.clientY - cur.grabOffsetY - (hasMoved ? cur.thumbLiftY : 0);
+
+      if (hasMoved) {
+        dragTrailRef.current.push({ x: nextX, y: nextY });
+        if (dragTrailRef.current.length > 8) dragTrailRef.current.shift();
+      }
+
+      if (hasMoved && cur.tool === 'coverslip' && dragTrailRef.current.length >= 2) {
+        const first = dragTrailRef.current[0];
+        const last = dragTrailRef.current[dragTrailRef.current.length - 1];
+        const dx = Math.abs(last.x - first.x);
+        const dy = Math.abs(last.y - first.y);
+        if (dx + dy > 8) {
+          setLiveCoverslipDeg(
+            Math.round((Math.atan2(dy, Math.max(1, dx)) * 180) / Math.PI)
+          );
+        }
+      }
+
+      setDragState((prev) =>
+        prev && prev.pointerId === cur.pointerId
+          ? { ...prev, x: nextX, y: nextY, hasMoved }
+          : prev
+      );
+
+      if (!hasMoved) return;
+
+      if (cur.tool === 'slide' && protocol === 'gram') {
+        const overFlame = hitRect(flameZoneRef.current, nextX, nextY, 34);
+        setHoverZone(overFlame ? 'flame' : null);
+
+        if (overFlame) {
+          const enteredNow = !inFlameRef.current;
+          inFlameRef.current = true;
+          if (enteredNow) {
+            labAudio.playSterileChime();
+            triggerPulse('heat', 420);
+            try {
+              navigator.vibrate?.(18);
+            } catch {
+              // ignore unsupported browsers
+            }
+          }
+          setStainState((prev) => {
+            const next = recordHeatFixDwell(prev, dtMs, enteredNow);
+            if (!prev.heatScorched && next.heatScorched) {
+              logScorchedMistake();
+            }
+            return next;
+          });
+        } else {
+          inFlameRef.current = false;
+        }
+      } else {
+        const overSlide = hitRect(slideZoneRef.current, nextX, nextY, 34);
+        setHoverZone(overSlide ? 'slide' : null);
+
+        // Emit subtle animated preview droplets while holding a tilted bottle over the slide
+        if (
+          overSlide &&
+          REAGENT_COLORS[cur.tool] &&
+          now - lastHoverDropRef.current > 320
+        ) {
+          lastHoverDropRef.current = now;
+          spawnDrop(REAGENT_COLORS[cur.tool], nextX + 8, nextY + 24);
+        }
+      }
+    };
+
+    const onUp = (e: PointerEvent) => {
+      const cur = dragRef.current;
+      if (!cur || e.pointerId !== cur.pointerId) return;
+
+      try {
+        cur.sourceEl?.releasePointerCapture(e.pointerId);
+      } catch {
+        // ignore if already released
+      }
+
+      const wasDrag = cur.hasMoved;
+      const dropX = cur.x;
+      const dropY = cur.y;
+      inFlameRef.current = false;
+      setHoverZone(null);
+      setDragState(null);
+
+      if (!wasDrag) {
+        // Quick tap: toggle equip on reagent tools for accessible tap-to-apply fallback
+        if (cur.tool !== 'slide') {
+          const tappedTool = cur.tool;
+          labAudio.playClick();
+          setEquippedReagent((prev) => (prev === tappedTool ? null : tappedTool));
+        }
+        dragTrailRef.current = [];
+        return;
+      }
+
+      if (cur.tool === 'slide') {
+        launchSpringBack(cur);
+        dragTrailRef.current = [];
+        return;
+      }
+
+      const overSlide = hitRect(slideZoneRef.current, dropX, dropY, 38);
+      if (overSlide) {
+        applyToolOntoSlide(cur.tool, { x: dropX + 8, y: dropY + 22 });
+      }
+      launchSpringBack(cur);
+      dragTrailRef.current = [];
+    };
+
+    window.addEventListener('pointermove', onMove, { passive: true });
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(dragState), protocol, isRealistic, shouldShowAlert]);
+
+  // Tap-to-Apply fallback when user tapped a tool then tapped the slide
+  const handleSlideClick = () => {
+    if (!equippedReagent) return;
+    applyToolOntoSlide(equippedReagent);
+  };
+
   // Quick tactile flame pass when tapping the Bunsen burner during Gram heat-fixation
   const handleTapFlameHeatFix = () => {
     if (protocol !== 'gram') return;
     labAudio.playSterileChime();
+    triggerPulse('heat', 420);
     setStainState((prev) => {
       const next = recordHeatFixDwell(prev, 260, true);
       if (!prev.heatScorched && next.heatScorched) {
-        logMistake?.({
-          id: 'mistake-gram-heat-scorched',
-          code: 'gram-heat-scorched',
-          severity: 'major',
-          stepNumber: 1,
-          whatWentWrong: {
-            ar: 'تم حرق اللطاخة البكتيرية في اللهب (Heat Scorching) أثناء التثبيت.',
-            en: 'Bacterial smear was heat-scorched inside the Bunsen flame during fixation.',
-          },
-          whyThisHappened: {
-            ar: 'تجاوز زمن المكوث في اللهب يتلف مورفولوجيا الخلية ويفجّر الجدار البكتيري.',
-            en: 'Excessive flame dwell lyses cell walls and distorts cellular morphology.',
-          },
-          whatIsCorrect: {
-            ar: 'مرّر الشريحة 3 تمريرات سريعة لطيفة فوق اللهب فقط دون إبقائها ثابتة.',
-            en: 'Pass the slide gently 3 quick times through the flame without dwelling.',
-          },
-        });
-        if (!isRealistic) {
-          playError();
-          showNotice('staining.warnScorched', 'warning');
-        }
+        logScorchedMistake();
       }
       return next;
     });
   };
 
-  // Current guided instruction + concise scientific "Why & Timing" note
+  // Current guided instruction + concise scientific note
   const { goalText, whyText, highlightedTool } = (() => {
     if (protocol === 'lpcb') {
       if (nextStage === 'lpcb-drop') {
@@ -670,46 +893,14 @@ export function StainingBench({
     }
   })();
 
-  // Slide liquid puddle tint reflecting current physical chemistry on the glass slide
-  const puddleVisual = (() => {
-    if (stainState.activeReagent === 'crystal-violet') {
-      return { bg: 'rgba(109, 40, 217, 0.72)', border: '#5B21B6' };
-    }
-    if (stainState.activeReagent === 'iodine') {
-      return { bg: 'rgba(146, 64, 14, 0.68)', border: '#78350F' };
-    }
-    if (stainState.activeReagent === 'decolorizer') {
-      return { bg: 'rgba(186, 230, 253, 0.56)', border: '#0284C7' };
-    }
-    if (stainState.activeReagent === 'safranin') {
-      return { bg: 'rgba(225, 29, 72, 0.66)', border: '#9F1239' };
-    }
-    if (stainState.activeReagent === 'lpcb' || stainState.lpcbDropApplied) {
-      return { bg: 'rgba(37, 99, 235, 0.52)', border: '#1D4ED8' };
-    }
-    if (stainState.safraninSec > 0) {
-      return { bg: 'rgba(168, 85, 247, 0.28)', border: '#7E22CE' };
-    }
-    if (stainState.crystalVioletSec > 0) {
-      return { bg: 'rgba(109, 40, 217, 0.34)', border: '#5B21B6' };
-    }
-    return { bg: 'rgba(203, 213, 225, 0.45)', border: '#94A3B8' };
-  })();
-
-  const activeTargetLabel = (() => {
-    switch (stainState.activeReagent) {
-      case 'crystal-violet':
-        return `${STAIN_TIMING_TARGETS.crystalVioletMinSec}–${STAIN_TIMING_TARGETS.crystalVioletTargetSec}s`;
-      case 'iodine':
-        return `${STAIN_TIMING_TARGETS.iodineMinSec}–${STAIN_TIMING_TARGETS.iodineTargetSec}s`;
-      case 'decolorizer':
-        return `${STAIN_TIMING_TARGETS.decolorizerMinSec}–${STAIN_TIMING_TARGETS.decolorizerMaxSec}s`;
-      case 'safranin':
-        return `${STAIN_TIMING_TARGETS.safraninMinSec}–60s`;
-      default:
-        return null;
-    }
-  })();
+  const activeReagentTargetSec = getTargetSecondsForReagent(
+    stainState.activeReagent
+  );
+  const activeReagentAccent =
+    REAGENT_COLORS[stainState.activeReagent] ?? '#0D9488';
+  const isOverDecolNow =
+    stainState.activeReagent === 'decolorizer' &&
+    stainState.activeReagentSec > 20;
 
   const canMoveToMicroscope =
     protocol === 'lpcb'
@@ -719,10 +910,14 @@ export function StainingBench({
   const handleReset = () => {
     prevOverDecolRef.current = false;
     setBanner(null);
+    setInfoOpen(false);
     setEquippedReagent(null);
+    setDragState(null);
+    setSpringBack(null);
     setStainState(createInitialStainingState(organismId, protocol));
   };
 
+  // Pre-touch Training Ghost-Hand cue — hidden instantly while dragging or springing back
   const ghostCue = useMemo<{
     stepKey: string;
     fromSelector: string;
@@ -730,7 +925,7 @@ export function StainingBench({
     actionType: 'drag' | 'tap';
     label: string;
   } | null>(() => {
-    const isAr = lang === 'ar';
+    if (dragState || springBack) return null;
 
     if (equippedReagent) {
       return {
@@ -738,7 +933,7 @@ export function StainingBench({
         fromSelector: `[data-testid="stain-drag-${equippedReagent}"]`,
         toSelector: '[data-testid="staining-slide-zone"]',
         actionType: 'drag',
-        label: isAr ? 'طبّق على الشريحة' : 'Apply to slide',
+        label: isAr ? 'اسحب للشريحة' : 'Drag to slide',
       };
     }
 
@@ -756,8 +951,9 @@ export function StainingBench({
       return {
         stepKey: `stain-pick-${highlightedTool}`,
         fromSelector: `[data-testid="stain-drag-${highlightedTool}"]`,
-        actionType: 'tap',
-        label: isAr ? 'اختر الأداة' : 'Pick tool',
+        toSelector: '[data-testid="staining-slide-zone"]',
+        actionType: 'drag',
+        label: isAr ? 'اسحب للشريحة' : 'Drag to slide',
       };
     }
 
@@ -771,21 +967,202 @@ export function StainingBench({
     }
 
     return null;
-  }, [canMoveToMicroscope, equippedReagent, highlightedTool, lang]);
+  }, [canMoveToMicroscope, dragState, equippedReagent, highlightedTool, isAr, springBack]);
+
+  // Compact 6-step localized progress stepper definitions
+  const gramSteps = [
+    {
+      key: 'flame',
+      label: isAr ? 'اللهب' : 'Flame',
+      done: stainState.heatFixed,
+      current: nextStage === 'heat-fix',
+      warn: stainState.heatScorched,
+    },
+    {
+      key: 'cv',
+      label: isAr ? 'بنفسج' : 'CV',
+      done: stainState.crystalVioletSec > 0 && stainState.activeReagent !== 'crystal-violet',
+      current: nextStage === 'crystal-violet' || nextStage === 'rinse-1',
+      warn: false,
+    },
+    {
+      key: 'i2',
+      label: isAr ? 'يود' : 'I₂',
+      done: stainState.iodineSec > 0 && stainState.activeReagent !== 'iodine',
+      current: nextStage === 'iodine' || nextStage === 'rinse-2',
+      warn: false,
+    },
+    {
+      key: 'alc',
+      label: isAr ? 'كحول' : 'Alc 95%',
+      done: stainState.decolorizerSec > 0 && stainState.activeReagent !== 'decolorizer',
+      current: nextStage === 'decolorizer' || nextStage === 'rinse-3',
+      warn: outcome.overDecolorized,
+    },
+    {
+      key: 'saf',
+      label: isAr ? 'صفرانين' : 'Safranin',
+      done: stainState.safraninSec > 0 && stainState.activeReagent !== 'safranin',
+      current: nextStage === 'safranin' || nextStage === 'rinse-4',
+      warn: false,
+    },
+    {
+      key: 'blot',
+      label: isAr ? 'تجفيف' : 'Blot',
+      done: stainState.blottedDry,
+      current: nextStage === 'blot-dry',
+      warn: false,
+    },
+  ];
+
+  // Visual artwork renderer shared identically between resting slot & topmost drag portal
+  const renderToolGraphic = (
+    tool: Exclude<DraggableBenchTool, null>,
+    opts: { tilted?: boolean; overFlame?: boolean; inPortal?: boolean } = {}
+  ) => {
+    if (tool === 'slide') {
+      return (
+        <GlassSlideArtwork
+          organismShortName={organism.shortName}
+          stainState={stainState}
+          protocol={protocol}
+          isAr={isAr}
+          heatingShimmer={heatPulse || Boolean(opts.overFlame)}
+          rinseAnim={rinsePulse && !opts.inPortal}
+          blotAnim={blotPulse && !opts.inPortal}
+          className="w-[244px] h-[74px] sm:w-[296px] sm:h-[88px]"
+        />
+      );
+    }
+    if (tool === 'water') {
+      return (
+        <WashBottleSvg
+          pouring={Boolean(opts.tilted)}
+          className={opts.inPortal ? 'w-14 h-16' : 'w-11 h-12 sm:w-12 sm:h-14'}
+        />
+      );
+    }
+    if (tool === 'blot') {
+      return (
+        <BlottingPaperSvg
+          className={opts.inPortal ? 'w-14 h-16' : 'w-9 h-11 sm:w-11 sm:h-13'}
+        />
+      );
+    }
+    if (tool === 'coverslip') {
+      return (
+        <CoverslipSvg
+          className={opts.inPortal ? 'w-14 h-14' : 'w-11 h-11 sm:w-12 sm:h-12'}
+        />
+      );
+    }
+    const spec =
+      tool === 'lpcb' ? LPCB_BOTTLE_SPEC : GRAM_BOTTLE_SPECS[tool];
+    return (
+      <DropperBottleSvg
+        spec={spec}
+        tilted={Boolean(opts.tilted)}
+        className={opts.inPortal ? 'w-12 h-16' : 'w-9 h-11 sm:w-11 sm:h-14'}
+      />
+    );
+  };
+
+  // Topmost unclipped portal rendering the ACTUAL real dragged or springing-back tool
+  const activePortalVisual = (() => {
+    if (dragState && dragState.hasMoved) {
+      const isTiltedOverSlide =
+        dragState.tool !== 'slide' && hoverZone === 'slide';
+      const isSlideOverFlame =
+        dragState.tool === 'slide' && hoverZone === 'flame';
+
+      const rotateDeg =
+        dragState.tool === 'coverslip'
+          ? -Math.min(55, Math.max(12, liveCoverslipDeg))
+          : dragState.tool === 'slide'
+            ? isSlideOverFlame
+              ? -3
+              : 0
+            : isTiltedOverSlide
+              ? dragState.tool === 'water'
+                ? 28
+                : 24
+              : 0;
+
+      return (
+        <div
+          className="fixed inset-0 z-50 pointer-events-none select-none overflow-hidden"
+          style={{ pointerEvents: 'none' }}
+          aria-hidden="true"
+        >
+          <div
+            data-testid="staining-active-drag-object"
+            style={{
+              position: 'fixed',
+              left: 0,
+              top: 0,
+              transform: `translate3d(${dragState.x.toFixed(1)}px, ${dragState.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(1.06) rotate(${rotateDeg}deg)`,
+              transformOrigin: 'center center',
+              transition: 'filter 120ms ease-out',
+              filter: 'drop-shadow(0 18px 22px rgba(15, 23, 42, 0.28))',
+              willChange: 'transform',
+            }}
+          >
+            {renderToolGraphic(dragState.tool, {
+              tilted: isTiltedOverSlide,
+              overFlame: isSlideOverFlame,
+              inPortal: true,
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    if (springBack) {
+      const tx = springBack.started ? springBack.toX : springBack.fromX;
+      const ty = springBack.started ? springBack.toY : springBack.fromY;
+      return (
+        <div
+          className="fixed inset-0 z-50 pointer-events-none select-none overflow-hidden"
+          style={{ pointerEvents: 'none' }}
+          aria-hidden="true"
+        >
+          <div
+            style={{
+              position: 'fixed',
+              left: 0,
+              top: 0,
+              transform: `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) translate(-50%, -50%) scale(${springBack.started ? 1 : 1.04})`,
+              transformOrigin: 'center center',
+              transition: 'transform 190ms cubic-bezier(0.22, 1, 0.36, 1)',
+              filter: 'drop-shadow(0 10px 16px rgba(15, 23, 42, 0.16))',
+              willChange: 'transform',
+            }}
+          >
+            {renderToolGraphic(springBack.tool, { inPortal: true })}
+          </div>
+        </div>
+      );
+    }
+
+    return null;
+  })();
+
+  const isSlideAirborne = airborneTool === 'slide';
+  const showTrainingHighlights = !isRealistic;
+  const displayedHeatPasses = Math.min(3, stainState.heatPasses);
 
   return (
     <div
       data-testid="staining-bench-view"
-      className="h-dvh w-screen overflow-hidden flex flex-col studio-backdrop text-slate-900 select-none"
+      className="h-[100dvh] w-screen overflow-hidden flex flex-col studio-backdrop text-slate-900 select-none"
     >
+      {/* ZONE 1A: Shared Compact Top Bar + Mobile Step Banner & Training/Exam Toggle */}
       <StudioTopBar
         backLabel={t('staining.backToMicroscope')}
         onBack={onBack}
         onReset={handleReset}
         goalText={goalText}
-        goalIcon={
-          <Sparkles className="w-3.5 h-3.5 text-violet-400 shrink-0" />
-        }
+        goalIcon={<Sparkles className="w-3.5 h-3.5 text-teal-400 shrink-0" />}
         muted={muted}
         onToggleMute={onToggleMute}
         backTestId="staining-back-btn"
@@ -793,14 +1170,14 @@ export function StainingBench({
         goalTestId="staining-goal-pill"
       />
 
-      {/* Main Zero-Scroll Hands-On Staining Bench */}
-      <main className="flex-1 min-h-0 overflow-hidden relative flex flex-col justify-between px-3 sm:px-6 pt-11 lg:pt-3 pb-3 gap-2.5">
-        {/* Warning / Confirmation Banner */}
+      {/* Non-overlapping 5-Zone Main Vertical Column */}
+      <main className="flex-1 min-h-0 flex flex-col overflow-hidden relative px-2.5 sm:px-5 pb-2.5 pt-1.5 gap-2">
+        {/* Ephemeral Warning / Confirmation Toast */}
         {banner && (
           <div
             role="status"
             data-testid="staining-alert"
-            className={`absolute top-12 lg:top-3 left-1/2 -translate-x-1/2 z-40 max-w-[92vw] px-3.5 py-2 rounded-xl border-2 shadow-xl text-xs font-extrabold flex items-center gap-2 ${
+            className={`fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-3.5 py-2 rounded-xl border-2 shadow-xl text-xs font-extrabold flex items-center gap-2 ${
               banner.tone === 'warning'
                 ? 'bg-amber-400 border-amber-600 text-slate-950'
                 : banner.tone === 'success'
@@ -815,44 +1192,102 @@ export function StainingBench({
           </div>
         )}
 
-        {/* Compact Scientific "Why & Timing" Header Strip */}
-        <div className="w-full max-w-4xl mx-auto rounded-2xl bg-white/95 border border-slate-200 px-3.5 py-2 shadow-xs flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-start gap-2 min-w-0 flex-1">
-            <Info className="w-4 h-4 text-sky-600 shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <div className="text-[11px] font-extrabold text-slate-900 truncate">
-                {protocol === 'gram'
-                  ? t('staining.titleGram')
-                  : t('staining.titleLpcb')}{' '}
-                ·{' '}
-                <span className="text-sky-700">
-                  {organism.shortName} (
-                  {lang === 'ar' ? organism.arabicName : organism.scientificName}
-                  )
-                </span>
-              </div>
-              <p
-                data-testid="staining-why-note"
-                className="text-[11px] text-slate-600 leading-snug"
-              >
-                {whyText}
-              </p>
-            </div>
-          </div>
+        {/* ZONE 1B: Sleek Horizontal Progress Stepper directly below Top Toggle */}
+        <section
+          aria-label={isAr ? 'مراحل الصبغ' : 'Staining steps'}
+          className="shrink-0 w-full max-w-3xl mx-auto"
+        >
+          {protocol === 'gram' ? (
+            <ol className="grid grid-cols-6 gap-1 sm:gap-2">
+              {gramSteps.map((step) => {
+                const isActive = step.current && !step.done;
+                return (
+                  <li
+                    key={step.key}
+                    className={`flex flex-col items-center justify-center py-1 px-0.5 rounded-xl border transition-colors ${
+                      step.warn
+                        ? 'bg-rose-50 border-rose-300 text-rose-800'
+                        : isActive && showTrainingHighlights
+                          ? 'bg-teal-50 border-teal-400 ring-2 ring-teal-300/60 text-teal-900'
+                          : step.done
+                            ? 'bg-emerald-50/90 border-emerald-300 text-emerald-800'
+                            : 'bg-white/75 border-slate-200/80 text-slate-500'
+                    }`}
+                  >
+                    <span
+                      className={`w-4 h-4 rounded-full flex items-center justify-center text-[9px] font-extrabold mb-0.5 ${
+                        step.warn
+                          ? 'bg-rose-500 text-white'
+                          : step.done
+                            ? 'bg-emerald-500 text-white'
+                            : isActive && showTrainingHighlights
+                              ? 'bg-teal-500 text-white'
+                              : 'bg-slate-200 text-slate-500'
+                      }`}
+                    >
+                      {step.done ? (
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      ) : step.warn ? (
+                        '!'
+                      ) : (
+                        ''
+                      )}
+                    </span>
+                    <span
+                      dir={isAr ? 'rtl' : 'ltr'}
+                      className="text-[9.5px] sm:text-[11px] font-extrabold leading-none whitespace-nowrap"
+                    >
+                      {step.label}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <ol className="grid grid-cols-2 gap-2 max-w-xs mx-auto">
+              {[
+                {
+                  key: 'lpcb',
+                  label: isAr ? 'قطرة LPCB' : 'LPCB Drop',
+                  done: stainState.lpcbDropApplied,
+                  current: nextStage === 'lpcb-drop',
+                  warn: false,
+                },
+                {
+                  key: 'cover',
+                  label: isAr ? 'غطاء 45°' : '45° Coverslip',
+                  done: stainState.coverslipPlaced,
+                  current: nextStage === 'coverslip',
+                  warn: stainState.airBubbles,
+                },
+              ].map((step) => (
+                <li
+                  key={step.key}
+                  className={`flex items-center justify-center gap-1.5 py-1 px-2.5 rounded-xl border text-[11px] font-extrabold ${
+                    step.warn
+                      ? 'bg-amber-50 border-amber-400 text-amber-900'
+                      : step.current && !step.done && showTrainingHighlights
+                        ? 'bg-teal-50 border-teal-400 ring-2 ring-teal-300/60 text-teal-900'
+                        : step.done
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
+                          : 'bg-white/75 border-slate-200 text-slate-500'
+                  }`}
+                >
+                  {step.done && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                  <span>{step.label}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
 
-          <span className="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[10px] font-extrabold text-slate-600 shrink-0">
-            {equippedReagent
-              ? t('staining.tapSlideToApply')
-              : protocol === 'gram' && !stainState.heatFixed
-                ? t('staining.tapFlameToHeatFix')
-                : t('staining.tapToEquipReagent')}
-          </span>
-        </div>
-
-        {/* CENTER WORKBENCH: Bunsen Burner (Gram) + Glass Slide on Stainless Staining Rack + Live Reaction Timer */}
-        <div className="flex-1 min-h-0 w-full max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-8 relative">
-          {/* Lit Bunsen Burner (Only for Gram Stain heat fixation — tap or drag slide through flame) */}
-          {protocol === 'gram' && (
+        {/* ZONE 2: Upper Processing Bench — Burner + Reaction Timer + Water Rinse + Training Info Pill */}
+        <section
+          ref={infoPopoverRef}
+          className="shrink-0 relative w-full max-w-3xl mx-auto rounded-2xl bg-slate-100/80 border border-slate-200/90 px-2.5 sm:px-4 py-1.5 sm:py-2 flex items-center justify-between gap-2"
+        >
+          {/* Left/Start: Bunsen Burner Station (Gram only) */}
+          {protocol === 'gram' ? (
             <div
               ref={flameZoneRef}
               data-testid="staining-bunsen-zone"
@@ -865,371 +1300,509 @@ export function StainingBench({
                   handleTapFlameHeatFix();
                 }
               }}
-              className={`relative flex flex-col items-center justify-end p-3 rounded-3xl border-2 transition-all shrink-0 cursor-pointer ${
+              aria-label={t('staining.toolFlame')}
+              className={`flex items-center gap-1.5 px-1.5 py-0.5 rounded-xl transition-all cursor-pointer shrink-0 ${
                 hoverZone === 'flame'
-                  ? 'border-amber-400 bg-amber-50/80 scale-105 shadow-lg'
-                  : highlightedTool === 'slide'
-                    ? 'border-sky-400 bg-sky-50/40 shadow-sm hover:border-amber-400'
-                    : 'border-slate-200/80 bg-white/60 hover:border-sky-300'
+                  ? 'bg-amber-100/80 ring-2 ring-amber-400 scale-[1.03]'
+                  : showTrainingHighlights && highlightedTool === 'slide'
+                    ? 'bg-teal-50/70 ring-1 ring-teal-300/80'
+                    : 'hover:bg-white/60'
               }`}
             >
-              {/* Animated Bunsen Flame SVG */}
-              <div className="relative w-16 h-24 flex items-end justify-center">
-                <svg
-                  viewBox="0 0 64 96"
-                  className="w-16 h-24 overflow-visible"
-                  aria-hidden="true"
+              <BunsenBurnerSvg
+                hot={hoverZone === 'flame' || heatPulse}
+                guided={showTrainingHighlights && highlightedTool === 'slide'}
+              />
+              <div className="flex flex-col items-start leading-tight">
+                <span className="text-[10.5px] sm:text-xs font-extrabold text-slate-800 whitespace-nowrap">
+                  {t('staining.toolFlame')}
+                </span>
+                <span
+                  data-testid="staining-flame-passes"
+                  dir="ltr"
+                  className={`mt-0.5 inline-block [unicode-bidi:isolate] font-lab-mono text-[10.5px] font-extrabold px-1.5 py-0.5 rounded-md ${
+                    stainState.heatScorched
+                      ? 'bg-rose-100 text-rose-700'
+                      : stainState.heatFixed
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-white text-slate-700 border border-slate-200'
+                  }`}
                 >
-                  <path
-                    d="M32 6 C46 28, 48 52, 32 62 C16 52, 18 28, 32 6 Z"
-                    fill="rgba(56, 189, 248, 0.78)"
-                  />
-                  <path
-                    d="M32 24 C40 38, 40 52, 32 60 C24 52, 24 38, 32 24 Z"
-                    fill="#E0F2FE"
-                  />
-                  <rect x="26" y="60" width="12" height="24" rx="2" fill="#475569" />
-                  <rect x="14" y="84" width="36" height="8" rx="4" fill="#1E293B" />
-                </svg>
+                  {displayedHeatPasses}/3
+                </span>
               </div>
-              <div className="mt-1 text-[11px] font-extrabold text-slate-800 inline-flex items-center gap-1">
-                <Flame className="w-3.5 h-3.5 text-amber-500" />
-                <span>{t('staining.toolFlame')}</span>
-              </div>
-              <div
-                data-testid="staining-flame-passes"
-                className="font-lab-mono text-[10px] font-extrabold text-sky-700"
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-xs font-extrabold text-slate-700 min-w-0">
+              <span
+                dir="ltr"
+                className="inline-block [unicode-bidi:isolate] font-lab-mono text-sky-700"
               >
-                {t('staining.passesLabel')}: {stainState.heatPasses}/3
-              </div>
+                {organism.shortName}
+              </span>
+              <span className="hidden sm:inline text-slate-400">·</span>
+              <span className="truncate text-[11px] text-slate-600">
+                {isAr ? organism.arabicName : organism.scientificName}
+              </span>
             </div>
           )}
 
-          {/* Stainless Steel Staining Rack + Draggable Glass Microscope Slide */}
-          <div className="flex flex-col items-center gap-3">
-            {/* Live Accelerated Timer Readout */}
-            {protocol === 'gram' && (
+          {/* Center: Compact Integrated Reaction Timer Pill + Radial Progress Ring */}
+          <div className="flex items-center gap-1.5 min-w-0 justify-center">
+            {protocol === 'gram' ? (
               <div
                 data-testid="staining-timer-readout"
-                className={`px-3.5 py-1.5 rounded-xl border-2 font-lab-mono text-xs font-extrabold inline-flex items-center gap-2 transition-colors ${
-                  stainState.activeReagent === 'decolorizer' &&
-                  stainState.activeReagentSec > 20
-                    ? 'bg-rose-600 border-rose-800 text-white animate-pulse'
+                className={`flex items-center gap-1.5 px-2 py-1 rounded-full border transition-colors ${
+                  isOverDecolNow
+                    ? 'bg-rose-600 border-rose-700 text-white'
                     : stainState.activeReagent !== 'none'
-                      ? 'bg-slate-900 border-sky-500 text-sky-300'
-                      : 'bg-white border-slate-200 text-slate-600'
+                      ? 'bg-slate-900 border-slate-700 text-white'
+                      : 'bg-white/95 border-slate-200 text-slate-700'
                 }`}
               >
-                <Clock className="w-3.5 h-3.5 shrink-0" />
-                <span>{t('staining.timerLabel')}:</span>
-                <span dir="ltr" className="tabular-nums text-sm">
-                  {stainState.activeReagentSec.toFixed(1)}s
-                </span>
-                {activeTargetLabel && (
-                  <span dir="ltr" className="text-[10px] opacity-80">
-                    ({activeTargetLabel})
-                  </span>
+                {stainState.activeReagent !== 'none' ? (
+                  <ReactionTimerRing
+                    elapsedSec={stainState.activeReagentSec}
+                    targetSec={activeReagentTargetSec}
+                    accentColor={activeReagentAccent}
+                    size={26}
+                    warn={isOverDecolNow}
+                  />
+                ) : (
+                  <Clock className="w-3.5 h-3.5 text-teal-600 shrink-0" />
                 )}
+                <span
+                  dir="ltr"
+                  className="inline-block [unicode-bidi:isolate] font-lab-mono text-[11.5px] sm:text-xs font-extrabold tabular-nums"
+                >
+                  {stainState.activeReagentSec.toFixed(1)} s
+                </span>
+              </div>
+            ) : (
+              <div className="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-extrabold text-slate-700">
+                {isAr ? 'زاوية' : 'Angle'}{' '}
+                <span
+                  dir="ltr"
+                  className="inline-block [unicode-bidi:isolate] font-lab-mono text-sky-700"
+                >
+                  45°
+                </span>
               </div>
             )}
 
-            {/* Staining Rack & Hero Glass Slide (Tap to apply equipped reagent, or drag to flame to heat-fix) */}
+            {/* Tiny Training-Only Info Pill (opens compact science popover on tap) */}
+            {showTrainingHighlights && (
+              <button
+                type="button"
+                data-testid="staining-info-pill"
+                aria-expanded={infoOpen}
+                aria-label={isAr ? 'معلومة علمية للخطوة الحالية' : 'Step science info'}
+                onClick={() => {
+                  labAudio.playClick();
+                  setInfoOpen((v) => !v);
+                }}
+                className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                  infoOpen
+                    ? 'bg-sky-600 border-sky-700 text-white'
+                    : 'bg-white border-sky-300 text-sky-700 hover:bg-sky-50'
+                }`}
+              >
+                <Info className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Right/End: Draggable Water Rinse Wash Bottle (Gram only) */}
+          {protocol === 'gram' ? (
+            <div
+              data-testid="stain-drag-water"
+              role="button"
+              tabIndex={0}
+              aria-pressed={equippedReagent === 'water'}
+              aria-label={t('staining.toolWater')}
+              onPointerDown={handleToolPointerDown('water')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setEquippedReagent((p) => (p === 'water' ? null : 'water'));
+                }
+              }}
+              style={{ touchAction: 'none', userSelect: 'none' }}
+              className={`flex items-center gap-1 px-1.5 py-0.5 rounded-xl transition-all cursor-grab active:cursor-grabbing shrink-0 ${
+                equippedReagent === 'water'
+                  ? 'bg-sky-100 ring-2 ring-sky-500'
+                  : showTrainingHighlights && highlightedTool === 'water'
+                    ? 'bg-teal-50 ring-2 ring-teal-400/80'
+                    : 'hover:bg-white/60'
+              }`}
+            >
+              <div className="flex flex-col items-end leading-tight">
+                <span className="text-[10.5px] sm:text-xs font-extrabold text-slate-800 whitespace-nowrap">
+                  {isAr ? 'شطف ماء' : 'Rinse'}
+                </span>
+                <span
+                  dir="ltr"
+                  className="mt-0.5 inline-block [unicode-bidi:isolate] font-lab-mono text-[9.5px] font-bold text-sky-700"
+                >
+                  H₂O
+                </span>
+              </div>
+              <div
+                className={
+                  airborneTool === 'water'
+                    ? 'opacity-30 border border-dashed border-sky-500 rounded-lg p-0.5'
+                    : ''
+                }
+              >
+                <WashBottleSvg className="w-10 h-12 sm:w-11 sm:h-13" />
+              </div>
+            </div>
+          ) : (
+            <div className="w-7 shrink-0" aria-hidden="true" />
+          )}
+
+          {/* Compact Training-Mode Science Popover */}
+          {showTrainingHighlights && infoOpen && (
+            <div
+              role="dialog"
+              data-testid="staining-why-note"
+              className="absolute top-[calc(100%+6px)] inset-x-2 sm:inset-x-auto sm:end-3 sm:w-80 z-40 rounded-2xl bg-white border border-slate-200 shadow-xl p-3 text-start"
+            >
+              <div className="flex items-start justify-between gap-2 mb-1">
+                <span className="text-xs font-extrabold text-slate-900">
+                  {protocol === 'gram'
+                    ? isAr
+                      ? 'المبدأ العلمي للخطوة'
+                      : 'Step Science'
+                    : isAr
+                      ? 'تحضير صبغة الفطور'
+                      : 'LPCB Mount'}{' '}
+                  ·{' '}
+                  <span
+                    dir="ltr"
+                    className="inline-block [unicode-bidi:isolate] text-sky-700 font-lab-mono"
+                  >
+                    {organism.shortName}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setInfoOpen(false)}
+                  aria-label={isAr ? 'إغلاق' : 'Close'}
+                  className="p-0.5 rounded-md text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <p className="text-[11.5px] leading-relaxed text-slate-600">
+                {whyText}
+              </p>
+            </div>
+          )}
+        </section>
+
+        {/* ZONE 3: Dedicated Center Slide Stage (Generous open clearance, light metallic two-rod rack) */}
+        <section className="flex-1 min-h-0 flex flex-col items-center justify-center relative py-2">
+          {/* Quiet organism cue above the rack */}
+          <div className="mb-2 flex items-center gap-2 text-[11px] font-bold text-slate-500">
+            <span
+              dir="ltr"
+              className="inline-block [unicode-bidi:isolate] font-lab-mono text-slate-700 font-extrabold"
+            >
+              {organism.shortName}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              {equippedReagent
+                ? isAr
+                  ? 'انقر الشريحة لتطبيق الأداة'
+                  : 'Tap slide to apply tool'
+                : protocol === 'gram' && !stainState.heatFixed
+                  ? isAr
+                    ? 'اسحب الشريحة فوق اللهب'
+                    : 'Drag slide across flame'
+                  : isAr
+                    ? 'اسحب الأداة مباشرة فوق الشريحة'
+                    : 'Drag any tool onto the slide'}
+            </span>
+          </div>
+
+          {/* Sleek Light Metallic Two-Rod Staining Rack */}
+          <div
+            className={`relative w-[286px] sm:w-[348px] h-[116px] sm:h-[132px] rounded-2xl bg-gradient-to-b from-slate-200/80 via-slate-100/90 to-slate-200/95 border border-slate-300/90 flex items-center justify-center transition-all ${
+              equippedReagent || hoverZone === 'slide'
+                ? 'ring-3 ring-emerald-400/75 border-emerald-400 shadow-[0_18px_36px_-18px_rgba(16,185,129,0.5)]'
+                : showTrainingHighlights && highlightedTool === 'slide'
+                  ? 'ring-2 ring-teal-400/60 shadow-[0_18px_36px_-18px_rgba(15,23,42,0.28)]'
+                  : 'shadow-[0_18px_36px_-18px_rgba(15,23,42,0.24)]'
+            }`}
+          >
+            {/* Subtle recessed stainless drain tray interior */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-2 rounded-xl bg-gradient-to-b from-slate-300/55 via-slate-200/35 to-slate-300/60"
+            />
+
+            {/* Two parallel brushed metallic support rods */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-3 top-[18px] h-2 rounded-full bg-gradient-to-b from-white via-slate-300 to-slate-500 shadow-xs"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-3 bottom-[18px] h-2 rounded-full bg-gradient-to-b from-white via-slate-300 to-slate-500 shadow-xs"
+            />
+
+            {/* Radial countdown ring anchored neatly on the rack edge while actively staining */}
+            {stainState.activeReagent !== 'none' &&
+              stainState.activeReagent !== 'lpcb' && (
+                <div className="pointer-events-none absolute -top-3.5 end-3 z-20 flex items-center gap-1 bg-white rounded-full p-0.5 shadow-md border border-slate-200">
+                  <ReactionTimerRing
+                    elapsedSec={stainState.activeReagentSec}
+                    targetSec={activeReagentTargetSec}
+                    accentColor={activeReagentAccent}
+                    size={30}
+                    warn={isOverDecolNow}
+                  />
+                </div>
+              )}
+
+            {/* Draggable Frosted Glass Slide Slot */}
             <div
               ref={slideZoneRef}
               data-testid="staining-slide-zone"
-              onClick={equippedReagent ? handleApplyEquippedToSlide : undefined}
-              onPointerDown={
-                !equippedReagent && protocol === 'gram'
-                  ? startDrag('slide')
-                  : undefined
-              }
-              className={`relative w-[275px] sm:w-[340px] h-[112px] sm:h-[126px] rounded-3xl bg-slate-800/90 border-4 p-3 flex items-center justify-center shadow-[0_24px_45px_-16px_rgba(15,23,42,0.45)] transition-all touch-none ${
+              onClick={handleSlideClick}
+              onPointerDown={handleToolPointerDown('slide')}
+              style={{ touchAction: 'none', userSelect: 'none' }}
+              className={`relative z-10 flex items-center justify-center rounded-[10px] transition-transform ${
                 equippedReagent
-                  ? 'border-emerald-400 scale-[1.03] ring-4 ring-emerald-300/60 cursor-pointer'
-                  : hoverZone === 'slide'
-                    ? 'border-emerald-400 scale-[1.03] ring-4 ring-emerald-300/50'
-                    : highlightedTool === 'slide'
-                      ? 'border-sky-400 ring-4 ring-sky-300/40 cursor-grab active:cursor-grabbing'
-                      : protocol === 'gram'
-                        ? 'border-slate-600 cursor-grab active:cursor-grabbing'
-                        : 'border-slate-600'
+                  ? 'cursor-pointer scale-[1.02]'
+                  : protocol === 'gram'
+                    ? 'cursor-grab active:cursor-grabbing'
+                    : ''
               }`}
             >
-              {/* Twin Stainless Rack Rods */}
-              <div className="pointer-events-none absolute inset-x-4 top-3 h-1.5 rounded-full bg-gradient-to-r from-slate-400 via-slate-200 to-slate-400" />
-              <div className="pointer-events-none absolute inset-x-4 bottom-3 h-1.5 rounded-full bg-gradient-to-r from-slate-400 via-slate-200 to-slate-400" />
-
-              {/* Borosilicate Microscope Glass Slide */}
-              <div className="relative w-[236px] sm:w-[290px] h-[72px] sm:h-[82px] rounded-lg bg-gradient-to-br from-sky-50/95 via-white/90 to-sky-100/90 border-2 border-sky-200 shadow-inner flex items-center justify-center overflow-hidden">
-                {/* Frosted glass label edge */}
-                <div className="absolute inset-y-0 start-0 w-12 sm:w-14 bg-slate-200/80 border-e border-slate-300 flex flex-col items-center justify-center p-1 text-center">
-                  <span className="font-lab-mono text-[8px] font-extrabold text-slate-700 leading-tight">
-                    {organism.shortName}
-                  </span>
-                  {stainState.heatFixed && (
-                    <span className="mt-0.5 px-1 rounded bg-emerald-100 text-emerald-800 text-[7px] font-extrabold">
-                      FIX ✓
-                    </span>
-                  )}
-                </div>
-
-                {/* Central Bacterial / Fungal Smear & Live Stain Puddle */}
-                <div
-                  className="ms-10 w-24 h-12 rounded-full border transition-all duration-300 flex items-center justify-center"
-                  style={{
-                    backgroundColor: puddleVisual.bg,
-                    borderColor: puddleVisual.border,
-                  }}
-                >
-                  <span className="font-lab-mono text-[9px] font-extrabold text-slate-900/80">
-                    {stainState.blottedDry
-                      ? 'DRY ✓'
-                      : stainState.coverslipPlaced
-                        ? stainState.airBubbles
-                          ? 'BUBBLES!'
-                          : '45° OK ✓'
-                        : stainState.activeReagent !== 'none'
-                          ? stainState.activeReagent.toUpperCase()
-                          : protocol === 'lpcb'
-                            ? 'FUNGI'
-                            : 'SMEAR'}
+              {isSlideAirborne ? (
+                /* Dashed ghost outline left in rack while real slide is airborne */
+                <div className="w-[244px] h-[74px] sm:w-[296px] sm:h-[88px] rounded-[10px] border-2 border-dashed border-slate-500/60 bg-slate-300/20 opacity-45 flex items-center justify-center">
+                  <span className="text-[10px] font-bold text-slate-600">
+                    {isAr ? 'الشريحة محمولة' : 'Slide in hand'}
                   </span>
                 </div>
-
-                {/* Mounted Glass Coverslip Overlay (LPCB) */}
-                {stainState.coverslipPlaced && (
-                  <div className="pointer-events-none absolute ms-10 w-20 h-14 rounded-sm border-2 border-sky-300/90 bg-sky-100/25 shadow-sm">
-                    {stainState.airBubbles && (
-                      <>
-                        <span className="absolute top-2 left-3 w-3 h-3 rounded-full border-2 border-slate-900 bg-white/80" />
-                        <span className="absolute bottom-2 right-4 w-2.5 h-2.5 rounded-full border-2 border-slate-900 bg-white/80" />
-                      </>
-                    )}
-                  </div>
-                )}
-              </div>
+              ) : (
+                <GlassSlideArtwork
+                  organismShortName={organism.shortName}
+                  stainState={stainState}
+                  protocol={protocol}
+                  isAr={isAr}
+                  heatingShimmer={heatPulse}
+                  rinseAnim={rinsePulse}
+                  blotAnim={blotPulse}
+                  className="w-[244px] h-[74px] sm:w-[296px] sm:h-[88px]"
+                />
+              )}
             </div>
+          </div>
 
-            {/* Compact Step Progress Checklist Dots */}
-            {protocol === 'gram' ? (
-              <div className="flex flex-wrap items-center justify-center gap-1.5 text-[10px] font-bold">
-                {[
-                  { label: 'Flame', done: stainState.heatFixed },
-                  { label: 'CV', done: stainState.crystalVioletSec > 0 },
-                  { label: 'I₂', done: stainState.iodineSec > 0 },
-                  {
-                    label: '95% Alc',
-                    done: stainState.decolorizerSec > 0,
-                    warn: outcome.overDecolorized,
-                  },
-                  { label: 'Safranin', done: stainState.safraninSec > 0 },
-                  { label: 'Blot', done: stainState.blottedDry },
-                ].map((s) => (
-                  <span
-                    key={s.label}
-                    className={`px-2 py-0.5 rounded-md border font-lab-mono ${
-                      s.warn
-                        ? 'bg-rose-100 border-rose-400 text-rose-800'
-                        : s.done
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                          : 'bg-white border-slate-200 text-slate-500'
+          {/* Grounded ambient contact shadow beneath rack */}
+          <div
+            aria-hidden="true"
+            className="w-[260px] sm:w-[320px] h-3 mt-1 rounded-full studio-contact-shadow opacity-70"
+          />
+        </section>
+
+        {/* ZONE 4: Dedicated Bottom Reagent Shelf (4 Stain Dropper Bottles + Blotting Paper in clean grid-cols-5) */}
+        <section
+          data-testid="staining-reagent-dock"
+          className="shrink-0 w-full max-w-3xl mx-auto rounded-2xl bg-white/95 border border-slate-200/90 border-t-[3px] border-t-slate-300 px-1.5 sm:px-3 pt-2 pb-1.5 shadow-sm"
+        >
+          {protocol === 'gram' ? (
+            <div className="grid grid-cols-5 gap-1 sm:gap-2.5 items-stretch">
+              {GRAM_SHELF_ITEMS.map((item) => {
+                const spec = GRAM_BOTTLE_SPECS[item.id];
+                const isEquipped = equippedReagent === item.id;
+                const isAirborne = airborneTool === item.id;
+                const glow =
+                  showTrainingHighlights &&
+                  !equippedReagent &&
+                  highlightedTool === item.id;
+
+                return (
+                  <div
+                    key={item.id}
+                    data-testid={`stain-drag-${item.id}`}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={isEquipped}
+                    onPointerDown={handleToolPointerDown(item.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setEquippedReagent((p) => (p === item.id ? null : item.id));
+                      }
+                    }}
+                    style={{ touchAction: 'none', userSelect: 'none' }}
+                    className={`flex flex-col items-center justify-between py-1.5 px-0.5 rounded-xl border transition-all cursor-grab active:cursor-grabbing ${
+                      isEquipped
+                        ? 'bg-sky-50 border-sky-500 ring-2 ring-sky-300/70 -translate-y-0.5'
+                        : glow
+                          ? 'bg-teal-50/85 border-teal-400 ring-2 ring-teal-300/70'
+                          : 'bg-slate-50/60 border-transparent hover:border-slate-200'
                     }`}
                   >
-                    {s.done ? '✓ ' : ''}
-                    {s.label}
-                  </span>
-                ))}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2 text-[11px] font-bold">
-                <span
-                  className={`px-2.5 py-0.5 rounded-md border font-lab-mono ${
-                    stainState.lpcbDropApplied
-                      ? 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                      : 'bg-white border-slate-200 text-slate-500'
-                  }`}
-                >
-                  {stainState.lpcbDropApplied ? '✓ ' : ''}LPCB
-                </span>
-                <span
-                  className={`px-2.5 py-0.5 rounded-md border font-lab-mono ${
-                    stainState.coverslipPlaced
-                      ? stainState.airBubbles
-                        ? 'bg-amber-100 border-amber-400 text-amber-900'
-                        : 'bg-emerald-50 border-emerald-300 text-emerald-800'
-                      : 'bg-white border-slate-200 text-slate-500'
-                  }`}
-                >
-                  {stainState.coverslipPlaced ? '✓ ' : ''}45° Coverslip
-                </span>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* BOTTOM TACTILE REAGENT RACK (Smooth touch-pan-x horizontal scroll + Tap-to-Equip, ZERO pointerdown hijack!) */}
-        <div className="w-full max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5 shrink-0">
-          <div
-            data-testid="staining-reagent-dock"
-            className="w-full sm:flex-1 rounded-2xl bg-white/95 border border-slate-200 px-3 py-2 shadow-sm flex items-center gap-3 overflow-x-auto touch-pan-x"
-          >
-            {protocol === 'gram' ? (
-              <>
-                {(
-                  [
-                    {
-                      id: 'crystal-violet',
-                      label: t('staining.toolCrystalViolet'),
-                      color: 'bg-violet-600',
-                      ring: 'border-violet-400',
-                      time: '60s',
-                    },
-                    {
-                      id: 'iodine',
-                      label: t('staining.toolIodine'),
-                      color: 'bg-amber-800',
-                      ring: 'border-amber-500',
-                      time: '60s',
-                    },
-                    {
-                      id: 'decolorizer',
-                      label: t('staining.toolDecolorizer'),
-                      color: 'bg-sky-200',
-                      ring: 'border-sky-400',
-                      time: '10-15s',
-                    },
-                    {
-                      id: 'safranin',
-                      label: t('staining.toolSafranin'),
-                      color: 'bg-rose-600',
-                      ring: 'border-rose-400',
-                      time: '45-60s',
-                    },
-                    {
-                      id: 'water',
-                      label: t('staining.toolWater'),
-                      color: 'bg-cyan-400',
-                      ring: 'border-cyan-500',
-                      time: 'Rinse',
-                    },
-                    {
-                      id: 'blot',
-                      label: t('staining.toolBlot'),
-                      color: 'bg-amber-100',
-                      ring: 'border-amber-300',
-                      time: 'Dry',
-                    },
-                  ] as const
-                ).map((item) => {
-                  const isEquipped = equippedReagent === item.id;
-                  const glow = !equippedReagent && highlightedTool === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-pressed={isEquipped}
-                      data-testid={`stain-drag-${item.id}`}
-                      onClick={() => {
-                        labAudio.playClick();
-                        setEquippedReagent((prev) =>
-                          prev === item.id ? null : item.id
-                        );
-                      }}
-                      className={`touch-pan-x flex flex-col items-center justify-center px-3 py-1.5 rounded-xl border-2 cursor-pointer transition-all shrink-0 min-w-[78px] ${
-                        isEquipped
-                          ? 'border-sky-500 bg-sky-600 text-white ring-2 ring-sky-300 shadow-md -translate-y-0.5'
-                          : glow
-                            ? 'border-emerald-500 bg-emerald-50/80 text-slate-900 shadow-sm'
-                            : 'border-slate-200 bg-slate-50/90 text-slate-800 hover:border-sky-300'
+                    <div
+                      className={`h-11 sm:h-14 flex items-end justify-center ${
+                        isAirborne
+                          ? 'opacity-30 border border-dashed border-slate-400 rounded-lg px-1.5'
+                          : ''
                       }`}
                     >
-                      <div className="flex flex-col items-center">
-                        <div className="w-2.5 h-2 rounded-t bg-slate-700" />
-                        <div
-                          className={`w-6 h-7 rounded-md border ${item.ring} ${item.color} shadow-inner`}
-                        />
-                      </div>
-                      <span
-                        className={`mt-1 text-[10px] font-extrabold whitespace-nowrap ${
-                          isEquipped ? 'text-white' : 'text-slate-800'
-                        }`}
-                      >
-                        {item.label}
+                      <DropperBottleSvg
+                        spec={spec}
+                        className="w-9 h-11 sm:w-11 sm:h-14"
+                      />
+                    </div>
+                    <div className="mt-1 text-center leading-tight min-h-[34px] flex flex-col items-center justify-between">
+                      <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15] line-clamp-2">
+                        {isAr ? item.labelAr : item.labelEn}
                       </span>
                       <span
-                        className={`font-lab-mono text-[9px] font-bold ${
-                          isEquipped ? 'text-sky-100' : 'text-slate-500'
+                        dir="ltr"
+                        className={`mt-0.5 inline-block [unicode-bidi:isolate] font-lab-mono text-[8.5px] sm:text-[10px] font-bold ${
+                          item.warn ? 'text-rose-700' : 'text-slate-500'
                         }`}
                       >
-                        {isEquipped ? t('staining.reagentInHandBadge') : item.time}
+                        {item.time}
                       </span>
-                    </button>
-                  );
-                })}
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  aria-pressed={equippedReagent === 'lpcb'}
-                  data-testid="stain-drag-lpcb"
-                  onClick={() => {
-                    labAudio.playClick();
-                    setEquippedReagent((prev) => (prev === 'lpcb' ? null : 'lpcb'));
-                  }}
-                  className={`touch-pan-x flex flex-col items-center justify-center px-4 py-2 rounded-xl border-2 cursor-pointer transition-all shrink-0 ${
-                    equippedReagent === 'lpcb'
-                      ? 'border-sky-500 bg-sky-600 text-white ring-2 ring-sky-300 shadow-md -translate-y-0.5'
-                      : highlightedTool === 'lpcb'
-                        ? 'border-emerald-500 bg-emerald-50/80 text-slate-900 shadow-sm'
-                        : 'border-slate-200 bg-slate-50 text-slate-800'
+                    </div>
+                  </div>
+                );
+              })}
+
+              {/* 5th slot: Blotting Paper Pad */}
+              <div
+                data-testid="stain-drag-blot"
+                role="button"
+                tabIndex={0}
+                aria-pressed={equippedReagent === 'blot'}
+                onPointerDown={handleToolPointerDown('blot')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setEquippedReagent((p) => (p === 'blot' ? null : 'blot'));
+                  }
+                }}
+                style={{ touchAction: 'none', userSelect: 'none' }}
+                className={`flex flex-col items-center justify-between py-1.5 px-0.5 rounded-xl border transition-all cursor-grab active:cursor-grabbing ${
+                  equippedReagent === 'blot'
+                    ? 'bg-sky-50 border-sky-500 ring-2 ring-sky-300/70 -translate-y-0.5'
+                    : showTrainingHighlights &&
+                        !equippedReagent &&
+                        highlightedTool === 'blot'
+                      ? 'bg-teal-50/85 border-teal-400 ring-2 ring-teal-300/70'
+                      : 'bg-slate-50/60 border-transparent hover:border-slate-200'
+                }`}
+              >
+                <div
+                  className={`h-11 sm:h-14 flex items-end justify-center ${
+                    airborneTool === 'blot'
+                      ? 'opacity-30 border border-dashed border-amber-500 rounded-lg px-1.5'
+                      : ''
                   }`}
                 >
-                  <div className="w-3 h-2.5 rounded-t bg-slate-800" />
-                  <div className="w-7 h-8 rounded-md bg-blue-600 border border-blue-400 shadow-inner" />
-                  <span
-                    className={`mt-1 text-[11px] font-extrabold whitespace-nowrap ${
-                      equippedReagent === 'lpcb' ? 'text-white' : 'text-slate-800'
-                    }`}
-                  >
-                    {t('staining.toolLpcb')}
+                  <BlottingPaperSvg className="w-9 h-11 sm:w-11 sm:h-13" />
+                </div>
+                <div className="mt-1 text-center leading-tight min-h-[34px] flex flex-col items-center justify-between">
+                  <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15] line-clamp-2">
+                    {isAr ? 'ورق تنشيف' : 'Blot Paper'}
                   </span>
-                </button>
-
-                <button
-                  type="button"
-                  aria-pressed={equippedReagent === 'coverslip'}
-                  data-testid="stain-drag-coverslip"
-                  onClick={() => {
-                    labAudio.playClick();
-                    setEquippedReagent((prev) =>
-                      prev === 'coverslip' ? null : 'coverslip'
-                    );
-                  }}
-                  className={`touch-pan-x flex flex-col items-center justify-center px-4 py-2 rounded-xl border-2 cursor-pointer transition-all shrink-0 ${
-                    equippedReagent === 'coverslip'
-                      ? 'border-sky-500 bg-sky-600 text-white ring-2 ring-sky-300 shadow-md -translate-y-0.5'
-                      : highlightedTool === 'coverslip'
-                        ? 'border-emerald-500 bg-emerald-50/80 text-slate-900 shadow-sm'
-                        : 'border-slate-200 bg-slate-50 text-slate-800'
-                  }`}
+                  <span className="mt-0.5 text-[8.5px] sm:text-[10px] font-bold text-slate-500">
+                    {isAr ? 'تجفيف' : 'Dry'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 max-w-sm mx-auto">
+              <div
+                data-testid="stain-drag-lpcb"
+                role="button"
+                tabIndex={0}
+                aria-pressed={equippedReagent === 'lpcb'}
+                onPointerDown={handleToolPointerDown('lpcb')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setEquippedReagent((p) => (p === 'lpcb' ? null : 'lpcb'));
+                  }
+                }}
+                style={{ touchAction: 'none', userSelect: 'none' }}
+                className={`flex flex-col items-center justify-center py-2 px-3 rounded-xl border transition-all cursor-grab active:cursor-grabbing ${
+                  equippedReagent === 'lpcb'
+                    ? 'bg-sky-50 border-sky-500 ring-2 ring-sky-300/70'
+                    : showTrainingHighlights &&
+                        !equippedReagent &&
+                        highlightedTool === 'lpcb'
+                      ? 'bg-teal-50 border-teal-400 ring-2 ring-teal-300/70'
+                      : 'bg-slate-50 border-slate-200'
+                }`}
+              >
+                <div
+                  className={
+                    airborneTool === 'lpcb'
+                      ? 'opacity-30 border border-dashed border-blue-400 rounded-lg px-2'
+                      : ''
+                  }
                 >
-                  <div className="w-9 h-9 rounded-sm border-2 border-sky-400 bg-sky-100/70 rotate-12 shadow-xs" />
-                  <span
-                    className={`mt-1 text-[11px] font-extrabold whitespace-nowrap ${
-                      equippedReagent === 'coverslip'
-                        ? 'text-white'
-                        : 'text-slate-800'
-                    }`}
-                  >
-                    {t('staining.toolCoverslip')}
-                  </span>
-                </button>
-              </>
-            )}
-          </div>
+                  <DropperBottleSvg spec={LPCB_BOTTLE_SPEC} className="w-10 h-13" />
+                </div>
+                <span className="mt-1 text-[11px] font-extrabold text-slate-800 whitespace-nowrap">
+                  {t('staining.toolLpcb')}
+                </span>
+              </div>
 
-          {/* Navigation Handoff to 3D Microscope */}
+              <div
+                data-testid="stain-drag-coverslip"
+                role="button"
+                tabIndex={0}
+                aria-pressed={equippedReagent === 'coverslip'}
+                onPointerDown={handleToolPointerDown('coverslip')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setEquippedReagent((p) => (p === 'coverslip' ? null : 'coverslip'));
+                  }
+                }}
+                style={{ touchAction: 'none', userSelect: 'none' }}
+                className={`flex flex-col items-center justify-center py-2 px-3 rounded-xl border transition-all cursor-grab active:cursor-grabbing ${
+                  equippedReagent === 'coverslip'
+                    ? 'bg-sky-50 border-sky-500 ring-2 ring-sky-300/70'
+                    : showTrainingHighlights &&
+                        !equippedReagent &&
+                        highlightedTool === 'coverslip'
+                      ? 'bg-teal-50 border-teal-400 ring-2 ring-teal-300/70'
+                      : 'bg-slate-50 border-slate-200'
+                }`}
+              >
+                <div
+                  className={
+                    airborneTool === 'coverslip'
+                      ? 'opacity-30 border border-dashed border-sky-400 rounded-lg p-1'
+                      : ''
+                  }
+                >
+                  <CoverslipSvg className="w-12 h-12" />
+                </div>
+                <span className="mt-1 text-[11px] font-extrabold text-slate-800 whitespace-nowrap">
+                  {t('staining.toolCoverslip')}
+                </span>
+              </div>
+            </div>
+          )}
+        </section>
+
+        {/* ZONE 5: Slim Full-Width Action Footer */}
+        <footer className="shrink-0 w-full max-w-3xl mx-auto">
           <button
             type="button"
             data-testid="move-slide-to-microscope-btn"
@@ -1238,10 +1811,10 @@ export function StainingBench({
               labAudio.playSuccessFanfare();
               onComplete(outcome);
             }}
-            className={`tactile-btn h-14 px-4 rounded-2xl border-2 text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 shrink-0 w-full sm:w-auto cursor-pointer ${
+            className={`w-full h-11 sm:h-12 px-4 rounded-xl border text-xs sm:text-sm font-extrabold inline-flex items-center justify-center gap-2 transition-all ${
               canMoveToMicroscope
-                ? 'bg-emerald-500 hover:bg-emerald-600 border-emerald-700 text-white shadow-md'
-                : 'bg-slate-200 border-slate-300 text-slate-500 cursor-not-allowed'
+                ? 'bg-gradient-to-r from-teal-600 to-emerald-500 hover:from-teal-500 hover:to-emerald-400 border-emerald-700 text-white shadow-[0_8px_20px_-6px_rgba(16,185,129,0.55)] cursor-pointer active:scale-[0.99]'
+                : 'bg-slate-200/90 border-slate-300 text-slate-500 cursor-not-allowed'
             }`}
           >
             {canMoveToMicroscope ? (
@@ -1249,63 +1822,48 @@ export function StainingBench({
             ) : (
               <Microscope className="w-4 h-4 shrink-0" />
             )}
-            <span>{t('staining.moveSlideBtn')}</span>
+            <span className="whitespace-nowrap">{t('staining.moveSlideBtn')}</span>
             <ArrowRight className="w-4 h-4 shrink-0 rtl:rotate-180" />
           </button>
-        </div>
+        </footer>
       </main>
 
-      {/* Falling Reagent / Water Drop Particles */}
+      {/* Scoped droplet fall animation (respects reduced motion) */}
+      <style>{`
+        @keyframes staining-drop-fall {
+          0% { transform: translate(-50%, -50%) scale(0.85); opacity: 0.95; }
+          75% { transform: translate(-50%, 34px) scale(1.05); opacity: 0.9; }
+          100% { transform: translate(-50%, 46px) scale(0.5); opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          [data-stain-drop="true"] { animation: none !important; opacity: 0 !important; }
+        }
+      `}</style>
+
+      {/* Falling Reagent / Water Droplets */}
       {drops.map((d) => (
         <div
           key={d.id}
-          className="fixed z-50 w-3 h-4 rounded-full pointer-events-none animate-bounce"
+          data-stain-drop="true"
+          aria-hidden="true"
+          className="fixed z-50 w-2.5 h-3.5 rounded-full pointer-events-none"
           style={{
             left: d.x,
             top: d.y,
             backgroundColor: d.color,
+            transform: 'translate(-50%, -50%)',
+            boxShadow: '0 2px 6px rgba(15,23,42,0.2)',
+            animation: 'staining-drop-fall 440ms cubic-bezier(0.3, 0, 0.8, 0.6) forwards',
           }}
         />
       ))}
 
-      {/* Floating Tilted Tool Ghost Under Pointer */}
-      {activeTool && (
-        <div
-          className="fixed z-50 pointer-events-none px-3 py-1.5 rounded-xl bg-slate-900/95 border-2 border-sky-400 text-white text-xs font-extrabold shadow-2xl flex items-center gap-2"
-          style={{
-            left: pointerPos.x,
-            top: pointerPos.y,
-            transform:
-              activeTool === 'coverslip'
-                ? `translate(-50%, -120%) rotate(-${Math.min(60, Math.max(8, liveCoverslipDeg))}deg)`
-                : activeTool === 'slide'
-                  ? 'translate(-50%, -50%)'
-                  : 'translate(-50%, -120%) rotate(-28deg)',
-          }}
-        >
-          <span>
-            {activeTool === 'slide'
-              ? t('staining.toolSlide')
-              : activeTool === 'crystal-violet'
-                ? t('staining.toolCrystalViolet')
-                : activeTool === 'iodine'
-                  ? t('staining.toolIodine')
-                  : activeTool === 'decolorizer'
-                    ? t('staining.toolDecolorizer')
-                    : activeTool === 'safranin'
-                      ? t('staining.toolSafranin')
-                      : activeTool === 'water'
-                        ? t('staining.toolWater')
-                        : activeTool === 'blot'
-                          ? t('staining.toolBlot')
-                          : activeTool === 'lpcb'
-                            ? t('staining.toolLpcb')
-                            : `${t('staining.toolCoverslip')} (${liveCoverslipDeg}°)`}
-          </span>
-        </div>
-      )}
+      {/* Topmost Unclipped Drag & Spring-Back Portal (REAL object moves 1:1!) */}
+      {typeof document !== 'undefined' && activePortalVisual
+        ? createPortal(activePortalVisual, document.body)
+        : null}
 
-      {/* Training-Only Universal Ghost-Hand Guidance Overlay */}
+      {/* Training-Only Universal Pre-Touch Ghost-Hand Guide */}
       <DomGhostDragCue
         active={!isRealistic && Boolean(ghostCue)}
         stepKey={ghostCue?.stepKey}
@@ -1313,7 +1871,7 @@ export function StainingBench({
         toSelector={ghostCue?.toSelector}
         actionType={ghostCue?.actionType ?? 'tap'}
         label={ghostCue?.label}
-        labelDir={lang === 'ar' ? 'rtl' : 'ltr'}
+        labelDir={isAr ? 'rtl' : 'ltr'}
         forceShowTrigger={triggerCount}
         idleDelayMs={6000}
         testId="staining-ghost-cue"
