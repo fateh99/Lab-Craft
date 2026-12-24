@@ -762,7 +762,7 @@ export function ImvicTsiWorkbench({
         : 'Reagents complete ✓ — inspect tubes and record IMViC + TSI';
     }
     return isAr
-      ? 'انقر كل أنبوب لفحصه بالتكبير وسجّل IMViC و TSI والتعريف النهائي'
+      ? 'انقر كل أنبوب لفحصه بالتكبير وسجّل \u200EIMViC\u200E و \u200ETSI\u200E والتعريف النهائي'
       : 'Tap each tube to inspect magnified, log IMViC + TSI, and identify the isolate';
   }, [state, isAr]);
 
@@ -1030,6 +1030,7 @@ export function ImvicTsiWorkbench({
         {state.scene === 'reading' && (
           <ImvicTsiScene3Reading
             state={state}
+            isExamMode={isExamMode}
             onInspectTube={handleInspectTube}
             onRecordImvic={handleRecordImvic}
             onRecordTsiSlantButt={handleRecordTsiSlantButt}
