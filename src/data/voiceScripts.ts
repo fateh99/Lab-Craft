@@ -970,8 +970,8 @@ export const VOICE_SCRIPTS = {
     id: 'imvic-labpad',
     category: 'spotlight',
     text: {
-      ar: 'افْتَحْ دَلِيلَ المِفْكِّرَةِ المَرْجِعِيَّةِ فِي أَيِّ وَقْتٍ لِمُرَاجَعَةِ جَدْوَلِ التَّفْرِيقِ الدُّسْتُورِيِّ لِعَائِلَةِ الأَمْعَائِيَّاتِ وَتَفَاعُلَاتِ الكَوَاشِفِ.',
-      en: 'Open the LabPad reference anytime to review the official Enterobacteriaceae differentiation table and reagent reaction chemistry.',
+      ar: 'افْتَحِ الدَّلِيلَ المَرْجِعِيَّ لِمُرَاجَعَةِ التَّفَاعُلَاتِ الكِيمْيَائِيَّةِ لِكُلِّ وَسَطٍ، وَقَاعِدَةِ قَعْرِ الرَّاسِبِ الأَسْوَدِ الحَمْضِيِّ فِي وَسَطِ السُّكَّرِ الثُّلَاثِيِّ، وَمِفْتَاحِ الِاسْتِنْتَاجِ بِالخُطُوَاتِ الثَّلَاثِ.',
+      en: 'Open LabPad anytime to review each medium’s metabolic pathway, the black FeS acid-butt rule in TSI, and the 3-step elimination key.',
     },
   },
   welcome_imvic_tsi: {
@@ -986,16 +986,16 @@ export const VOICE_SCRIPTS = {
     id: 'step_imvic_incubated',
     category: 'step-complete',
     text: {
-      ar: 'أَحْسَنْتَ. اكْتَمَلَ حَضْنُ الأَنَابِيبِ الخَمْسَةِ بِنَجَاحٍ. انْتَقِلِ الآنَ إِلَى مَرْحَلَةِ إِضَافَةِ الكَوَاشِفِ الكِيمْيَائِيَّةِ وَتَهْوِيَةِ الأُنْبُوبِ الثَّالِثِ.',
-      en: 'Excellent! Incubation of all five tubes is complete. Proceed to add the chemical reagents and aerate the Voges-Proskauer tube.',
+      ar: 'أَحْسَنْتَ. اكْتَمَلَ الحَضْنُ لِمُدَّةِ ثَمَانِيَ عَشْرَةَ إِلَى أَرْبَعٍ وَعِشْرِينَ سَاعَةً. انْتَقِلْ الآنَ لِإِضَافَةِ الكَوَاشِفِ، وَتَأَكَّدْ مِنْ إِضَافَةِ كَاشِفِ بَارِيت أَلِفْ قَبْلَ بَاءْ مَعَ رَجِّ أُنْبُوبِ التَّهْوِيَةِ.',
+      en: "Excellent! Incubation for 18 to 24 hours is complete. Move to reagent dosing, making sure to add Barritt's A strictly before B and shake the VP tube to aerate.",
     },
   },
   step_imvic_reagents_ready: {
     id: 'step_imvic_reagents_ready',
     category: 'step-complete',
     text: {
-      ar: 'مُمْتَازٌ. ظَهَرَتِ التَّفَاعُلَاتُ اللَّوْنِيَّةُ بَعْدَ إِضَافَةِ الكَوَاشِفِ وَالتَّهْوِيَةِ. انْتَقِلِ الآنَ لِفَحْصِ الأَنَابِيبِ بِالتَّكْبِيرِ وَتَسْجِيلِ النَّتَائِجِ.',
-      en: 'Well done! All reagent reactions and aeration are complete. Proceed to inspect each tube magnified and record your identification.',
+      ar: 'مُمْتَازٌ. ظَهَرَتِ الأَلْوَانُ وَالتَّفَاعُلَاتُ. مَيِّزْ فِي الإِنْدُولِ بَيْنَ الحَلْقَةِ الحَمْرَاءِ القُرْمُزِيَّةِ المُوجَبَةِ وَالطَّبَقَةِ الصَّفْرَاءِ السَّالِبَةِ. وَفِي وَسَطِ السُّكَّرِ الثُّلَاثِيِّ، تَذَكَّرْ أَنَّ القَعْرَ الأَسْوَدَ يَدُلُّ عَلَى وَسَطٍ حَمْضِيٍّ وَلَيْسَ قَلَوِيًّا. اسْتَعْمِلْ مِفْتَاحَ الِاسْتِنْتَاجِ بِالمُقَارَنَةِ الخُطْوِيَّةِ قَبْلَ إِرْسَالِ التَّشْخِيصِ.',
+      en: 'Well done! All reactions have developed. In Indole, distinguish the positive cherry-red ring from the negative yellow layer. In TSI, remember that a black FeS butt still scores as acid (A), never alkaline (K). Follow the step-by-step elimination key before submitting your identification.',
     },
   },
   verdict_imvic_pass: {
@@ -1010,8 +1010,8 @@ export const VOICE_SCRIPTS = {
     id: 'verdict_imvic_fail',
     category: 'verdict',
     text: {
-      ar: 'رَاجِعْ قِرَاءَةَ الأَنَابِيبِ المُكَبَّرَةِ وَتَرْتِيبَ الكَوَاشِفِ وَخُطُوَاتِ التَّعْقِيمِ فِي التَّقْرِيرِ العِلْمِيِّ، ثُمَّ أَعِدِ الِاخْتِبَارَ بِدِقَّةٍ.',
-      en: 'Review your magnified tube readings, reagent order, and aseptic notes in the scientific debrief, then retry the identification.',
+      ar: 'رَاجِعِ الأَلْوَانَ المُكَبَّرَةَ، وَلَا سِيَّمَا حَلْقَةَ الإِنْدُولِ الحَمْرَاءَ مُقَابِلَ الصَّفْرَاءِ وَقَاعِدَةَ القَعْرِ الأَسْوَدِ الحَمْضِيِّ، ثُمَّ طَابِقْ نَمَطَكَ مَعَ مِفْتَاحِ الِاسْتِنْتَاجِ وَأَعِدِ الِاخْتِبَارَ.',
+      en: 'Review your magnified tube colors—especially the red vs. yellow Indole layer and the black FeS acid-butt rule—then re-check the elimination key and retry.',
     },
   },
   'zn-vial': {

@@ -717,8 +717,8 @@ export const TEST_START_GUIDES: Readonly<
       },
       {
         icon: 'check',
-        ar: 'اقرأ إشارات \u2066IMViC\u2069 وتغيّرات \u2066TSI\u2069 (\u2066A/A\u2069 أو \u2066K/A\u2069، الغاز، و\u2066H₂S\u2069) لإصدار التشخيص النهائي.',
-        en: 'Interpret the IMViC signs and TSI reactions (A/A or K/A, gas, and H₂S) to submit the final identification.',
+        ar: 'اقرأ \u2066TSI\u2069 أولاً (\u2066A/A\u2069 أو \u2066K/A\u2069، الغاز، و\u2066H₂S\u2069) ثم \u2066I/M/Vi\u2069 ثم أكّد بـ\u2066C\u2069 وطابق مع جدول \u2066LabPad\u2069 المرجعي.',
+        en: 'Read TSI first (A/A or K/A, gas, H₂S), then I/M/Vi, confirm with C, and match against the LabPad reference matrix.',
       },
     ],
     controls: [
@@ -726,8 +726,8 @@ export const TEST_START_GUIDES: Readonly<
       { id: 'tap-equip', ar: 'اضغط للتهوية والتكبير', en: 'Tap to Shake & Inspect' },
     ],
     labTip: {
-      ar: 'إضافة \u2066Barritt’s B\u2069 قبل \u2066A\u2069 أو إغفال رجّ الأنبوب للتهوية يمنع تكوّن اللون الأحمر في اختبار \u2066VP\u2069.',
-      en: "Adding Barritt's B before A or skipping aeration shaking prevents red color development in the VP test.",
+      ar: 'اقرأ \u2066TSI\u2069 (\u20660.1%\u2069 غلوكوز : \u20661%\u2069 لاكتوز : \u20661%\u2069 سكروز) خلال \u206618–24 h\u2069؛ راسب \u2066FeS\u2069 الأسود يخفي الاصفرار لكن القعر يُسجَّل \u2066A\u2069، وإضافة \u2066Barritt’s B\u2069 قبل \u2066A\u2069 تمنع لون \u2066VP\u2069.',
+      en: "Read TSI (0.1% glucose : 1% lactose : 1% sucrose) at 18–24 h; black FeS masks yellow yet the butt is still scored A, and adding Barritt's B before A blocks VP color.",
     },
   },
   'ziehl-neelsen-afb': {

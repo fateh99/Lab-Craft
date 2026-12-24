@@ -474,20 +474,20 @@ export function getMissionScienceSpec(
   if (mission.id === 'imvic-tsi-id') {
     return {
       moleculeName: {
-        ar: 'التريبتوفان والإندول وراسب كبريتيد الحديد (\u2066FeS\u2069)',
-        en: 'Indole (Tryptophan) & Ferric Sulfide (FeS) / TSI Sugars',
+        ar: 'التريبتوفان والإندول والسكريات الثلاثة وراسب كبريتيد الحديد (\u2066FeS\u2069)',
+        en: 'Tryptophan / Indole, Triple Sugars & Ferric Sulfide (FeS)',
       },
-      chemicalFormula: 'K/A · A/A · H₂S (FeS↓) · CO₂ / H₂',
+      chemicalFormula: 'I · M · Vi · C · TSI (0.1% Glu : 1% Lac : 1% Suc) · FeS↓',
       moleculeRole: {
-        ar: 'تميّز سلسلة \u2066IMViC\u2069 (\u2066Indole / MR / VP / Citrate\u2069) مع وسط \u2066TSI\u2069 ثلاثي السكر أنماط تخمير الغلوكوز واللاكتوز والسكروز وإنتاج \u2066H₂S\u2069 والغاز في الأمعائيات.',
-        en: 'The IMViC battery (Indole / MR / VP / Citrate) paired with Triple Sugar Iron (TSI) differentiates sugar fermentation, gas, and H₂S production in Enterobacteriaceae.',
+        ar: 'تفصل سلسلة \u2066IMViC\u2069 أربعة مسارات استقلابية: الإندول (\u2066I\u2069: تريبتوفان ← تريبتوفاناز ← حلقة \u2066DMABA\u2069 حمراء)، وأحمر الميثيل (\u2066M\u2069: تخمير حمضي مختلط \u2066pH < 4.4\u2069)، وفوجس–بروسكاور (\u2066Vi\u2069: أسيتوين ← \u2066α-Naphthol + KOH + O₂\u2069، وغالباً يعاكس \u2066M\u2069)، وسترات سيمون (\u2066C\u2069: مصدر كربون وحيد يرفع الـ\u2066pH\u2069 للأزرق). أمّا \u2066TSI\u2069 (\u20660.1%\u2069 غلوكوز : \u20661%\u2069 لاكتوز : \u20661%\u2069 سكروز) فيميّز \u2066K/K\u2069 و\u2066K/A\u2069 و\u2066A/A\u2069 والغاز (\u2066CO₂/H₂\u2069) و\u2066H₂S\u2069 (راسب \u2066FeS\u2069 الأسود يخفي اصفرار القعر لكنه يُسجَّل \u2066A\u2069) عند القراءة خلال \u206618–24 h\u2069.',
+        en: "IMViC separates four pathways: Indole (I: tryptophan → tryptophanase → cherry-red DMABA ring), Methyl Red (M: mixed-acid fermentation, pH < 4.4), Voges-Proskauer (Vi: acetoin → α-Naphthol + KOH + O₂, usually opposite to M), and Simmons Citrate (C: sole carbon source raising pH to blue). TSI (0.1% glucose : 1% lactose : 1% sucrose) differentiates K/K, K/A, A/A, gas (CO₂/H₂), and H₂S (black FeS masks the yellow butt yet is still scored A) when read strictly at 18–24 h.",
       },
       sdf: SDF_LACTOSE,
       equationLatex:
-        '\\begin{gathered}\\text{Tryptophan} \\xrightarrow{\\text{Tryptophanase}} \\text{Indole} \\xrightarrow{\\text{Kovac\'s}} \\text{Red Ring}\\\\ \\mathrm{S_2O_3^{2-}} \\xrightarrow{\\mathrm{H_2S}} \\mathrm{FeS}\\downarrow\\;(\\text{Black Butt})\\end{gathered}',
+        '\\begin{gathered}\\text{Tryptophan} \\xrightarrow{\\text{Tryptophanase}} \\text{Indole} \\xrightarrow{\\text{DMABA}} \\text{Red Ring}\\\\ \\text{Glucose} \\xrightarrow{\\text{MR: pH<4.4}} \\text{Red} \\quad|\\quad \\text{Acetoin} \\xrightarrow{\\alpha\\text{-Naphthol+KOH+O}_2} \\text{VP Pink}\\\\ \\mathrm{S_2O_3^{2-}} \\xrightarrow{\\mathrm{H_2S + Fe^{2+}}} \\mathrm{FeS}\\downarrow\\;(\\text{Black Butt = A, 18–24 h})\\end{gathered}',
       equationCaption: {
-        ar: 'تفاعل الإندول مع كاشف كوفاكس وترسّب \u2066FeS\u2069 الأسود في وسط \u2066TSI\u2069 وفق \u2066USP <62>\u2069 و\u2066ISO 21528\u2069',
-        en: "Kovac's Indole ring reaction & black FeS precipitation on TSI agar per USP <62> / ISO 21528",
+        ar: 'تفاعلات \u2066IMViC\u2069 الأربعة وترسّب \u2066FeS\u2069 الأسود في قعر \u2066TSI\u2069 الحمضي (\u2066A\u2069) عند \u206618–24 h\u2069 وفق \u2066USP <62>\u2069 و\u2066ISO 6579\u2069 و\u2066ISO 21528\u2069',
+        en: 'Four IMViC pathways and black FeS precipitation masking the acid (A) TSI butt at 18–24 h per USP <62>, ISO 6579, and ISO 21528',
       },
     };
   }

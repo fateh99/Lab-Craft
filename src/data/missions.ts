@@ -1105,13 +1105,13 @@ export const MISSIONS: MissionDefinition[] = [
       en: 'An unknown Gram-negative enteric rod was isolated during QC screening; run the IMViC battery and Triple Sugar Iron (TSI) agar per USP <62>, ISO 21528, and FDA BAM to distinguish E. coli, Salmonella enterica, and Enterobacter aerogenes.',
     },
     scientificBrief: {
-      ar: 'أشعل موقد بنزن وعقّم العروة والإبرة باللهب ثم برّدهما هوائياً، لقّح أنابيب المرق (Tryptone و MR و VP) بالعروة، وامسح سطح Simmons Citrate بالإبرة دون وخز القعر، واغرز قعر TSI وامسح سطحه المائل، ثم احضن الحامل عند 35–37 °C. أضف كواشف Kovac’s و Methyl Red و Barritt’s A ثم B مع رجّ VP للتهوية، وافحص كل أنبوب بالتكبير لتحديد العزلة المجهولة.',
-      en: 'Ignite the Bunsen burner, flame and air-cool the loop and needle, inoculate Tryptone, MR, and VP broths with the loop, fishtail-streak Simmons Citrate slant only, stab-and-streak TSI agar, and incubate at 35–37 °C. Dispense Kovac’s, Methyl Red, and Barritt’s A strictly before B with physical VP shaking, then inspect every tube magnified to record IMViC + TSI and identify the isolate.',
+      ar: 'أشعل موقد بنزن وعقّم العروة والإبرة باللهب ثم برّدهما هوائياً، لقّح أنابيب المرق (Tryptone و MR و VP) بالعروة، وامسح سطح Simmons Citrate بالإبرة دون وخز القعر، واغرز قعر TSI وامسح سطحه المائل، ثم احضن الحامل عند 35–37 °C لمدة 18–24 h. أضف كواشف Kovac’s و Methyl Red و Barritt’s A ثم B مع رجّ VP للتهوية، وافحص كل أنبوب بالتكبير ثم قارن نمطك بمفتاح الاستنتاج المرجعي في LabPad قبل إرسال التشخيص.',
+      en: 'Ignite the Bunsen burner, flame and air-cool the loop and needle, inoculate Tryptone, MR, and VP broths with the loop, fishtail-streak Simmons Citrate slant only, stab-and-streak TSI agar, and incubate at 35–37 °C for 18–24 h. Dispense Kovac’s, Methyl Red, and Barritt’s A strictly before B with physical VP shaking, inspect every tube magnified, and compare your recorded IMViC + TSI pattern against the LabPad elimination key before submitting.',
     },
     learningObjectives: [
       { ar: 'تطبيق تقنية التعقيم باللهب والتبريد الهوائي، وتمييز مسحة Citrate الهوائية عن وخز ومسح وسط TSI المزدوج', en: 'Master flame sterilization, air cooling, aerobic Citrate slant streaking, and deep TSI butt stab plus fishtail slant streaking' },
       { ar: 'تنفيذ إضافة كواشف Kovac’s و Methyl Red و Barritt’s A قبل B بالترتيب الصارم مع تهوية أنبوب VP بالرجّ الفيزيائي', en: 'Execute Kovac’s, Methyl Red, and strict Barritt’s A-before-B dosing followed by physical VP tube aeration shaking' },
-      { ar: 'قراءة إشارات IMViC وتفاعلات TSI (A/A، K/A، K/K، الغاز، وراسب FeS الأسود) لتشخيص العزلة المجهولة وفق USP <62> و ISO 21528', en: 'Interpret IMViC signs and TSI reactions (A/A, K/A, K/K, Gas, black FeS) to identify Enterobacteriaceae per USP <62> / ISO 21528' },
+      { ar: 'قراءة إشارات IMViC وتفاعلات TSI (A/A، K/A، K/K، الغاز، وراسب FeS الأسود كقعر حمضي A) ومطابقتها مع مفتاح الاستنتاج في LabPad قبل التسليم', en: 'Interpret IMViC signs and TSI reactions (A/A, K/A, K/K, Gas, black FeS = acid A butt) and cross-check the LabPad elimination key before submitting' },
     ],
   },
   {

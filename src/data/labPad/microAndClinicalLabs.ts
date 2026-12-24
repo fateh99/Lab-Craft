@@ -599,28 +599,37 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
   'imvic-tsi-id': {
     labId: 'imvic-tsi-id',
     title: {
-      ar: 'التشخيص الكيميائي الحيوي للمعويات — IMViC و TSI',
+      ar: 'التشخيص الكيميائي الحيوي للأمعائيات — \u2066IMViC\u2069 و\u2066TSI\u2069',
       en: 'Enterobacteriaceae Biochemical ID — IMViC & TSI Agar',
     },
     trackLabel: { ar: 'الأحياء الدقيقة', en: 'Microbiology' },
-    standardCode: 'USP <62> / ISO 21528 / CLSI Enterobacteriaceae',
+    standardCode: 'USP <62> / ISO 6579 / ISO 21528 / FDA BAM',
     overview: {
       objective: {
-        ar: 'تنفيذ سلسلة IMViC (إندول، ميثيل ريد، فوجس-بروسكاور، سترات سيمون) مع آغار TSI المائل لتمييز E. coli و Klebsiella و Enterobacter و Salmonella.',
-        en: 'Execute the full IMViC battery (Indole, MR, VP, Citrate) plus TSI slant-and-butt inoculation to differentiate E. coli, Klebsiella, Enterobacter, and Salmonella.',
+        ar: 'تنفيذ سلسلة \u2066IMViC\u2069 (إندول، أحمر الميثيل، فوجس–بروسكاور، سترات سيمون) مع وسط \u2066TSI\u2069 ثلاثي السكر لتمييز \u2066Escherichia coli\u2069 (\u2066ATCC 8739\u2069) و\u2066Salmonella enterica\u2069 (\u2066ATCC 14028\u2069) و\u2066Enterobacter aerogenes\u2069 (\u2066ATCC 13048\u2069).',
+        en: 'Execute the full IMViC battery (Indole, MR, VP, Citrate) plus TSI slant-and-butt inoculation to differentiate Escherichia coli (ATCC 8739), Salmonella enterica (ATCC 14028), and Enterobacter aerogenes (ATCC 13048).',
       },
       importance: {
-        ar: 'تمثّل عائلة Enterobacteriaceae المؤشر الرئيسي للتلوث البرازي وسلامة الغذاء والأدوية والعدوى المعوية.',
-        en: 'Differentiating Enterobacteriaceae is essential for fecal coliform verification, food/pharma release, and enteric pathogen diagnostics.',
+        ar: 'تعتمد مختبرات الغذاء والدواء والسريريات على أنماط \u2066IMViC + TSI\u2069 لكشف التلوث البرازي والسالمونيلا والتمييز السريع بين أجناس الأمعائيات.',
+        en: 'IMViC + TSI differentiation is foundational for fecal coliform screening, Salmonella release testing, and routine enteric identification in food, pharma, and clinical labs.',
       },
       specimenContext: {
-        ar: 'عزلة عصيات سالبة لغرام (أوكسيداز سالب) مع 4 أنابيب IMViC وأنبوب TSI المائل.',
-        en: 'Oxidase-negative Gram-negative rod isolate inoculated into 4 IMViC tubes and 1 TSI agar slant.',
+        ar: 'عزلة عصيات سالبة لغرام (أوكسيداز سالب) مجهولة الهوية مع \u20664\u2069 أنابيب \u2066IMViC\u2069 وأنبوب \u2066TSI\u2069 المائل.',
+        en: 'Unknown oxidase-negative Gram-negative rod isolate tested across 4 IMViC tubes and 1 TSI agar slant.',
       },
       keyEquipment: [
-        { ar: 'أنابيب Tryptone Broth و MR-VP و Simmons Citrate', en: 'Tryptone Broth, MR-VP & Simmons Citrate agar' },
-        { ar: 'أنبوب TSI (ثلاثي السكر والحديد) بإبرة التلقيح المستقيمة', en: 'TSI agar slant with straight inoculating needle' },
-        { ar: 'كاشف Kovacs و Methyl Red و Barritt A/B (α-naphthol + KOH)', en: 'Kovacs, Methyl Red & Barritt A/B (α-naphthol + KOH)' },
+        {
+          ar: 'أنابيب \u2066Tryptone Broth\u2069 و\u2066MR\u2069 و\u2066VP\u2069 و\u2066Simmons Citrate\u2069',
+          en: 'Tryptone Broth, MR Broth, VP Broth & Simmons Citrate slant',
+        },
+        {
+          ar: 'أنبوب \u2066TSI\u2069 (\u20660.1%\u2069 غلوكوز، \u20661%\u2069 لاكتوز، \u20661%\u2069 سكروز) مع إبرة مستقيمة وعروة',
+          en: 'TSI agar slant (0.1% glucose, 1% lactose, 1% sucrose) with straight needle and loop',
+        },
+        {
+          ar: 'كواشف \u2066Kovac’s (DMABA)\u2069 و\u2066Methyl Red\u2069 و\u2066Barritt’s A→B (α-Naphthol + KOH)\u2069',
+          en: "Kovac's (DMABA), Methyl Red & Barritt's A→B (α-Naphthol + KOH)",
+        },
       ],
     },
     missions: [
@@ -628,8 +637,8 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         id: 'inoculate-imvic-tsi',
         order: 1,
         guidedTitle: {
-          ar: 'لقّح أنابيب IMViC الأربعة ثم وخز قاع TSI بإبرة مستقيمة وخطّط سطحه المائل.',
-          en: 'Inoculate the 4 IMViC tubes, then stab the TSI butt with a straight needle and streak the slant.',
+          ar: 'عقّم العروة والإبرة باللهب، لقّح المرق الثلاثي، امسح سطح \u2066Citrate\u2069 فقط، واغرز قعر \u2066TSI\u2069 ثم امسح سطحه.',
+          en: 'Flame-sterilize loop and needle, inoculate the 3 broths, streak Citrate slant only, then stab and streak TSI agar.',
         },
         realisticTitle: {
           ar: 'نفّذ تلقيح أنابيب السلسلة والوخز–التخطيط لأنبوب السكر الثلاثي.',
@@ -640,59 +649,102 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         id: 'incubate-add-reagents',
         order: 2,
         guidedTitle: {
-          ar: 'حضّن عند \u206635 °C\u2069 وأضف كواشف Kovacs (للإندول) و MR و Barritt A+B (لـ VP).',
-          en: 'Incubate at 35 °C, then dispense Kovacs (Indole), Methyl Red, and Barritt A+B (VP) reagents.',
+          ar: 'حضّن عند \u206635–37 °C\u2069 ثم أضف \u2066Kovac’s\u2069 و\u2066MR\u2069 و\u2066Barritt’s A\u2069 قبل \u2066B\u2069 مع رجّ أنبوب \u2066VP\u2069 للتهوية.',
+          en: "Incubate at 35–37 °C, then dispense Kovac's, MR, and Barritt's A strictly before B with physical VP aeration.",
         },
         realisticTitle: {
-          ar: 'حضّن الأنابيب ثم أضف الكواشف اللونية المخصصة لكل تفاعل.',
-          en: 'Incubate the tubes and add the diagnostic colorimetric reagents.',
+          ar: 'حضّن الأنابيب ثم أضف الكواشف اللونية المخصصة لكل تفاعل بالترتيب الصحيح.',
+          en: 'Incubate the tubes and add the diagnostic colorimetric reagents in proper sequence.',
         },
       },
       {
         id: 'interpret-tsi-imvic',
         order: 3,
         guidedTitle: {
-          ar: 'اقرأ نمط IMViC (+ + − − لـ E. coli أو − − + + لـ Klebsiella) وتفاعلات TSI (A/A، K/A، \u2066H₂S\u2069، غاز).',
-          en: 'Score IMViC profile (++−− for E. coli vs. −−++ for Klebsiella) and TSI (A/A, K/A, H₂S, gas).',
+          ar: 'اقرأ \u2066IMViC\u2069 و\u2066TSI\u2069 وقارن نمطك بمفتاح الاستنتاج المرجعي في \u2066LabPad\u2069 قبل إرسال التشخيص.',
+          en: 'Record IMViC and TSI reactions, then compare your pattern against the LabPad elimination key before submitting.',
         },
         realisticTitle: {
-          ar: 'فسّر الأنماط اللونية والغازية وكبريتيد الهيدروجين وحدّد البكتيريا المعوية.',
-          en: 'Interpret the colorimetric, gas, and H₂S profiles to identify the isolate.',
+          ar: 'فسّر الأنماط اللونية والغازية وكبريتيد الهيدروجين وقارنها بالجدول المرجعي لتحديد العزلة.',
+          en: 'Interpret the colorimetric, gas, and H₂S profiles and cross-check the reference matrix to identify the isolate.',
         },
       },
     ],
     theory: {
       principle: {
-        ar: 'يحتوي وسط TSI على \u20660.1%\u2069 جلوكوز، \u20661%\u2069 لاكتوز، و\u20661%\u2069 سكروز: تحمّض الجلوكوز فقط يعطي K/A (مائل أحمر/قاع أصفر، مثل Salmonella)، بينما تخمير اللاكتوز/السكروز يحمّض الأنبوب كاملاً A/A (مثل E. coli و Klebsiella).',
-        en: 'TSI contains 0.1% glucose, 1% lactose, and 1% sucrose: glucose-only fermenters revert the slant to alkaline red (K/A, e.g., Salmonella), whereas lactose/sucrose fermenters keep both slant and butt yellow (A/A, e.g., E. coli/Klebsiella).',
+        ar: 'يفصل اختبار \u2066TSI\u2069 (\u20660.1%\u2069 غلوكوز : \u20661%\u2069 لاكتوز : \u20661%\u2069 سكروز) بين السطح المائل الهوائي والقعر اللاهوائي: \u2066K/K\u2069 (أحمر/أحمر، لا تخمّر سكريات بل استهلاك ببتون)، و\u2066K/A\u2069 (مائل أحمر/قعر أصفر، تخمير الغلوكوز فقط ثم ارتداد السطح للقلوي)، و\u2066A/A\u2069 (أصفر/أصفر، تخمير الغلوكوز مع اللاكتوز أو السكروز). الغاز (\u2066+\u2069) يظهر كفقاعات أو تشققات أو رفع للآغار بفعل \u2066CO₂/H₂\u2069، أمّا راسب \u2066FeS\u2069 الأسود (\u2066H₂S +\u2069) فيتكوّن في وسط حمضي ويخفي اصفرار القعر لكنه يُسجَّل \u2066A\u2069 دائماً.',
+        en: 'TSI (0.1% glucose : 1% lactose : 1% sucrose) contrasts the aerobic slant against the anaerobic butt: K/K (red/red, non-fermenter peptone use only), K/A (red slant/yellow butt, glucose-only fermentation with aerobic slant reversion), and A/A (yellow/yellow, glucose plus lactose/sucrose fermentation). Gas (+) appears as bubbles, cracks, or lifted agar from CO₂/H₂. Critical trap: black FeS precipitate (H₂S +) requires acid and masks the yellow butt, yet the butt is STILL scored A.',
       },
       mechanism: {
-        ar: 'كاشف Kovacs يتفاعل مع الإندول مكوناً حلقة قرمزية؛ VP يكشف الأسيتوين بوجود α-naphthol و KOH؛ وسترات سيمون تتحوّل للأزرق القلوي عند استهلاك السترات.',
-        en: 'Kovacs forms a cherry-red ring with indole; VP detects acetoin via α-naphthol + KOH; Simmons citrate turns Prussian blue on citrate utilization.',
+        ar: '(\u2066I\u2069) الإندول: تريبتوفان ← إنزيم تريبتوفاناز ← إندول + كاشف كوفاكس (\u2066DMABA\u2069) ← حلقة حمراء قرمزية على السطح (\u2066+\u2069) مقابل طبقة صفراء (\u2069−\u2069). (\u2066M\u2069) أحمر الميثيل: غلوكوز ← تخمير حمضي مختلط يخفض \u2066pH < 4.4\u2069 ← أحمر مستقر (\u2066+\u2069) مقابل أصفر (\u2069−\u2069). (\u2066Vi\u2069) فوجس–بروسكاور: غلوكوز ← أسيتوين (مسار \u20662,3-butanediol\u2069) + \u2066α-Naphthol + KOH + O₂\u2069 ← شريط وردي/أحمر سطحي (\u2066+\u2069) مقابل أصفر/نحاسي (\u2069−\u2069)، وغالباً ما يكون \u2066M\u2069 و\u2066Vi\u2069 متعاكسَين في الأمعائيات. (\u2066C\u2069) سترات سيمون: سترات كمصدر كربون وحيد (بيرمياز السترات) ← نواتج قلوية ترفع \u2066pH\u2069 ← يتحوّل بروموثيمول بلو من الأخضر (\u2069−\u2069) إلى الأزرق البروسي (\u2066+\u2069).',
+        en: "(I) Indole: tryptophan → tryptophanase → indole + Kovac's (DMABA) → cherry-red top ring (+) vs. yellow layer (−). (M) Methyl Red: glucose → mixed-acid fermentation (pH < 4.4) → stable red (+) vs. yellow (−). (Vi) Voges-Proskauer: glucose → acetoin (2,3-butanediol pathway) + Barritt's (α-Naphthol + KOH + O₂) → pink-red surface band (+) vs. yellow/coppery (−); M and Vi are usually opposite in classic Enterobacteriaceae. (C) Simmons Citrate: sole carbon citrate (citrate permease) → alkaline byproducts raise pH → bromothymol blue turns Prussian blue (+) vs. green (−).",
       },
       equations: [
         {
-          formula: 'Tryptophan —(Tryptophanase)→ Indole + Pyruvate + NH₃',
+          formula: "I: Tryptophan —(Tryptophanase)→ Indole + DMABA (Kovac's) → Cherry-Red Ring",
           description: {
-            ar: 'انشطار التربتوفان لإنتاج الإندول المكشوف بحلقة Kovacs الحمراء.',
-            en: 'Tryptophan hydrolysis generating indole detected by cherry-red Kovacs ring.',
+            ar: 'انشطار التريبتوفان لإنتاج الإندول المكشوف بحلقة \u2066Kovac’s\u2069 الحمراء (\u2066+\u2069) مقابل أصفر (\u2069−\u2069).',
+            en: "Tryptophan cleavage yielding indole detected as a cherry-red DMABA top ring (+) vs. yellow (−).",
+          },
+        },
+        {
+          formula: 'M: Glucose → Mixed Acids (pH < 4.4) → MR Red (+)  |  Vi: Acetoin + α-Naphthol + KOH + O₂ → Pink (+)',
+          description: {
+            ar: 'مسارا تخمير الغلوكوز المتعاكسان عادةً: حمضي مستقر (\u2066MR+\u2069) مقابل بوتانيديول متعادل (\u2066VP+\u2069).',
+            en: 'Usually opposite glucose pathways: stable mixed acids (MR+) vs. neutral 2,3-butanediol/acetoin (VP+).',
+          },
+        },
+        {
+          formula: 'TSI (0.1% Glu : 1% Lac : 1% Suc)  |  S₂O₃²⁻ → H₂S + Fe²⁺ → FeS↓ (Black Butt = A)',
+          description: {
+            ar: 'ثلاث سكريات بتركيز متفاوت؛ راسب كبريتيد الحديد الأسود يغطي الاصفرار لكن القعر يبقى حمضياً (\u2066A\u2069).',
+            en: 'Unequal sugar ratios; black FeS precipitate masks the yellow color yet the butt remains acid (A).',
           },
         },
       ],
       acceptanceCriteria: [
         {
-          parameter: { ar: 'نمط E. coli القياسي', en: 'E. coli IMViC / TSI Profile' },
-          limit: '+ + − −  |  A/A + Gas, H₂S (−)',
+          parameter: {
+            ar: '\u2066Escherichia coli (ATCC 8739)\u2069 — \u2066USP <62>\u2069',
+            en: 'Escherichia coli (ATCC 8739) — USP <62>',
+          },
+          limit: 'I:+ M:+ Vi:− C:−  |  TSI A/A · Gas + · H₂S −',
         },
         {
-          parameter: { ar: 'نمط Salmonella القياسي', en: 'Salmonella IMViC / TSI Profile' },
-          limit: '− + − +  |  K/A, H₂S (+) Black Butt',
+          parameter: {
+            ar: '\u2066Salmonella enterica (ATCC 14028)\u2069 — \u2066USP <62> / ISO 6579\u2069',
+            en: 'Salmonella enterica (ATCC 14028) — USP <62> / ISO 6579',
+          },
+          limit: 'I:− M:+ Vi:− C:+  |  TSI K/A · Gas + · H₂S +',
+        },
+        {
+          parameter: {
+            ar: '\u2066Enterobacter aerogenes (ATCC 13048)\u2069 — \u2066ISO 21528 / FDA BAM\u2069',
+            en: 'Enterobacter aerogenes (ATCC 13048) — ISO 21528 / FDA BAM',
+          },
+          limit: 'I:− M:− Vi:+ C:+  |  TSI A/A · Gas + · H₂S −',
         },
       ],
       pitfalls: [
         {
-          ar: 'ترك فوهة أنبوب TSI مغلقة تماماً يمنع الأكسجين ويعيق قراءة تحوّل السطح المائل إلى القلوي.',
-          en: 'Tightly sealing the TSI cap cuts off oxygen and prevents aerobic reversion on the slant.',
+          ar: 'فخ السواد في \u2066TSI\u2069: راسب \u2066FeS\u2069 الأسود يخفي اللون الأصفر في القعر، لكنه يتكوّن في وسط حمضي؛ لذا يُسجَّل القعر دائماً \u2066A\u2069 (وليس \u2066K\u2069 أو غير محدد).',
+          en: 'TSI black-butt trap: black FeS precipitate masks the yellow acid butt, but forms under acidic conditions — ALWAYS score the butt as A, never K or unknown.',
+        },
+        {
+          ar: 'فخ التوقيت (\u206618–24 h\u2069): القراءة المبكرة جداً قد تُعطي \u2066A/A\u2069 كاذباً قبل نفاد الغلوكوز على السطح المائل، بينما القراءة المتأخرة تسمح بارتداد قلوي كاذب يحوّل السطح إلى أحمر.',
+          en: 'Timing trap (18–24 h): reading too early can yield a false A/A before glucose exhaustion on the slant; reading too late allows false alkaline reversion to red.',
+        },
+        {
+          ar: 'إحكام إغلاق غطاء \u2066TSI\u2069 يحبس الأكسجين ويمنع الارتداد الهوائي القلوي على السطح المائل فيعطي \u2066A/A\u2069 مضلِّلاً بدل \u2066K/A\u2069.',
+          en: 'Sealing the TSI cap tightly blocks oxygen and prevents aerobic reversion on the slant, causing a misleading A/A instead of K/A.',
+        },
+        {
+          ar: 'إضافة \u2066Barritt’s B (KOH)\u2069 قبل \u2066A (α-Naphthol)\u2069 أو إغفال رجّ أنبوب \u2066VP\u2069 للتهوية يضعف أو يمنع ظهور اللون الوردي/الأحمر.',
+          en: "Adding Barritt's B (KOH) before A (α-Naphthol) or skipping aeration shaking prevents VP pink-red color development.",
+        },
+        {
+          ar: 'عدم الخلط بين طبقة \u2066Kovac’s\u2069 الصفراء السالبة (\u2066I −\u2069) والحلقة الحمراء القرمزية الموجبة (\u2066I +\u2069)، ولاحظ أن مجموعة \u2066Enterobacter / Klebsiella\u2069 تشترك عموماً في نمط \u2066− − + +\u2069 (السلالة المعتمدة هنا هي \u2066E. aerogenes\u2069).',
+          en: "Do not confuse a yellow Kovac's layer (I −) with a cherry-red ring (I +). In general microbiology, the Enterobacter/Klebsiella group shares − − + +; this panel specifically uses E. aerogenes (ATCC 13048).",
         },
       ],
     },
