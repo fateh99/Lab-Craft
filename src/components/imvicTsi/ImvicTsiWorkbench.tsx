@@ -1038,6 +1038,10 @@ export function ImvicTsiWorkbench({
             onRecordTsiH2s={handleRecordTsiH2s}
             onSelectOrganism={handleSelectOrganism}
             onSubmitVerdict={handleSubmitVerdict}
+            onOpenLabPad={() => {
+              setLabPadOpen(true);
+              pushOverlayHistory();
+            }}
           />
         )}
       </main>
