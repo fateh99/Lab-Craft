@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   safeReleasePointerCapture,
   safeSetPointerCapture,
@@ -8,15 +9,20 @@ import {
   AlertTriangle,
   BookOpen,
   CheckCircle2,
-  Droplets,
-  Flame,
   RotateCw,
   ShieldAlert,
   ShieldCheck,
   Thermometer,
-  Trash2,
   XCircle,
 } from 'lucide-react';
+import {
+  LalMicropipetteSvg,
+  LalReactionTubeSvg,
+  LalReagentVialSvg,
+  LalTipBoxSvg,
+  LalWasteBinSvg,
+} from './LalBenchSvgs';
+import { getLalNextGhostCue } from './lalGhostCue';
 import {
   LAL_COMPENDIAL_REFERENCE,
   LAL_INCUBATION_TARGET_MIN,
@@ -47,7 +53,6 @@ import {
 } from '../../engine/navHistoryEngine';
 import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
-import { applyTouchPointerOffset } from '../../utils/kineticPointer';
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { StudioTopBar } from '../studio/StudioTopBar';
 import {
@@ -74,60 +79,83 @@ export interface LalEndotoxinWorkbenchProps {
 
 type ToastMessage = BilingualToastState;
 
+const TOUCH_LIFT_PX = 22;
+
+const IsoLtr: React.FC<{ children: React.ReactNode; className?: string }> = ({
+  children,
+  className = '',
+}) => (
+  <span dir="ltr" className={`inline-block [unicode-bidi:isolate] ${className}`}>
+    {children}
+  </span>
+);
+
 const SOURCE_CONFIG: ReadonlyArray<{
   id: LalSourceId;
   shortLabel: string;
-  ar: string;
+  bottleCode: string;
+  arNamePrefix: string;
+  arNameLtr: string;
   en: string;
-  subAr: string;
+  subArPrefix?: string;
+  subArLtr: string;
   subEn: string;
   liquidColor: string;
   capColor: string;
-  borderColor: string;
+  ringColor: string;
 }> = [
   {
     id: 'lrw',
     shortLabel: 'LRW',
-    ar: 'ماء LRW',
+    bottleCode: 'LRW',
+    arNamePrefix: 'ماء',
+    arNameLtr: 'LRW',
     en: 'LRW Water',
-    subAr: 'شاهد سالب NC',
+    subArLtr: 'NC',
     subEn: 'For NC',
-    liquidColor: '#E0F2FE',
+    liquidColor: '#BAE6FD',
     capColor: '#0284C7',
-    borderColor: 'border-sky-200 hover:border-sky-400',
+    ringColor: 'ring-sky-400',
   },
   {
     id: 'cse',
-    shortLabel: 'CSE 2λ',
-    ar: 'شاهد CSE 2λ',
-    en: 'CSE (2λ)',
-    subAr: 'شاهد موجب PC',
+    shortLabel: '2λ CSE',
+    bottleCode: '2λ CSE',
+    arNamePrefix: 'شاهد',
+    arNameLtr: '2λ CSE',
+    en: '2λ CSE',
+    subArLtr: 'PC',
     subEn: 'For PC',
-    liquidColor: '#FEF3C7',
+    liquidColor: '#FDE68A',
     capColor: '#D97706',
-    borderColor: 'border-amber-200 hover:border-amber-400',
+    ringColor: 'ring-amber-400',
   },
   {
     id: 'sample',
-    shortLabel: 'SAMPLE',
-    ar: 'العينة الحقنية',
-    en: 'Injectable Sample',
-    subAr: 'تمديد 1:8 → S',
-    subEn: '1:8 → Tube S',
-    liquidColor: '#CCFBF1',
+    shortLabel: 'S',
+    bottleCode: '1:8',
+    arNamePrefix: 'العينة',
+    arNameLtr: 'S',
+    en: 'Sample S',
+    subArPrefix: 'تمديد',
+    subArLtr: '1:8',
+    subEn: '1:8 dil.',
+    liquidColor: '#99F6E4',
     capColor: '#0D9488',
-    borderColor: 'border-teal-200 hover:border-teal-400',
+    ringColor: 'ring-teal-400',
   },
   {
     id: 'lal',
     shortLabel: 'LAL',
-    ar: 'كاشف LAL',
+    bottleCode: 'LAL',
+    arNamePrefix: 'كاشف',
+    arNameLtr: 'LAL',
     en: 'LAL Reagent',
-    subAr: '100 µL للكل',
-    subEn: '100 µL × 3',
-    liquidColor: '#EDE9FE',
+    subArLtr: '100 µL',
+    subEn: '100 µL',
+    liquidColor: '#DDD6FE',
     capColor: '#7C3AED',
-    borderColor: 'border-violet-200 hover:border-violet-400',
+    ringColor: 'ring-violet-400',
   },
 ];
 
@@ -222,17 +250,73 @@ export function LalEndotoxinWorkbench({
   const rackDragStartRef = useRef<{ x: number; y: number } | null>(null);
   const incubatorBayRef = useRef<HTMLDivElement | null>(null);
 
-  // Draggable 100 µL Pyrogen-Free Micropipette in Scene 1 (Zero-Button Tactile Policy)
+  // Real-object 1:1 draggable 100 µL Micropipette + spring-back & tactile feedback
   const [pipetteDrag, setPipetteDrag] = useState<{
     pointerId: number;
     x: number;
     y: number;
+    originX: number;
+    originY: number;
+    grabOffsetX: number;
+    grabOffsetY: number;
+    thumbLiftY: number;
+    tiltDeg: number;
+    hoverTarget: string | null;
   } | null>(null);
+  const [pipetteSpringBack, setPipetteSpringBack] = useState<{
+    x: number;
+    y: number;
+    toX: number;
+    toY: number;
+    settled: boolean;
+  } | null>(null);
+  const [pipettePopTick, setPipettePopTick] = useState(0);
+  const [ejectingTip, setEjectingTip] = useState(false);
+
+  // Real-object individual tube transfer into Dry-Block wells once all 3 tubes are prepared
+  const [seatedInIncubator, setSeatedInIncubator] = useState<
+    Record<LalTubeId, boolean>
+  >({ nc: false, pc: false, s: false });
+  const [tubeDrag, setTubeDrag] = useState<{
+    tubeId: LalTubeId;
+    pointerId: number;
+    x: number;
+    y: number;
+    originX: number;
+    originY: number;
+    grabOffsetX: number;
+    grabOffsetY: number;
+    thumbLiftY: number;
+    hoverWell: LalTubeId | null;
+  } | null>(null);
+  const [tubeSpringBack, setTubeSpringBack] = useState<{
+    tubeId: LalTubeId;
+    x: number;
+    y: number;
+    toX: number;
+    toY: number;
+    settled: boolean;
+  } | null>(null);
+
+  const pipetteStandRef = useRef<HTMLDivElement | null>(null);
+  const pipetteSpringTimerRef = useRef<number | null>(null);
+  const tubeSpringTimerRef = useRef<number | null>(null);
+  const ejectTimerRef = useRef<number | null>(null);
+  const popTimerRef = useRef<number | null>(null);
 
   // Direct vertical/arc pointer drag on the hero 180° inversion tube
   const invertDragRef = useRef<{ startY: number; startAngle: number } | null>(
     null
   );
+
+  useEffect(() => {
+    return () => {
+      if (pipetteSpringTimerRef.current) window.clearTimeout(pipetteSpringTimerRef.current);
+      if (tubeSpringTimerRef.current) window.clearTimeout(tubeSpringTimerRef.current);
+      if (ejectTimerRef.current) window.clearTimeout(ejectTimerRef.current);
+      if (popTimerRef.current) window.clearTimeout(popTimerRef.current);
+    };
+  }, []);
 
   const toastSeqRef = useRef(0);
   const ignoringPopRef = useRef(false);
@@ -360,17 +444,28 @@ export function LalEndotoxinWorkbench({
     setToast(null);
     setDraggingRack(false);
     setRackDragOffset({ x: 0, y: 0 });
+    setPipetteDrag(null);
+    setPipetteSpringBack(null);
+    setTubeDrag(null);
+    setTubeSpringBack(null);
+    setSeatedInIncubator({ nc: false, pc: false, s: false });
+    setEjectingTip(false);
   }, [diagnostics]);
 
   // Pipette actions
   const handleAttachTip = useCallback(() => {
     labAudio.playPipetteSnap();
     setState((prev) => attachPyrogenFreeTip(prev));
+    setPipettePopTick((t) => t + 1);
+    if (popTimerRef.current) window.clearTimeout(popTimerRef.current);
+    popTimerRef.current = window.setTimeout(() => {
+      setPipettePopTick(0);
+    }, 220);
     showToast(
       'info',
       { ar: 'تم تركيب طرف معقّم خالٍ من البيروجينات (100 µL).', en: 'Fresh pyrogen-free 100 µL tip mounted.' }
     );
-  }, [isAr, showToast]);
+  }, [showToast]);
 
   const handleEjectTip = useCallback(() => {
     if (!state.pipette.hasTip) {
@@ -378,12 +473,17 @@ export function LalEndotoxinWorkbench({
       return;
     }
     labAudio.playTipEject();
+    setEjectingTip(true);
+    if (ejectTimerRef.current) window.clearTimeout(ejectTimerRef.current);
+    ejectTimerRef.current = window.setTimeout(() => {
+      setEjectingTip(false);
+    }, 260);
     setState((prev) => ejectPipetteTip(prev));
     showToast(
       'info',
-      { ar: 'تم طرد الطرف المستعمل في حاوية النفايات.', en: 'Used tip ejected into waste bin.' }
+      { ar: 'تم طرد الطرف المستعمل في سلة الطرد.', en: 'Used tip ejected into waste bin.' }
     );
-  }, [isAr, showToast, state.pipette.hasTip]);
+  }, [showToast, state.pipette.hasTip]);
 
   const handleAspirate = useCallback(
     (sourceId: LalSourceId) => {
@@ -417,9 +517,10 @@ export function LalEndotoxinWorkbench({
       } else {
         labAudio.playSoftPop();
         const label = SOURCE_CONFIG.find((s) => s.id === sourceId);
+        const labelAr = label ? `${label.arNamePrefix} ${label.arNameLtr}` : sourceId;
         showToast(
           'info',
-          { ar: `تم سحب 100 µL من ${label?.ar ?? sourceId} — انقر على الأنبوب المستهدف للتفريغ.`, en: `Aspirated 100 µL ${label?.en ?? sourceId} — tap target tube to dispense.` }
+          { ar: `تم سحب 100 µL من ${labelAr} — اسحب الماصة إلى الأنبوب المستهدف.`, en: `Aspirated 100 µL ${label?.en ?? sourceId} — drag pipette to target tube.` }
         );
       }
     },
@@ -525,12 +626,38 @@ export function LalEndotoxinWorkbench({
       return;
     }
     labAudio.playClick();
+    setSeatedInIncubator({ nc: true, pc: true, s: true });
     setState((prev) => placeRackInDryBlock(prev));
     showToast(
       'info',
-      { ar: 'بدأ الحضن عند 37.0 °C لمدة 60 دقيقة — تجنب لمس أو هز الحاضنة!', en: 'Incubating at 37.0 °C for 60 min — do NOT tap or vibrate the dry-block!' }
+      { ar: 'بدأ الحضن عند 37.0 °C لمدة 60 د — تجنب لمس أو هز الحاضنة!', en: 'Incubating at 37.0 °C for 60 min — do NOT tap or vibrate the dry-block!' }
     );
   }, [allPrepared, showToast, shouldShowAlert]);
+
+  const handleSeatTubeInIncubator = useCallback(
+    (tubeId: LalTubeId) => {
+      if (!allPrepared) return;
+      labAudio.playSoftPop();
+      setSeatedInIncubator((prev) => {
+        const next = { ...prev, [tubeId]: true };
+        if (next.nc && next.pc && next.s) {
+          window.setTimeout(() => {
+            labAudio.playClick();
+            setState((cur) => (cur.scene === 'setup' ? placeRackInDryBlock(cur) : cur));
+            showToast(
+              'info',
+              {
+                ar: 'بدأ الحضن عند 37.0 °C لمدة 60 د — تجنب لمس أو هز الحاضنة!',
+                en: 'Incubating at 37.0 °C for 60 min — do NOT tap or vibrate the dry-block!',
+              }
+            );
+          }, 180);
+        }
+        return next;
+      });
+    },
+    [allPrepared, showToast]
+  );
 
   // Tactile drag of prepared rack onto incubator bay in Scene 1
   const handleRackPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -798,121 +925,110 @@ export function LalEndotoxinWorkbench({
     Math.min(1, (activeTube.inversionAngleDeg - 75) / 95)
   );
 
-  const ghostCue = useMemo<{
-    stepKey: string;
-    fromSelector: string;
-    toSelector?: string;
-    actionType: 'drag' | 'tap';
-    label: string;
-  } | null>(() => {
-    if (resultModalOpen || labPadOpen) return null;
-
-    if (state.scene === 'setup') {
-      if (areAllLalTubesPrepared(state)) {
-        return {
-          stepKey: 'lal-rack-to-incubator',
-          fromSelector: '[data-testid="lal-tube-rack"]',
-          toSelector: '[data-testid="lal-incubator-bay"]',
-          actionType: 'drag',
-          label: isAr ? 'ضع في الحاضنة' : 'Incubate 37°C',
-        };
-      }
-      if (!state.pipette.hasTip) {
-        return {
-          stepKey: 'lal-attach-tip',
-          fromSelector: '[data-testid="lal-tip-box"]',
-          actionType: 'tap',
-          label: isAr ? 'ركّب طرفاً' : 'Attach tip',
-        };
-      }
-      if (state.pipette.loadedSource === null) {
-        if (tipNeedsEjectWarning) {
-          return {
-            stepKey: 'lal-eject-tip',
-            fromSelector: '[data-testid="lal-eject-tip"]',
-            actionType: 'tap',
-            label: isAr ? 'تخلّص من الطرف' : 'Eject tip',
-          };
-        }
-        const neededSource: LalSourceId =
-          state.tubes.nc.baseSource === null
-            ? 'lrw'
-            : state.tubes.pc.baseSource === null
-              ? 'cse'
-              : state.tubes.s.baseSource === null
-                ? 'sample'
-                : 'lal';
-        return {
-          stepKey: `lal-asp-${neededSource}`,
-          fromSelector: `[data-testid="lal-vial-${neededSource}"]`,
-          toSelector: '[data-testid="lal-draggable-pipette"]',
-          actionType: 'drag',
-          label: isAr ? 'اسحب المحلول' : 'Aspirate',
-        };
-      }
-      const targetTube: LalTubeId =
-        state.pipette.loadedSource === 'lrw'
-          ? 'nc'
-          : state.pipette.loadedSource === 'cse'
-            ? 'pc'
-            : state.pipette.loadedSource === 'sample'
-              ? 's'
-              : !state.tubes.nc.lalAdded
-                ? 'nc'
-                : !state.tubes.pc.lalAdded
-                  ? 'pc'
-                  : 's';
-      return {
-        stepKey: `lal-disp-${state.pipette.loadedSource}-${targetTube}`,
-        fromSelector: '[data-testid="lal-draggable-pipette"]',
-        toSelector: `[data-testid="lal-tube-${targetTube}"]`,
-        actionType: 'drag',
-        label: isAr ? 'أفرغ هنا' : 'Dispense here',
-      };
-    }
-
-    if (state.scene === 'incubate') {
-      if (state.incubationComplete) {
-        return {
-          stepKey: 'lal-lift-rack',
-          fromSelector: '[data-testid="lal-lift-rack"]',
-          actionType: 'tap',
-          label: isAr ? 'أخرج الحامل' : 'Lift rack',
-        };
-      }
-      return null;
-    }
-
-    const unreadTube = (['nc', 'pc', 's'] as LalTubeId[]).find(
-      (id) => !state.tubes[id].invertedRead
+  const filledStepsCount = useMemo(() => {
+    return (['nc', 'pc', 's'] as const).reduce(
+      (acc, id) =>
+        acc + (state.tubes[id].baseSource !== null ? 1 : 0) + (state.tubes[id].lalAdded ? 1 : 0),
+      0
     );
-    if (unreadTube) {
-      if (activeTubeId !== unreadTube) {
-        return {
-          stepKey: `lal-select-${unreadTube}`,
-          fromSelector: `[data-testid="lal-select-tube-${unreadTube}"]`,
-          actionType: 'tap',
-          label: isAr ? 'اختر الأنبوب' : 'Select tube',
-        };
+  }, [state.tubes]);
+
+  const isAnyDragActive =
+    pipetteDrag !== null ||
+    pipetteSpringBack !== null ||
+    tubeDrag !== null ||
+    tubeSpringBack !== null ||
+    draggingRack;
+
+  const ghostCue = useMemo(
+    () =>
+      getLalNextGhostCue({
+        state,
+        activeTubeId,
+        seatedInIncubator,
+        isAr,
+        isExamMode,
+        isBlocked: resultModalOpen || labPadOpen || isAnyDragActive,
+      }),
+    [activeTubeId, isAnyDragActive, isAr, isExamMode, labPadOpen, resultModalOpen, seatedInIncubator, state]
+  );
+
+  // Subtle training-only pulsing ring strictly on the next required vial/target (never shown in Exam Mode)
+  const nextRequiredTargetId = useMemo(() => {
+    if (isExamMode || !ghostCue?.toSelector) return null;
+    const match = ghostCue.toSelector.match(/data-testid="([^"]+)"/);
+    return match ? match[1] : null;
+  }, [ghostCue, isExamMode]);
+
+  const detectPipetteTarget = useCallback((tipX: number, tipY: number): string | null => {
+    const candidates = [
+      'lal-tip-box',
+      'lal-eject-tip',
+      ...SOURCE_CONFIG.map((s) => `lal-vial-${s.id}`),
+      'lal-tube-nc',
+      'lal-tube-pc',
+      'lal-tube-s',
+    ];
+    for (const testId of candidates) {
+      const el = document.querySelector(`[data-testid="${testId}"]`);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      const pad = 12;
+      if (
+        tipX >= r.left - pad &&
+        tipX <= r.right + pad &&
+        tipY >= r.top - pad &&
+        tipY <= r.bottom + pad
+      ) {
+        return testId;
       }
-      return {
-        stepKey: `lal-invert-${unreadTube}`,
-        fromSelector: '[data-testid="lal-inversion-slider"]',
-        toSelector: '[data-testid="lal-inversion-tube"]',
-        actionType: 'drag',
-        label: isAr ? 'اقلب 180°' : 'Invert 180°',
-      };
-    }
-    if (state.selectedVerdict === null) {
-      return {
-        stepKey: 'lal-verdict',
-        fromSelector: '[data-testid="lal-verdict-pass"]',
-        actionType: 'tap',
-        label: isAr ? 'سجّل القرار' : 'Submit verdict',
-      };
     }
     return null;
-  }, [activeTubeId, isAr, labPadOpen, resultModalOpen, state, tipNeedsEjectWarning]);
+  }, []);
+
+  const detectIncubatorWell = useCallback((x: number, y: number): LalTubeId | null => {
+    for (const id of ['nc', 'pc', 's'] as const) {
+      const el = document.querySelector(`[data-testid="lal-incubator-well-${id}"]`);
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (x >= r.left - 18 && x <= r.right + 18 && y >= r.top - 18 && y <= r.bottom + 18) {
+        return id;
+      }
+    }
+    const bayEl = incubatorBayRef.current;
+    if (bayEl) {
+      const r = bayEl.getBoundingClientRect();
+      if (x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12) {
+        return (['nc', 'pc', 's'] as const).find((id) => !seatedInIncubator[id]) ?? null;
+      }
+    }
+    return null;
+  }, [seatedInIncubator]);
+
+  const startPipetteSpringBack = useCallback((fromX: number, fromY: number, toX: number, toY: number) => {
+    if (pipetteSpringTimerRef.current) window.clearTimeout(pipetteSpringTimerRef.current);
+    setPipetteSpringBack({ x: fromX, y: fromY, toX, toY, settled: false });
+    requestAnimationFrame(() => {
+      setPipetteSpringBack((prev) => (prev ? { ...prev, settled: true } : null));
+    });
+    pipetteSpringTimerRef.current = window.setTimeout(() => {
+      setPipetteSpringBack(null);
+    }, 190);
+  }, []);
+
+  const startTubeSpringBack = useCallback(
+    (tubeId: LalTubeId, fromX: number, fromY: number, toX: number, toY: number) => {
+      if (tubeSpringTimerRef.current) window.clearTimeout(tubeSpringTimerRef.current);
+      setTubeSpringBack({ tubeId, x: fromX, y: fromY, toX, toY, settled: false });
+      requestAnimationFrame(() => {
+        setTubeSpringBack((prev) => (prev ? { ...prev, settled: true } : null));
+      });
+      tubeSpringTimerRef.current = window.setTimeout(() => {
+        setTubeSpringBack(null);
+      }, 190);
+    },
+    []
+  );
 
   return (
     <div
@@ -950,26 +1066,42 @@ export function LalEndotoxinWorkbench({
       />
 
       {/* Compact 3-Scene Step Strip */}
-      <div className="shrink-0 px-3 sm:px-5 pt-2 pb-1 flex items-center justify-center gap-1.5 sm:gap-2.5">
+      <div className="shrink-0 px-2.5 sm:px-5 pt-1.5 pb-1 flex items-center justify-center gap-1 sm:gap-2.5">
         {(
           [
             {
               id: 'setup',
-              step: '1',
-              ar: 'التجهيز والسحب 100 µL',
-              en: '1. Setup & Pipette',
+              node: isAr ? (
+                <>
+                  التجهيز <IsoLtr className="tabular-nums">100 µL</IsoLtr>
+                </>
+              ) : (
+                '1. Setup & Pipette'
+              ),
             },
             {
               id: 'incubate',
-              step: '2',
-              ar: 'الحضن 37 °C (60 د)',
-              en: '2. 37 °C Incubation',
+              node: isAr ? (
+                <>
+                  الحضن <IsoLtr className="tabular-nums">37 °C</IsoLtr> (<IsoLtr className="tabular-nums">60 د</IsoLtr>)
+                </>
+              ) : (
+                <>
+                  2. <IsoLtr>37 °C</IsoLtr> Incubate
+                </>
+              ),
             },
             {
               id: 'read',
-              step: '3',
-              ar: 'القلب 180° والتقييم',
-              en: '3. 180° Inversion',
+              node: isAr ? (
+                <>
+                  القلب <IsoLtr className="tabular-nums">180°</IsoLtr>
+                </>
+              ) : (
+                <>
+                  3. <IsoLtr>180°</IsoLtr> Invert
+                </>
+              ),
             },
           ] as const
         ).map((s) => {
@@ -980,7 +1112,7 @@ export function LalEndotoxinWorkbench({
           return (
             <div
               key={s.id}
-              className={`px-2.5 sm:px-3.5 py-1 rounded-full text-[10.5px] sm:text-xs font-extrabold border transition-colors inline-flex items-center gap-1.5 ${
+              className={`px-2 sm:px-3.5 py-1 rounded-full text-[10.5px] sm:text-xs font-extrabold border transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0 ${
                 active
                   ? 'bg-slate-900 border-slate-900 text-white shadow-xs'
                   : completed
@@ -991,7 +1123,7 @@ export function LalEndotoxinWorkbench({
               {completed && (
                 <CheckCircle2 className="w-3 h-3 text-emerald-600 shrink-0" aria-hidden="true" />
               )}
-              <span className="truncate">{isAr ? s.ar : s.en}</span>
+              <span>{s.node}</span>
             </div>
           );
         })}
@@ -1023,17 +1155,21 @@ export function LalEndotoxinWorkbench({
       </div>
 
       {/* MAIN SINGLE-HERO WORKBENCH STAGE */}
-      <main className="flex-1 min-h-0 flex flex-col justify-between px-3 sm:px-6 pb-3 pt-1 gap-2 sm:gap-3 overflow-hidden">
+      <main className="flex-1 min-h-0 flex flex-col justify-between px-2.5 sm:px-6 pb-2 sm:pb-3 pt-0.5 sm:pt-1 gap-1.5 sm:gap-2.5 overflow-hidden">
         {/* ==================== SCENE 1: SETUP & MICROPIPETTING ==================== */}
         {state.scene === 'setup' && (
           <>
-            {/* Center Hero Benchtop: Depyrogenated Tube Rack + Adjacent 37 °C Dry-Block Bay */}
-            <div className="flex-1 min-h-0 flex flex-col md:flex-row items-center justify-center gap-3 sm:gap-6 max-w-5xl w-full mx-auto">
-              {/* Hero 3-Tube Depyrogenated Rack */}
+            {/* Center Hero Benchtop: Depyrogenated Tube Rack + Compact Dry-Block Incubator */}
+            <div className="flex-1 min-h-0 flex flex-col md:flex-row items-stretch md:items-center justify-center gap-1.5 sm:gap-5 max-w-5xl w-full mx-auto">
+              {/* Hero 3-Tube Depyrogenated Borosilicate Rack */}
               <div
                 data-tour="lal-tube-rack"
                 data-testid="lal-tube-rack"
-                onPointerDown={handleRackPointerDown}
+                onPointerDown={(e) => {
+                  // Only start whole-rack drag if user didn't grab an individual tube
+                  if ((e.target as HTMLElement).closest('[data-lal-tube-handle="true"]')) return;
+                  handleRackPointerDown(e);
+                }}
                 onPointerMove={handleRackPointerMove}
                 onPointerUp={handleRackPointerUp}
                 onPointerCancel={handleRackPointerCancel}
@@ -1041,33 +1177,34 @@ export function LalEndotoxinWorkbench({
                 style={
                   draggingRack
                     ? {
-                        transform: `translate3d(${rackDragOffset.x}px, ${rackDragOffset.y}px, 0) scale(1.03)`,
+                        transform: `translate3d(${rackDragOffset.x}px, ${rackDragOffset.y}px, 0) scale(1.02)`,
                         zIndex: 40,
                       }
                     : undefined
                 }
-                className={`relative flex-1 w-full max-w-md sm:max-w-lg rounded-3xl bg-white/90 border shadow-lg p-3 sm:p-4 flex flex-col items-center justify-center gap-2 touch-none transition-shadow ${
+                className={`relative flex-1 min-h-0 w-full max-w-md sm:max-w-lg mx-auto rounded-2xl sm:rounded-3xl bg-white/95 border shadow-md px-2.5 py-2 sm:p-4 flex flex-col items-center justify-between gap-1.5 sm:gap-2 touch-none transition-shadow ${
                   allPrepared
-                    ? 'border-sky-400 ring-2 ring-sky-400/30 cursor-grab active:cursor-grabbing'
+                    ? 'border-sky-400 ring-2 ring-sky-400/25 cursor-grab active:cursor-grabbing'
                     : 'border-slate-200/90'
                 }`}
               >
-                <div className="w-full flex items-center justify-between gap-2 text-[11px] font-extrabold text-slate-500">
-                  <span>
-                    {isAr
-                      ? 'حامل الأنابيب منزوع البيروجينات (250 °C)'
-                      : 'Depyrogenated Glass Tube Rack'}
+                <div className="w-full flex items-center justify-between gap-1.5 text-[10.5px] sm:text-[11px] font-extrabold text-slate-600">
+                  <span className="truncate">
+                    {isAr ? (
+                      <>
+                        حامل الأنابيب منزوع البيروجينات (<IsoLtr className="tabular-nums">250 °C</IsoLtr>)
+                      </>
+                    ) : (
+                      'Depyrogenated Glass Tube Rack'
+                    )}
                   </span>
-                  <span
-                    dir="ltr"
-                    className="font-lab-mono text-[10.5px] text-sky-700 bg-sky-50 border border-sky-200 px-2 py-0.5 rounded-lg [direction:ltr]"
-                  >
+                  <IsoLtr className="font-lab-mono text-[10px] sm:text-[10.5px] text-sky-800 bg-sky-50 border border-sky-200 px-1.5 py-0.5 rounded-md tabular-nums shrink-0 whitespace-nowrap">
                     λ = {state.lambdaEuMl.toFixed(2)} · MVD {mvd.toFixed(1)}
-                  </span>
+                  </IsoLtr>
                 </div>
 
-                {/* 3 Interactive Glass Reaction Tubes */}
-                <div className="w-full grid grid-cols-3 gap-2 sm:gap-4 items-end pt-1">
+                {/* 3 Interactive Borosilicate Glass Reaction Tubes */}
+                <div className="w-full flex-1 min-h-0 grid grid-cols-3 gap-2 sm:gap-3.5 items-end px-0.5 sm:px-2">
                   {(['nc', 'pc', 's'] as const).map((id) => {
                     const tube = state.tubes[id];
                     const cfg = TUBE_CONFIG[id];
@@ -1080,164 +1217,137 @@ export function LalEndotoxinWorkbench({
                     const canReceive =
                       state.pipette.hasTip && state.pipette.loadedSource !== null;
                     const isSplashing = splashTubeId === id;
+                    const isPipetteHovering = pipetteDrag?.hoverTarget === `lal-tube-${id}`;
+                    const isSeated = seatedInIncubator[id];
+                    const isTubeAirborne =
+                      tubeDrag?.tubeId === id || tubeSpringBack?.tubeId === id;
+                    const isHintTarget =
+                      !isExamMode &&
+                      (nextRequiredTargetId === `lal-tube-${id}` ||
+                        (allPrepared && !isSeated && ghostCue?.stepId === `lal-transfer-${id}`));
 
                     return (
                       <div
                         key={id}
                         data-testid={`lal-tube-${id}`}
-                        className={`group flex flex-col items-center gap-1 p-2 rounded-2xl border transition-all touch-none ${
-                          canReceive && pipetteDrag
-                            ? 'bg-sky-50/80 border-sky-400 ring-2 ring-sky-300/60'
-                            : canReceive
-                              ? 'bg-sky-50/50 border-sky-300'
-                              : 'bg-slate-50/70 border-slate-200'
+                        data-lal-tube-handle={allPrepared && !isSeated ? 'true' : undefined}
+                        onPointerDown={(e) => {
+                          if (!allPrepared || isSeated || state.scene !== 'setup') return;
+                          e.stopPropagation();
+                          e.preventDefault();
+                          safeSetPointerCapture(e.currentTarget, e.pointerId);
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const cx = rect.left + rect.width / 2;
+                          const cy = rect.top + rect.height / 2;
+                          const thumbLiftY = e.pointerType === 'touch' ? TOUCH_LIFT_PX : 0;
+                          labAudio.playSoftPop();
+                          setTubeDrag({
+                            tubeId: id,
+                            pointerId: e.pointerId,
+                            x: cx,
+                            y: cy,
+                            originX: cx,
+                            originY: cy,
+                            grabOffsetX: e.clientX - cx,
+                            grabOffsetY: e.clientY - cy,
+                            thumbLiftY,
+                            hoverWell: null,
+                          });
+                        }}
+                        onPointerMove={(e) => {
+                          if (!tubeDrag || tubeDrag.tubeId !== id || tubeDrag.pointerId !== e.pointerId) return;
+                          const nx = e.clientX - tubeDrag.grabOffsetX;
+                          const ny = e.clientY - tubeDrag.grabOffsetY - tubeDrag.thumbLiftY;
+                          const well = detectIncubatorWell(nx, ny);
+                          setTubeDrag((prev) =>
+                            prev && prev.tubeId === id ? { ...prev, x: nx, y: ny, hoverWell: well } : prev
+                          );
+                        }}
+                        onPointerUp={(e) => {
+                          if (!tubeDrag || tubeDrag.tubeId !== id || tubeDrag.pointerId !== e.pointerId) return;
+                          safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                          const nx = e.clientX - tubeDrag.grabOffsetX;
+                          const ny = e.clientY - tubeDrag.grabOffsetY - tubeDrag.thumbLiftY;
+                          const well = detectIncubatorWell(nx, ny);
+                          const originX = tubeDrag.originX;
+                          const originY = tubeDrag.originY;
+                          setTubeDrag(null);
+                          if (well) {
+                            handleSeatTubeInIncubator(id);
+                          } else {
+                            startTubeSpringBack(id, nx, ny, originX, originY);
+                          }
+                        }}
+                        onPointerCancel={(e) => {
+                          if (!tubeDrag || tubeDrag.tubeId !== id) return;
+                          safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                          startTubeSpringBack(id, tubeDrag.x, tubeDrag.y, tubeDrag.originX, tubeDrag.originY);
+                          setTubeDrag(null);
+                        }}
+                        onLostPointerCapture={() => {
+                          if (tubeDrag && tubeDrag.tubeId === id) {
+                            setTubeDrag(null);
+                          }
+                        }}
+                        className={`group flex flex-col items-center justify-end gap-1 px-1.5 py-1.5 sm:p-2 rounded-2xl border transition-all touch-none ${
+                          allPrepared && !isSeated ? 'cursor-grab active:cursor-grabbing' : ''
+                        } ${
+                          isPipetteHovering
+                            ? 'bg-sky-100/90 border-sky-500 ring-2 ring-sky-400 scale-[1.03]'
+                            : isHintTarget
+                              ? 'bg-sky-50/75 border-sky-400 ring-2 ring-sky-400/50 animate-pulse'
+                              : canReceive && pipetteDrag
+                                ? 'bg-sky-50/60 border-sky-300'
+                                : 'bg-slate-50/75 border-slate-200'
                         }`}
                       >
-                        {/* Borosilicate Glass Tube SVG */}
-                        <div className="relative h-24 sm:h-36 w-12 sm:w-16 flex items-center justify-center">
-                          <svg
-                            viewBox="0 0 64 148"
-                            className="w-full h-full drop-shadow-xs overflow-visible"
-                            aria-hidden="true"
-                          >
-                            {/* Tube Rim */}
-                            <ellipse
-                              cx="32"
-                              cy="14"
-                              rx="18"
-                              ry="4.5"
-                              fill="#F8FAFC"
-                              stroke="#94A3B8"
-                              strokeWidth="2"
+                        {/* Borosilicate Glass Tube (shows dashed empty slot while airborne or seated in incubator) */}
+                        <div className="relative h-[86px] sm:h-32 w-12 sm:w-16 flex items-end justify-center">
+                          {isSeated ? (
+                            <div className="w-10 h-16 rounded-b-full rounded-t-md border border-dashed border-emerald-400 bg-emerald-50/70 flex items-center justify-center">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                            </div>
+                          ) : isTubeAirborne ? (
+                            <div className="w-10 h-20 rounded-b-full rounded-t-md border-2 border-dashed border-sky-300 bg-sky-50/50" />
+                          ) : (
+                            <LalReactionTubeSvg
+                              id={id}
+                              code={cfg.code}
+                              collarColor={cfg.collar}
+                              fillPct={fillPct}
+                              liquidColor={liquidFill}
+                              splashing={isSplashing}
+                              className="h-[86px] sm:h-32 w-auto"
                             />
-                            {/* Color-coded identification collar */}
-                            <rect
-                              x="14"
-                              y="24"
-                              width="36"
-                              height="14"
-                              rx="3"
-                              fill={cfg.collar}
-                              opacity="0.92"
-                            />
-                            <text
-                              x="32"
-                              y="34.5"
-                              textAnchor="middle"
-                              fill="#FFFFFF"
-                              fontSize="10"
-                              fontWeight="800"
-                              fontFamily="JetBrains Mono, monospace"
-                            >
-                              {cfg.code}
-                            </text>
-
-                            {/* Clip path for interior liquid */}
-                            <defs>
-                              <clipPath id={`tube-clip-${id}`}>
-                                <path d="M16 14 L16 118 A16 16 0 0 0 48 118 L48 14 Z" />
-                              </clipPath>
-                            </defs>
-
-                            {/* Glass body backdrop */}
-                            <path
-                              d="M15 14 L15 118 A17 17 0 0 0 49 118 L49 14"
-                              fill="rgba(255,255,255,0.65)"
-                              stroke="#64748B"
-                              strokeWidth="2"
-                            />
-
-                            {/* Liquid Column */}
-                            {fillPct > 0 && (
-                              <g clipPath={`url(#tube-clip-${id})`}>
-                                <rect
-                                  x="15"
-                                  y={134 - fillPct * 0.68}
-                                  width="34"
-                                  height={fillPct * 0.68 + 8}
-                                  fill={liquidFill}
-                                  className="transition-all duration-300"
-                                />
-                                <ellipse
-                                  cx="32"
-                                  cy={134 - fillPct * 0.68}
-                                  rx="16"
-                                  ry="3"
-                                  fill="#FFFFFF"
-                                  opacity="0.55"
-                                />
-                              </g>
-                            )}
-
-                            {/* Droplet splash indicator */}
-                            {isSplashing && (
-                              <circle
-                                cx="32"
-                                cy="62"
-                                r="5"
-                                fill={cfg.collar}
-                                opacity="0.8"
-                              />
-                            )}
-
-                            {/* Etched volume marks */}
-                            <line
-                              x1="18"
-                              y1="104"
-                              x2="26"
-                              y2="104"
-                              stroke="#94A3B8"
-                              strokeWidth="1.2"
-                            />
-                            <line
-                              x1="18"
-                              y1="74"
-                              x2="28"
-                              y2="74"
-                              stroke="#94A3B8"
-                              strokeWidth="1.2"
-                            />
-
-                            {/* Glass vertical specular sheen */}
-                            <path
-                              d="M21 20 L21 115"
-                              stroke="#FFFFFF"
-                              strokeWidth="2.5"
-                              strokeLinecap="round"
-                              opacity="0.7"
-                            />
-                          </svg>
+                          )}
                         </div>
 
-                        {/* Label & Fill Badges */}
-                        <div className="text-center leading-tight">
-                          <div className="text-xs font-extrabold text-slate-900">
+                        {/* Label & Bright Fill Mini-Badges */}
+                        <div className="text-center leading-tight w-full">
+                          <div className="text-[11px] sm:text-xs font-extrabold text-slate-900 truncate">
                             {isAr ? cfg.ar : cfg.en}
                           </div>
-                          <div
-                            dir="ltr"
-                            className="mt-0.5 flex items-center justify-center gap-1 font-lab-mono text-[11px] font-bold"
-                          >
-                            <span
-                              className={`px-1.5 py-0.5 rounded-md ${
+                          <div className="mt-0.5 flex items-center justify-center gap-1 font-lab-mono text-[9.5px] sm:text-[10.5px] font-extrabold tabular-nums">
+                            <IsoLtr
+                              className={`px-1 py-0.5 rounded transition-colors ${
                                 hasBase
-                                  ? 'bg-emerald-100 text-emerald-800'
+                                  ? 'bg-emerald-500 text-white shadow-xs'
                                   : 'bg-slate-200/80 text-slate-500'
                               }`}
                             >
                               {tube.baseSource
-                                ? tube.baseSource.toUpperCase()
+                                ? '100 µL'
                                 : '0 µL'}
-                            </span>
-                            <span
-                              className={`px-1.5 py-0.5 rounded-md ${
+                            </IsoLtr>
+                            <IsoLtr
+                              className={`px-1 py-0.5 rounded transition-colors ${
                                 tube.lalAdded
-                                  ? 'bg-violet-100 text-violet-800'
+                                  ? 'bg-violet-600 text-white shadow-xs'
                                   : 'bg-slate-200/80 text-slate-500'
                               }`}
                             >
-                              {tube.lalAdded ? '+LAL' : 'LAL'}
-                            </span>
+                              LAL
+                            </IsoLtr>
                           </div>
                         </div>
                       </div>
@@ -1245,319 +1355,473 @@ export function LalEndotoxinWorkbench({
                   })}
                 </div>
 
-                {/* Tactile Acrylic Rack Base Bar */}
-                <div className="w-full h-3 rounded-xl bg-gradient-to-r from-slate-300 via-slate-200 to-slate-300 border border-slate-300/90" />
-
-                {allPrepared && (
-                  <div className="text-[11px] font-extrabold text-sky-700 text-center">
-                    {isAr
-                      ? 'اسحب الحامل نحو الحاضنة الجافة 37.0 °C أو انقر على فتحات الحاضنة ←'
-                      : 'Drag this rack into the 37.0 °C Dry-Block or tap the heating wells →'}
+                {/* Brushed-Aluminum Acrylic Rack Base + Slim Fill Progress Counter */}
+                <div className="w-full space-y-1">
+                  <div className="w-full h-2.5 sm:h-3 rounded-lg bg-gradient-to-b from-slate-200 via-slate-300 to-slate-400/90 border border-slate-400/70 shadow-inner" />
+                  <div className="flex items-center gap-2 px-0.5">
+                    <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all duration-300 ${
+                          allPrepared ? 'bg-emerald-500' : 'bg-sky-500'
+                        }`}
+                        style={{ width: `${(filledStepsCount / 6) * 100}%` }}
+                      />
+                    </div>
+                    <IsoLtr className="font-lab-mono text-[10px] font-extrabold text-slate-600 tabular-nums shrink-0">
+                      {filledStepsCount}/6
+                    </IsoLtr>
                   </div>
-                )}
+                </div>
               </div>
 
-              {/* Adjacent 37.0 °C Benchtop Dry-Block Bay (also Spotlight target 3) */}
+              {/* Realistic Compact Aluminum/Slate Dry-Block Incubator */}
               <div
                 ref={incubatorBayRef}
                 data-tour="lal-water-bath"
                 data-testid="lal-incubator-bay"
-                onClick={handleEnterIncubator}
+                onClick={() => {
+                  if (allPrepared) handleEnterIncubator();
+                }}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    handleEnterIncubator();
+                    if (allPrepared) handleEnterIncubator();
                   }
                 }}
-                className={`w-full md:w-56 shrink-0 rounded-3xl border p-3 sm:p-4 flex md:flex-col items-center justify-between md:justify-center gap-3 transition-all cursor-pointer touch-none ${
+                className={`w-full md:w-56 shrink-0 rounded-2xl sm:rounded-3xl border px-3 py-2 sm:p-3.5 flex md:flex-col items-center justify-between md:justify-center gap-2.5 transition-all cursor-pointer touch-none bg-gradient-to-b from-slate-200 via-slate-100 to-slate-300/90 ${
                   allPrepared
-                    ? 'bg-gradient-to-b from-amber-50 to-orange-50/80 border-amber-400 shadow-lg ring-2 ring-amber-400/40 hover:scale-[1.02]'
-                    : 'bg-white/85 border-slate-200/90 shadow-sm hover:border-slate-300'
+                    ? 'border-amber-400 shadow-lg ring-2 ring-amber-400/40'
+                    : 'border-slate-300 shadow-sm hover:border-slate-400'
                 }`}
               >
-                <div className="flex items-center md:flex-col gap-2.5 text-start md:text-center">
-                  <div
-                    className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
-                      allPrepared
-                        ? 'bg-amber-500 text-white shadow-sm'
-                        : 'bg-slate-900 text-amber-400'
-                    }`}
-                  >
-                    <Thermometer className="w-5 h-5" aria-hidden="true" />
+                {/* Left/Top: Recessed LED Readout */}
+                <div className="flex md:flex-col items-center gap-2 min-w-0">
+                  <div className="rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 shadow-inner flex items-center gap-2 shrink-0">
+                    <span
+                      className={`w-2 h-2 rounded-full shrink-0 ${
+                        allPrepared ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'
+                      }`}
+                      aria-hidden="true"
+                    />
+                    <div className="font-lab-mono leading-none tabular-nums">
+                      <IsoLtr className="text-xs sm:text-sm font-extrabold text-amber-400">
+                        37.0 °C
+                      </IsoLtr>
+                      <span className="mx-1 text-slate-600 text-[10px]">|</span>
+                      <IsoLtr className="text-[10.5px] sm:text-xs font-extrabold text-sky-300">
+                        {isAr ? '60 د' : '60 min'}
+                      </IsoLtr>
+                    </div>
                   </div>
-                  <div>
-                    <div className="text-xs font-extrabold text-slate-900">
-                      {isAr ? 'حاضنة جافة 37.0 °C' : 'Dry-Block Incubator'}
-                    </div>
-                    <div
-                      dir="ltr"
-                      className="font-lab-mono text-[11px] font-extrabold text-amber-700 [direction:ltr]"
-                    >
-                      37.0 °C · 60 min
-                    </div>
+                  <div className="text-[10.5px] sm:text-xs font-extrabold text-slate-800 whitespace-nowrap">
+                    {isAr ? 'حاضنة جافة' : 'Dry-Block Incubator'}
                   </div>
                 </div>
 
-                {/* 3 Aluminum Dry-Block Wells Graphic */}
-                <div className="flex items-center gap-2 px-3 py-2 rounded-2xl bg-slate-800 border border-slate-700 shadow-inner">
-                  {['NC', 'PC', 'S'].map((code) => (
-                    <div
-                      key={code}
-                      className={`w-6 h-6 rounded-full border-2 flex items-center justify-center font-lab-mono text-[8.5px] font-extrabold ${
-                        allPrepared
-                          ? 'border-amber-400 bg-amber-950/60 text-amber-200 animate-pulse'
-                          : 'border-slate-600 bg-slate-950 text-slate-500'
-                      }`}
-                    >
-                      {code}
-                    </div>
-                  ))}
+                {/* Right/Bottom: Recessed Aluminum Block with 3 Cylindrical Heating Wells */}
+                <div className="rounded-xl bg-gradient-to-b from-slate-700 via-slate-800 to-slate-900 border border-slate-600 px-2.5 py-2 shadow-inner flex items-center gap-2 shrink-0">
+                  {(['nc', 'pc', 's'] as const).map((id) => {
+                    const cfg = TUBE_CONFIG[id];
+                    const seated = seatedInIncubator[id];
+                    const wellHover = tubeDrag?.hoverWell === id;
+                    return (
+                      <div
+                        key={id}
+                        data-testid={`lal-incubator-well-${id}`}
+                        className={`w-8 h-8 rounded-full border-2 flex items-center justify-center font-lab-mono text-[9px] font-extrabold transition-all ${
+                          seated
+                            ? 'border-emerald-400 bg-emerald-950/80 text-emerald-200 shadow-[0_0_8px_rgba(52,211,153,0.4)]'
+                            : wellHover
+                              ? 'border-amber-300 bg-amber-900/80 text-amber-100 scale-110'
+                              : allPrepared
+                                ? 'border-amber-400/90 bg-amber-950/70 text-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.35)]'
+                                : 'border-slate-500 bg-slate-950 text-slate-400'
+                        }`}
+                      >
+                        <span
+                          className="w-2 h-2 rounded-full me-0.5 shrink-0"
+                          style={{ backgroundColor: cfg.collar, opacity: seated ? 1 : 0.65 }}
+                          aria-hidden="true"
+                        />
+                        <IsoLtr>{cfg.code}</IsoLtr>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             </div>
 
-            {/* Bottom Tactile Pipette & Reagent Dock (Spotlight target 1) */}
+            {/* Bottom Pipetting Bench: Real SVG Micropipette, Tip Box, Waste Bin + 4 Standing Vials */}
             <div
               data-tour="lal-pipette-dock"
               data-testid="lal-pipette-dock"
-              className="shrink-0 w-full max-w-5xl mx-auto rounded-3xl bg-white/95 border border-slate-200/90 shadow-lg p-2.5 sm:p-3.5 flex flex-col gap-2 touch-none"
+              className="shrink-0 w-full max-w-5xl mx-auto rounded-2xl sm:rounded-3xl bg-white/95 border border-slate-200/90 shadow-md px-2 py-2 sm:p-3 flex flex-col gap-2 touch-none"
             >
-              {/* Row 1: Draggable 100 µL Micropipette + Sterile Tip Box & Tip Ejector Drop Zones */}
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                {/* Draggable 100 µL Micropipette Handle */}
-                <div className="flex items-center gap-2.5 min-w-0">
+              {/* Row 1: Real Draggable 100 µL Micropipette | Open Sterile Tip Box | Flip-Top Waste Bin */}
+              <div className="grid grid-cols-[1.25fr_1fr_1fr] items-end gap-1.5 sm:gap-3">
+                {/* 1. Real Draggable SVG Micropipette Seated in Stand */}
+                <div className="flex flex-col items-center justify-end gap-0.5">
                   <div
+                    ref={pipetteStandRef}
                     data-testid="lal-draggable-pipette"
                     onPointerDown={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
                       safeSetPointerCapture(e.currentTarget, e.pointerId);
-                      const adj = applyTouchPointerOffset(e.clientX, e.clientY, e.pointerType);
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const cx = rect.left + rect.width / 2;
+                      const cy = rect.top + rect.height / 2;
+                      const thumbLiftY = e.pointerType === 'touch' ? TOUCH_LIFT_PX : 0;
                       labAudio.playClick();
-                      setPipetteDrag({ pointerId: e.pointerId, x: adj.x, y: adj.y });
+                      setPipetteDrag({
+                        pointerId: e.pointerId,
+                        x: cx,
+                        y: cy,
+                        originX: cx,
+                        originY: cy,
+                        grabOffsetX: e.clientX - cx,
+                        grabOffsetY: e.clientY - cy,
+                        thumbLiftY,
+                        tiltDeg: 0,
+                        hoverTarget: null,
+                      });
                     }}
                     onPointerMove={(e) => {
                       if (!pipetteDrag || pipetteDrag.pointerId !== e.pointerId) return;
-                      const adj = applyTouchPointerOffset(e.clientX, e.clientY, e.pointerType);
-                      setPipetteDrag({ pointerId: e.pointerId, x: adj.x, y: adj.y });
+                      const nx = e.clientX - pipetteDrag.grabOffsetX;
+                      const ny = e.clientY - pipetteDrag.grabOffsetY - pipetteDrag.thumbLiftY;
+                      // Tip nozzle lies near the bottom center of the floating 64x134 SVG (~56px below center)
+                      const tipX = nx;
+                      const tipY = ny + 54;
+                      const hoverTarget = detectPipetteTarget(tipX, tipY);
+                      const isOverVial = Boolean(hoverTarget?.startsWith('lal-vial-'));
+                      const dx = nx - pipetteDrag.x;
+                      const targetTilt = isOverVial
+                        ? -16
+                        : Math.max(-10, Math.min(10, dx * 0.65));
+                      setPipetteDrag((prev) =>
+                        prev
+                          ? { ...prev, x: nx, y: ny, tiltDeg: targetTilt, hoverTarget }
+                          : null
+                      );
                     }}
                     onPointerUp={(e) => {
                       if (!pipetteDrag || pipetteDrag.pointerId !== e.pointerId) return;
                       safeReleasePointerCapture(e.currentTarget, e.pointerId);
-                      const adj = applyTouchPointerOffset(e.clientX, e.clientY, e.pointerType);
-                      const hit = (testId: string) => {
-                        const el = document.querySelector(`[data-testid="${testId}"]`);
-                        if (!el) return false;
-                        const r = el.getBoundingClientRect();
-                        return (
-                          adj.x >= r.left - 14 &&
-                          adj.x <= r.right + 14 &&
-                          adj.y >= r.top - 14 &&
-                          adj.y <= r.bottom + 14
-                        );
-                      };
-                      if (hit('lal-tip-box')) {
-                        handleAttachTip();
-                      } else if (hit('lal-eject-tip')) {
-                        handleEjectTip();
-                      } else {
-                        let matched = false;
-                        for (const src of SOURCE_CONFIG) {
-                          if (hit(`lal-vial-${src.id}`)) {
-                            handleAspirate(src.id);
-                            matched = true;
-                            break;
-                          }
-                        }
-                        if (!matched) {
-                          for (const tId of ['nc', 'pc', 's'] as const) {
-                            if (hit(`lal-tube-${tId}`)) {
-                              handleDispenseTube(tId);
-                              break;
-                            }
-                          }
-                        }
-                      }
+                      const nx = e.clientX - pipetteDrag.grabOffsetX;
+                      const ny = e.clientY - pipetteDrag.grabOffsetY - pipetteDrag.thumbLiftY;
+                      const tipX = nx;
+                      const tipY = ny + 54;
+                      const target = detectPipetteTarget(tipX, tipY);
+                      const originX = pipetteDrag.originX;
+                      const originY = pipetteDrag.originY;
                       setPipetteDrag(null);
+
+                      if (target === 'lal-tip-box') {
+                        handleAttachTip();
+                      } else if (target === 'lal-eject-tip') {
+                        handleEjectTip();
+                      } else if (target && target.startsWith('lal-vial-')) {
+                        const srcId = target.replace('lal-vial-', '') as LalSourceId;
+                        handleAspirate(srcId);
+                      } else if (target && target.startsWith('lal-tube-')) {
+                        const tId = target.replace('lal-tube-', '') as LalTubeId;
+                        handleDispenseTube(tId);
+                      } else {
+                        startPipetteSpringBack(nx, ny, originX, originY);
+                      }
                     }}
                     onPointerCancel={(e) => {
+                      if (!pipetteDrag) return;
                       safeReleasePointerCapture(e.currentTarget, e.pointerId);
+                      startPipetteSpringBack(
+                        pipetteDrag.x,
+                        pipetteDrag.y,
+                        pipetteDrag.originX,
+                        pipetteDrag.originY
+                      );
                       setPipetteDrag(null);
                     }}
                     onLostPointerCapture={() => setPipetteDrag(null)}
-                    className="h-11 px-3 rounded-xl bg-slate-900 text-sky-300 border-2 border-sky-400/70 flex items-center gap-2 shrink-0 relative cursor-grab active:cursor-grabbing touch-none shadow-sm"
+                    className={`relative w-full h-[76px] sm:h-[88px] rounded-2xl border flex items-center justify-center cursor-grab active:cursor-grabbing touch-none transition-colors ${
+                      pipetteDrag || pipetteSpringBack
+                        ? 'bg-slate-50/70 border-2 border-dashed border-sky-300'
+                        : 'bg-gradient-to-b from-slate-50 to-slate-100/90 border-slate-200 hover:border-sky-300'
+                    }`}
+                    aria-label={isAr ? 'الماصة الدقيقة 100 µL' : '100 µL Micropipette'}
                   >
-                    <Droplets className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span className="text-[11px] font-extrabold text-white whitespace-nowrap">
-                      {isAr ? 'اسحب الماصة 100 µL' : 'Drag 100 µL Pipette'}
-                    </span>
-                    {state.pipette.loadedSource && (
-                      <span
-                        className="w-3 h-3 rounded-full border border-white shrink-0"
-                        style={{
-                          backgroundColor: getSourceTint(state.pipette.loadedSource),
-                        }}
+                    {/* Faint stand slot base */}
+                    <div className="absolute bottom-1.5 w-14 h-2 rounded-full bg-slate-300/60 pointer-events-none" />
+                    {pipetteDrag || pipetteSpringBack ? (
+                      <div className="w-7 h-14 rounded-lg border-2 border-dashed border-slate-300/80 pointer-events-none" />
+                    ) : (
+                      <LalMicropipetteSvg
+                        hasTip={state.pipette.hasTip}
+                        liquidColor={
+                          state.pipette.loadedSource
+                            ? getSourceTint(state.pipette.loadedSource)
+                            : null
+                        }
+                        volumeText="100"
+                        className="w-11 h-[74px] sm:w-12 sm:h-[84px] drop-shadow-xs"
+                        popScale={pipettePopTick > 0}
+                        ejectingTip={ejectingTip}
                       />
                     )}
                   </div>
-                  <div className="min-w-0 leading-tight">
-                    <div className="text-[11px] sm:text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
-                      <span
-                        dir="ltr"
-                        data-testid="lal-pipette-status"
-                        className={`font-lab-mono text-[10px] px-1.5 py-0.5 rounded-md ${
-                          !state.pipette.hasTip
-                            ? 'bg-slate-100 text-slate-500'
-                            : state.pipette.loadedSource
-                              ? 'bg-sky-100 text-sky-800'
-                              : tipNeedsEjectWarning
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-emerald-100 text-emerald-800'
-                        }`}
-                      >
-                        {!state.pipette.hasTip
-                          ? isAr
-                            ? 'بلا طرف'
-                            : 'No Tip'
-                          : state.pipette.loadedSource
-                            ? `100 µL ${state.pipette.loadedSource.toUpperCase()}`
-                            : tipNeedsEjectWarning
-                              ? isAr
-                                ? 'طرف مستعمل'
-                                : 'Used Tip'
-                              : isAr
-                                ? 'طرف معقّم ✓'
-                                : 'Sterile Tip ✓'}
-                      </span>
-                    </div>
-                    <p className="text-[10px] sm:text-[11px] font-semibold text-slate-500 truncate">
-                      {!state.pipette.hasTip
-                        ? isAr
-                          ? 'اسحب الماصة إلى صندوق الأطراف لتركيب طرف جديد'
-                          : 'Drag pipette onto Tip Box to mount a fresh pyrogen-free tip'
+                  <span
+                    data-testid="lal-pipette-status"
+                    className={`text-[10px] sm:text-[11px] font-extrabold px-2 py-0.5 rounded-md whitespace-nowrap leading-none ${
+                      !state.pipette.hasTip
+                        ? 'bg-slate-100 text-slate-600'
                         : state.pipette.loadedSource
-                          ? isAr
-                            ? 'اسحب الماصة إلى الأنبوب المستهدف (NC / PC / S) للتفريغ'
-                            : 'Drag pipette onto target glass tube (NC / PC / S) to dispense'
+                          ? 'bg-sky-100 text-sky-900'
                           : tipNeedsEjectWarning
-                            ? isAr
-                              ? 'اسحب الماصة إلى سلة الطرد قبل سحب محلول مختلف!'
-                              : 'Drag pipette onto Waste Bin before switching liquids!'
-                            : isAr
-                              ? 'اسحب الماصة إلى قارورة المحلول بالأسفل لسحب 100 µL'
-                              : 'Drag pipette onto a reagent vial below to aspirate 100 µL'}
-                    </p>
-                  </div>
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-emerald-100 text-emerald-900'
+                    }`}
+                  >
+                    {!state.pipette.hasTip ? (
+                      isAr ? 'بلا طرف' : 'No tip'
+                    ) : state.pipette.loadedSource ? (
+                      <IsoLtr className="font-lab-mono tabular-nums">100 µL</IsoLtr>
+                    ) : tipNeedsEjectWarning ? (
+                      isAr ? 'طرف مستعمل' : 'Used tip'
+                    ) : (
+                      isAr ? 'طرف معقّم' : 'Sterile tip'
+                    )}
+                  </span>
                 </div>
 
-                {/* Pyrogen-Free Tip Box & Tip Ejector Bin Drop Zones */}
-                <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                  <div
-                    data-testid="lal-tip-box"
-                    className={`h-9 px-2.5 sm:px-3 rounded-xl border-2 border-dashed text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${
-                      !state.pipette.hasTip
-                        ? 'bg-sky-50 border-sky-500 text-sky-900'
-                        : 'bg-slate-50 border-slate-300 text-slate-600'
-                    }`}
-                  >
-                    <Flame className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{isAr ? 'صندوق الأطراف' : 'Tip Box'}</span>
-                  </div>
+                {/* 2. Real SVG Open Hinged Sterile Tip Box */}
+                <div
+                  data-testid="lal-tip-box"
+                  className={`flex flex-col items-center justify-end gap-0.5 px-1 py-1 rounded-2xl border transition-all ${
+                    pipetteDrag?.hoverTarget === 'lal-tip-box'
+                      ? 'bg-sky-100/90 border-sky-500 ring-2 ring-sky-400 scale-[1.03]'
+                      : !isExamMode && nextRequiredTargetId === 'lal-tip-box'
+                        ? 'bg-sky-50/80 border-sky-400 ring-2 ring-sky-400/50 animate-pulse'
+                        : 'bg-slate-50/70 border-slate-200'
+                  }`}
+                >
+                  <LalTipBoxSvg
+                    hasEmptySlot={state.pipette.hasTip}
+                    emptyCount={state.pipette.tipsUsedCount}
+                    highlight={!isExamMode && nextRequiredTargetId === 'lal-tip-box'}
+                    hoverActive={pipetteDrag?.hoverTarget === 'lal-tip-box'}
+                    className="w-[74px] h-[60px] sm:w-[86px] sm:h-[68px]"
+                  />
+                  <span className="text-[10.5px] sm:text-[11px] font-extrabold text-slate-800 whitespace-nowrap leading-none">
+                    {isAr ? 'صندوق الأطراف' : 'Tip Box'}
+                  </span>
+                </div>
 
-                  <div
-                    data-testid="lal-eject-tip"
-                    className={`h-9 px-2.5 sm:px-3 rounded-xl border-2 border-dashed text-[11px] sm:text-xs font-extrabold inline-flex items-center gap-1.5 transition-all ${
-                      tipNeedsEjectWarning
-                        ? 'bg-amber-50 border-amber-500 text-amber-900'
-                        : 'bg-slate-50 border-slate-300 text-slate-600'
-                    }`}
-                  >
-                    <Trash2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>{isAr ? 'سلة الطرد' : 'Waste Bin'}</span>
-                  </div>
+                {/* 3. Real SVG Benchtop Tip Waste Bin */}
+                <div
+                  data-testid="lal-eject-tip"
+                  className={`flex flex-col items-center justify-end gap-0.5 px-1 py-1 rounded-2xl border transition-all ${
+                    pipetteDrag?.hoverTarget === 'lal-eject-tip'
+                      ? 'bg-rose-100/90 border-rose-500 ring-2 ring-rose-400 scale-[1.03]'
+                      : !isExamMode && nextRequiredTargetId === 'lal-eject-tip'
+                        ? 'bg-rose-50/80 border-rose-400 ring-2 ring-rose-400/50 animate-pulse'
+                        : 'bg-slate-50/70 border-slate-200'
+                  }`}
+                >
+                  <LalWasteBinSvg
+                    highlight={!isExamMode && nextRequiredTargetId === 'lal-eject-tip'}
+                    hoverActive={pipetteDrag?.hoverTarget === 'lal-eject-tip'}
+                    lidOpen={ejectingTip}
+                    className="w-[58px] h-[60px] sm:w-[66px] sm:h-[68px]"
+                  />
+                  <span className="text-[10.5px] sm:text-[11px] font-extrabold text-slate-800 whitespace-nowrap leading-none">
+                    {isAr ? 'سلة الطرد' : 'Waste Bin'}
+                  </span>
                 </div>
               </div>
 
-              {/* Row 2: 4 Depyrogenated Reagent Vial Drop Targets */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 sm:gap-2.5">
+              {/* Row 2: 4 Standing Borosilicate Reagent Vials (Balanced grid-cols-4) */}
+              <div className="grid grid-cols-4 gap-1.5 sm:gap-2.5 pt-1 border-t border-slate-100">
                 {SOURCE_CONFIG.map((src) => {
                   const isLoaded = state.pipette.loadedSource === src.id;
+                  const isHovered = pipetteDrag?.hoverTarget === `lal-vial-${src.id}`;
+                  const isNextVial =
+                    !isExamMode && nextRequiredTargetId === `lal-vial-${src.id}`;
+
                   return (
                     <div
                       key={src.id}
                       data-testid={`lal-vial-${src.id}`}
-                      className={`rounded-2xl border px-2.5 py-1.5 sm:px-3 sm:py-2 flex items-center gap-2 text-start transition-all touch-none ${
-                        isLoaded
-                          ? 'bg-sky-50 border-sky-500 ring-2 ring-sky-400/30'
-                          : `bg-slate-50/70 ${src.borderColor}`
+                      className={`rounded-2xl border px-0.5 py-1 sm:px-2 sm:py-1.5 flex flex-col items-center justify-center gap-0.5 text-center transition-all touch-none ${
+                        isHovered
+                          ? `bg-sky-50 border-sky-500 ring-2 ${src.ringColor} scale-[1.04]`
+                          : isNextVial
+                            ? `bg-white border-sky-400 ring-2 ${src.ringColor} animate-pulse`
+                            : isLoaded
+                              ? 'bg-sky-50/70 border-sky-400'
+                              : 'bg-slate-50/60 border-slate-200'
                       }`}
                     >
-                      <svg
-                        viewBox="0 0 28 38"
-                        className="w-5 h-7 sm:w-6 sm:h-8 shrink-0"
-                        aria-hidden="true"
-                      >
-                        <rect x="8" y="2" width="12" height="6" rx="2" fill={src.capColor} />
-                        <rect
-                          x="5"
-                          y="10"
-                          width="18"
-                          height="25"
-                          rx="4"
-                          fill="#FFFFFF"
-                          stroke="#94A3B8"
-                          strokeWidth="1.5"
-                        />
-                        <rect
-                          x="6.5"
-                          y="18"
-                          width="15"
-                          height="15.5"
-                          rx="2.5"
-                          fill={src.liquidColor}
-                        />
-                      </svg>
-                      <div className="min-w-0 leading-tight">
-                        <div className="text-xs font-extrabold text-slate-900 truncate">
-                          {isAr ? src.ar : src.en}
+                      <LalReagentVialSvg
+                        capColor={src.capColor}
+                        liquidColor={src.liquidColor}
+                        labelCode={src.bottleCode}
+                        className="w-10 h-12 sm:w-12 sm:h-14"
+                      />
+                      <div className="leading-tight w-full min-w-0">
+                        <div className="text-[10px] sm:text-[11px] font-extrabold text-slate-900 truncate">
+                          {isAr ? (
+                            <>
+                              {src.arNamePrefix}{' '}
+                              <IsoLtr className="font-lab-mono">{src.arNameLtr}</IsoLtr>
+                            </>
+                          ) : (
+                            <IsoLtr>{src.en}</IsoLtr>
+                          )}
                         </div>
-                        <div className="text-[11px] font-bold text-slate-600 truncate">
-                          {isAr ? src.subAr : src.subEn}
+                        <div className="text-[9.5px] sm:text-[10px] font-bold text-slate-500 truncate">
+                          {isAr ? (
+                            src.subArPrefix ? (
+                              <>
+                                {src.subArPrefix}{' '}
+                                <IsoLtr className="font-lab-mono tabular-nums">
+                                  {src.subArLtr}
+                                </IsoLtr>
+                              </>
+                            ) : (
+                              <IsoLtr className="font-lab-mono tabular-nums">
+                                {src.subArLtr}
+                              </IsoLtr>
+                            )
+                          ) : (
+                            <IsoLtr className="tabular-nums">{src.subEn}</IsoLtr>
+                          )}
                         </div>
                       </div>
                     </div>
                   );
                 })}
               </div>
+            </div>
 
-              {/* Floating Visual Pipette Cursor During Active Drag */}
-              {pipetteDrag && (
-                <div
-                  className="fixed z-50 pointer-events-none -translate-x-1/2 -translate-y-full"
-                  style={{ left: pipetteDrag.x, top: pipetteDrag.y }}
-                >
-                  <svg viewBox="0 0 40 96" className="w-9 h-20 drop-shadow-md" aria-hidden="true">
-                    <rect x="14" y="4" width="12" height="12" rx="3" fill="#0284C7" />
-                    <rect x="10" y="16" width="20" height="40" rx="7" fill="#0F172A" />
-                    <path d="M 15 56 L 25 56 L 23 72 L 17 72 Z" fill="#CBD5E1" />
-                    {state.pipette.hasTip && (
-                      <path
-                        d="M 16 72 L 24 72 L 21 94 L 19 94 Z"
-                        fill={
+            {/* Topmost 1:1 GPU Portal Layers for Real-Object Dragging & 180 ms Spring-Back */}
+            {typeof document !== 'undefined' &&
+              (pipetteDrag || pipetteSpringBack) &&
+              createPortal(
+                <div className="fixed inset-0 z-50 pointer-events-none" aria-hidden="true">
+                  {pipetteDrag && (
+                    <div
+                      style={{
+                        position: 'fixed',
+                        left: 0,
+                        top: 0,
+                        transform: `translate3d(${pipetteDrag.x}px, ${pipetteDrag.y}px, 0) translate(-50%, -50%)`,
+                        willChange: 'transform',
+                      }}
+                    >
+                      <LalMicropipetteSvg
+                        hasTip={state.pipette.hasTip}
+                        liquidColor={
                           state.pipette.loadedSource
                             ? getSourceTint(state.pipette.loadedSource)
-                            : '#E0F2FE'
+                            : null
                         }
-                        stroke="#0284C7"
-                        strokeWidth="1.4"
+                        volumeText="100"
+                        angleDeg={pipetteDrag.tiltDeg}
+                        className="w-16 h-[132px] drop-shadow-xl"
                       />
-                    )}
-                  </svg>
-                </div>
+                    </div>
+                  )}
+                  {pipetteSpringBack && (
+                    <div
+                      style={{
+                        position: 'fixed',
+                        left: 0,
+                        top: 0,
+                        transform: `translate3d(${
+                          pipetteSpringBack.settled ? pipetteSpringBack.toX : pipetteSpringBack.x
+                        }px, ${
+                          pipetteSpringBack.settled ? pipetteSpringBack.toY : pipetteSpringBack.y
+                        }px, 0) translate(-50%, -50%) scale(${pipetteSpringBack.settled ? 0.65 : 1})`,
+                        transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                        willChange: 'transform',
+                      }}
+                    >
+                      <LalMicropipetteSvg
+                        hasTip={state.pipette.hasTip}
+                        liquidColor={
+                          state.pipette.loadedSource
+                            ? getSourceTint(state.pipette.loadedSource)
+                            : null
+                        }
+                        volumeText="100"
+                        className="w-16 h-[132px] drop-shadow-lg"
+                      />
+                    </div>
+                  )}
+                </div>,
+                document.body
               )}
-            </div>
+
+            {typeof document !== 'undefined' &&
+              (tubeDrag || tubeSpringBack) &&
+              createPortal(
+                <div className="fixed inset-0 z-50 pointer-events-none" aria-hidden="true">
+                  {tubeDrag && (
+                    <div
+                      style={{
+                        position: 'fixed',
+                        left: 0,
+                        top: 0,
+                        transform: `translate3d(${tubeDrag.x}px, ${tubeDrag.y}px, 0) translate(-50%, -50%) scale(1.06)`,
+                        willChange: 'transform',
+                      }}
+                    >
+                      <LalReactionTubeSvg
+                        id={`drag-${tubeDrag.tubeId}`}
+                        code={TUBE_CONFIG[tubeDrag.tubeId].code}
+                        collarColor={TUBE_CONFIG[tubeDrag.tubeId].collar}
+                        fillPct={88}
+                        liquidColor={getLiquidTintForTube(
+                          state.tubes[tubeDrag.tubeId].baseSource,
+                          state.tubes[tubeDrag.tubeId].lalAdded
+                        )}
+                        className="w-14 h-28 drop-shadow-xl"
+                      />
+                    </div>
+                  )}
+                  {tubeSpringBack && (
+                    <div
+                      style={{
+                        position: 'fixed',
+                        left: 0,
+                        top: 0,
+                        transform: `translate3d(${
+                          tubeSpringBack.settled ? tubeSpringBack.toX : tubeSpringBack.x
+                        }px, ${
+                          tubeSpringBack.settled ? tubeSpringBack.toY : tubeSpringBack.y
+                        }px, 0) translate(-50%, -50%)`,
+                        transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                        willChange: 'transform',
+                      }}
+                    >
+                      <LalReactionTubeSvg
+                        id={`spring-${tubeSpringBack.tubeId}`}
+                        code={TUBE_CONFIG[tubeSpringBack.tubeId].code}
+                        collarColor={TUBE_CONFIG[tubeSpringBack.tubeId].collar}
+                        fillPct={88}
+                        liquidColor={getLiquidTintForTube(
+                          state.tubes[tubeSpringBack.tubeId].baseSource,
+                          state.tubes[tubeSpringBack.tubeId].lalAdded
+                        )}
+                        className="w-14 h-28 drop-shadow-lg"
+                      />
+                    </div>
+                  )}
+                </div>,
+                document.body
+              )}
           </>
         )}
 
@@ -1582,17 +1846,29 @@ export function LalEndotoxinWorkbench({
                 <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0" aria-hidden="true" />
               )}
               <span>
-                {state.vibrationDisrupted
-                  ? isAr
+                {state.vibrationDisrupted ? (
+                  isAr
                     ? 'تم رصد اهتزاز أثناء الحضن! قد يتكسر الجل الهلامي عند القراءة.'
                     : 'Vibration recorded during incubation! Fragile coagulin clot may fail.'
-                  : state.incubationComplete
-                    ? isAr
-                      ? 'اكتمل الحضن 60 دقيقة عند 37.0 °C بنجاح! ارفع الحامل بلطف لاختبار القلب 180°.'
-                      : '60 min @ 37.0 °C complete! Gently lift the rack for the 180° inversion test.'
-                    : isAr
-                      ? 'تجنب الاهتزاز أثناء الحضن — لا تنقر أو تحرّك الحاضنة حتى يكتمل العدّ!'
-                      : 'Avoid Vibration During Incubation — do not tap or shake the block!'}
+                ) : state.incubationComplete ? (
+                  isAr ? (
+                    <>
+                      اكتمل الحضن (<IsoLtr className="tabular-nums">60 د</IsoLtr>) عند{' '}
+                      <IsoLtr className="tabular-nums">37.0 °C</IsoLtr> بنجاح! ارفع الحامل بلطف للقلب{' '}
+                      <IsoLtr className="tabular-nums">180°</IsoLtr>.
+                    </>
+                  ) : (
+                    <>
+                      <IsoLtr className="tabular-nums">60 min</IsoLtr> @{' '}
+                      <IsoLtr className="tabular-nums">37.0 °C</IsoLtr> complete! Gently lift the rack
+                      for the <IsoLtr className="tabular-nums">180°</IsoLtr> inversion test.
+                    </>
+                  )
+                ) : isAr ? (
+                  'تجنب الاهتزاز أثناء الحضن — لا تنقر أو تحرّك الحاضنة حتى يكتمل العدّ!'
+                ) : (
+                  'Avoid Vibration During Incubation — do not tap or shake the block!'
+                )}
               </span>
             </div>
 
@@ -1620,30 +1896,33 @@ export function LalEndotoxinWorkbench({
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     {isAr ? 'حرارة البلوك الجاف' : 'DRY-BLOCK TEMP'}
                   </div>
-                  <div
-                    dir="ltr"
-                    className="font-lab-mono text-2xl sm:text-3xl font-extrabold text-amber-400 tabular-nums"
-                  >
+                  <IsoLtr className="font-lab-mono text-2xl sm:text-3xl font-extrabold text-amber-400 tabular-nums">
                     {LAL_TARGET_TEMP_C.toFixed(1)} °C
-                  </div>
+                  </IsoLtr>
                 </div>
 
                 <div className="text-end">
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                    {isAr ? 'زمن الحضن (USP <85>)' : 'INCUBATION TIMER'}
+                    {isAr ? (
+                      <>
+                        زمن الحضن (<IsoLtr>USP &lt;85&gt;</IsoLtr>)
+                      </>
+                    ) : (
+                      'INCUBATION TIMER'
+                    )}
                   </div>
-                  <div
-                    dir="ltr"
-                    data-testid="lal-incubation-timer"
+                  <IsoLtr
                     className={`font-lab-mono text-2xl sm:text-3xl font-extrabold tabular-nums ${
                       state.incubationComplete
                         ? 'text-emerald-400'
                         : 'text-sky-300'
                     }`}
                   >
-                    {String(state.incubationMinutes).padStart(2, '0')} /{' '}
-                    {LAL_INCUBATION_TARGET_MIN} min
-                  </div>
+                    <span data-testid="lal-incubation-timer">
+                      {String(state.incubationMinutes).padStart(2, '0')} /{' '}
+                      {LAL_INCUBATION_TARGET_MIN} {isAr ? 'د' : 'min'}
+                    </span>
+                  </IsoLtr>
                 </div>
               </div>
 
@@ -1791,19 +2070,23 @@ export function LalEndotoxinWorkbench({
                 <span className="text-slate-600 inline-flex items-center gap-1.5">
                   <RotateCw className="w-4 h-4 text-sky-600" aria-hidden="true" />
                   <span>
-                    {isAr
-                      ? `اسحب الأنبوب ${TUBE_CONFIG[activeTubeId].code} أو شريط الزاوية لقلبه 180°`
-                      : `Drag tube ${TUBE_CONFIG[activeTubeId].code} or the angle dial smoothly to 180°`}
+                    {isAr ? (
+                      <>
+                        اسحب الأنبوب <IsoLtr className="font-lab-mono">{TUBE_CONFIG[activeTubeId].code}</IsoLtr> أو شريط الزاوية لقلبه{' '}
+                        <IsoLtr className="tabular-nums">180°</IsoLtr>
+                      </>
+                    ) : (
+                      <>
+                        Drag tube <IsoLtr className="font-lab-mono">{TUBE_CONFIG[activeTubeId].code}</IsoLtr> or the angle dial smoothly to{' '}
+                        <IsoLtr className="tabular-nums">180°</IsoLtr>
+                      </>
+                    )}
                   </span>
                 </span>
 
-                <span
-                  dir="ltr"
-                  data-testid="lal-active-angle"
-                  className="font-lab-mono text-sm font-extrabold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-xl tabular-nums"
-                >
-                  {activeTube.inversionAngleDeg}°
-                </span>
+                <IsoLtr className="font-lab-mono text-sm font-extrabold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-0.5 rounded-xl tabular-nums">
+                  <span data-testid="lal-active-angle">{activeTube.inversionAngleDeg}°</span>
+                </IsoLtr>
               </div>
 
               {/* Rotatable Hero SVG Tube */}
@@ -2049,9 +2332,17 @@ export function LalEndotoxinWorkbench({
                 </div>
               ) : (
                 <div className="rounded-2xl bg-white/85 border border-slate-200 px-4 py-2.5 text-center text-xs font-bold text-slate-600">
-                  {isAr
-                    ? 'اقلب الأنابيب الثلاثة (NC، PC، S) بزاوية 180° لتفعيل قرار مراقبة الجودة النهائي.'
-                    : 'Invert all 3 tubes (NC, PC, S) to 180° to unlock the final QC release verdict.'}
+                  {isAr ? (
+                    <>
+                      اقلب الأنابيب الثلاثة (<IsoLtr>NC</IsoLtr>، <IsoLtr>PC</IsoLtr>، <IsoLtr>S</IsoLtr>) بزاوية{' '}
+                      <IsoLtr className="tabular-nums">180°</IsoLtr> لتفعيل قرار مراقبة الجودة النهائي.
+                    </>
+                  ) : (
+                    <>
+                      Invert all 3 tubes (<IsoLtr>NC, PC, S</IsoLtr>) to{' '}
+                      <IsoLtr className="tabular-nums">180°</IsoLtr> to unlock the final QC release verdict.
+                    </>
+                  )}
                 </div>
               )}
             </div>

@@ -123,32 +123,35 @@ const GRAM_SHELF_ITEMS: ReadonlyArray<{
   labelAr: string;
   labelEn: string;
   time: string;
-  warn?: boolean;
+  badgeClass: string;
 }> = [
   {
     id: 'crystal-violet',
     labelAr: 'بنفسج بلوري',
     labelEn: 'Crystal Violet',
-    time: '60 s',
+    time: '60s',
+    badgeClass: 'bg-violet-100 text-violet-900 border border-violet-300',
   },
   {
     id: 'iodine',
     labelAr: 'يود غرام',
     labelEn: 'Iodine',
-    time: '60 s',
+    time: '60s',
+    badgeClass: 'bg-amber-100 text-amber-900 border border-amber-300',
   },
   {
     id: 'decolorizer',
     labelAr: 'كحول مزيل',
     labelEn: 'Alcohol',
-    time: '10–15 s',
-    warn: true,
+    time: '10–15s',
+    badgeClass: 'bg-rose-100 text-rose-800 border border-rose-300',
   },
   {
     id: 'safranin',
     labelAr: 'صفرانين',
     labelEn: 'Safranin',
-    time: '45–60 s',
+    time: '45–60s',
+    badgeClass: 'bg-pink-100 text-pink-900 border border-pink-300',
   },
 ];
 
@@ -1171,7 +1174,7 @@ export function StainingBench({
       />
 
       {/* Non-overlapping 5-Zone Main Vertical Column */}
-      <main className="flex-1 min-h-0 flex flex-col overflow-hidden relative px-2.5 sm:px-5 pb-2.5 pt-1.5 gap-2">
+      <main className="flex-1 min-h-0 flex flex-col overflow-hidden relative px-2 sm:px-5 pb-2.5 pt-1.5 gap-2">
         {/* Ephemeral Warning / Confirmation Toast */}
         {banner && (
           <div
@@ -1614,7 +1617,7 @@ export function StainingBench({
         {/* ZONE 4: Dedicated Bottom Reagent Shelf (4 Stain Dropper Bottles + Blotting Paper in clean grid-cols-5) */}
         <section
           data-testid="staining-reagent-dock"
-          className="shrink-0 w-full max-w-3xl mx-auto rounded-2xl bg-white/95 border border-slate-200/90 border-t-[3px] border-t-slate-300 px-1.5 sm:px-3 pt-2 pb-1.5 shadow-sm"
+          className="shrink-0 w-full max-w-3xl mx-auto rounded-2xl bg-white/95 border border-slate-200/90 border-t-[3px] border-t-slate-300 px-1 sm:px-3 pt-2 pb-1.5 shadow-sm"
         >
           {protocol === 'gram' ? (
             <div className="grid grid-cols-5 gap-1 sm:gap-2.5 items-stretch">
@@ -1662,17 +1665,19 @@ export function StainingBench({
                         className="w-9 h-11 sm:w-11 sm:h-14"
                       />
                     </div>
-                    <div className="mt-1 text-center leading-tight min-h-[34px] flex flex-col items-center justify-between">
-                      <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15] line-clamp-2">
+                    <div className="mt-1 w-full text-center leading-tight flex flex-col items-center justify-between gap-1">
+                      <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15] line-clamp-2 min-h-[22px] flex items-center justify-center">
                         {isAr ? item.labelAr : item.labelEn}
                       </span>
                       <span
-                        dir="ltr"
-                        className={`mt-0.5 inline-block [unicode-bidi:isolate] font-lab-mono text-[8.5px] sm:text-[10px] font-bold ${
-                          item.warn ? 'text-rose-700' : 'text-slate-500'
-                        }`}
+                        className={`inline-flex items-center justify-center rounded-full px-1.5 py-1 text-[12.5px] sm:text-[13px] font-extrabold leading-none tabular-nums whitespace-nowrap ${item.badgeClass}`}
                       >
-                        {item.time}
+                        <span
+                          dir="ltr"
+                          className="inline-block [unicode-bidi:isolate]"
+                        >
+                          {item.time}
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -1712,11 +1717,11 @@ export function StainingBench({
                 >
                   <BlottingPaperSvg className="w-9 h-11 sm:w-11 sm:h-13" />
                 </div>
-                <div className="mt-1 text-center leading-tight min-h-[34px] flex flex-col items-center justify-between">
-                  <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15] line-clamp-2">
+                <div className="mt-1 w-full text-center leading-tight flex flex-col items-center justify-between gap-1">
+                  <span className="text-[9.5px] sm:text-[11px] font-extrabold text-slate-800 leading-[1.15] line-clamp-2 min-h-[22px] flex items-center justify-center">
                     {isAr ? 'ورق تنشيف' : 'Blot Paper'}
                   </span>
-                  <span className="mt-0.5 text-[8.5px] sm:text-[10px] font-bold text-slate-500">
+                  <span className="inline-flex items-center justify-center rounded-full px-1.5 py-1 text-[12.5px] sm:text-[13px] font-extrabold leading-none tabular-nums whitespace-nowrap bg-slate-100 text-slate-800 border border-slate-300">
                     {isAr ? 'تجفيف' : 'Dry'}
                   </span>
                 </div>

@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Activity,
   CheckCircle2,
   FlaskConical,
-  Sparkles,
   Tablet,
 } from 'lucide-react';
 import {
@@ -45,7 +45,7 @@ import {
   StudioDiagnosisItem,
   StudioResultModal,
 } from '../studio/StudioResultModal';
-import { SpectrophotometerHero } from './SpectrophotometerHero';
+import { LensTissueSvg, SpectrophotometerHero } from './SpectrophotometerHero';
 import { UvVisCalibrationChart } from './UvVisCalibrationChart';
 import { UvVisLabPadModal } from './UvVisLabPadModal';
 
@@ -60,10 +60,18 @@ export interface UvVisWorkbenchProps {
 type ActiveDrag =
   | {
       kind: 'tissue';
+      pointerId: number;
+      sourceEl: HTMLElement | null;
       x: number;
       y: number;
       lastX: number;
       lastY: number;
+      originX: number;
+      originY: number;
+      grabOffsetX: number;
+      grabOffsetY: number;
+      thumbLiftY: number;
+      tiltDeg: number;
     }
   | {
       kind: 'cuvette';
@@ -75,6 +83,16 @@ type ActiveDrag =
       y: number;
       moved: boolean;
     };
+
+interface TissueSpringBack {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  started: boolean;
+}
+
+const TISSUE_TOUCH_LIFT_PX = 22;
 
 export function UvVisWorkbench({
   muted,
@@ -101,6 +119,7 @@ export function UvVisWorkbench({
     createInitialUvVisState()
   );
   const [drag, setDrag] = useState<ActiveDrag | null>(null);
+  const [tissueSpringBack, setTissueSpringBack] = useState<TissueSpringBack | null>(null);
   const [hoverZone, setHoverZone] = useState<'cradle' | 'holder' | null>(null);
   const [beamPulseActive, setBeamPulseActive] = useState(false);
   const [labPadOpen, setLabPadOpen] = useState(false);
@@ -122,6 +141,8 @@ export function UvVisWorkbench({
       isExamMode ||
       showReport ||
       labPadOpen ||
+      drag !== null ||
+      tissueSpringBack !== null ||
       state.submittedUnknownConcUgMl !== null
     ) {
       return null;
@@ -256,12 +277,15 @@ export function UvVisWorkbench({
       actionType: 'tap',
       label: isAr ? 'اعتمد التقرير' : 'Confirm & grade',
     };
-  }, [isExamMode, showReport, labPadOpen, isAr, state, concInput]);
+  }, [isExamMode, showReport, labPadOpen, drag, tissueSpringBack, isAr, state, concInput]);
 
   const cradleRef = useRef<HTMLDivElement | null>(null);
   const holderRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<ActiveDrag | null>(null);
+  dragRef.current = drag;
   const beamTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+  const springTimerRef = useRef<number | null>(null);
   const completedReportedRef = useRef(false);
 
   const specs = useMemo(
@@ -318,6 +342,7 @@ export function UvVisWorkbench({
     return () => {
       if (beamTimerRef.current !== null) window.clearTimeout(beamTimerRef.current);
       if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
+      if (springTimerRef.current !== null) window.clearTimeout(springTimerRef.current);
       labAudio.stopAllLoops();
     };
   }, []);
@@ -639,17 +664,30 @@ export function UvVisWorkbench({
     if (!drag) return;
 
     const handleMove = (e: PointerEvent) => {
+      const current = dragRef.current;
+      if (!current) return;
       e.preventDefault();
-      const pt = applyTouchPointerOffset(e.clientX, e.clientY, e.pointerType);
       const cradleRect = cradleRef.current?.getBoundingClientRect();
       const holderRect = holderRef.current?.getBoundingClientRect();
 
-      if (drag.kind === 'tissue') {
-        const overCradle = pointInRect(pt.x, pt.y, cradleRect, 24);
-        const overHolder = pointInRect(pt.x, pt.y, holderRect, 20);
+      if (current.kind === 'tissue') {
+        if (e.pointerId !== current.pointerId) return;
+        const x = e.clientX - current.grabOffsetX;
+        const y = e.clientY - current.grabOffsetY - current.thumbLiftY;
+        const overCradle = pointInRect(x, y, cradleRect, 24);
+        const overHolder = pointInRect(x, y, holderRect, 20);
         setHoverZone(overCradle ? 'cradle' : overHolder ? 'holder' : null);
 
-        const dist = Math.hypot(pt.x - drag.lastX, pt.y - drag.lastY);
+        const dx = x - current.lastX;
+        const dist = Math.hypot(dx, y - current.lastY);
+        const targetTilt =
+          Math.abs(dx) > 0.4
+            ? Math.max(-10, Math.min(10, dx * 1.45))
+            : current.tiltDeg * 0.85;
+        const nextTilt = Number(
+          (current.tiltDeg * 0.45 + targetTilt * 0.55).toFixed(2)
+        );
+
         if ((overCradle || overHolder) && dist > 3) {
           setState((prev) => {
             const targetId = overCradle
@@ -676,12 +714,14 @@ export function UvVisWorkbench({
 
         setDrag((prev) =>
           prev && prev.kind === 'tissue'
-            ? { ...prev, x: pt.x, y: pt.y, lastX: pt.x, lastY: pt.y }
+            ? { ...prev, x, y, lastX: x, lastY: y, tiltDeg: nextTilt }
             : prev
         );
       } else {
+        const pt = applyTouchPointerOffset(e.clientX, e.clientY, e.pointerType);
         const moved =
-          drag.moved || Math.hypot(pt.x - drag.startX, pt.y - drag.startY) > 8;
+          current.moved ||
+          Math.hypot(pt.x - current.startX, pt.y - current.startY) > 8;
         const overHolder = pointInRect(pt.x, pt.y, holderRect, 20);
         const overCradle = pointInRect(pt.x, pt.y, cradleRect, 20);
         setHoverZone(overHolder ? 'holder' : overCradle ? 'cradle' : null);
@@ -694,18 +734,28 @@ export function UvVisWorkbench({
     };
 
     const handleUp = (e: PointerEvent) => {
-      const pt = applyTouchPointerOffset(e.clientX, e.clientY, e.pointerType);
+      const current = dragRef.current;
+      if (!current) return;
       const cradleRect = cradleRef.current?.getBoundingClientRect();
       const holderRect = holderRef.current?.getBoundingClientRect();
 
-      if (drag.kind === 'tissue') {
-        if (pointInRect(pt.x, pt.y, cradleRect, 24)) {
+      if (current.kind === 'tissue') {
+        if (e.pointerId !== current.pointerId) return;
+        try {
+          current.sourceEl?.releasePointerCapture(e.pointerId);
+        } catch {
+          // ignore if capture already released
+        }
+        const dropX = current.x;
+        const dropY = current.y;
+        if (pointInRect(dropX, dropY, cradleRect, 24)) {
           // Ensure gentle wipe completion on release over cradle if near done
           setState((prev) => {
             const id = prev.cradleCuvetteId;
             if (!id) return prev;
-            const nextPct = Math.min(100, (prev.wipeProgress[id] ?? 0) + 35);
-            if (nextPct >= 100 && (prev.wipeProgress[id] ?? 0) < 100) {
+            const prevPct = prev.wipeProgress[id] ?? 0;
+            const nextPct = Math.min(100, prevPct + 35);
+            if (nextPct >= 100 && prevPct < 100) {
               playSuccess();
               showFeedback(
                 'ok',
@@ -719,7 +769,30 @@ export function UvVisWorkbench({
             };
           });
         }
+
+        // Smooth 180ms spring-back of the real folded tissue to its dock slot
+        if (springTimerRef.current !== null) {
+          window.clearTimeout(springTimerRef.current);
+        }
+        setTissueSpringBack({
+          fromX: dropX,
+          fromY: dropY,
+          toX: current.originX,
+          toY: current.originY,
+          started: false,
+        });
+        window.requestAnimationFrame(() => {
+          window.requestAnimationFrame(() => {
+            setTissueSpringBack((prev) =>
+              prev ? { ...prev, started: true } : null
+            );
+          });
+        });
+        springTimerRef.current = window.setTimeout(() => {
+          setTissueSpringBack(null);
+        }, 185);
       } else {
+        const pt = applyTouchPointerOffset(e.clientX, e.clientY, e.pointerType);
         const overHolder = pointInRect(pt.x, pt.y, holderRect, 24);
         const overCradle = pointInRect(pt.x, pt.y, cradleRect, 24);
 
@@ -735,7 +808,7 @@ export function UvVisWorkbench({
               return prev;
             }
             labAudio.playClick();
-            const isClean = isCuvetteWiped(prev.wipeProgress, drag.cuvetteId);
+            const isClean = isCuvetteWiped(prev.wipeProgress, current.cuvetteId);
             if (!isClean) {
               if (shouldShowAlert) {
                 showFeedback(
@@ -753,22 +826,22 @@ export function UvVisWorkbench({
             }
             return {
               ...prev,
-              holderCuvetteId: drag.cuvetteId,
+              holderCuvetteId: current.cuvetteId,
               cradleCuvetteId:
-                prev.cradleCuvetteId === drag.cuvetteId ? null : prev.cradleCuvetteId,
-              scene: drag.cuvetteId === 'unknown' ? 'unknown' : prev.scene,
+                prev.cradleCuvetteId === current.cuvetteId ? null : prev.cradleCuvetteId,
+              scene: current.cuvetteId === 'unknown' ? 'unknown' : prev.scene,
             };
           });
         } else if (overCradle) {
           labAudio.playClick();
           setState((prev) => ({
             ...prev,
-            cradleCuvetteId: drag.cuvetteId,
+            cradleCuvetteId: current.cuvetteId,
             holderCuvetteId:
-              prev.holderCuvetteId === drag.cuvetteId ? null : prev.holderCuvetteId,
-            scene: drag.cuvetteId === 'unknown' ? 'unknown' : prev.scene,
+              prev.holderCuvetteId === current.cuvetteId ? null : prev.holderCuvetteId,
+            scene: current.cuvetteId === 'unknown' ? 'unknown' : prev.scene,
           }));
-        } else if (drag.source === 'holder') {
+        } else if (current.source === 'holder') {
           // Dragged out of holder back to bench
           labAudio.playClick();
           setState((prev) => ({
@@ -790,18 +863,46 @@ export function UvVisWorkbench({
       window.removeEventListener('pointerup', handleUp);
       window.removeEventListener('pointercancel', handleUp);
     };
-  }, [drag, showFeedback]);
+  }, [Boolean(drag), showFeedback, shouldShowAlert]);
 
-  const startDragTissue = (e: React.PointerEvent) => {
+  const startDragTissue = (e: React.PointerEvent<HTMLElement>) => {
     e.preventDefault();
+    const sourceEl = e.currentTarget;
+    const rect = sourceEl.getBoundingClientRect();
+    const originX = rect.left + rect.width / 2;
+    const originY = rect.top + rect.height / 2;
+    const thumbLiftY = e.pointerType === 'touch' ? TISSUE_TOUCH_LIFT_PX : 0;
+    const grabOffsetX = e.clientX - originX;
+    const grabOffsetY = e.clientY - originY;
+    const x = e.clientX - grabOffsetX;
+    const y = e.clientY - grabOffsetY - thumbLiftY;
+
+    try {
+      sourceEl.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore synthetic events without active pointer
+    }
+
+    if (springTimerRef.current !== null) {
+      window.clearTimeout(springTimerRef.current);
+      setTissueSpringBack(null);
+    }
+
     labAudio.playClick();
-    const pt = applyTouchPointerOffset(e.clientX, e.clientY, e.pointerType);
     setDrag({
       kind: 'tissue',
-      x: pt.x,
-      y: pt.y,
-      lastX: pt.x,
-      lastY: pt.y,
+      pointerId: e.pointerId,
+      sourceEl,
+      x,
+      y,
+      lastX: x,
+      lastY: y,
+      originX,
+      originY,
+      grabOffsetX,
+      grabOffsetY,
+      thumbLiftY,
+      tiltDeg: 0,
     });
   };
 
@@ -1127,7 +1228,18 @@ export function UvVisWorkbench({
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
-                {isAr ? item.ar : item.en}
+                {isAr && item.id === 'setup' ? (
+                  <>
+                    1. الكيوفيت و{' '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                      λmax
+                    </span>
+                  </>
+                ) : isAr ? (
+                  item.ar
+                ) : (
+                  item.en
+                )}
               </button>
             );
           })}
@@ -1152,11 +1264,11 @@ export function UvVisWorkbench({
       )}
 
       {/* Main Centered Studio Stage (Zero Outer Viewport Scroll) */}
-      <main className="flex-1 min-h-0 px-2.5 sm:px-5 py-1.5 flex items-start lg:items-center justify-center overflow-y-auto lg:overflow-hidden">
+      <main className="flex-1 min-h-0 px-2.5 sm:px-5 py-1 sm:py-1.5 flex items-start lg:items-center justify-center overflow-y-auto lg:overflow-hidden">
         <div
           className={`w-full max-w-6xl my-auto flex flex-col ${
             showCurvePanel
-              ? 'lg:grid lg:grid-cols-12 gap-2.5 sm:gap-3.5 items-center'
+              ? 'lg:grid lg:grid-cols-12 gap-2 sm:gap-3.5 items-center'
               : 'items-center justify-center'
           }`}
         >
@@ -1172,6 +1284,11 @@ export function UvVisWorkbench({
               beamPulseActive={beamPulseActive}
               hoverZone={hoverZone}
               draggingKind={drag?.kind ?? null}
+              isWipingActive={Boolean(
+                drag &&
+                  drag.kind === 'tissue' &&
+                  (hoverZone === 'cradle' || hoverZone === 'holder')
+              )}
               cradleRef={cradleRef}
               holderRef={holderRef}
               onStepWavelength={handleStepWavelength}
@@ -1229,7 +1346,10 @@ export function UvVisWorkbench({
                         placeholder={isAr ? 'قس المجهول أولاً' : 'Measure first'}
                         className="w-full bg-transparent font-lab-mono tabular-nums text-sm font-extrabold text-slate-900 focus:outline-none"
                       />
-                      <span className="font-lab-mono text-[11px] text-slate-500">
+                      <span
+                        dir="ltr"
+                        className="inline-block [unicode-bidi:isolate] font-lab-mono text-[11px] text-slate-500"
+                      >
                         µg/mL
                       </span>
                     </label>
@@ -1257,26 +1377,39 @@ export function UvVisWorkbench({
         </div>
       </main>
 
-      {/* Bottom Hands-On Bench Dock (Lens Tissue Paper + 6 Quartz Cuvettes, Zero Horizontal Scroll Conflict) */}
+      {/* Bottom Hands-On Bench Dock (Folded Lens Tissue Paper + 6 Quartz Cuvettes, Zero Horizontal Scroll Conflict) */}
       <footer
         data-tour="uvvis-dock"
-        className="shrink-0 px-2.5 sm:px-5 py-2 bg-white/95 border-t border-slate-200"
+        className="shrink-0 px-2.5 sm:px-5 py-1.5 sm:py-2 bg-white/95 border-t border-slate-200"
       >
         <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-center sm:justify-between gap-1.5 sm:gap-2">
-          {/* Draggable Lens Tissue Paper */}
+          {/* Draggable Folded Optical Lens Tissue Paper */}
           <div
             role="button"
             tabIndex={0}
             data-testid="uvvis-tool-tissue"
             onPointerDown={startDragTissue}
+            style={{ touchAction: 'none', userSelect: 'none' }}
             aria-label={
               isAr
                 ? 'اسحب ورق مسح العدسات لمسح الأوجه الشفافة للكيوفيت'
                 : 'Drag Lens Tissue Paper to wipe cuvette optical faces'
             }
-            className="tactile-btn touch-none px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 text-amber-950 font-extrabold text-[11px] sm:text-xs inline-flex items-center gap-1.5 cursor-grab active:cursor-grabbing whitespace-nowrap"
+            className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl font-extrabold text-[11px] sm:text-xs inline-flex items-center gap-1.5 whitespace-nowrap transition-all ${
+              drag?.kind === 'tissue' || tissueSpringBack
+                ? 'border-2 border-dashed border-sky-400/75 bg-sky-50/45 text-slate-400 cursor-grabbing'
+                : 'tactile-btn bg-white hover:bg-sky-50/70 border-2 border-sky-200 text-slate-800 cursor-grab active:cursor-grabbing shadow-2xs'
+            }`}
           >
-            <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" aria-hidden="true" />
+            <div
+              className={
+                drag?.kind === 'tissue' || tissueSpringBack
+                  ? 'opacity-20'
+                  : 'drop-shadow-[0_1px_2px_rgba(15,23,42,0.18)]'
+              }
+            >
+              <LensTissueSvg className="w-7 h-6 shrink-0" />
+            </div>
             <span>{isAr ? 'ورق العدسات' : 'Lens Tissue'}</span>
           </div>
 
@@ -1300,7 +1433,7 @@ export function UvVisWorkbench({
                       ? `اسحب كيوفيت ${spec.label.ar} إلى حامل المسح أو حجرة المطياف`
                       : `Drag ${spec.label.en} cuvette to wipe cradle or optical chamber`
                   }
-                  className={`touch-none px-2.5 py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-grab active:cursor-grabbing transition-colors whitespace-nowrap ${
+                  className={`touch-none px-2.5 py-1 sm:py-1.5 rounded-xl border text-[11px] font-extrabold inline-flex items-center gap-1.5 cursor-grab active:cursor-grabbing transition-colors whitespace-nowrap ${
                     inHolder
                       ? 'bg-sky-600 border-sky-700 text-white'
                       : inCradle
@@ -1315,7 +1448,10 @@ export function UvVisWorkbench({
                     style={{ backgroundColor: spec.capColor }}
                     aria-hidden="true"
                   />
-                  <span className="font-lab-mono">
+                  <span
+                    dir={spec.kind === 'unknown' && isAr ? 'rtl' : 'ltr'}
+                    className="inline-block [unicode-bidi:isolate] font-lab-mono"
+                  >
                     {isAr ? spec.shortLabel.ar : spec.shortLabel.en}
                   </span>
                   {measured ? (
@@ -1340,28 +1476,80 @@ export function UvVisWorkbench({
         </div>
       </footer>
 
-      {/* Live Drag Ghost Indicator */}
-      {drag && (
+      {/* Topmost Unclipped Drag Portal: Realistic Folded Lens Tissue (1:1 translate3d) */}
+      {typeof document !== 'undefined' &&
+      (drag?.kind === 'tissue' || tissueSpringBack)
+        ? createPortal(
+            <div
+              className="fixed inset-0 z-50 pointer-events-none select-none overflow-hidden"
+              style={{ pointerEvents: 'none' }}
+              aria-hidden="true"
+            >
+              {drag?.kind === 'tissue' ? (
+                <div
+                  data-testid="uvvis-active-tissue-drag"
+                  style={{
+                    position: 'fixed',
+                    left: 0,
+                    top: 0,
+                    transform: `translate3d(${drag.x.toFixed(1)}px, ${drag.y.toFixed(1)}px, 0) translate(-50%, -50%) scale(1.04) rotate(${drag.tiltDeg.toFixed(2)}deg)`,
+                    transformOrigin: 'center center',
+                    filter: 'drop-shadow(0 12px 16px rgba(15, 23, 42, 0.24))',
+                    willChange: 'transform',
+                  }}
+                >
+                  <LensTissueSvg
+                    className="w-[74px] h-[60px]"
+                    wiping={hoverZone === 'cradle' || hoverZone === 'holder'}
+                  />
+                </div>
+              ) : tissueSpringBack ? (
+                <div
+                  style={{
+                    position: 'fixed',
+                    left: 0,
+                    top: 0,
+                    transform: `translate3d(${(tissueSpringBack.started ? tissueSpringBack.toX : tissueSpringBack.fromX).toFixed(1)}px, ${(tissueSpringBack.started ? tissueSpringBack.toY : tissueSpringBack.fromY).toFixed(1)}px, 0) translate(-50%, -50%) scale(${tissueSpringBack.started ? 0.55 : 1})`,
+                    transformOrigin: 'center center',
+                    opacity: tissueSpringBack.started ? 0.35 : 0.95,
+                    transition:
+                      'transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease-out',
+                    filter: 'drop-shadow(0 8px 12px rgba(15, 23, 42, 0.16))',
+                    willChange: 'transform, opacity',
+                  }}
+                >
+                  <LensTissueSvg className="w-[74px] h-[60px]" />
+                </div>
+              ) : null}
+            </div>,
+            document.body
+          )
+        : null}
+
+      {/* Live Drag Ghost Indicator (Cuvettes only) */}
+      {drag?.kind === 'cuvette' && (
         <div
-          className="pointer-events-none fixed z-50 -translate-x-1/2 -translate-y-1/2 px-3 py-1.5 rounded-xl bg-slate-900/90 text-white text-xs font-extrabold shadow-xl inline-flex items-center gap-1.5"
-          style={{ left: drag.x, top: drag.y }}
+          className="pointer-events-none fixed z-50 px-3 py-1.5 rounded-xl bg-slate-900/90 text-white text-xs font-extrabold shadow-xl inline-flex items-center gap-1.5"
+          style={{
+            left: 0,
+            top: 0,
+            transform: `translate3d(${drag.x.toFixed(1)}px, ${drag.y.toFixed(1)}px, 0) translate(-50%, -50%)`,
+          }}
         >
-          {drag.kind === 'tissue' ? (
-            <>
-              <Sparkles className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" />
-              <span>{isAr ? 'مسح الوجه الشفاف...' : 'Wiping optical face...'}</span>
-            </>
-          ) : (
-            <>
-              <FlaskConical className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" />
-              <span>
-                {(() => {
-                  const s = specs.find((c) => c.id === drag.cuvetteId);
-                  return s ? (isAr ? s.shortLabel.ar : s.shortLabel.en) : '';
-                })()}
-              </span>
-            </>
-          )}
+          <FlaskConical className="w-3.5 h-3.5 text-sky-300" aria-hidden="true" />
+          <span
+            dir={
+              specs.find((c) => c.id === drag.cuvetteId)?.kind === 'unknown' && isAr
+                ? 'rtl'
+                : 'ltr'
+            }
+            className="inline-block [unicode-bidi:isolate]"
+          >
+            {(() => {
+              const s = specs.find((c) => c.id === drag.cuvetteId);
+              return s ? (isAr ? s.shortLabel.ar : s.shortLabel.en) : '';
+            })()}
+          </span>
         </div>
       )}
 

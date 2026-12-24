@@ -25,6 +25,7 @@ export interface SpectrophotometerHeroProps {
   beamPulseActive: boolean;
   hoverZone: 'cradle' | 'holder' | null;
   draggingKind: 'tissue' | 'cuvette' | null;
+  isWipingActive?: boolean;
   cradleRef: React.RefObject<HTMLDivElement | null>;
   holderRef: React.RefObject<HTMLDivElement | null>;
   onStepWavelength: (deltaNm: number) => void;
@@ -36,6 +37,112 @@ export interface SpectrophotometerHeroProps {
     source: 'cradle' | 'holder',
     e: React.PointerEvent
   ) => void;
+}
+
+/**
+ * Realistic folded optical lens-cleaning tissue SVG (2-ply off-white/pale-blue
+ * crepe paper with delicate fiber lines and curled folded corner flap).
+ * Reused in both the resting dock button and the topmost airborne drag layer.
+ */
+export function LensTissueSvg({
+  className = 'w-[72px] h-[58px]',
+  wiping = false,
+}: {
+  className?: string;
+  wiping?: boolean;
+}) {
+  return (
+    <svg
+      viewBox="0 0 84 68"
+      direction="ltr"
+      style={{ direction: 'ltr' }}
+      className={`${className} overflow-visible select-none block`}
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id="lens-tissue-back" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#E2E8F0" stopOpacity="0.92" />
+          <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0.88" />
+        </linearGradient>
+        <linearGradient id="lens-tissue-front" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.97" />
+          <stop offset="52%" stopColor="#F0F7FF" stopOpacity="0.92" />
+          <stop offset="100%" stopColor="#E0F2FE" stopOpacity="0.88" />
+        </linearGradient>
+        <linearGradient id="lens-tissue-fold" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.98" />
+          <stop offset="100%" stopColor="#DCE8F5" stopOpacity="0.95" />
+        </linearGradient>
+        <linearGradient id="lens-tissue-crease" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#94A3B8" stopOpacity="0.3" />
+          <stop offset="50%" stopColor="#64748B" stopOpacity="0.16" />
+          <stop offset="100%" stopColor="#94A3B8" stopOpacity="0" />
+        </linearGradient>
+      </defs>
+
+      {/* Back folded ply slightly offset for authentic paper thickness */}
+      <path
+        d="M12 16 L67 10 C71 10 74 13 75 18 L77 48 C77 52 74 55 70 55 L17 59 C13 59 10 56 10 52 Z"
+        fill="url(#lens-tissue-back)"
+        stroke="#94A3B8"
+        strokeOpacity="0.55"
+        strokeWidth="1"
+      />
+
+      {/* Front semi-translucent optical crepe sheet with dog-eared top-right fold */}
+      <path
+        d="M8 21 C8 16.5 11.5 13 16 12.5 L54 9 L72 25 L70 51 C69.5 55.5 66 58.5 61.5 59 L14 62 C9.5 62 6.5 58.5 7 54 Z"
+        fill="url(#lens-tissue-front)"
+        stroke="#94A3B8"
+        strokeWidth="1.25"
+        strokeLinejoin="round"
+      />
+
+      {/* Delicate crepe fiber lines across the optical tissue */}
+      <g stroke="#94A3B8" strokeWidth="0.65" strokeLinecap="round" opacity="0.28">
+        <path d="M14 23 Q30 21 48 20" />
+        <path d="M13 29 Q33 27 56 26" />
+        <path d="M13 35 Q36 33 63 32" />
+        <path d="M12 41 Q35 39 63 38" />
+        <path d="M12 47 Q34 45 62 44" />
+        <path d="M13 53 Q34 51 58 50" />
+      </g>
+
+      {/* Soft diagonal fold crease shadow */}
+      <path
+        d="M18 14 C28 32 32 45 36 60"
+        fill="none"
+        stroke="url(#lens-tissue-crease)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+
+      {/* Shadow directly beneath the curled corner flap */}
+      <path
+        d="M53.5 9.5 L51 25 C51 27 52.5 28.5 54.5 28.5 L71.5 26 Z"
+        fill="#64748B"
+        opacity="0.18"
+      />
+
+      {/* Curled folded corner flap */}
+      <path
+        d="M54 9 L53.2 22.5 C53.1 24.4 54.6 25.9 56.5 25.8 L72 25 Z"
+        fill="url(#lens-tissue-fold)"
+        stroke="#94A3B8"
+        strokeWidth="1.15"
+        strokeLinejoin="round"
+      />
+
+      {/* Active optical polish sheen while passing over the cuvette quartz window */}
+      {wiping && (
+        <path
+          d="M14 48 L36 16 L46 16 L24 48 Z"
+          fill="#38BDF8"
+          opacity="0.28"
+        />
+      )}
+    </svg>
+  );
 }
 
 /**
@@ -114,15 +221,17 @@ function QuartzCuvetteGraphic({
   spec,
   wipePct,
   compact = false,
+  shimmer = false,
 }: {
   spec: UvVisCuvetteSpec;
   wipePct: number;
   compact?: boolean;
+  shimmer?: boolean;
 }) {
   const clean = wipePct >= 100;
   const smudgeOpacity = Math.max(0, (100 - wipePct) / 100);
-  const h = compact ? 74 : 96;
-  const w = compact ? 42 : 52;
+  const h = compact ? 64 : 92;
+  const w = compact ? 36 : 50;
 
   return (
     <svg
@@ -226,6 +335,19 @@ function QuartzCuvetteGraphic({
           opacity="0.65"
         />
       )}
+
+      {/* Soft optical wipe shimmer directly on the clear quartz face */}
+      {shimmer && (
+        <g opacity="0.88">
+          <rect x="17" y="18" width="22" height="77" fill="#38bdf8" opacity="0.22" />
+          <path
+            d="M 17 52 L 39 28 L 39 40 L 17 64 Z"
+            fill="#ffffff"
+            opacity="0.7"
+          />
+          <circle cx="29" cy="40" r="2.2" fill="#e0f2fe" />
+        </g>
+      )}
     </svg>
   );
 }
@@ -239,6 +361,7 @@ export function SpectrophotometerHero({
   beamPulseActive,
   hoverZone,
   draggingKind,
+  isWipingActive = false,
   cradleRef,
   holderRef,
   onStepWavelength,
@@ -268,12 +391,12 @@ export function SpectrophotometerHero({
       : 0.72;
 
   return (
-    <div className="w-full max-w-3xl flex flex-col md:flex-row items-stretch justify-center gap-3">
+    <div className="w-full max-w-3xl flex flex-col md:flex-row items-stretch justify-center gap-2 sm:gap-3">
       {/* Left/Side: Cuvette Inspection & Optical Wiping Cradle */}
       <div
         ref={cradleRef}
         data-testid="uvvis-wipe-cradle"
-        className={`md:w-44 shrink-0 rounded-2xl border px-3 py-2 sm:p-3 flex flex-row md:flex-col items-center justify-between md:justify-center gap-2 sm:gap-2.5 transition-colors bg-white ${
+        className={`md:w-44 shrink-0 rounded-2xl border px-2.5 py-1.5 sm:p-3 flex flex-row md:flex-col items-center justify-between md:justify-center gap-2 sm:gap-2.5 transition-colors bg-white ${
           hoverZone === 'cradle'
             ? 'border-sky-500 ring-4 ring-sky-200/70 bg-sky-50/40'
             : 'border-slate-200'
@@ -284,18 +407,23 @@ export function SpectrophotometerHero({
             {isAr ? 'حامل المسح البصري' : 'Optical Wipe Cradle'}
           </span>
           <span className="text-[10px] font-semibold text-slate-500">
-            {cradleSpec
-              ? isAr
-                ? cradleSpec.shortLabel.ar
-                : cradleSpec.shortLabel.en
-              : isAr
-                ? 'اسحب كيوفيت هنا'
-                : 'Drag cuvette here'}
+            {cradleSpec ? (
+              <span
+                dir={cradleSpec.kind === 'unknown' && isAr ? 'rtl' : 'ltr'}
+                className="inline-block [unicode-bidi:isolate]"
+              >
+                {isAr ? cradleSpec.shortLabel.ar : cradleSpec.shortLabel.en}
+              </span>
+            ) : isAr ? (
+              'اسحب كيوفيت هنا'
+            ) : (
+              'Drag cuvette here'
+            )}
           </span>
         </div>
 
         {/* Cuvette Visual in Cradle */}
-        <div className="relative flex items-center justify-center min-h-[68px] md:min-h-[100px]">
+        <div className="relative flex items-center justify-center min-h-[62px] md:min-h-[96px]">
           {cradleSpec ? (
             <div
               role="button"
@@ -310,10 +438,20 @@ export function SpectrophotometerHero({
               className="touch-none select-none cursor-grab active:cursor-grabbing relative flex flex-col items-center"
             >
               <div className="md:hidden">
-                <QuartzCuvetteGraphic spec={cradleSpec} wipePct={cradleWipePct} compact />
+                <QuartzCuvetteGraphic
+                  spec={cradleSpec}
+                  wipePct={cradleWipePct}
+                  compact
+                  shimmer={isWipingActive && hoverZone === 'cradle'}
+                />
               </div>
               <div className="hidden md:block">
-                <QuartzCuvetteGraphic spec={cradleSpec} wipePct={cradleWipePct} compact={false} />
+                <QuartzCuvetteGraphic
+                  spec={cradleSpec}
+                  wipePct={cradleWipePct}
+                  compact={false}
+                  shimmer={isWipingActive && hoverZone === 'cradle'}
+                />
               </div>
             </div>
           ) : (
@@ -380,22 +518,35 @@ export function SpectrophotometerHero({
       {/* Main Hero: Sleek Brand-Neutral Benchtop UV-Vis Spectrophotometer */}
       <div
         data-testid="uvvis-instrument-chassis"
-        className="flex-1 min-w-0 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm p-2.5 sm:p-4 flex flex-col gap-2 sm:gap-3"
+        className="flex-1 min-w-0 rounded-2xl sm:rounded-3xl bg-white border border-slate-200 shadow-sm p-2 sm:p-4 flex flex-col gap-1.5 sm:gap-3"
       >
         {/* Top Instrument Housing Header (Clean Unboxed Scientific Label) */}
-        <div className="flex items-center justify-between gap-2 text-[10.5px] sm:text-[11px] font-bold text-slate-500 border-b border-slate-100 pb-1.5 sm:pb-2">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[10px] sm:text-[11px] font-bold text-slate-500 border-b border-slate-100 pb-1 sm:pb-2">
           <span className="text-slate-800 font-extrabold">
-            {isAr
-              ? 'مطياف الأشعة فوق البنفسجية والمرئية (UV-Vis)'
-              : 'Dual-Beam UV-Vis Spectrophotometer'}
+            {isAr ? (
+              <>
+                مطياف الأشعة فوق البنفسجية والمرئية{' '}
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                  (UV-Vis)
+                </span>
+              </>
+            ) : (
+              'Dual-Beam UV-Vis Spectrophotometer'
+            )}
           </span>
-          <span dir="ltr" className="font-lab-mono tabular-nums text-slate-500">
-            190–900 nm · b = 1.00 cm
+          <span className="font-lab-mono tabular-nums text-slate-500 whitespace-nowrap">
+            <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+              190–900 nm
+            </span>{' '}
+            ·{' '}
+            <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+              b = 1.00 cm
+            </span>
           </span>
         </div>
 
         {/* Instrument Core: Sample Compartment (Left) + Digital LCD & Hardware Keys (Right) */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-stretch">
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 sm:gap-3 items-stretch">
           {/* Sample Compartment + Live Optical Beam Path (6 cols on sm+) */}
           <div data-tour="uvvis-chamber" className="sm:col-span-6 flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-2">
@@ -466,7 +617,7 @@ export function SpectrophotometerHero({
                     ? 'اسحب الغطاء المفصلي للأسفل أو انقر لإغلاقه'
                     : 'Drag hinged lid down or flip to close'
               }
-              className={`touch-none select-none mt-1.5 h-8 px-3 rounded-t-xl rounded-b-sm border-2 flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing transition-all ${
+              className={`touch-none select-none mt-0.5 sm:mt-1.5 h-7 sm:h-8 px-2.5 sm:px-3 rounded-t-xl rounded-b-sm border-2 flex items-center justify-between gap-2 cursor-grab active:cursor-grabbing transition-all ${
                 state.lidClosed
                   ? 'bg-slate-800 border-emerald-500 text-emerald-300 translate-y-0.5'
                   : 'bg-slate-700 border-amber-400 text-amber-200 -rotate-1 origin-left'
@@ -495,7 +646,7 @@ export function SpectrophotometerHero({
             <div
               ref={holderRef}
               data-testid="uvvis-holder-slot"
-              className={`relative flex-1 min-h-[118px] sm:min-h-[148px] rounded-b-2xl rounded-t-md border-2 overflow-hidden transition-all flex flex-col items-center justify-center pt-2 pb-6 px-2 sm:pt-2.5 sm:pb-7 sm:px-2.5 ${
+              className={`relative flex-1 min-h-[102px] sm:min-h-[146px] rounded-b-2xl rounded-t-md border-2 overflow-hidden transition-all flex flex-col items-center justify-center pt-1.5 pb-5 px-2 sm:pt-2.5 sm:pb-7 sm:px-2.5 ${
                 state.lidClosed
                   ? 'bg-slate-900 border-slate-700'
                   : hoverZone === 'holder'
@@ -604,9 +755,11 @@ export function SpectrophotometerHero({
                       spec={holderSpec}
                       wipePct={holderWipePct}
                       compact
+                      shimmer={isWipingActive && hoverZone === 'holder' && !state.lidClosed}
                     />
                     <span
-                      className={`mt-1 text-[10px] font-extrabold font-lab-mono ${
+                      dir={holderSpec.kind === 'unknown' && isAr ? 'rtl' : 'ltr'}
+                      className={`mt-0.5 inline-block [unicode-bidi:isolate] text-[10px] font-extrabold font-lab-mono ${
                         state.lidClosed ? 'text-sky-200' : 'text-slate-700'
                       }`}
                     >
@@ -644,7 +797,23 @@ export function SpectrophotometerHero({
                   state.lidClosed ? 'text-emerald-300' : 'text-amber-700 font-bold'
                 }`}
               >
-                <span>{isAr ? 'مصباح D₂' : 'D₂ Lamp'}</span>
+                <span>
+                  {isAr ? (
+                    <>
+                      مصباح{' '}
+                      <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                        D₂
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                        D₂
+                      </span>{' '}
+                      Lamp
+                    </>
+                  )}
+                </span>
                 <span>
                   {state.lidClosed
                     ? isAr
@@ -660,17 +829,26 @@ export function SpectrophotometerHero({
           </div>
 
           {/* Recessed Digital LCD & Membrane Keypad (6 cols on sm+) */}
-          <div className="sm:col-span-6 flex flex-col justify-between gap-2">
+          <div className="sm:col-span-6 flex flex-col justify-between gap-1.5 sm:gap-2">
             {/* High-Contrast Obsidian Instrument Display */}
-            <div className="rounded-2xl bg-[#0B1220] border border-slate-800 p-2.5 sm:p-3 text-white flex flex-col gap-2">
+            <div className="rounded-2xl bg-[#0B1220] border border-slate-800 p-2 sm:p-3 text-white flex flex-col gap-1.5 sm:gap-2">
               {/* Row 1: Wavelength Control & Readout */}
               <div
                 data-tour="uvvis-wavelength"
-                className="flex items-center justify-between gap-2 border-b border-slate-800 pb-2"
+                className="flex items-center justify-between gap-2 border-b border-slate-800 pb-1.5 sm:pb-2"
               >
                 <div>
                   <div className="text-[10px] font-bold text-slate-400">
-                    {isAr ? 'الطول الموجي (λ)' : 'Wavelength (λ)'}
+                    {isAr ? (
+                      <>
+                        الطول الموجي{' '}
+                        <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                          (λ)
+                        </span>
+                      </>
+                    ) : (
+                      'Wavelength (λ)'
+                    )}
                   </div>
                   <div className="flex items-baseline gap-1" dir="ltr">
                     <span
@@ -684,13 +862,37 @@ export function SpectrophotometerHero({
                     <span className="font-lab-mono text-xs text-slate-400">nm</span>
                   </div>
                   <div className="text-[9.5px] font-lab-mono text-slate-400 mt-0.5">
-                    {atPeak
-                      ? isAr
-                        ? `● ذروة الباراسيتامول (${UV_VIS_LAMBDA_MAX_NM} nm)`
-                        : `● Peak λmax (${UV_VIS_LAMBDA_MAX_NM} nm)`
-                      : isAr
-                        ? `الهدف: ${UV_VIS_LAMBDA_MAX_NM} nm`
-                        : `Target λmax: ${UV_VIS_LAMBDA_MAX_NM} nm`}
+                    {atPeak ? (
+                      isAr ? (
+                        <>
+                          ● ذروة الباراسيتامول{' '}
+                          <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                            ({UV_VIS_LAMBDA_MAX_NM} nm)
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          ● Peak{' '}
+                          <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                            λmax ({UV_VIS_LAMBDA_MAX_NM} nm)
+                          </span>
+                        </>
+                      )
+                    ) : isAr ? (
+                      <>
+                        الهدف:{' '}
+                        <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                          {UV_VIS_LAMBDA_MAX_NM} nm
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        Target{' '}
+                        <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                          λmax: {UV_VIS_LAMBDA_MAX_NM} nm
+                        </span>
+                      </>
+                    )}
                   </div>
                 </div>
 
@@ -746,12 +948,46 @@ export function SpectrophotometerHero({
                 </div>
 
                 {/* Unboxed Compact Status Readout */}
-                <div className="text-end font-lab-mono text-[10px] space-y-0.5">
+                <div className="text-end text-[10px] font-extrabold space-y-0.5">
                   <div className={state.isBlanked ? 'text-emerald-400' : 'text-amber-300'}>
-                    {state.isBlanked ? '● BLANK 0.000' : '▲ UNBLANKED'}
+                    {state.isBlanked ? (
+                      isAr ? (
+                        <>
+                          ● مُصفَّر{' '}
+                          <span
+                            dir="ltr"
+                            className="inline-block [unicode-bidi:isolate] font-lab-mono tabular-nums"
+                          >
+                            0.000
+                          </span>
+                        </>
+                      ) : (
+                        <span
+                          dir="ltr"
+                          className="inline-block [unicode-bidi:isolate] font-lab-mono"
+                        >
+                          ● BLANK 0.000
+                        </span>
+                      )
+                    ) : isAr ? (
+                      '▲ غير مُصفَّر'
+                    ) : (
+                      <span
+                        dir="ltr"
+                        className="inline-block [unicode-bidi:isolate] font-lab-mono"
+                      >
+                        ▲ UNBLANKED
+                      </span>
+                    )}
                   </div>
                   <div className={state.lidClosed ? 'text-slate-300' : 'text-rose-400'}>
-                    {state.lidClosed ? '● LID CLOSED' : '✖ LID OPEN'}
+                    {state.lidClosed
+                      ? isAr
+                        ? '● الغطاء مغلق'
+                        : '● LID CLOSED'
+                      : isAr
+                        ? '✖ الغطاء مفتوح'
+                        : '✖ LID OPEN'}
                   </div>
                 </div>
               </div>
@@ -766,9 +1002,11 @@ export function SpectrophotometerHero({
                   labAudio.playClick();
                   onPressZeroBlank();
                 }}
-                className="tactile-btn h-10 px-3 rounded-xl bg-slate-800 hover:bg-slate-900 border-slate-950 text-white font-lab-mono font-extrabold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="tactile-btn h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-slate-800 hover:bg-slate-900 border-slate-950 text-white font-lab-mono font-extrabold text-[11px] sm:text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <span>ZERO / BLANK</span>
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                  ZERO / BLANK
+                </span>
               </button>
 
               <button
@@ -778,9 +1016,20 @@ export function SpectrophotometerHero({
                   labAudio.playClick();
                   onPressRead();
                 }}
-                className="tactile-btn h-10 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 border-sky-700 text-white font-extrabold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="tactile-btn h-9 sm:h-10 px-2.5 sm:px-3 rounded-xl bg-sky-600 hover:bg-sky-700 border-sky-700 text-white font-extrabold text-[11px] sm:text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <span>{isAr ? 'قياس (READ)' : 'MEASURE (READ)'}</span>
+                <span>
+                  {isAr ? (
+                    <>
+                      قياس{' '}
+                      <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-lab-mono">
+                        (READ)
+                      </span>
+                    </>
+                  ) : (
+                    'MEASURE (READ)'
+                  )}
+                </span>
               </button>
             </div>
           </div>

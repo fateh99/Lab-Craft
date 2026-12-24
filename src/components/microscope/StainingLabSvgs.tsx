@@ -772,21 +772,25 @@ export function GlassSlideArtwork({
             </svg>
           )}
 
-          <span
-            dir={
-              stainState.activeReagent === 'safranin' ||
-              stainState.activeReagent === 'none'
-                ? isAr
-                  ? 'rtl'
+          <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+            <span
+              dir={
+                stainState.activeReagent === 'safranin' ||
+                stainState.activeReagent === 'none'
+                  ? isAr
+                    ? 'rtl'
+                    : 'ltr'
                   : 'ltr'
-                : 'ltr'
-            }
-            className={`relative z-10 inline-block [unicode-bidi:isolate] text-[10px] sm:text-[11px] font-extrabold tracking-tight ${
-              darkSmearText ? 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)]' : 'text-slate-800'
-            }`}
-          >
-            {smearLabel}
-          </span>
+              }
+              className={`inline-block [unicode-bidi:isolate] text-center leading-none text-[10.5px] sm:text-[11.5px] font-extrabold tracking-tight ${
+                darkSmearText
+                  ? 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.45)]'
+                  : 'text-slate-800'
+              }`}
+            >
+              {smearLabel}
+            </span>
+          </div>
         </div>
 
         {/* Mounted Glass Coverslip Overlay (LPCB) */}

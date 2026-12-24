@@ -11,8 +11,7 @@ const app = initializeApp(firebaseConfig);
 export const db = initializeFirestore(
   app,
   {
-    experimentalForceLongPolling: true,
-    experimentalLongPollingOptions: { timeoutSeconds: 20 },
+    experimentalAutoDetectLongPolling: true,
   },
   firebaseConfig.firestoreDatabaseId
 );
@@ -79,9 +78,13 @@ async function testConnection(): Promise<void> {
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
+    const code =
+      typeof error === 'object' && error !== null && 'code' in error
+        ? String((error as { code?: unknown }).code)
+        : '';
     const message = error instanceof Error ? error.message : String(error);
     if (
-      message.includes('the client is offline') &&
+      (message.includes('the client is offline') || code === 'unavailable') &&
       typeof navigator !== 'undefined' &&
       navigator.onLine !== false
     ) {
