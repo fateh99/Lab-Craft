@@ -59,11 +59,14 @@ test('All 9 new labs have complete bilingual AR+EN parity in testGuides, mission
 });
 
 test('All 9 new lab components wire GhostDragCue + PinnedStepBanner with 6 s idle delay', () => {
+  const sharedPhlebSrc = readFileSync('src/components/molecular/SharedPhlebotomyStage.tsx', 'utf8');
   for (const id of NINE_NEW_LAB_IDS) {
     const src = readFileSync(LAB_COMPONENT_FILES[id], 'utf8');
-    assert.match(src, /<GhostDragCue/, `${id} missing <GhostDragCue`);
+    const cueSrc =
+      /<GhostDragCue/.test(src) || !/<SharedPhlebotomyStage/.test(src) ? src : sharedPhlebSrc;
+    assert.match(cueSrc, /<GhostDragCue/, `${id} missing <GhostDragCue`);
     assert.match(src, /<PinnedStepBanner/, `${id} missing <PinnedStepBanner`);
-    assert.match(src, /idleDelayMs=\{6000\}/, `${id} missing idleDelayMs={6000}`);
+    assert.match(cueSrc, /idleDelayMs=\{6000\}/, `${id} missing idleDelayMs={6000}`);
   }
 
   // GhostDragCue default idle delay must be 6000 ms

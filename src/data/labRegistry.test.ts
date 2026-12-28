@@ -98,13 +98,15 @@ test('derived capability sets match flags and backwards-compatible shims', () =>
     'iodine-clock-kinetics',
     'equilibrium-ksp-qualitative',
     'redox-titration',
+    'acid-base-titration',
+    'uv-vis-beer-lambert',
     'clinical-elisa-diagnostics',
     'clinical-pcr-electrophoresis',
     'clinical-karyotyping-cytogenetics',
     'full-patient-diagnostic-journey',
   ];
-  assert.equal(FULL_EXAM_PHYSICS_LAB_IDS.size, 9);
-  assert.equal(SHIM_FULL_PHYSICS_LAB_IDS.size, 9);
+  assert.equal(FULL_EXAM_PHYSICS_LAB_IDS.size, 11);
+  assert.equal(SHIM_FULL_PHYSICS_LAB_IDS.size, 11);
   for (const id of wave1) {
     assert.equal(getLabById(id)?.hasFullExamPhysics, true);
     assert.equal(getLabById(id)?.readinessTier, 'release-ready');
@@ -114,7 +116,6 @@ test('derived capability sets match flags and backwards-compatible shims', () =>
   // Non-microbiology labs must never show Media Guide
   const noMediaGuide = [
     ...wave1,
-    'acid-base-titration',
     'chem-hplc-paracetamol-assay',
     'pharma-hplc-assay',
     'chem-mobile-phase-prep',

@@ -46,16 +46,10 @@ import { LabModeToggle } from '../common/LabModeToggle';
 import { PinnedStepBanner } from '../common/PinnedStepBanner';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
-  AlcoholSwabSVG,
-  ButterflyNeedleSVG,
   ElisaRealityBridgeCard,
-  EmptyDashedSlotSVG,
-  PhlebotomyArmSVG,
-  SterileGauzeSVG,
-  TourniquetBandSVG,
-  VacutainerTubeSVG,
-  getPhysicalDragStyle,
+  SharedPhlebotomyStage,
 } from '../molecular/MolecularPrimitives';
+import type { ShortTubeCode } from '../molecular/phlebotomyEngine';
 import { PcrRealityBridgeCard } from '../molecular/PcrGelPrimitives';
 import { KaryotypeRealityBridgeCard } from '../molecular/KaryotypePrimitives';
 import { ClinicalElisaDiagnosticsLab } from './ClinicalElisaDiagnosticsLab';
@@ -125,6 +119,7 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
   const [labPadOpen, setLabPadOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [ghostTrigger, setGhostTrigger] = useState(0);
+  const [needleRemoved, setNeedleRemoved] = useState(false);
   const [toast, setToast] = useState<{ tone: 'info' | 'ok' | 'warn'; text: string } | null>(null);
 
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -168,18 +163,21 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
   const handleModeChange = (nextMode: LabMode) => {
     diagCtx?.setLabMode(nextMode);
     const nextCase = nextMode === 'exam' ? selectExamCaseId() : TRAINING_CASE_IDS[0];
+    setNeedleRemoved(false);
     setJourney(createInitialJourneyState(nextMode, nextCase));
   };
 
   const handleCaseSwitch = (cid: MolecularCaseId) => {
     if (activeMode === 'exam') return;
     labAudio.playClick();
+    setNeedleRemoved(false);
     setJourney(createInitialJourneyState('training', cid));
   };
 
   const handleReset = () => {
     labAudio.playClick();
     const nextCase = activeMode === 'exam' ? selectExamCaseId() : journey.caseId;
+    setNeedleRemoved(false);
     setJourney(createInitialJourneyState(activeMode, nextCase));
   };
 
@@ -703,7 +701,13 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
                       {getMolecularCase(cid).patientName[lang]}
                     </button>
                   ))}
-                {allThreeDrawn && (
+                {allThreeDrawn &&
+                  needleRemoved &&
+                  journey.gauzeApplied &&
+                  journey.tourniquetRemoved &&
+                  journey.inversionCounts['yellow-sst'] >= 3 &&
+                  journey.inversionCounts['green-heparin'] >= 3 &&
+                  journey.inversionCounts['purple-edta'] >= 3 && (
                   <button
                     type="button"
                     data-testid="journey-enter-elisa-btn"
@@ -732,309 +736,126 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
             </div>
           )}
 
-          <main className="flex-1 min-h-0 flex items-center justify-center p-1.5 sm:p-3 overflow-hidden">
-            <div className="w-full max-w-3xl h-full max-h-[620px] rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden flex items-center justify-center">
-              <svg
-                ref={svgRef}
-                viewBox="0 0 400 370"
-                direction="ltr"
-                className="w-full h-full select-none touch-none"
-                style={{ touchAction: 'none', userSelect: 'none', direction: 'ltr' }}
-                onPointerMove={onPointerMove}
-                onPointerUp={onPointerUp}
-                onPointerCancel={onPointerUp}
-              >
-                <rect x="0" y="0" width="400" height="370" fill="#F8FAFC" />
+          <main className="flex-1 min-h-0 flex items-center justify-center p-1.5 sm:p-2 overflow-hidden">
+            <div className="w-full max-w-[460px] h-full flex flex-col min-h-0">
+              {(() => {
+                const toShort = (t: JourneyTubeType): ShortTubeCode =>
+                  t === 'green-heparin' ? 'HEP' : t === 'purple-edta' ? 'EDTA' : 'SST';
+                const fromShort = (c: ShortTubeCode): JourneyTubeType =>
+                  c === 'HEP' ? 'green-heparin' : c === 'EDTA' ? 'purple-edta' : 'yellow-sst';
 
-                {/* Patient Venipuncture Arm */}
-                <PhlebotomyArmSVG
-                  x={10}
-                  y={6}
-                  tourniquetApplied={journey.tourniquetApplied}
-                  tourniquetRemoved={journey.tourniquetRemoved}
-                  tourniquetSeconds={journey.tourniquetSeconds}
-                  alcoholWiped={journey.alcoholWiped}
-                  needleInserted={journey.needleInserted}
-                  bloodFlash={journey.drawSequence.length > 0}
-                  gauzeApplied={journey.gauzeApplied}
-                  isAr={isAr}
-                  highlightZone={
-                    !journey.tourniquetApplied ? 'tourniquet' : !journey.alcoholWiped ? 'vein' : null
-                  }
-                />
-
-                {/* Draw Hub indicator showing live CLSI sequence */}
-                <g transform="translate(284, 152)">
-                  <rect
-                    x="-50"
-                    y="-22"
-                    width="100"
-                    height="44"
-                    rx="10"
-                    fill={journey.clsiOrderOk ? '#F0FDF4' : '#FEF2F2'}
-                    stroke={journey.clsiOrderOk ? '#10B981' : '#DC2626'}
-                    strokeWidth="1.4"
-                    strokeDasharray="4 2"
-                  />
-                  <text x="0" y="-6" textAnchor="middle" fontSize="7.4" fontWeight="900" fill="#0F172A">
-                    {isAr ? `ترتيب CLSI (${journey.drawSequence.length}/3)` : `CLSI Draw (${journey.drawSequence.length}/3)`}
-                  </text>
-                  {TUBE_ORDER.map((_, idx) => {
-                    const drawn = journey.drawSequence[idx];
-                    return (
-                      <circle
-                        key={idx}
-                        cx={-22 + idx * 22}
-                        cy="10"
-                        r="7"
-                        fill={drawn ? TUBE_SHORT[drawn].color : '#E2E8F0'}
-                        stroke="#334155"
-                        strokeWidth="1.1"
-                      />
-                    );
-                  })}
-                </g>
-
-                {/* Tool tray: Authentic SVG Phlebotomy Tools + 3-Tube Vacutainer Rack (dashed slot when airborne!) */}
-                <rect x="12" y="204" width="376" height="80" rx="12" fill="#E2E8F0" stroke="#CBD5E1" strokeWidth="1.2" />
-
-                {!journey.tourniquetApplied &&
-                  (drag?.kind === 'tourniquet' ? (
-                    <EmptyDashedSlotSVG x={52} y={244} w={50} h={28} rx={8} isAr={isAr} />
-                  ) : (
-                    <TourniquetBandSVG
-                      x={52}
-                      y={244}
-                      scale={0.84}
-                      isAr={isAr}
-                      onPointerDown={(e) => startDrag(e, 'tourniquet')}
-                      testId="journey-tool-tourniquet"
-                    />
-                  ))}
-                {journey.tourniquetApplied && !journey.tourniquetRemoved && (
-                  <g
-                    transform="translate(112, 98)"
-                    style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
-                    onPointerDown={(e) => startDrag(e, 'tourniquet-remove')}
-                  >
-                    <rect x="-20" y="-44" width="40" height="88" fill="transparent" />
-                  </g>
-                )}
-
-                {drag?.kind === 'alcohol' ? (
-                  <EmptyDashedSlotSVG x={116} y={244} w={38} h={30} rx={6} isAr={isAr} />
-                ) : (
-                  <AlcoholSwabSVG
-                    x={116}
-                    y={244}
-                    scale={0.9}
-                    opacity={journey.alcoholWiped ? 0.4 : 1}
+                return (
+                  <SharedPhlebotomyStage
+                    mode={activeMode}
                     isAr={isAr}
-                    onPointerDown={(e) => startDrag(e, 'alcohol')}
-                    testId="journey-tool-alcohol"
-                  />
-                )}
-
-                {!journey.needleInserted ? (
-                  drag?.kind === 'needle' ? (
-                    <EmptyDashedSlotSVG x={180} y={244} w={52} h={26} rx={7} isAr={isAr} />
-                  ) : (
-                    <ButterflyNeedleSVG
-                      x={180}
-                      y={244}
-                      scale={0.86}
-                      isAr={isAr}
-                      onPointerDown={(e) => startDrag(e, 'needle')}
-                      testId="journey-tool-needle"
-                    />
-                  )
-                ) : drag?.kind === 'gauze' ? (
-                  <EmptyDashedSlotSVG x={180} y={244} w={36} h={30} rx={6} isAr={isAr} />
-                ) : (
-                  <SterileGauzeSVG
-                    x={180}
-                    y={244}
-                    scale={0.9}
-                    opacity={journey.gauzeApplied ? 0.45 : 1}
-                    isAr={isAr}
-                    onPointerDown={(e) => startDrag(e, 'gauze')}
-                    testId="journey-tool-gauze"
-                  />
-                )}
-
-                {/* 3 Vacutainer Tubes (dashed slot while airborne!) */}
-                {TUBE_ORDER.map((tube, idx) => {
-                  const drawn = journey.drawSequence.includes(tube);
-                  const tx = 248 + idx * 52;
-                  const vacType = TUBE_TO_VAC[tube];
-                  const tubeDragKind = (!drawn ? `draw-${tube}` : `mix-${tube}`) as IntakeDragKind;
-                  if (drag?.kind === tubeDragKind) {
-                    return <EmptyDashedSlotSVG key={tube} x={tx} y={256} w={26} h={52} rx={7} isAr={isAr} />;
-                  }
-                  return (
-                    <g
-                      key={tube}
-                      data-testid={`journey-tube-${tube}`}
-                      style={getPhysicalDragStyle(false, 'grab')}
-                      onPointerDown={(e) => startDrag(e, tubeDragKind)}
-                    >
-                      <VacutainerTubeSVG
-                        type={vacType}
-                        x={tx}
-                        y={216}
-                        scale={0.62}
-                        fillPct={journey.drawnFillPct[tube]}
-                        hemolyzed={journey.hemolyzedByTube[tube]}
-                        label={VACUTAINER_TUBES[vacType].capLabel}
-                      />
-                    </g>
-                  );
-                })}
-
-                {/* Room Tube Label Assignment Bay (swap tubes between rooms via drag!) */}
-                <rect x="12" y="294" width="376" height="64" rx="12" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.2" />
-                <text x="200" y="308" textAnchor="middle" fontSize="7.6" fontWeight="800" fill="#475569">
-                  {isAr
-                    ? 'تعيين الأنابيب للغرف الثلاث (اسحب شارة أنبوب فوق أي غرفة للتبديل)'
-                    : 'Tube-to-Room Assignment (drag a tube badge below to reassign)'}
-                </text>
-
-                {(['elisa', 'pcr', 'karyotype'] as const).map((room, rIdx) => {
-                  const bx = 24 + rIdx * 124;
-                  const assigned = journey.tubeAssignments[room];
-                  const ok = assigned === ROOM_REQUIRED_TUBE[room];
-                  const isAirborne = drag?.kind === `assign-${assigned}`;
-                  return (
-                    <g
-                      key={room}
-                      transform={`translate(${bx}, 316)`}
-                      style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
-                      onPointerDown={(e) => startDrag(e, `assign-${assigned}` as IntakeDragKind)}
-                    >
-                      <rect
-                        x="0"
-                        y="0"
-                        width="112"
-                        height="34"
-                        rx="8"
-                        fill={activeMode === 'training' && !ok ? '#FEF2F2' : '#F8FAFC'}
-                        stroke={activeMode === 'training' && !ok ? '#DC2626' : '#CBD5E1'}
-                        strokeWidth="1.2"
-                      />
-                      <circle
-                        cx="15"
-                        cy="17"
-                        r="7"
-                        fill={isAirborne ? '#F1F5F9' : TUBE_SHORT[assigned].color}
-                        stroke={isAirborne ? '#64748B' : '#0F172A'}
-                        strokeDasharray={isAirborne ? '3 2' : undefined}
-                        strokeWidth="1"
-                      />
-                      <text x="28" y="14" fontSize="8" fontWeight="900" fill="#0F172A" fontFamily="ui-monospace, monospace">
-                        {room === 'elisa' ? '1. ELISA' : room === 'pcr' ? '2. PCR/Gel' : '3. Karyo'}
-                      </text>
-                      <text x="28" y="25" fontSize="6.9" fontWeight="700" fill="#64748B">
-                        {TUBE_SHORT[assigned][lang]}
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {/* TOP SVG LAYER: Actual physical dragged object (ZERO generic circle proxy!) */}
-                {drag && drag.kind !== 'tourniquet-remove' && (
-                  <g pointerEvents="none">
-                    {drag.kind === 'tourniquet' && (
-                      <TourniquetBandSVG
-                        x={drag.x}
-                        y={drag.y}
-                        scale={0.92}
-                        dragging
-                        showLabel={false}
-                        tiltDeg={drag.y < 185 && drag.x > 40 && drag.x < 240 ? -10 : 0}
-                        isAr={isAr}
-                      />
+                    requiredTube="SST"
+                    hasTourniquet
+                    tourniquetApplied={journey.tourniquetApplied}
+                    tourniquetRemoved={journey.tourniquetRemoved}
+                    tourniquetSeconds={journey.tourniquetSeconds}
+                    alcoholWiped={journey.alcoholWiped}
+                    needleInserted={journey.needleInserted}
+                    needleRemoved={needleRemoved}
+                    selectedTube={null}
+                    tubeFillPct={allThreeDrawn ? 100 : 0}
+                    gauzeApplied={journey.gauzeApplied}
+                    inversionCount={Math.min(
+                      journey.inversionCounts['yellow-sst'],
+                      journey.inversionCounts['green-heparin'],
+                      journey.inversionCounts['purple-edta']
                     )}
-                    {drag.kind === 'alcohol' && (
-                      <AlcoholSwabSVG
-                        x={drag.x}
-                        y={drag.y}
-                        scale={0.96}
-                        dragging
-                        showLabel={false}
-                        tiltDeg={drag.y < 185 && drag.x > 140 && drag.x < 280 ? -14 : 0}
-                        isAr={isAr}
-                      />
-                    )}
-                    {drag.kind === 'needle' && (
-                      <ButterflyNeedleSVG
-                        x={drag.x}
-                        y={drag.y}
-                        scale={0.92}
-                        dragging
-                        showLabel={false}
-                        tiltDeg={drag.x > 160 && drag.x < 280 && drag.y < 185 ? -18 : 0}
-                        isAr={isAr}
-                      />
-                    )}
-                    {drag.kind === 'gauze' && (
-                      <SterileGauzeSVG
-                        x={drag.x}
-                        y={drag.y}
-                        scale={0.95}
-                        dragging
-                        showLabel={false}
-                        tiltDeg={drag.x > 160 && drag.x < 280 && drag.y < 185 ? 8 : 0}
-                        isAr={isAr}
-                      />
-                    )}
-                    {(drag.kind.startsWith('draw-') || drag.kind.startsWith('mix-')) &&
-                      (() => {
-                        const tube = drag.kind.replace(/^(draw|mix)-/, '') as JourneyTubeType;
-                        const vacType = TUBE_TO_VAC[tube];
-                        return (
-                          <g style={getPhysicalDragStyle(true)}>
-                            <VacutainerTubeSVG
-                              type={vacType}
-                              x={drag.x}
-                              y={drag.y - 34}
-                              scale={0.68}
-                              fillPct={journey.drawnFillPct[tube]}
-                              hemolyzed={journey.hemolyzedByTube[tube]}
-                              label={VACUTAINER_TUBES[vacType].capLabel}
-                              rotationDeg={drag.kind.startsWith('draw-') && drag.x > 195 && drag.y < 225 ? -14 : 0}
-                            />
-                          </g>
+                    requiredInversions={3}
+                    showMeTrigger={ghostTrigger}
+                    multiTubeMode
+                    drawnSequence={journey.drawSequence.map(toShort)}
+                    drawnFillByCode={{
+                      SST: journey.drawnFillPct['yellow-sst'],
+                      HEP: journey.drawnFillPct['green-heparin'],
+                      EDTA: journey.drawnFillPct['purple-edta'],
+                    }}
+                    hemolyzedByCode={{
+                      SST: journey.hemolyzedByTube['yellow-sst'],
+                      HEP: journey.hemolyzedByTube['green-heparin'],
+                      EDTA: journey.hemolyzedByTube['purple-edta'],
+                    }}
+                    inversionsByCode={{
+                      SST: journey.inversionCounts['yellow-sst'],
+                      HEP: journey.inversionCounts['green-heparin'],
+                      EDTA: journey.inversionCounts['purple-edta'],
+                    }}
+                    onTourniquetApply={() => setJourney((p) => ({ ...p, tourniquetApplied: true }))}
+                    onTourniquetRemove={() => setJourney((p) => ({ ...p, tourniquetRemoved: true }))}
+                    onAlcoholComplete={() => setJourney((p) => ({ ...p, alcoholWiped: true }))}
+                    onNeedleInsert={() => setJourney((p) => ({ ...p, needleInserted: true }))}
+                    onNeedleRemove={() => setNeedleRemoved(true)}
+                    onTubeMount={() => {}}
+                    onGauzeApply={() => setJourney((p) => ({ ...p, gauzeApplied: true }))}
+                    onInvertStep={() => {}}
+                    onJourneyDrawTube={(code) => {
+                      const tube = fromShort(code);
+                      if (journey.drawSequence.includes(tube)) return;
+                      const nextSeq = [...journey.drawSequence, tube];
+                      const check = evaluateClsiDrawOrder(nextSeq);
+                      setJourney((p) => ({
+                        ...p,
+                        drawSequence: nextSeq,
+                        drawnFillPct: { ...p.drawnFillPct, [tube]: 100 },
+                        clsiOrderOk: p.clsiOrderOk && check.ok,
+                      }));
+                      if (!check.ok && activeMode === 'training') {
+                        showToast(check.reason?.[lang] ?? 'CLSI order violation!', 'warn');
+                      } else {
+                        showToast(
+                          isAr
+                            ? `تم سحب ${TUBE_SHORT[tube].ar} (${nextSeq.length}/3)`
+                            : `Drew ${TUBE_SHORT[tube].en} (${nextSeq.length}/3)`,
+                          check.ok ? 'ok' : 'warn'
                         );
-                      })()}
-                    {drag.kind.startsWith('assign-') &&
-                      (() => {
-                        const tube = drag.kind.replace('assign-', '') as JourneyTubeType;
-                        const vacType = TUBE_TO_VAC[tube];
-                        return (
-                          <g transform={`translate(${drag.x.toFixed(1)}, ${(drag.y - 20).toFixed(1)}) scale(1.06)`} style={getPhysicalDragStyle(true)}>
-                            <rect x="-44" y="-14" width="88" height="28" rx="9" fill="#FFFFFF" stroke={TUBE_SHORT[tube].color} strokeWidth="2" />
-                            <circle cx="-28" cy="0" r="7" fill={TUBE_SHORT[tube].color} stroke="#0F172A" strokeWidth="1" />
-                            <text x="6" y="3.5" textAnchor="middle" fontSize="8" fontWeight="900" fill="#0F172A" fontFamily="ui-monospace, monospace" direction="ltr">
-                              {VACUTAINER_TUBES[vacType].capLabel}
-                            </text>
-                          </g>
-                        );
-                      })()}
-                  </g>
-                )}
-
-                <GhostDragCue
-                  active={activeMode === 'training' && cue.active && !drag}
-                  from={cue.from}
-                  to={cue.to}
-                  actionType={cue.actionType}
-                  targetLabel={cue.label}
-                  idleDelayMs={6000}
-                  forceShowTrigger={ghostTrigger}
-                  stepKey={cue.stepKey}
-                  labelDir={isAr ? 'rtl' : 'ltr'}
-                />
-              </svg>
+                      }
+                    }}
+                    onJourneyInvertTube={(code, vigorous) => {
+                      const tube = fromShort(code);
+                      setJourney((prev) => ({
+                        ...prev,
+                        inversionCounts: {
+                          ...prev.inversionCounts,
+                          [tube]: Math.min(3, prev.inversionCounts[tube] + 1),
+                        },
+                        hemolyzedByTube: vigorous
+                          ? { ...prev.hemolyzedByTube, [tube]: true }
+                          : prev.hemolyzedByTube,
+                      }));
+                    }}
+                    journeyRooms={{
+                      rooms: (['elisa', 'pcr', 'karyotype'] as const).map((rm) => ({
+                        id: rm,
+                        labelAr: rm === 'elisa' ? '1. ELISA' : rm === 'pcr' ? '2. PCR/Gel' : '3. Karyo',
+                        labelEn: rm === 'elisa' ? '1. ELISA' : rm === 'pcr' ? '2. PCR/Gel' : '3. Karyo',
+                        requiredTube: toShort(ROOM_REQUIRED_TUBE[rm]),
+                        assignedTube: toShort(journey.tubeAssignments[rm]),
+                      })),
+                      onAssignTube: (roomId, code) => {
+                        const tube = fromShort(code);
+                        setJourney((p) => ({
+                          ...p,
+                          tubeAssignments: { ...p.tubeAssignments, [roomId]: tube },
+                        }));
+                        if (activeMode === 'training' && tube !== ROOM_REQUIRED_TUBE[roomId]) {
+                          showToast(
+                            isAr
+                              ? `تحذير: غرفة ${roomId.toUpperCase()} تتطلب ${TUBE_SHORT[ROOM_REQUIRED_TUBE[roomId]].ar}!`
+                              : `Warning: ${roomId.toUpperCase()} requires ${TUBE_SHORT[ROOM_REQUIRED_TUBE[roomId]].en}!`,
+                            'warn'
+                          );
+                        }
+                      },
+                    }}
+                    onNotice={(text, tone) => showToast(text, tone)}
+                    nextButtonLabel={isAr ? 'دخول 1. ELISA' : 'Enter 1. ELISA'}
+                    onNextStage={() => setJourney((p) => ({ ...p, stage: 'elisa' }))}
+                  />
+                );
+              })()}
             </div>
           </main>
         </>

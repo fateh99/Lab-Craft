@@ -1670,6 +1670,148 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
     },
   },
+  'uv-vis-beer-lambert': {
+    labId: 'uv-vis-beer-lambert',
+    title: {
+      ar: 'مطيافية UV-Vis وقانون بير–لامبرت — برمنغنات البوتاسيوم',
+      en: 'UV-Vis Spectrophotometry & Beer-Lambert Law — KMnO₄',
+    },
+    trackLabel: {
+      ar: 'الكيمياء التحليلية والعامة',
+      en: 'Analytical & General Chemistry',
+    },
+    standardCode: 'A = ε·b·C · λ_max = 525 nm · b = 1.00 cm',
+    overview: {
+      objective: {
+        ar: 'معايرة مطياف \u2066UV-Vis\u2069 بالمحلول الفارغ، تحديد قمة الامتصاص \u2066λ_max = 525 nm\u2069 لمحلول \u2066KMnO₄\u2069، رسم منحنى المعايرة الخطي (\u2066R² ≥ 0.990\u2069)، وحساب تركيز المجهولين A وB ضمن دقة \u2066±3.0%\u2069.',
+        en: 'Blank the UV-Vis spectrophotometer, locate λ_max = 525 nm for KMnO₄, build a linear Beer-Lambert calibration curve (R² ≥ 0.990), and quantify Unknowns A & B within ±3.0%.',
+      },
+      importance: {
+        ar: 'تُعد مطيافية الامتصاص الجزيئي \u2066UV-Vis\u2069 من أكثر الطرق التحليلية انتشاراً في ضبط جودة الأدوية والمياه وتحليل المحاليل الملوّنة بفضل دقتها وسرعتها.',
+        en: 'Molecular UV-Vis spectrophotometry is one of the most widely used quantitative methods in pharmaceutical QC, environmental testing, and colorimetric assays.',
+      },
+      specimenContext: {
+        ar: 'في التدريب: \u2066Unknown A = 0.250 mM\u2069 (\u2066A = 0.550\u2069) و\u2066Unknown B = 0.720 mM\u2069 (خام \u20661.390\u2069، وبعد تخفيف \u20661:2\u2069 تصبح \u20660.792\u2069). في الامتحان: تتغير التراكيز عشوائياً وتُطبَّق انحرافات بصرية حقيقية عند وجود بصمة أو فقاعة أو غطاء مفتوح أو وجه معتم.',
+        en: 'Training uses Unknown A = 0.250 mM (A = 0.550) and Unknown B = 0.720 mM (raw 1.390; 1:2 diluted 0.792). Exam randomizes both unknowns and applies quantitative optical biases for uncleaned errors.',
+      },
+      keyEquipment: [
+        { ar: 'مطياف \u2066UV-Vis\u2069 أحادي الحزمة بغطاء منزلق وزِر \u2066ZERO\u2069 ومؤشر طول موجي', en: 'Single-beam UV-Vis spectrophotometer with sliding lid, ZERO pad & wavelength dial' },
+        { ar: 'حامل 8 خلايا كوفيت زجاجية (\u2066b = 1.00 cm\u2069): فارغ و\u2066S1–S5\u2069 والمجهولين A وB', en: '8-cuvette optical rack (b = 1.00 cm): Blank, S1–S5, Unknown A & Unknown B' },
+        { ar: 'ورق تنظيف العدسات الخالي من الوبر وماصّة الماء المقطّر لتخفيف \u20661:2\u2069', en: 'Lint-free optical lens tissue and DI water pipette for 1:2 dilution' },
+      ],
+    },
+    missions: [
+      {
+        id: 'uvvis-step-1',
+        order: 1,
+        guidedTitle: {
+          ar: 'تنظيف الكوفيت وتصفير الجهاز ومسح \u2066λ_max\u2069',
+          en: 'Prep cuvettes, zero blank & scan λ_max',
+        },
+        realisticTitle: {
+          ar: 'تأهيل المسار البصري وضبط الطول الموجي الأمثل',
+          en: 'Optical path setup & optimal wavelength selection',
+        },
+        guidedHint: {
+          ar: 'امسح البصمات، انقر على الفقاعات، وجّه الوجه الشفاف، صفّر بـ \u2066DI Blank\u2069، ثم امسح الطيف حتى \u2066525 nm\u2069.',
+          en: 'Wipe smudges, pop bubbles, align clear faces, zero with DI Blank, then sweep to locate 525 nm.',
+        },
+      },
+      {
+        id: 'uvvis-step-2',
+        order: 2,
+        guidedTitle: {
+          ar: 'قياس المحاليل القياسية (\u2066S1–S5\u2069) ورسم المنحنى',
+          en: 'Measure standards S1–S5 & build calibration curve',
+        },
+        realisticTitle: {
+          ar: 'جمع نقاط المعايرة والتحقق من الخطية (\u2066R²\u2069)',
+          en: 'Acquire calibration points & verify linearity (R²)',
+        },
+        guidedHint: {
+          ar: 'انتبه للبصمة على \u2066S2\u2069 وفقاعات \u2066S4\u2069 والوجه المعتم على \u2066S5\u2069 قبل إدخالها داخل حجرة القياس.',
+          en: 'Watch for the smudge on S2, bubbles on S4, and frosted orientation on S5 before inserting into the chamber.',
+        },
+      },
+      {
+        id: 'uvvis-step-3',
+        order: 3,
+        guidedTitle: {
+          ar: 'قياس المجهولين A وB وتخفيف \u20661:2\u2069 عند \u2066A > 1.0\u2069',
+          en: 'Assay Unknowns A & B; dilute 1:2 when A > 1.0',
+        },
+        realisticTitle: {
+          ar: 'التحليل الكمي وتصحيح العينات خارج النطاق الخطي',
+          en: 'Quantitative assay & out-of-range sample dilution',
+        },
+        guidedHint: {
+          ar: 'تجاوز المجهول B القيمة \u20661.00\u2069؛ خفّفه بنسبة \u20661:2\u2069 بالماء المقطّر ثم اضرب التركيز الناتج في \u2066DF = 2\u2069.',
+          en: 'Unknown B exceeds A = 1.00; dilute 1:2 with DI water, re-measure, and multiply back by DF = 2.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'ينص قانون بير–لامبرت على تناسب الامتصاصية الضوئية طردياً مع التركيز وطول المسار الضوئي: \u2066A = ε·b·C\u2069، حيث \u2066A = -log₁₀(T)\u2069. يعمل المطياف عند \u2066λ_max = 525 nm\u2069 لتعظيم الحساسية وتقليل أخطاء عرض الحزمة.',
+        en: 'Beer-Lambert states absorbance is directly proportional to concentration and path length: A = ε·b·C, with A = −log₁₀(T). Operating at λ_max = 525 nm maximizes sensitivity and flattens wavelength-drift error.',
+      },
+      mechanism: {
+        ar: 'ينبع اللون البنفسجي لمحلول \u2066KMnO₄\u2069 من انتقالات شحنة داخل أيون \u2066MnO₄⁻\u2069 تمتص الضوء الأخضر (\u2066506–546 nm\u2069). عند الامتصاصيات العالية (\u2066A > 1.0\u2069) تهيمن نسبة الضوء الشارد غير الممتص فينحني المنحنى نحو الأسفل.',
+        en: 'KMnO₄ purple color arises from ligand-to-metal charge transfer absorbing green light (506–546 nm). Above A = 1.0, unabsorbed stray light flattens transmitted intensity, causing negative curvature.',
+      },
+      equations: [
+        {
+          formula: 'A = -log₁₀(I / I₀) = -log₁₀(T) = ε · b · C',
+          description: {
+            ar: 'العلاقة الأساسية بين الامتصاصية والنفاذية والتركيز (مع \u2066b = 1.00 cm\u2069 و\u2066ε = 2200 M⁻¹·cm⁻¹\u2069).',
+            en: 'Core Beer-Lambert relation linking absorbance, transmittance, and concentration (b = 1.00 cm, ε = 2200 M⁻¹·cm⁻¹).',
+          },
+        },
+        {
+          formula: 'C_sample = (A − intercept) / slope',
+          description: {
+            ar: 'استخراج تركيز المحلول المقاس من معادلة الانحدار الخطي للمنحنى القياسي.',
+            en: 'Recovering measured concentration from the linear calibration regression equation.',
+          },
+        },
+        {
+          formula: 'C_orig = C_dil × DF    (DF = 2 for 1:2 dilution)',
+          description: {
+            ar: 'تصحيح التركيز الأصلي بعد تخفيف العينة B لإعادتها إلى النطاق الخطي \u2066A ≤ 1.0\u2069.',
+            en: 'Back-calculating undiluted concentration after a 1:2 dilution into the linear range (A ≤ 1.0).',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        { parameter: { ar: 'دقة المجهولين A وB', en: 'Unknown A & B Accuracy' }, limit: '±3.0%' },
+        { parameter: { ar: 'خطية المنحنى', en: 'Calibration Linearity' }, limit: 'R² ≥ 0.990' },
+        { parameter: { ar: 'الطول الموجي الأعظمي', en: 'Target λ_max' }, limit: '525 ± 8 nm' },
+        { parameter: { ar: 'الحد الخطي العلوي', en: 'Linear Absorbance Ceiling' }, limit: 'A ≤ 1.00 (Dilute 1:2)' },
+      ],
+      pitfalls: [
+        {
+          ar: 'نسيان التصفير (\u2066ZERO\u2069) بالمحلول الفارغ يُضيف إزاحة موجبة ثابتة قدرها \u2066+0.085 A\u2069 لكل القراءات.',
+          en: 'Skipping the DI Blank ZERO introduces a constant +0.085 A positive offset on all readings.',
+        },
+        {
+          ar: 'البصمة الدهنية على الوجه الشفاف تشتّت الضوء وتضيف \u2066+0.115 A\u2069، بينما فقاعة الهواء ترفع القراءة بمقدار \u2066+0.180 A\u2069.',
+          en: 'Finger smudges scatter light (+0.115 A) and clinging air bubbles inflate absorbance (+0.180 A).',
+        },
+        {
+          ar: 'توجيه الوجه المعتم للخليّة في مسار الحزمة الضوئية يرفع القراءة بشدة (\u2066+0.420 A\u2069).',
+          en: 'Orienting the frosted cuvette face into the beam severely inflates absorbance (+0.420 A).',
+        },
+        {
+          ar: 'ترك غطاء حجرة العينة مفتوحاً يُدخل ضوء الغرفة المحيط ويهبط بالامتصاصية (\u2066-0.140 A\u2069).',
+          en: 'Reading with the chamber lid open admits ambient room light (−0.140 A bias).',
+        },
+        {
+          ar: 'عدم تخفيف المجهول B (\u2066A > 1.0\u2069) يعطي خطأً سلبياً بنحو \u2066-12%\u2069، ونسيان الضرب في \u2066DF = 2\u2069 يعطي \u2066-50%\u2069.',
+          en: 'Measuring undiluted Unknown B (A > 1.0) causes ~−12% bias; forgetting DF = 2 causes −50% error.',
+        },
+      ],
+    },
+  },
 } satisfies Record<
   | 'chem-hplc-paracetamol-assay'
   | 'pharma-hplc-assay'
@@ -1684,6 +1826,7 @@ export const PHARMA_CHEM_LAB_PAD = {
   | 'calorimetry-thermochemistry'
   | 'iodine-clock-kinetics'
   | 'equilibrium-ksp-qualitative'
-  | 'redox-titration',
+  | 'redox-titration'
+  | 'uv-vis-beer-lambert',
   LabPadContent
 >;

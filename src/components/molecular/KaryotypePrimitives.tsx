@@ -1233,14 +1233,349 @@ export const HarvestCauseEffectCard: React.FC<HarvestCauseEffectCardProps> = ({
       </svg>
 
       <div className="min-w-0 flex-1 space-y-0.5">
-        <div className={`text-[10px] font-black leading-tight truncate ${isWarn ? 'text-amber-900' : 'text-slate-900'}`}>
+        <div className={`text-[13px] font-bold leading-tight truncate ${isWarn ? 'text-amber-900' : 'text-slate-900'}`}>
           {renderChemBidi(isAr ? copy.titleAr : copy.titleEn, isAr, 'font-mono')}
         </div>
-        <p className={`text-[10px] font-semibold leading-snug ${isWarn ? 'text-amber-800' : 'text-slate-700'}`}>
+        <p className={`text-[12.5px] font-medium leading-snug ${isWarn ? 'text-amber-800' : 'text-slate-700'}`}>
           {renderChemBidi(isAr ? copy.ar : copy.en, isAr, 'font-mono')}
         </p>
       </div>
     </div>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 2D. Scene2ObservationCard — Prominent High-Contrast Teaching Card (390px)  */
+/* -------------------------------------------------------------------------- */
+
+export interface Scene2ObservationCardProps {
+  caseId: string;
+  mode: LabMode;
+  lang: Language;
+  initialPhase: HarvestVisualPhase;
+  appliedPhases: readonly HarvestVisualPhase[];
+}
+
+const REAGENT_CHIP_LABELS: Record<HarvestVisualPhase, string> = {
+  idle: 'Start',
+  colcemid: 'Colcemid',
+  kcl: 'KCl',
+  fixative: "Carnoy's",
+  'dropped-optimal': '40–60 cm',
+  'dropped-low': '< 25 cm',
+  stained: 'Giemsa',
+};
+
+const ReagentMiniIllustration: React.FC<{ phase: HarvestVisualPhase }> = ({ phase }) => (
+  <svg
+    viewBox="0 0 64 48"
+    direction="ltr"
+    className="w-[62px] h-[48px] shrink-0 rounded-lg bg-white border border-slate-200 shadow-2xs"
+    style={{ direction: 'ltr' }}
+  >
+    {phase === 'idle' && (
+      <g>
+        <circle cx="32" cy="24" r="15" fill="#FEE2E2" stroke="#E11D48" strokeWidth="1.4" />
+        <circle cx="32" cy="24" r="7.5" fill="#9F1239" opacity="0.65" />
+      </g>
+    )}
+    {phase === 'colcemid' && (
+      <g>
+        <circle cx="32" cy="24" r="16" fill="#EDE9FE" stroke="#7C3AED" strokeWidth="1.5" />
+        <line x1="21" y1="24" x2="43" y2="24" stroke="#7C3AED" strokeWidth="1" strokeDasharray="2 2" />
+        <g transform="translate(25,24) rotate(12)"><rect x="-2.2" y="-7.5" width="4.4" height="15" rx="1.6" fill="#4C1D95" /></g>
+        <g transform="translate(32,24) rotate(-8)"><rect x="-2.2" y="-8.5" width="4.4" height="17" rx="1.6" fill="#5B21B6" /></g>
+        <g transform="translate(39,24) rotate(22)"><rect x="-2.2" y="-6.5" width="4.4" height="13" rx="1.6" fill="#4C1D95" /></g>
+      </g>
+    )}
+    {phase === 'kcl' && (
+      <g>
+        <circle cx="32" cy="24" r="20" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.6" strokeDasharray="3 2" />
+        <g transform="translate(20,18) rotate(32)"><rect x="-1.8" y="-5.5" width="3.6" height="11" rx="1.2" fill="#0369A1" /></g>
+        <g transform="translate(44,17) rotate(-40)"><rect x="-1.8" y="-5.5" width="3.6" height="11" rx="1.2" fill="#0369A1" /></g>
+        <g transform="translate(30,33) rotate(72)"><rect x="-1.8" y="-5.5" width="3.6" height="11" rx="1.2" fill="#0284C7" /></g>
+        <g transform="translate(34,12) rotate(-12)"><rect x="-1.8" y="-5.5" width="3.6" height="11" rx="1.2" fill="#0369A1" /></g>
+      </g>
+    )}
+    {phase === 'fixative' && (
+      <g>
+        <circle cx="32" cy="24" r="17" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1.6" />
+        <g transform="translate(23,20) rotate(20)"><rect x="-2" y="-6" width="4" height="12" rx="1.4" fill="#115E59" /></g>
+        <g transform="translate(41,21) rotate(-25)"><rect x="-2" y="-6" width="4" height="12" rx="1.4" fill="#0F766E" /></g>
+        <g transform="translate(32,32) rotate(60)"><rect x="-2" y="-6" width="4" height="12" rx="1.4" fill="#115E59" /></g>
+      </g>
+    )}
+    {phase === 'dropped-optimal' && (
+      <g>
+        <path d="M 11 24 A 21 17 0 0 1 22 9 M 44 9 A 21 17 0 0 1 53 26 M 47 38 A 21 17 0 0 1 17 38" fill="none" stroke="#16A34A" strokeWidth="1.4" strokeDasharray="3 2" />
+        <g transform="translate(16,16) rotate(24)"><ChromosomeSVG kind="1" scale={0.24} /></g>
+        <g transform="translate(45,15) rotate(-35)"><ChromosomeSVG kind="4" scale={0.24} /></g>
+        <g transform="translate(32,24) rotate(12)"><ChromosomeSVG kind="9" scale={0.25} /></g>
+        <g transform="translate(19,35) rotate(-65)"><ChromosomeSVG kind="13" scale={0.26} /></g>
+        <g transform="translate(47,35) rotate(50)"><ChromosomeSVG kind="21" scale={0.3} /></g>
+      </g>
+    )}
+    {phase === 'dropped-low' && (
+      <g>
+        <circle cx="32" cy="24" r="15" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.5" />
+        <g transform="translate(29,22) rotate(25)"><ChromosomeSVG kind="1" scale={0.24} /></g>
+        <g transform="translate(35,24) rotate(-42)"><ChromosomeSVG kind="4" scale={0.24} /></g>
+        <g transform="translate(31,28) rotate(72)"><ChromosomeSVG kind="9" scale={0.24} /></g>
+        <g transform="translate(33,19) rotate(-14)"><ChromosomeSVG kind="13" scale={0.24} /></g>
+      </g>
+    )}
+    {phase === 'stained' && (
+      <g>
+        <g transform="translate(18,24) rotate(-6)"><ChromosomeSVG kind="1" scale={0.48} /></g>
+        <g transform="translate(33,24) rotate(0)"><ChromosomeSVG kind="9" scale={0.54} /></g>
+        <g transform="translate(48,26) rotate(6)"><ChromosomeSVG kind="21" scale={0.66} /></g>
+      </g>
+    )}
+  </svg>
+);
+
+export const Scene2ObservationCard: React.FC<Scene2ObservationCardProps> = ({
+  caseId,
+  mode,
+  lang,
+  initialPhase,
+  appliedPhases,
+}) => {
+  const isAr = lang === 'ar';
+  const [tab, setTab] = useState<'notes' | 'reagents'>('notes');
+  const [selectedPhase, setSelectedPhase] = useState<HarvestVisualPhase>(
+    appliedPhases.includes('stained') ? 'stained' : initialPhase
+  );
+
+  // Exam Mode: strictly neutral non-spoiler microscope guidance!
+  if (mode === 'exam') {
+    return (
+      <section
+        data-testid="harvest-cause-effect-card"
+        className="w-full shrink-0 rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-1 shadow-2xs"
+      >
+        <h3 className="text-[14px] font-bold text-slate-900">
+          {isAr ? 'ماذا نلاحظ تحت المجهر؟' : 'What to observe under the microscope?'}
+        </h3>
+        <p className="text-[13px] leading-relaxed font-medium text-slate-800">
+          {isAr
+            ? 'اضبط العدسة الزيتية والتركيز البؤري وافحص الانتشار وسجّل مؤشر الانقسام ثم انتقل لترتيب الصبغيات.'
+            : 'Switch to the oil-immersion lens, sharpen the focus, inspect the spread and mitotic index, then proceed to chromosome sorting.'}
+        </p>
+      </section>
+    );
+  }
+
+  const copy = HARVEST_EXPLAIN[selectedPhase];
+  const uniquePhases = Array.from(new Set(appliedPhases.length ? appliedPhases : [selectedPhase]));
+
+  return (
+    <section
+      data-testid="harvest-cause-effect-card"
+      className="w-full shrink-0 rounded-xl bg-slate-50 border border-slate-200 p-3 space-y-2 shadow-2xs"
+    >
+      {/* Header + Switcher Pills */}
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[14px] font-bold text-slate-900 leading-tight">
+          {isAr ? 'ماذا نلاحظ تحت المجهر؟' : 'What do we observe?'}
+        </h3>
+        <div className="flex items-center gap-1 shrink-0" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'notes'}
+            onClick={() => setTab('notes')}
+            className={`h-7 px-2.5 rounded-lg text-[12px] font-bold border cursor-pointer whitespace-nowrap transition-colors ${
+              tab === 'notes'
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+            }`}
+          >
+            {isAr ? 'ملاحظات الانتشار' : 'Spread Notes'}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === 'reagents'}
+            onClick={() => setTab('reagents')}
+            className={`h-7 px-2.5 rounded-lg text-[12px] font-bold border cursor-pointer whitespace-nowrap transition-colors ${
+              tab === 'reagents'
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
+            }`}
+          >
+            {isAr ? 'تأثير الكواشف' : 'Reagents'}
+          </button>
+        </div>
+      </div>
+
+      {/* Tab Content */}
+      {tab === 'notes' ? (
+        caseId === 'cml-hbsag' ? (
+          <div className="space-y-1.5 text-[13px] leading-relaxed text-slate-800">
+            <div className="flex items-start gap-2">
+              <span className="mt-1.5 w-3 h-3 rounded-xs bg-amber-300 border border-amber-600 shrink-0" aria-hidden />
+              <span>
+                {isAr ? (
+                  <>
+                    {'القطعة المتبادلة على الصبغي 9 '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono text-slate-900">
+                      (der(9))
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    {'Translocated distal segment on chromosome 9 '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono text-slate-900">
+                      (der(9))
+                    </span>
+                  </>
+                )}
+              </span>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="mt-1.5 w-3 h-3 rounded-full border-2 border-dashed border-rose-600 shrink-0" aria-hidden />
+              <span>
+                {isAr ? (
+                  <>
+                    {'صبغي فيلادلفيا القصير '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono text-slate-900">
+                      der(22)
+                    </span>
+                    {' الناتج عن التبادل '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono text-slate-900">
+                      t(9;22)
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    {'Shortened Philadelphia chromosome '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono text-slate-900">
+                      der(22)
+                    </span>
+                    {' from reciprocal '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono text-slate-900">
+                      t(9;22)
+                    </span>
+                  </>
+                )}
+              </span>
+            </div>
+          </div>
+        ) : caseId === 'down-tsh' ? (
+          <div className="space-y-1.5 text-[13px] leading-relaxed text-slate-800">
+            <div className="flex items-start gap-2">
+              <span className="mt-1.5 w-3 h-3 rounded-full border-2 border-dashed border-teal-600 shrink-0" aria-hidden />
+              <span>
+                {isAr ? (
+                  <>
+                    {'نسخة إضافية من الصبغي 21 (تثلّث الصبغي 21 — '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono text-slate-900">
+                      47, XX, +21
+                    </span>
+                    {').'}
+                  </>
+                ) : (
+                  <>
+                    {'Extra copy of chromosome 21 (Trisomy 21 — '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono text-slate-900">
+                      47, XX, +21
+                    </span>
+                    {').'}
+                  </>
+                )}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <p className="text-[13px] leading-relaxed text-slate-800">
+            {isAr ? (
+              <>
+                {'صبغيات سليمة واضحة بأشرطة '}
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono">
+                  G-Band
+                </span>
+                {' دون تبادل أو زيادة عددية ('}
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono">
+                  46, XY
+                </span>
+                {').'}
+              </>
+            ) : (
+              <>
+                {'Normal intact '}
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono">
+                  G-Band
+                </span>
+                {' spread with no translocation or aneuploidy ('}
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-bold font-mono">
+                  46, XY
+                </span>
+                {').'}
+              </>
+            )}
+          </p>
+        )
+      ) : (
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {uniquePhases.map((ph) => (
+              <button
+                key={ph}
+                type="button"
+                onClick={() => setSelectedPhase(ph)}
+                className={`h-7 px-2.5 rounded-full text-[12px] font-bold border cursor-pointer whitespace-nowrap shrink-0 ${
+                  selectedPhase === ph
+                    ? 'bg-violet-700 text-white border-violet-700'
+                    : 'bg-white text-slate-700 border-slate-300'
+                }`}
+              >
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                  {REAGENT_CHIP_LABELS[ph]}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2.5">
+            <ReagentMiniIllustration phase={selectedPhase} />
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="text-[13px] font-bold text-slate-900 leading-tight">
+                {selectedPhase === 'stained' ? (
+                  <>
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">
+                      Trypsin + Giemsa
+                    </span>
+                    {' · '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">
+                      G-Band
+                    </span>
+                  </>
+                ) : (
+                  renderChemBidi(isAr ? copy.titleAr : copy.titleEn, isAr, 'font-mono')
+                )}
+              </div>
+              <p className="text-[13px] leading-relaxed text-slate-800">
+                {selectedPhase === 'stained' ? (
+                  isAr ? (
+                    <>
+                      {'تلوين يُظهر أشرطة '}
+                      <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-semibold font-mono">
+                        G-Band
+                      </span>
+                      {' الداكنة والفاتحة لتمييز كل زوج صبغي بدقة.'}
+                    </>
+                  ) : (
+                    'Reveals dark and light G-Band barcodes to accurately distinguish every chromosome pair.'
+                  )
+                ) : (
+                  renderChemBidi(isAr ? copy.ar : copy.en, isAr, 'font-mono')
+                )}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 };
 

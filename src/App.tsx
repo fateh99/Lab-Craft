@@ -130,6 +130,9 @@ const EquilibriumKspQualitativeLab = lazy(() =>
 const RedoxTitrationLab = lazy(() =>
   import('./components/labs/RedoxTitrationLab').then((m) => ({ default: m.RedoxTitrationLab }))
 );
+const UvVisBeerLambertLab = lazy(() =>
+  import('./components/labs/UvVisBeerLambertLab').then((m) => ({ default: m.UvVisBeerLambertLab }))
+);
 const ClinicalElisaDiagnosticsLab = lazy(() =>
   import('./components/labs/ClinicalElisaDiagnosticsLab').then((m) => ({
     default: m.ClinicalElisaDiagnosticsLab,
@@ -464,6 +467,7 @@ function LabCraftShell({
       activeMission?.id === 'iodine-clock-kinetics' ||
       activeMission?.id === 'equilibrium-ksp-qualitative' ||
       activeMission?.id === 'redox-titration' ||
+      activeMission?.id === 'uv-vis-beer-lambert' ||
       activeMission?.id === 'clinical-elisa-diagnostics' ||
       activeMission?.id === 'clinical-pcr-electrophoresis' ||
       activeMission?.id === 'clinical-karyotyping-cytogenetics' ||
@@ -587,6 +591,7 @@ function LabCraftShell({
       mission.id !== 'iodine-clock-kinetics' &&
       mission.id !== 'equilibrium-ksp-qualitative' &&
       mission.id !== 'redox-titration' &&
+      mission.id !== 'uv-vis-beer-lambert' &&
       mission.id !== 'clinical-elisa-diagnostics' &&
       mission.id !== 'clinical-pcr-electrophoresis' &&
       mission.id !== 'clinical-karyotyping-cytogenetics' &&
@@ -1717,6 +1722,34 @@ function LabCraftShell({
           onCompleted={(score, passed) => {
             recordCompletedMission(
               'redox-titration',
+              score,
+              passed,
+              650
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'uv-vis-beer-lambert') {
+    const exitUvVis = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="uv-vis-beer-lambert"
+        onBack={exitUvVis}
+      >
+        <UvVisBeerLambertLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitUvVis}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'uv-vis-beer-lambert',
               score,
               passed,
               650

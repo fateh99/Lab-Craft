@@ -60,8 +60,6 @@ import { PinnedStepBanner } from '../common/PinnedStepBanner';
 import { InlineCalcCoach } from '../chem/InlineCalcCoach';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
-  AlcoholSwabSVG,
-  ButterflyNeedleSVG,
   ElisaReaderSVG,
   ElisaRealityBridgeCard,
   ElisaStripPlateSVG,
@@ -69,10 +67,8 @@ import {
   EmptyDashedSlotSVG,
   MicropipetteSVG,
   MiniCentrifugeSVG,
-  PhlebotomyArmSVG,
-  SterileGauzeSVG,
+  SharedPhlebotomyStage,
   TipBoxSVG,
-  TourniquetBandSVG,
   VacutainerTubeSVG,
   WasteBinSVG,
   getPhysicalDragStyle,
@@ -1380,6 +1376,79 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
               })}
             </div>
           )}
+          {state.scene === 'scene1' ? (
+            <div className="w-full flex-1 min-h-0 max-w-[460px] flex flex-col">
+              <SharedPhlebotomyStage
+                mode={mode}
+                isAr={isAr}
+                requiredTube="SST"
+                requiredTubeReasonAr="الأنبوب الأصفر (SST) يفصل المصل الصافي لتحليل ELISA"
+                requiredTubeReasonEn="Yellow SST separates clean serum required for ELISA assays"
+                hasTourniquet
+                requiresBarcode
+                barcodeVerified={state.barcodeVerified}
+                onVerifyBarcode={() => setState((prev) => ({ ...prev, barcodeVerified: true }))}
+                patientName={`${caseData.patientName[lang]} — ${caseData.patientAge[lang]}`}
+                patientSubline={`${caseData.mrn} • ${caseData.elisa.targetCode}`}
+                tourniquetApplied={state.tourniquetApplied}
+                tourniquetRemoved={state.tourniquetRemoved}
+                tourniquetSeconds={state.tourniquetSeconds}
+                alcoholWiped={state.alcoholWiped}
+                needleInserted={state.needleInserted}
+                needleRemoved={state.needleRemoved}
+                selectedTube={state.selectedTube}
+                tubeFillPct={state.tubeFillPct}
+                gauzeApplied={state.gauzeApplied}
+                inversionCount={state.inversionCount}
+                requiredInversions={REQUIRED_INVERSIONS}
+                hemolyzed={state.hemolyzed}
+                showMeTrigger={showMeTrigger}
+                onTourniquetApply={() =>
+                  setState((prev) => ({ ...prev, tourniquetApplied: true, tourniquetRemoved: false }))
+                }
+                onTourniquetRemove={() => setState((prev) => ({ ...prev, tourniquetRemoved: true }))}
+                onAlcoholComplete={() => setState((prev) => ({ ...prev, alcoholWiped: true }))}
+                onNeedleInsert={() =>
+                  setState((prev) => ({
+                    ...prev,
+                    needleInserted: true,
+                    needleInsertedWithoutAlcohol: !prev.alcoholWiped,
+                    tourniquetLeftOnDuringDraw: !prev.tourniquetApplied,
+                  }))
+                }
+                onNeedleRemove={() => setState((prev) => ({ ...prev, needleRemoved: true }))}
+                onTubeMount={(tubeId, isWrong) =>
+                  setState((prev) => ({
+                    ...prev,
+                    selectedTube: tubeId,
+                    violations:
+                      isWrong && !prev.violations.includes('wrong-tube')
+                        ? [...prev.violations, 'wrong-tube']
+                        : prev.violations,
+                  }))
+                }
+                onGauzeApply={() => setState((prev) => ({ ...prev, gauzeApplied: true }))}
+                onInvertStep={(vigorous) => {
+                  if (vigorous) {
+                    setState((prev) => ({
+                      ...prev,
+                      hemolyzed: true,
+                      violations: prev.violations.includes('hemolysis')
+                        ? prev.violations
+                        : [...prev.violations, 'hemolysis'],
+                    }));
+                  }
+                  triggerGentleFlip();
+                }}
+                onNotice={(text) => showToast(text)}
+                nextButtonLabel={isAr ? 'إلى الطرد المركزي' : 'To Centrifuge'}
+                onNextStage={() => {
+                  setFlipAngle(0);
+                  setState((prev) => ({ ...prev, scene: 'scene2' }));
+                }}
+              />
+            </div>
+          ) : (
           <svg
             ref={svgRef}
             viewBox="0 0 420 500"
@@ -1391,453 +1460,6 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
             onPointerUp={finishDrag}
             onPointerCancel={finishDrag}
           >
-            {/* ================= SCENE 1: PATIENT ID & PHLEBOTOMY ================= */}
-            {state.scene === 'scene1' && (
-              <g>
-                {/* Patient wristband / Barcode verification target */}
-                <g
-                  data-testid="patient-barcode-check"
-                  style={{ cursor: 'pointer' }}
-                  onPointerDown={() => {
-                    labAudio.playSuccess();
-                    setState((prev) => ({ ...prev, barcodeVerified: true }));
-                  }}
-                >
-                  <rect
-                    x="18"
-                    y="14"
-                    width="384"
-                    height="68"
-                    rx="14"
-                    fill={state.barcodeVerified ? '#F0FDF4' : '#FFFFFF'}
-                    stroke={state.barcodeVerified ? '#16A34A' : '#0284C7'}
-                    strokeWidth="2"
-                  />
-                  <text
-                    x={isAr ? 294 : 34}
-                    y="37"
-                    textAnchor={isAr ? 'end' : 'start'}
-                    direction={isAr ? 'rtl' : 'ltr'}
-                    unicodeBidi="plaintext"
-                    fontSize="12"
-                    fontWeight="900"
-                    fill="#0F172A"
-                  >
-                    {caseData.patientName[lang]} — {caseData.patientAge[lang]}
-                  </text>
-                  <text
-                    x={isAr ? 294 : 34}
-                    y="54"
-                    textAnchor={isAr ? 'end' : 'start'}
-                    direction="ltr"
-                    unicodeBidi="plaintext"
-                    fontSize="9.5"
-                    fontWeight="700"
-                    fill="#475569"
-                  >
-                    {caseData.mrn} • {caseData.elisa.targetCode}
-                  </text>
-                  <text
-                    x={isAr ? 294 : 34}
-                    y="70"
-                    textAnchor={isAr ? 'end' : 'start'}
-                    direction={isAr ? 'rtl' : 'ltr'}
-                    unicodeBidi="plaintext"
-                    fontSize="8.5"
-                    fontWeight="600"
-                    fill="#64748B"
-                  >
-                    {caseData.keyClues[0][lang]}
-                  </text>
-                  {/* Scannable barcode */}
-                  <g transform="translate(306, 24)">
-                    <rect x="0" y="0" width="80" height="32" rx="5" fill={state.barcodeVerified ? '#DCFCE7' : '#F1F5F9'} stroke="#94A3B8" strokeWidth="1" />
-                    {[6, 12, 16, 22, 26, 33, 38, 44, 48, 55, 62, 69].map((bx, i) => (
-                      <line key={bx} x1={bx} y1="6" x2={bx} y2="26" stroke="#0F172A" strokeWidth={i % 3 === 0 ? 2.4 : 1.2} />
-                    ))}
-                    <text
-                      x="40"
-                      y="45"
-                      textAnchor="middle"
-                      direction={isAr ? 'rtl' : 'ltr'}
-                      unicodeBidi="plaintext"
-                      fontSize="8"
-                      fontWeight="800"
-                      fill={state.barcodeVerified ? '#15803D' : '#0369A1'}
-                    >
-                      {state.barcodeVerified ? (isAr ? 'تم التحقق ✓' : 'VERIFIED ✓') : (isAr ? 'انقر للتحقق' : 'TAP TO SCAN')}
-                    </text>
-                  </g>
-                </g>
-
-                {/* Phlebotomy Forearm */}
-                <PhlebotomyArmSVG
-                  x={20}
-                  y={94}
-                  tourniquetApplied={state.tourniquetApplied}
-                  tourniquetRemoved={state.tourniquetRemoved}
-                  tourniquetSeconds={state.tourniquetSeconds}
-                  alcoholWiped={state.alcoholWiped}
-                  needleInserted={state.needleInserted}
-                  needleRemoved={state.needleRemoved}
-                  canRemoveNeedle={
-                    state.tubeFillPct >= 100 && state.tourniquetRemoved && !state.needleRemoved
-                  }
-                  needleOffset={needleOffset}
-                  onNeedlePointerDown={
-                    state.needleInserted && !state.needleRemoved
-                      ? startDrag('needle-remove')
-                      : undefined
-                  }
-                  bloodFlash={state.tubeFillPct > 4}
-                  gauzeApplied={state.gauzeApplied}
-                  isAr={isAr}
-                  highlightZone={
-                    !state.tourniquetApplied && state.barcodeVerified
-                      ? 'tourniquet'
-                      : state.tourniquetApplied && !state.needleInserted
-                        ? 'vein'
-                        : state.tubeFillPct >= 100 && state.tourniquetRemoved && !state.needleRemoved
-                          ? 'remove-needle'
-                          : null
-                  }
-                />
-
-                {/* Draggable handle over applied tourniquet so user can pull it OFF */}
-                {state.tourniquetApplied && !state.tourniquetRemoved && (
-                  <rect
-                    x="100"
-                    y="128"
-                    width="48"
-                    height="108"
-                    fill="transparent"
-                    style={{ cursor: 'grab' }}
-                    onPointerDown={startDrag('tourniquet-remove')}
-                  />
-                )}
-
-                {/* Blood Draw Vacutainer Dock */}
-                <g transform="translate(278, 224)">
-                  <rect
-                    x="0"
-                    y="0"
-                    width="82"
-                    height="100"
-                    rx="12"
-                    fill="#F8FAFC"
-                    stroke={state.selectedTube ? '#0D9488' : '#0284C7'}
-                    strokeWidth="2"
-                    strokeDasharray={state.selectedTube ? undefined : '5 3'}
-                  />
-                  <text
-                    x="41"
-                    y="15"
-                    textAnchor="middle"
-                    fontSize="8.5"
-                    fontWeight="800"
-                    fill="#334155"
-                    direction={isAr ? 'rtl' : 'ltr'}
-                    unicodeBidi="plaintext"
-                  >
-                    {isAr ? 'منفذ الأنبوب' : 'Draw Dock'}
-                  </text>
-                  {state.selectedTube ? (
-                    (() => {
-                      const canMixOrDrag = state.tubeFillPct >= 100 && state.gauzeApplied;
-                      const readyToTransfer = state.inversionCount >= REQUIRED_INVERSIONS;
-                      const isFreeDragging =
-                        activeDrag === 'filled-tube-mix' && readyToTransfer && dragPt;
-                      if (isFreeDragging) {
-                        return (
-                          <rect
-                            x="20"
-                            y="24"
-                            width="42"
-                            height="68"
-                            rx="10"
-                            fill="none"
-                            stroke="#CBD5E1"
-                            strokeWidth="1.4"
-                            strokeDasharray="4 3"
-                          />
-                        );
-                      }
-                      const currentAngle = readyToTransfer ? 0 : flipAngle;
-                      return (
-                        <g
-                          style={{ cursor: canMixOrDrag ? 'grab' : 'default' }}
-                          onPointerDown={canMixOrDrag ? startDrag('filled-tube-mix') : undefined}
-                        >
-                          <g
-                            style={{
-                              transformOrigin: '41px 54px',
-                              transform: `rotate(${currentAngle}deg)`,
-                              transition: 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
-                            }}
-                          >
-                            <VacutainerTubeSVG
-                              type={state.selectedTube}
-                              x={41}
-                              y={20}
-                              scale={0.78}
-                              fillPct={state.tubeFillPct}
-                              hemolyzed={state.hemolyzed}
-                            />
-                          </g>
-                          <rect x="8" y="16" width="66" height="80" fill="transparent" />
-                        </g>
-                      );
-                    })()
-                  ) : (
-                    <text
-                      x="41"
-                      y="58"
-                      textAnchor="middle"
-                      fontSize="9"
-                      fontWeight="700"
-                      fill="#94A3B8"
-                      direction={isAr ? 'rtl' : 'ltr'}
-                      unicodeBidi="plaintext"
-                    >
-                      {isAr ? 'ضع الأنبوب' : 'Drop Tube'}
-                    </text>
-                  )}
-                </g>
-
-                {/* Status telemetry (compact, non-blocking) */}
-                <g transform="translate(22, 250)">
-                  <rect x="0" y="0" width="240" height="62" rx="12" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.2" />
-                  <text
-                    x={isAr ? 226 : 14}
-                    y="18"
-                    textAnchor={isAr ? 'end' : 'start'}
-                    direction={isAr ? 'rtl' : 'ltr'}
-                    unicodeBidi="plaintext"
-                    fontSize="10"
-                    fontWeight="800"
-                    fill="#0F172A"
-                  >
-                    {isAr ? 'حالة العينة:' : 'Specimen Status:'}
-                  </text>
-                  <text
-                    x={isAr ? 226 : 14}
-                    y="35"
-                    textAnchor={isAr ? 'end' : 'start'}
-                    direction={isAr ? 'rtl' : 'ltr'}
-                    unicodeBidi="plaintext"
-                    fontSize="9.5"
-                    fontWeight="700"
-                    fill="#0369A1"
-                  >
-                    {isAr ? (
-                      <>
-                        {'الامتلاء: '}
-                        <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
-                          {`${Math.round(state.tubeFillPct)}%`}
-                        </tspan>
-                        {' • القلب: '}
-                        <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
-                          {`${state.inversionCount}/${REQUIRED_INVERSIONS}`}
-                        </tspan>
-                      </>
-                    ) : (
-                      <tspan direction="ltr" fontFamily="ui-monospace, monospace">
-                        {`Fill: ${Math.round(state.tubeFillPct)}%  •  Tilt: ${state.inversionCount}/${REQUIRED_INVERSIONS}`}
-                      </tspan>
-                    )}
-                  </text>
-                  <text
-                    x={isAr ? 226 : 14}
-                    y="52"
-                    textAnchor={isAr ? 'end' : 'start'}
-                    direction={isAr ? 'rtl' : 'ltr'}
-                    unicodeBidi="plaintext"
-                    fontSize="8.8"
-                    fontWeight="700"
-                    fill={state.hemolyzed ? '#DC2626' : '#475569'}
-                  >
-                    {state.hemolyzed
-                      ? isAr
-                        ? '⚠ تم رصد انحلال دموي (Hemolysis)'
-                        : '⚠ Hemolysis detected (vigorous shake)'
-                      : state.tubeFillPct >= 100 && state.tourniquetRemoved && !state.needleRemoved
-                        ? isAr
-                          ? 'اسحب الإبرة خارج الوريد ثم ضع الشاش'
-                          : 'Pull needle out, then apply sterile gauze'
-                        : state.gauzeApplied
-                          ? state.inversionCount >= REQUIRED_INVERSIONS
-                            ? isAr
-                              ? 'جاهز! اسحب الأنبوب لبوابة الطرد المركزي'
-                              : 'Ready! Drag tube to Centrifuge bay'
-                            : isAr
-                              ? `انقر أو مرّر الأنبوب لقلبه (${REQUIRED_INVERSIONS}×)`
-                              : `Tap or swipe gently (${REQUIRED_INVERSIONS}×) then transfer`
-                          : isAr
-                            ? 'اتبع تسلسل السحب الآمن خطوة بخطوة'
-                            : 'Follow safe venipuncture sequence'}
-                  </text>
-                </g>
-
-                {/* Tool Tray: Tourniquet, 70% Alcohol Swab, Needle, Gauze */}
-                <rect x="16" y="318" width="388" height="62" rx="12" fill="#F1F5F9" stroke="#CBD5E1" strokeWidth="1.2" />
-
-                {/* Tourniquet tool (real elastic band + clasp, dashed slot when airborne) */}
-                {activeDrag === 'tourniquet' && dragPt ? (
-                  <EmptyDashedSlotSVG x={64} y={348} w={56} h={28} rx={8} isAr={isAr} />
-                ) : (
-                  <TourniquetBandSVG
-                    x={64}
-                    y={348}
-                    opacity={state.tourniquetApplied && !state.tourniquetRemoved ? 0.35 : 1}
-                    isAr={isAr}
-                    onPointerDown={startDrag('tourniquet')}
-                    testId="elisa-tool-tourniquet"
-                  />
-                )}
-
-                {/* 70% Alcohol Swab */}
-                {activeDrag === 'alcohol' && dragPt ? (
-                  <EmptyDashedSlotSVG x={160} y={348} w={42} h={30} rx={6} isAr={isAr} />
-                ) : (
-                  <AlcoholSwabSVG
-                    x={160}
-                    y={348}
-                    isAr={isAr}
-                    onPointerDown={startDrag('alcohol')}
-                    testId="elisa-tool-alcohol"
-                  />
-                )}
-
-                {/* Vacutainer Butterfly Needle */}
-                {activeDrag === 'needle' && dragPt ? (
-                  <EmptyDashedSlotSVG x={256} y={348} w={58} h={26} rx={7} isAr={isAr} />
-                ) : (
-                  <ButterflyNeedleSVG
-                    x={256}
-                    y={348}
-                    opacity={state.needleInserted ? 0.35 : 1}
-                    isAr={isAr}
-                    onPointerDown={startDrag('needle')}
-                    testId="elisa-tool-needle"
-                  />
-                )}
-
-                {/* Sterile Gauze */}
-                {activeDrag === 'gauze' && dragPt ? (
-                  <EmptyDashedSlotSVG x={348} y={348} w={40} h={30} rx={6} isAr={isAr} />
-                ) : (
-                  <SterileGauzeSVG
-                    x={348}
-                    y={348}
-                    opacity={state.gauzeApplied ? 0.35 : 1}
-                    isAr={isAr}
-                    onPointerDown={startDrag('gauze')}
-                    testId="elisa-tool-gauze"
-                  />
-                )}
-
-                {/* Vacutainer Tube Rack (drawn or airborne tube becomes an empty dashed slot — zero duplicate!) */}
-                <rect x="16" y="390" width="246" height="98" rx="14" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.4" />
-                {VACUTAINER_ORDER.map((tid, idx) => {
-                  const tx = 64 + idx * 74;
-                  const ty = 398;
-                  const isInDock = state.selectedTube === tid;
-                  const isDragging = activeDrag === `tube-${tid}` && dragPt;
-                  if (isInDock || isDragging) {
-                    return (
-                      <g key={tid}>
-                        <rect
-                          x={tx - 16}
-                          y={400}
-                          width="32"
-                          height="66"
-                          rx="8"
-                          fill="#F8FAFC"
-                          stroke="#CBD5E1"
-                          strokeWidth="1.4"
-                          strokeDasharray="4 3"
-                          opacity={isDragging ? 0.45 : 1}
-                        />
-                        <text x={tx} y="479" textAnchor="middle" fontSize="7.4" fontWeight="700" fill="#94A3B8" direction="ltr">
-                          {VACUTAINER_TUBES[tid].capLabel}
-                        </text>
-                      </g>
-                    );
-                  }
-                  return (
-                    <g
-                      key={tid}
-                      style={getPhysicalDragStyle(false, 'grab')}
-                      onPointerDown={startDrag(`tube-${tid}`)}
-                    >
-                      <VacutainerTubeSVG
-                        type={tid}
-                        x={tx}
-                        y={ty}
-                        scale={0.78}
-                      />
-                      <text x={tx} y="479" textAnchor="middle" fontSize="8" fontWeight="800" fill="#334155" direction="ltr">
-                        {VACUTAINER_TUBES[tid].capLabel}
-                      </text>
-                    </g>
-                  );
-                })}
-
-                {/* Drop portal to Scene 2 */}
-                <g data-testid="scene1-next-portal">
-                  <rect
-                    x="274"
-                    y="390"
-                    width="130"
-                    height="98"
-                    rx="14"
-                    fill={state.inversionCount >= REQUIRED_INVERSIONS ? '#ECFDF5' : '#F8FAFC'}
-                    stroke={state.inversionCount >= REQUIRED_INVERSIONS ? '#059669' : '#94A3B8'}
-                    strokeWidth="2"
-                    strokeDasharray="6 3"
-                  />
-                  <text
-                    x="339"
-                    y="434"
-                    textAnchor="middle"
-                    fontSize="11"
-                    fontWeight="900"
-                    fill={state.inversionCount >= REQUIRED_INVERSIONS ? '#047857' : '#64748B'}
-                    direction={isAr ? 'rtl' : 'ltr'}
-                    unicodeBidi="plaintext"
-                  >
-                    {isAr ? 'للطرد المركزي ←' : 'Centrifuge →'}
-                  </text>
-                  <text
-                    x="339"
-                    y="452"
-                    textAnchor="middle"
-                    fontSize="8.5"
-                    fontWeight="700"
-                    fill="#64748B"
-                    direction={isAr ? 'rtl' : 'ltr'}
-                    unicodeBidi="plaintext"
-                  >
-                    {isAr ? 'اسحب الأنبوب هنا' : 'Drop mixed tube'}
-                  </text>
-                </g>
-
-                {/* Free-dragging upright filled tube overlay (1:1 tracking to Centrifuge portal!) */}
-                {activeDrag === 'filled-tube-mix' && state.selectedTube && state.inversionCount >= REQUIRED_INVERSIONS && dragPt && (
-                  <g pointerEvents="none">
-                    <VacutainerTubeSVG
-                      type={state.selectedTube}
-                      x={dragPt.x}
-                      y={dragPt.y - 38}
-                      scale={0.82}
-                      fillPct={state.tubeFillPct}
-                      hemolyzed={state.hemolyzed}
-                      rotationDeg={0}
-                    />
-                  </g>
-                )}
-              </g>
-            )}
 
             {/* ================= SCENE 2: CLOTTING & CENTRIFUGATION ================= */}
             {state.scene === 'scene2' && (
@@ -2219,64 +1841,7 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
               </g>
             )}
 
-            {/* Top SVG layer: hoisted real dragged tool (glides above racks, arm, centrifuge & tubes!) */}
-            {activeDrag && dragPt && state.scene === 'scene1' && (
-              <g pointerEvents="none">
-                {activeDrag === 'tourniquet' && (
-                  <TourniquetBandSVG
-                    x={dragPt.x}
-                    y={dragPt.y}
-                    dragging
-                    showLabel={false}
-                    tiltDeg={dist(dragPt, { x: 122, y: 185 }) < 75 ? -10 : 0}
-                    isAr={isAr}
-                  />
-                )}
-                {activeDrag === 'alcohol' && (
-                  <AlcoholSwabSVG
-                    x={dragPt.x}
-                    y={dragPt.y}
-                    dragging
-                    showLabel={false}
-                    tiltDeg={dist(dragPt, { x: 224, y: 188 }) < 68 ? -14 : 0}
-                    isAr={isAr}
-                  />
-                )}
-                {activeDrag === 'needle' && (
-                  <ButterflyNeedleSVG
-                    x={dragPt.x}
-                    y={dragPt.y}
-                    dragging
-                    showLabel={false}
-                    tiltDeg={dist(dragPt, { x: 224, y: 188 }) < 72 ? -18 : 0}
-                    isAr={isAr}
-                  />
-                )}
-                {activeDrag === 'gauze' && (
-                  <SterileGauzeSVG
-                    x={dragPt.x}
-                    y={dragPt.y}
-                    dragging
-                    showLabel={false}
-                    tiltDeg={dist(dragPt, { x: 224, y: 188 }) < 72 ? 8 : 0}
-                    isAr={isAr}
-                  />
-                )}
-                {(activeDrag === 'tube-sst-yellow' ||
-                  activeDrag === 'tube-heparin-green' ||
-                  activeDrag === 'tube-edta-purple') && (
-                  <g style={getPhysicalDragStyle(true)}>
-                    <VacutainerTubeSVG
-                      type={activeDrag.replace('tube-', '') as VacutainerTubeType}
-                      x={dragPt.x}
-                      y={dragPt.y - 40}
-                      scale={0.84}
-                      rotationDeg={dist(dragPt, { x: 318, y: 274 }) < 80 ? -12 : 0}
-                    />
-                  </g>
-                )}
-              </g>
-            )}
+
 
             {activeDrag && dragPt && state.scene === 'scene2' && (
               <g pointerEvents="none" style={getPhysicalDragStyle(true)}>
@@ -2322,6 +1887,7 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
               />
             )}
           </svg>
+          )}
         </main>
       ) : (
         /* ======================== SCENE 4: REPORT, DUAL DECISION, AUTOPSY & REALITY BRIDGE ======================== */

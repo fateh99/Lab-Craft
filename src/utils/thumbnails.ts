@@ -34,6 +34,7 @@ import simCalorimetryThermochemistry from '../assets/images/sim_calorimetry_ther
 import simIodineClockKinetics from '../assets/images/sim_iodine_clock_kinetics_1797617524030.jpg';
 import simEquilibriumKsp from '../assets/images/equilibrium_ksp_thumb_1797625226575.jpg';
 import simRedoxTitration from '../assets/images/redox_titration_thumb_1797629116016.jpg';
+import simUvVisBeerLambert from '../assets/images/uv_vis_beer_lambert_thumb_1798493515398.jpg';
 import { ThumbnailKey } from '../types/lab';
 
 export const SIMULATION_THUMBNAILS: Record<
@@ -183,5 +184,9 @@ export const SIMULATION_THUMBNAILS: Record<
   'redox-titration': {
     src: simRedoxTitration,
     fallbackGradient: 'from-purple-100 via-pink-50 to-amber-50',
+  },
+  'uv-vis-beer-lambert': {
+    src: simUvVisBeerLambert,
+    fallbackGradient: 'from-purple-100 via-emerald-50 to-sky-50',
   },
 };

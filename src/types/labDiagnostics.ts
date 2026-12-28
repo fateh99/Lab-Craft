@@ -44,6 +44,7 @@ export const ALL_LAB_IDS = [
   'iodine-clock-kinetics',
   'equilibrium-ksp-qualitative',
   'redox-titration',
+  'uv-vis-beer-lambert',
   'anatomy-cardiac-ecg',
   'clinical-elisa-diagnostics',
   'clinical-pcr-electrophoresis',

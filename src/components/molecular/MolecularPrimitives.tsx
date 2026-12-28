@@ -23,33 +23,49 @@ import { ChemText, renderChemBidi } from '../common/ChemText';
 export interface PhlebotomyArmSVGProps {
   x?: number;
   y?: number;
+  scale?: number;
   tourniquetApplied: boolean;
   tourniquetRemoved: boolean;
   tourniquetSeconds: number;
   alcoholWiped: boolean;
+  /** Continuous disinfection progress (0..100). Defaults to 100 when alcoholWiped else 0. */
+  alcoholProgressPct?: number;
+  /** Brief drying shimmer right after reaching 100% disinfection */
+  alcoholDrying?: boolean;
   needleInserted: boolean;
   needleRemoved?: boolean;
   canRemoveNeedle?: boolean;
+  /** Training-only animated outward pull arrow along needle shaft */
+  showPullNeedleArrow?: boolean;
+  /** Softly highlight the puncture dot after needle withdrawal while awaiting gauze */
+  punctureHighlight?: boolean;
   needleOffset?: { x: number; y: number };
-  onNeedlePointerDown?: (e: React.PointerEvent) => void;
+  onNeedlePointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+  onTourniquetPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
   bloodFlash: boolean;
   gauzeApplied: boolean;
   isAr?: boolean;
-  highlightZone?: 'tourniquet' | 'vein' | 'remove-needle' | null;
+  highlightZone?: 'tourniquet' | 'vein' | 'remove-needle' | 'gauze' | null;
 }
 
 export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
   x = 0,
   y = 0,
+  scale = 1,
   tourniquetApplied,
   tourniquetRemoved,
   tourniquetSeconds,
   alcoholWiped,
+  alcoholProgressPct,
+  alcoholDrying = false,
   needleInserted,
   needleRemoved = false,
   canRemoveNeedle = false,
+  showPullNeedleArrow = false,
+  punctureHighlight = false,
   needleOffset,
   onNeedlePointerDown,
+  onTourniquetPointerDown,
   bloodFlash,
   gauzeApplied,
   isAr = false,
@@ -59,113 +75,243 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
   const over60s = tourniquetSeconds > 60;
   const veinSwollen = showTourniquetOnArm;
   const showInsertedNeedle = needleInserted && !needleRemoved;
-  const showGauzeOverVein = gauzeApplied && !showInsertedNeedle;
+  const showGauzeOverVein = gauzeApplied && needleRemoved;
+  const effectiveAlcoholPct = Math.max(
+    0,
+    Math.min(100, Math.round(alcoholProgressPct ?? (alcoholWiped ? 100 : 0)))
+  );
+  const alcoholDone = effectiveAlcoholPct >= 100;
+  const ringR = 14;
+  const ringC = 2 * Math.PI * ringR;
+  const ringDashOffset = ringC * (1 - effectiveAlcoholPct / 100);
 
   return (
-    <g transform={`translate(${x}, ${y})`}>
+    <g transform={`translate(${x}, ${y}) scale(${scale})`}>
       {/* Soft clinical armrest cushion */}
       <rect
-        x="18"
-        y="34"
-        width="344"
-        height="118"
+        x="14"
+        y="32"
+        width="348"
+        height="122"
         rx="28"
         fill="#E2E8F0"
-        stroke="#CBD5E1"
-        strokeWidth="1.5"
+        stroke="#94A3B8"
+        strokeWidth="1.8"
       />
-      <rect x="28" y="42" width="324" height="102" rx="22" fill="#F1F5F9" />
+      <rect x="24" y="40" width="328" height="106" rx="22" fill="#F1F5F9" />
 
       {/* Forearm & upper arm silhouette */}
       <path
-        d="M 24 62 Q 120 48 210 56 Q 290 62 356 68 L 356 126 Q 290 132 210 134 Q 120 140 24 128 Z"
+        d="M 20 62 Q 118 46 210 54 Q 290 60 358 68 L 358 128 Q 290 134 210 136 Q 118 142 20 128 Z"
         fill="#F2C8A8"
-        stroke="#C59373"
-        strokeWidth="1.8"
+        stroke="#C08A68"
+        strokeWidth="2"
       />
       {/* Soft skin contour highlight */}
       <path
-        d="M 42 72 Q 128 60 212 66 Q 284 72 342 76"
+        d="M 38 72 Q 126 58 212 65 Q 284 71 344 76"
         fill="none"
         stroke="#FCE2CE"
-        strokeWidth="6"
+        strokeWidth="6.5"
         strokeLinecap="round"
-        opacity="0.55"
+        opacity="0.58"
         pointerEvents="none"
       />
 
       {/* Antecubital fossa crease */}
       <path
-        d="M 188 64 Q 198 95 186 128"
+        d="M 188 62 Q 198 95 186 130"
         fill="none"
-        stroke="#D49F7E"
-        strokeWidth="2"
-        opacity="0.45"
+        stroke="#CF9571"
+        strokeWidth="2.2"
+        opacity="0.5"
         pointerEvents="none"
       />
 
       {/* Venous network: cephalic, basilic & median cubital vein */}
       <path
-        d="M 78 86 Q 140 78 202 84 Q 262 88 338 82"
+        d="M 74 86 Q 140 78 202 84 Q 262 88 338 82"
+        fill="none"
+        stroke={veinSwollen ? '#2563EB' : '#64748B'}
+        strokeWidth={veinSwollen ? 5.2 : 2.8}
+        strokeLinecap="round"
+        opacity={veinSwollen ? 0.62 : 0.34}
+        pointerEvents="none"
+      />
+      <path
+        d="M 88 116 Q 150 112 206 106 Q 268 102 336 112"
         fill="none"
         stroke={veinSwollen ? '#2563EB' : '#64748B'}
         strokeWidth={veinSwollen ? 4.8 : 2.6}
         strokeLinecap="round"
-        opacity={veinSwollen ? 0.58 : 0.3}
-        pointerEvents="none"
-      />
-      <path
-        d="M 92 114 Q 150 112 206 106 Q 268 102 336 112"
-        fill="none"
-        stroke={veinSwollen ? '#2563EB' : '#64748B'}
-        strokeWidth={veinSwollen ? 4.4 : 2.4}
-        strokeLinecap="round"
-        opacity={veinSwollen ? 0.5 : 0.25}
+        opacity={veinSwollen ? 0.54 : 0.28}
         pointerEvents="none"
       />
       {/* Median cubital target vein */}
       <path
-        d="M 176 82 Q 204 94 234 104"
+        d="M 174 82 Q 204 94 236 105"
         fill="none"
         stroke={veinSwollen ? '#1D4ED8' : '#475569'}
-        strokeWidth={veinSwollen ? 6.2 : 3.2}
+        strokeWidth={veinSwollen ? 6.8 : 3.6}
         strokeLinecap="round"
-        opacity={veinSwollen ? 0.72 : 0.36}
+        opacity={veinSwollen ? 0.78 : 0.42}
         pointerEvents="none"
       />
+
+      {/* Expanding 70% alcohol antiseptic wet sheen (STRICTLY pointer-events: none!) */}
+      {effectiveAlcoholPct > 0 && (
+        <g pointerEvents="none">
+          <ellipse
+            cx="204"
+            cy="94"
+            rx={16 + (effectiveAlcoholPct / 100) * 26}
+            ry={10 + (effectiveAlcoholPct / 100) * 16}
+            fill={
+              alcoholDone && !alcoholDrying
+                ? 'rgba(16,185,129,0.16)'
+                : 'rgba(6,182,212,0.28)'
+            }
+            stroke={
+              alcoholDone && !alcoholDrying
+                ? '#10B981'
+                : '#06B6D4'
+            }
+            strokeWidth={alcoholDone ? 2 : 1.6}
+            strokeDasharray={alcoholDone && !alcoholDrying ? undefined : '5 3'}
+          />
+          {alcoholDrying && (
+            <ellipse
+              cx="204"
+              cy="94"
+              rx="38"
+              ry="23"
+              fill="none"
+              stroke="#67E8F9"
+              strokeWidth="2.4"
+              opacity="0.85"
+            >
+              <animate
+                attributeName="opacity"
+                values="0.9;0.25;0.9"
+                dur="0.65s"
+                repeatCount="indefinite"
+              />
+            </ellipse>
+          )}
+        </g>
+      )}
 
       {/* Subtle target guidance ring for vein site */}
       {highlightZone === 'vein' && (
         <circle
           cx="204"
           cy="94"
-          r="22"
-          fill="rgba(14,165,233,0.12)"
+          r="24"
+          fill="rgba(14,165,233,0.1)"
           stroke="#0284C7"
-          strokeWidth="2"
+          strokeWidth="2.2"
           strokeDasharray="5 3"
           pointerEvents="none"
         />
       )}
 
-      {/* 70% Alcohol clean sheen */}
-      {alcoholWiped && (
-        <ellipse
-          cx="204"
-          cy="94"
-          rx="32"
-          ry="20"
-          fill="rgba(56,189,248,0.22)"
-          stroke="#38BDF8"
-          strokeWidth="1.2"
-          strokeDasharray="4 3"
-          pointerEvents="none"
-        />
+      {/* Radial alcohol progress ring & bold percentage beside puncture zone (never covers vein center!) */}
+      {(effectiveAlcoholPct > 0 || highlightZone === 'vein') && !showInsertedNeedle && !showGauzeOverVein && (
+        <g transform="translate(274, 54)" pointerEvents="none" data-testid="alcohol-progress-ring">
+          <rect
+            x="-26"
+            y="-20"
+            width="102"
+            height="40"
+            rx="12"
+            fill="#FFFFFF"
+            stroke={alcoholDone && !alcoholDrying ? '#10B981' : '#06B6D4'}
+            strokeWidth="1.6"
+            opacity="0.96"
+          />
+          <circle
+            cx="-4"
+            cy="0"
+            r={ringR}
+            fill="none"
+            stroke="#E2E8F0"
+            strokeWidth="3.5"
+          />
+          <circle
+            cx="-4"
+            cy="0"
+            r={ringR}
+            fill="none"
+            stroke={alcoholDone && !alcoholDrying ? '#059669' : '#0891B2'}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+            strokeDasharray={ringC}
+            strokeDashoffset={ringDashOffset}
+            transform="rotate(-90 -4 0)"
+          />
+          <text
+            x="-4"
+            y="4"
+            textAnchor="middle"
+            fontSize="9.5"
+            fontWeight="900"
+            fontFamily="ui-monospace, monospace"
+            fill={alcoholDone && !alcoholDrying ? '#047857' : '#0E7490'}
+            direction="ltr"
+          >
+            {alcoholDone && !alcoholDrying ? '✓' : `${effectiveAlcoholPct}%`}
+          </text>
+          <text
+            x="44"
+            y="-2"
+            textAnchor="middle"
+            fontSize="9.8"
+            fontWeight="800"
+            fill={alcoholDone && !alcoholDrying ? '#047857' : '#0F172A'}
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="plaintext"
+          >
+            {alcoholDrying
+              ? isAr
+                ? 'جاري الجفاف…'
+                : 'Drying…'
+              : alcoholDone
+                ? isAr
+                  ? 'معقّم وجاف'
+                  : 'Clean & Dry'
+                : isAr
+                  ? 'تعقيم 70%'
+                  : 'Scrub 70%'}
+          </text>
+          <text
+            x="44"
+            y="11"
+            textAnchor="middle"
+            fontSize="8.8"
+            fontWeight="800"
+            fontFamily="ui-monospace, monospace"
+            fill={alcoholDone && !alcoholDrying ? '#059669' : '#0E7490'}
+            direction="ltr"
+          >
+            {alcoholDone && !alcoholDrying ? '100% ✓' : `${effectiveAlcoholPct}%`}
+          </text>
+        </g>
       )}
 
       {/* Tourniquet applied above antecubital site */}
       {showTourniquetOnArm && (
-        <g data-testid="arm-tourniquet" style={{ cursor: 'grab' }}>
+        <g
+          data-testid="arm-tourniquet"
+          style={{ cursor: onTourniquetPointerDown ? 'grab' : 'default', touchAction: 'none' }}
+          onPointerDown={onTourniquetPointerDown}
+        >
+          <rect
+            x="82"
+            y="44"
+            width="42"
+            height="98"
+            fill="transparent"
+          />
           <rect
             x="92"
             y="50"
@@ -174,32 +320,32 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
             rx="5"
             fill={over60s ? '#DC2626' : '#0284C7'}
             stroke={over60s ? '#7F1D1D' : '#0C4A6E'}
-            strokeWidth="1.5"
+            strokeWidth="1.6"
           />
           {/* Knot loop */}
           <path
             d="M 103 52 Q 86 30 98 22 Q 112 18 114 52"
             fill="none"
             stroke={over60s ? '#B91C1C' : '#0369A1'}
-            strokeWidth="5"
+            strokeWidth="5.2"
             strokeLinecap="round"
           />
-          {/* Live timer pill */}
+          {/* Live timer badge */}
           <rect
-            x="72"
-            y="10"
-            width="62"
-            height="22"
-            rx="11"
+            x="70"
+            y="8"
+            width="66"
+            height="24"
+            rx="12"
             fill={over60s ? '#FEF2F2' : '#0F172A'}
             stroke={over60s ? '#DC2626' : '#0F172A'}
-            strokeWidth="1.2"
+            strokeWidth="1.4"
           />
           <text
             x="103"
-            y="25"
+            y="24.5"
             textAnchor="middle"
-            fontSize="11"
+            fontSize="12.5"
             fontWeight="800"
             fontFamily="ui-monospace, monospace"
             fill={over60s ? '#B91C1C' : '#FFFFFF'}
@@ -213,61 +359,126 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
       {/* Tourniquet zone target cue */}
       {highlightZone === 'tourniquet' && !showTourniquetOnArm && (
         <rect
-          x="86"
-          y="46"
-          width="34"
-          height="94"
-          rx="8"
+          x="84"
+          y="44"
+          width="38"
+          height="98"
+          rx="10"
           fill="rgba(14,165,233,0.14)"
           stroke="#0284C7"
-          strokeWidth="2"
-          strokeDasharray="5 3"
+          strokeWidth="2.4"
+          strokeDasharray="6 4"
           pointerEvents="none"
         />
       )}
 
-      {/* Sterile gauze pad pressed on puncture site ONLY after needle is withdrawn */}
+      {/* Realistic tiny puncture dot left behind once butterfly needle is withdrawn */}
+      {needleRemoved && !showGauzeOverVein && (
+        <g pointerEvents="none" data-testid="puncture-dot">
+          {(punctureHighlight || highlightZone === 'gauze') && (
+            <circle
+              cx="204"
+              cy="94"
+              r="22"
+              fill="rgba(16,185,129,0.14)"
+              stroke="#059669"
+              strokeWidth="2.2"
+              strokeDasharray="5 3"
+            >
+              <animate
+                attributeName="r"
+                values="18;24;18"
+                dur="1.2s"
+                repeatCount="indefinite"
+              />
+            </circle>
+          )}
+          <circle cx="204" cy="94" r="4.2" fill="#B91C1C" stroke="#7F1D1D" strokeWidth="0.9" />
+          <circle cx="204" cy="94" r="1.4" fill="#FCA5A5" />
+        </g>
+      )}
+
+      {/* Sterile gauze pad snapped dead-center over puncture dot ONLY after needle is withdrawn */}
       {showGauzeOverVein && (
         <g data-testid="applied-gauze" pointerEvents="none">
+          {/* Adhesive tape strips */}
           <rect
-            x="184"
-            y="76"
-            width="40"
-            height="36"
-            rx="4"
-            fill="#FFFFFF"
-            stroke="#94A3B8"
-            strokeWidth="1.4"
+            x="166"
+            y="88"
+            width="76"
+            height="12"
+            rx="3"
+            fill="rgba(254,243,199,0.92)"
+            stroke="#D97706"
+            strokeWidth="1"
           />
-          <line x1="184" y1="88" x2="224" y2="88" stroke="#E2E8F0" strokeWidth="1" />
-          <line x1="184" y1="100" x2="224" y2="100" stroke="#E2E8F0" strokeWidth="1" />
-          <line x1="197" y1="76" x2="197" y2="112" stroke="#E2E8F0" strokeWidth="1" />
-          <line x1="211" y1="76" x2="211" y2="112" stroke="#E2E8F0" strokeWidth="1" />
-          <circle cx="204" cy="94" r="3.5" fill="#DC2626" opacity="0.55" />
-          {/* Adhesive tape strip */}
-          <rect x="174" y="90" width="60" height="8" rx="2" fill="rgba(254,243,199,0.8)" stroke="#D97706" strokeWidth="0.7" />
+          {/* Solid white woven sterile gauze pad */}
+          <rect
+            x="181"
+            y="72"
+            width="46"
+            height="44"
+            rx="6"
+            fill="#FFFFFF"
+            stroke="#475569"
+            strokeWidth="1.8"
+          />
+          <g stroke="#CBD5E1" strokeWidth="1" opacity="0.9">
+            <line x1="181" y1="84" x2="227" y2="84" />
+            <line x1="181" y1="94" x2="227" y2="94" />
+            <line x1="181" y1="104" x2="227" y2="104" />
+            <line x1="193" y1="72" x2="193" y2="116" />
+            <line x1="204" y1="72" x2="204" y2="116" />
+            <line x1="215" y1="72" x2="215" y2="116" />
+          </g>
+          <circle cx="204" cy="94" r="3.4" fill="#DC2626" opacity="0.5" />
+          {/* Compact pressure applied badge */}
+          <g transform="translate(204, 56)">
+            <rect
+              x="-44"
+              y="-11"
+              width="88"
+              height="21"
+              rx="10.5"
+              fill="#ECFDF5"
+              stroke="#059669"
+              strokeWidth="1.4"
+            />
+            <text
+              x="0"
+              y="3.5"
+              textAnchor="middle"
+              fontSize="10.5"
+              fontWeight="800"
+              fill="#047857"
+              direction={isAr ? 'rtl' : 'ltr'}
+              unicodeBidi="plaintext"
+            >
+              {isAr ? 'ضغط موضعي ✓' : 'Pressure ✓'}
+            </text>
+          </g>
         </g>
       )}
 
       {/* Subtle anatomical label tucked safely inside bottom edge of armrest */}
-      <g transform="translate(186, 139)" pointerEvents="none">
+      <g transform="translate(188, 143)" pointerEvents="none">
         <rect
-          x="-68"
-          y="-9"
-          width="136"
-          height="17"
-          rx="8.5"
-          fill="rgba(255,255,255,0.92)"
-          stroke="#CBD5E1"
-          strokeWidth="0.9"
+          x="-80"
+          y="-10"
+          width="160"
+          height="20"
+          rx="10"
+          fill="rgba(255,255,255,0.95)"
+          stroke="#94A3B8"
+          strokeWidth="1.1"
         />
         <text
           x="0"
-          y="3"
+          y="4"
           textAnchor="middle"
-          fontSize="9"
+          fontSize="11"
           fontWeight="800"
-          fill="#334155"
+          fill="#0F172A"
           direction={isAr ? 'rtl' : 'ltr'}
           unicodeBidi="plaintext"
         >
@@ -275,61 +486,90 @@ export const PhlebotomyArmSVG: React.FC<PhlebotomyArmSVGProps> = ({
         </text>
       </g>
 
-      {/* Top-layer Inserted Vacutainer needle hub & blood flash (always above arm/vein/gauze!) */}
+      {/* ABSOLUTE TOP INTERACTIVE LAYER: Inserted Butterfly Needle (always above arm, sheen, tubing & gauze!) */}
       {showInsertedNeedle && (
         <g
           data-testid="inserted-needle"
           transform={`translate(${204 + (needleOffset?.x ?? 0)}, ${94 + (needleOffset?.y ?? 0)}) rotate(-14)`}
-          style={{ cursor: canRemoveNeedle ? 'grab' : 'default', pointerEvents: 'auto' }}
+          style={{
+            cursor: canRemoveNeedle ? 'grab' : 'default',
+            pointerEvents: 'auto',
+            touchAction: 'none',
+          }}
           onPointerDown={onNeedlePointerDown}
         >
           {/* Ready-to-pull halo once blood draw complete & tourniquet released */}
           {(canRemoveNeedle || highlightZone === 'remove-needle') && (
             <rect
-              x="-6"
-              y="-26"
-              width="74"
-              height="52"
+              x="-8"
+              y="-28"
+              width="78"
+              height="56"
               rx="14"
-              fill="rgba(13,148,136,0.14)"
+              fill="rgba(13,148,136,0.16)"
               stroke="#0D9488"
-              strokeWidth="2"
-              strokeDasharray="4 3"
+              strokeWidth="2.4"
+              strokeDasharray="5 3"
               pointerEvents="none"
             />
           )}
-          {/* Tubing leading downward to docked tube (hidden while actively pulling out) */}
-          {!needleOffset && (
-            <path
-              d="M 60 0 Q 78 4 86 24"
-              fill="none"
-              stroke={bloodFlash ? '#B91C1C' : '#CBD5E1'}
-              strokeWidth="3.2"
-              strokeLinecap="round"
-              pointerEvents="none"
-            />
+          {/* Subtle animated pull-away arrow pointing outward along needle shaft axis */}
+          {(showPullNeedleArrow || (canRemoveNeedle && highlightZone === 'remove-needle')) && (
+            <g transform="translate(68, 0)" pointerEvents="none">
+              <g>
+                <animateTransform
+                  attributeName="transform"
+                  type="translate"
+                  values="0 0; 12 0; 0 0"
+                  dur="1.05s"
+                  repeatCount="indefinite"
+                />
+                <line x1="0" y1="0" x2="26" y2="0" stroke="#0F766E" strokeWidth="3.5" strokeLinecap="round" />
+                <polygon points="24,-7 38,0 24,7" fill="#0F766E" />
+              </g>
+              <rect
+                x="-12"
+                y="-30"
+                width="96"
+                height="20"
+                rx="10"
+                fill="#0F172A"
+              />
+              <text
+                x="36"
+                y="-16"
+                textAnchor="middle"
+                fontSize="10.2"
+                fontWeight="800"
+                fill="#FFFFFF"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="plaintext"
+              >
+                {isAr ? 'اسحب الإبرة للخارج' : 'Pull needle out'}
+              </text>
+            </g>
           )}
           {/* Needle shaft entering vein */}
-          <line x1="-2" y1="0" x2="26" y2="0" stroke="#475569" strokeWidth="2.4" pointerEvents="none" />
+          <line x1="-2" y1="0" x2="26" y2="0" stroke="#334155" strokeWidth="2.8" pointerEvents="none" />
           {/* Safety hub */}
-          <rect x="24" y="-7" width="18" height="14" rx="3" fill="#0D9488" stroke="#115E59" strokeWidth="1.2" pointerEvents="none" />
+          <rect x="24" y="-8" width="20" height="16" rx="3.5" fill="#0D9488" stroke="#115E59" strokeWidth="1.4" pointerEvents="none" />
           {/* Clear flash chamber */}
           <rect
-            x="42"
-            y="-4.5"
+            x="44"
+            y="-5"
             width="18"
-            height="9"
-            rx="2"
+            height="10"
+            rx="2.5"
             fill={bloodFlash ? '#DC2626' : '#F8FAFC'}
-            stroke="#475569"
-            strokeWidth="1"
+            stroke="#334155"
+            strokeWidth="1.2"
             pointerEvents="none"
           />
           {/* Butterfly wings */}
-          <path d="M 28 -7 L 36 -20 L 42 -7 Z" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1" pointerEvents="none" />
-          <path d="M 28 7 L 36 20 L 42 7 Z" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1" pointerEvents="none" />
-          {/* Generous transparent hitbox for smooth finger dragging */}
-          <rect x="-14" y="-30" width="90" height="60" rx="12" fill="transparent" />
+          <path d="M 28 -8 L 37 -22 L 44 -8 Z" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1.2" pointerEvents="none" />
+          <path d="M 28 8 L 37 22 L 44 8 Z" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1.2" pointerEvents="none" />
+          {/* Generous invisible hitbox (>= 48x48 rendered px) for effortless finger pulling */}
+          <rect x="-18" y="-34" width="106" height="68" rx="14" fill="transparent" />
         </g>
       )}
     </g>
@@ -1303,11 +1543,26 @@ export interface PhlebotomyToolSVGProps {
   tiltDeg?: number;
   dragging?: boolean;
   opacity?: number;
+  completed?: boolean;
   isAr?: boolean;
   showLabel?: boolean;
   onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
   testId?: string;
 }
+
+const ToolCheckBadge: React.FC<{ x: number; y: number }> = ({ x, y }) => (
+  <g transform={`translate(${x}, ${y})`} pointerEvents="none">
+    <circle cx="0" cy="0" r="8" fill="#10B981" stroke="#FFFFFF" strokeWidth="1.6" />
+    <path
+      d="M -3.5 0.2 L -1 2.7 L 3.8 -2.4"
+      fill="none"
+      stroke="#FFFFFF"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </g>
+);
 
 /** Elastic blue tourniquet strap with clasp buckle */
 export const TourniquetBandSVG: React.FC<PhlebotomyToolSVGProps> = ({
@@ -1317,6 +1572,7 @@ export const TourniquetBandSVG: React.FC<PhlebotomyToolSVGProps> = ({
   tiltDeg = 0,
   dragging = false,
   opacity = 1,
+  completed = false,
   isAr = false,
   showLabel = true,
   onPointerDown,
@@ -1329,38 +1585,39 @@ export const TourniquetBandSVG: React.FC<PhlebotomyToolSVGProps> = ({
     style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
     onPointerDown={onPointerDown}
   >
-    <rect x="-32" y="-18" width="64" height="36" fill="transparent" />
+    <rect x="-34" y="-22" width="68" height="44" fill="transparent" />
     {/* Elastic strap loops */}
     <path
-      d="M -26 -6 Q 0 -14 26 -6 L 26 5 Q 0 -3 -26 5 Z"
+      d="M -27 -7 Q 0 -16 27 -7 L 27 5 Q 0 -4 -27 5 Z"
       fill="#0284C7"
       stroke="#0C4A6E"
-      strokeWidth="1.3"
+      strokeWidth="1.5"
     />
     <path
-      d="M -24 3 Q 0 11 24 3"
+      d="M -25 3 Q 0 12 25 3"
       fill="none"
       stroke="#38BDF8"
-      strokeWidth="3.8"
+      strokeWidth="4.2"
       strokeLinecap="round"
     />
     {/* Quick-release clasp buckle */}
-    <rect x="-7" y="-10" width="14" height="12" rx="2.5" fill="#F8FAFC" stroke="#0C4A6E" strokeWidth="1.2" />
-    <line x1="-2.5" y1="-8" x2="-2.5" y2="0" stroke="#0284C7" strokeWidth="1.2" />
-    <line x1="2.5" y1="-8" x2="2.5" y2="0" stroke="#0284C7" strokeWidth="1.2" />
+    <rect x="-8" y="-11" width="16" height="14" rx="3" fill="#F8FAFC" stroke="#0C4A6E" strokeWidth="1.4" />
+    <line x1="-2.8" y1="-8.5" x2="-2.8" y2="0.5" stroke="#0284C7" strokeWidth="1.4" />
+    <line x1="2.8" y1="-8.5" x2="2.8" y2="0.5" stroke="#0284C7" strokeWidth="1.4" />
+    {completed && !dragging && <ToolCheckBadge x={24} y={-14} />}
     {showLabel && (
       <text
         x="0"
-        y="17"
+        y="22"
         textAnchor="middle"
-        fontSize="7"
-        fontWeight="800"
-        fill="#0C4A6E"
+        fontSize="11.5"
+        fontWeight="700"
+        fill="#0F172A"
         direction={isAr ? 'rtl' : 'ltr'}
         unicodeBidi="plaintext"
         pointerEvents="none"
       >
-        {isAr ? 'عاصبة' : 'Tourniquet'}
+        {isAr ? 'رباط' : 'Tourniquet'}
       </text>
     )}
   </g>
@@ -1374,6 +1631,7 @@ export const AlcoholSwabSVG: React.FC<PhlebotomyToolSVGProps> = ({
   tiltDeg = 0,
   dragging = false,
   opacity = 1,
+  completed = false,
   isAr = false,
   showLabel = true,
   onPointerDown,
@@ -1386,17 +1644,17 @@ export const AlcoholSwabSVG: React.FC<PhlebotomyToolSVGProps> = ({
     style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
     onPointerDown={onPointerDown}
   >
-    <rect x="-28" y="-20" width="56" height="40" fill="transparent" />
-    {/* White textured pad */}
-    <rect x="-18" y="-13" width="36" height="24" rx="5" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.4" />
-    <rect x="-14" y="-9.5" width="28" height="17" rx="3" fill="#FFFFFF" stroke="#BAE6FD" strokeWidth="1" />
+    <rect x="-32" y="-22" width="64" height="44" fill="transparent" />
+    {/* Crisp foil-backed pad */}
+    <rect x="-20" y="-14" width="40" height="26" rx="5.5" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.6" />
+    <rect x="-15" y="-10" width="30" height="18" rx="3.2" fill="#FFFFFF" stroke="#7DD3FC" strokeWidth="1.2" />
     {/* Corner tear notch & liquid droplet accent */}
-    <path d="M 10 -12 L 17 -5 L 17 -12 Z" fill="#38BDF8" opacity="0.65" />
+    <path d="M 11 -13 L 19 -5 L 19 -13 Z" fill="#06B6D4" opacity="0.72" />
     <text
       x="0"
       y="2.5"
       textAnchor="middle"
-      fontSize="8.4"
+      fontSize="10"
       fontWeight="900"
       fill="#0369A1"
       fontFamily="ui-monospace, monospace"
@@ -1405,19 +1663,27 @@ export const AlcoholSwabSVG: React.FC<PhlebotomyToolSVGProps> = ({
     >
       70%
     </text>
+    {completed && !dragging && <ToolCheckBadge x={20} y={-14} />}
     {showLabel && (
       <text
         x="0"
-        y="20"
+        y="22"
         textAnchor="middle"
-        fontSize="6.9"
-        fontWeight="800"
-        fill="#0369A1"
+        fontSize="11.5"
+        fontWeight="700"
+        fill="#0F172A"
         direction={isAr ? 'rtl' : 'ltr'}
         unicodeBidi="plaintext"
         pointerEvents="none"
       >
-        {isAr ? 'كحول' : 'EtOH Swab'}
+        {isAr ? (
+          <>
+            {'كحول '}
+            <tspan direction="ltr" unicodeBidi="isolate">70%</tspan>
+          </>
+        ) : (
+          '70% Swab'
+        )}
       </text>
     )}
   </g>
@@ -1431,6 +1697,7 @@ export const ButterflyNeedleSVG: React.FC<PhlebotomyToolSVGProps> = ({
   tiltDeg = 0,
   dragging = false,
   opacity = 1,
+  completed = false,
   isAr = false,
   showLabel = true,
   onPointerDown,
@@ -1443,26 +1710,27 @@ export const ButterflyNeedleSVG: React.FC<PhlebotomyToolSVGProps> = ({
     style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
     onPointerDown={onPointerDown}
   >
-    <rect x="-32" y="-18" width="64" height="36" fill="transparent" />
+    <rect x="-34" y="-22" width="68" height="44" fill="transparent" />
     {/* Transparent flexible tubing tail */}
-    <path d="M -28 2 Q -19 -2 -12 0" fill="none" stroke="#94A3B8" strokeWidth="2.8" strokeLinecap="round" />
-    <path d="M -28 2 Q -19 -2 -12 0" fill="none" stroke="#E2E8F0" strokeWidth="1.2" strokeLinecap="round" />
+    <path d="M -29 2 Q -19 -2 -12 0" fill="none" stroke="#64748B" strokeWidth="3.2" strokeLinecap="round" />
+    <path d="M -29 2 Q -19 -2 -12 0" fill="none" stroke="#E2E8F0" strokeWidth="1.4" strokeLinecap="round" />
     {/* Butterfly grip wings */}
-    <path d="M -9 -2 L 3 -12 L 8 -10 L 3 -2 Z" fill="#14B8A6" stroke="#0F766E" strokeWidth="1.1" />
-    <path d="M -9 2 L 3 12 L 8 10 L 3 2 Z" fill="#0D9488" stroke="#115E59" strokeWidth="1.1" />
+    <path d="M -9 -2 L 3 -14 L 9 -11 L 3 -2 Z" fill="#14B8A6" stroke="#0F766E" strokeWidth="1.3" />
+    <path d="M -9 2 L 3 14 L 9 11 L 3 2 Z" fill="#0D9488" stroke="#115E59" strokeWidth="1.3" />
     {/* Central hub barrel */}
-    <rect x="-12" y="-3.8" width="22" height="7.6" rx="3" fill="#0F766E" stroke="#115E59" strokeWidth="1.2" />
+    <rect x="-12" y="-4.2" width="23" height="8.4" rx="3" fill="#0F766E" stroke="#115E59" strokeWidth="1.4" />
     {/* Steel cannula & beveled tip */}
-    <line x1="10" y1="0" x2="29" y2="0" stroke="#334155" strokeWidth="2.1" strokeLinecap="round" />
-    <polygon points="28,-1.4 33,0 28,1.4" fill="#64748B" />
+    <line x1="11" y1="0" x2="30" y2="0" stroke="#1E293B" strokeWidth="2.4" strokeLinecap="round" />
+    <polygon points="29,-1.7 35,0 29,1.7" fill="#475569" />
+    {completed && !dragging && <ToolCheckBadge x={24} y={-14} />}
     {showLabel && (
       <text
         x="0"
-        y="20"
+        y="22"
         textAnchor="middle"
-        fontSize="6.9"
-        fontWeight="800"
-        fill="#115E59"
+        fontSize="11.5"
+        fontWeight="700"
+        fill="#0F172A"
         direction={isAr ? 'rtl' : 'ltr'}
         unicodeBidi="plaintext"
         pointerEvents="none"
@@ -1473,7 +1741,7 @@ export const ButterflyNeedleSVG: React.FC<PhlebotomyToolSVGProps> = ({
   </g>
 );
 
-/** Folded woven sterile gauze compress */
+/** Crisp solid white folded woven sterile gauze compress */
 export const SterileGauzeSVG: React.FC<PhlebotomyToolSVGProps> = ({
   x,
   y,
@@ -1481,6 +1749,7 @@ export const SterileGauzeSVG: React.FC<PhlebotomyToolSVGProps> = ({
   tiltDeg = 0,
   dragging = false,
   opacity = 1,
+  completed = false,
   isAr = false,
   showLabel = true,
   onPointerDown,
@@ -1493,27 +1762,31 @@ export const SterileGauzeSVG: React.FC<PhlebotomyToolSVGProps> = ({
     style={getPhysicalDragStyle(dragging, onPointerDown ? 'grab' : 'default')}
     onPointerDown={onPointerDown}
   >
-    <rect x="-26" y="-20" width="52" height="40" fill="transparent" />
-    {/* Layered folded gauze sheets */}
-    <rect x="-15" y="-11" width="32" height="24" rx="4" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1.1" />
-    <rect x="-17" y="-13" width="32" height="24" rx="4" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.3" strokeDasharray="3 1.5" />
-    {/* Subtle woven crosshatch */}
-    <g stroke="#CBD5E1" strokeWidth="0.7" opacity="0.85" pointerEvents="none">
-      <line x1="-11" y1="-9" x2="-11" y2="7" />
-      <line x1="-4" y1="-9" x2="-4" y2="7" />
-      <line x1="3" y1="-9" x2="3" y2="7" />
-      <line x1="10" y1="-9" x2="10" y2="7" />
-      <line x1="-14" y1="-5" x2="12" y2="-5" />
-      <line x1="-14" y1="1" x2="12" y2="1" />
+    <rect x="-30" y="-22" width="60" height="44" fill="transparent" />
+    {/* Soft base shadow layer for depth */}
+    <rect x="-15" y="-11" width="34" height="26" rx="4.5" fill="#CBD5E1" stroke="#64748B" strokeWidth="1.2" />
+    {/* Solid crisp white folded sterile gauze sheet */}
+    <rect x="-18" y="-14" width="34" height="26" rx="4.5" fill="#FFFFFF" stroke="#334155" strokeWidth="1.6" />
+    {/* Woven mesh crosshatch */}
+    <g stroke="#CBD5E1" strokeWidth="0.95" opacity="0.95" pointerEvents="none">
+      <line x1="-12" y1="-10" x2="-12" y2="8" />
+      <line x1="-5" y1="-10" x2="-5" y2="8" />
+      <line x1="2" y1="-10" x2="2" y2="8" />
+      <line x1="9" y1="-10" x2="9" y2="8" />
+      <line x1="-15" y1="-5" x2="13" y2="-5" />
+      <line x1="-15" y1="2" x2="13" y2="2" />
     </g>
+    {/* Tiny sterile seal corner accent */}
+    <circle cx="-11" cy="-8" r="1.5" fill="#0EA5E9" opacity="0.55" pointerEvents="none" />
+    {completed && !dragging && <ToolCheckBadge x={19} y={-14} />}
     {showLabel && (
       <text
         x="0"
-        y="21"
+        y="22"
         textAnchor="middle"
-        fontSize="6.9"
-        fontWeight="800"
-        fill="#334155"
+        fontSize="11.5"
+        fontWeight="700"
+        fill="#0F172A"
         direction={isAr ? 'rtl' : 'ltr'}
         unicodeBidi="plaintext"
         pointerEvents="none"
@@ -1523,4 +1796,6 @@ export const SterileGauzeSVG: React.FC<PhlebotomyToolSVGProps> = ({
     )}
   </g>
 );
+
+export { SharedPhlebotomyStage, type SharedPhlebotomyStageProps } from './SharedPhlebotomyStage';
 

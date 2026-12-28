@@ -76,7 +76,8 @@ export type ThumbnailKey =
   | 'calorimetry-thermochemistry'
   | 'iodine-clock-kinetics'
   | 'equilibrium-ksp-qualitative'
-  | 'redox-titration';
+  | 'redox-titration'
+  | 'uv-vis-beer-lambert';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 

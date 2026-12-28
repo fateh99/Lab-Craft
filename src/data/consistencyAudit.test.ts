@@ -82,14 +82,11 @@ test('HPLC LabPad potency range and wavelength match hplcEngine.ts, and pressure
   assert.equal(hplcWb.includes('${evaluation.peakPressureBar} bar!'), false);
 });
 
-test('TitrationWorkbench report rows evaluate finalPh, colorState, and molarity independently', () => {
+test('TitrationWorkbench report rows evaluate [HCl] and V_eq independently in ChemPostLabAutopsy', () => {
   const src = readFileSync('src/components/titration/TitrationWorkbench.tsx', 'utf8');
-  assert.equal(/id:\s*'colorState'[\s\S]*?inSpec:\s*evaluation\.passed/.test(src), false);
-  assert.equal(
-    /id:\s*'molarity'[\s\S]*?evaluation\.molarityInSpec\s*&&\s*evaluation\.hasIndicator/.test(src),
-    false
-  );
-  assert.match(src, /Math\.abs\(evaluation\.finalPh - evaluation\.equivalencePh\)\s*<=\s*3\.6/);
+  assert.match(src, /<ChemPostLabAutopsy/);
+  assert.match(src, /Math\.abs\(evaluation\.concErrorPct\)\s*<=\s*1\.5/);
+  assert.match(src, /Math\.abs\(evaluation\.vAddedRecordedMl - evaluation\.vEqTrueMl\)\s*<=\s*0\.25/);
 });
 
 test('P1/P2 audit fixes: Mobile Phase, Titration, USP <81>, rapid-biochem-id AR, Dissolution safetyPassed, and Bidi hygiene', () => {

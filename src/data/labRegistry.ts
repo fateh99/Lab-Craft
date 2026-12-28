@@ -104,6 +104,20 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     hasFullExamPhysics: true,
     readinessTier: 'release-ready',
   },
+  {
+    id: 'uv-vis-beer-lambert',
+    slug: 'uv-vis-beer-lambert',
+    title: {
+      ar: 'مطياف الأشعة فوق البنفسجية–المرئية وقانون بير–لامبرت',
+      en: 'UV-Vis Spectrophotometry & Beer-Lambert Law',
+    },
+    domain: 'analytical-chemistry',
+    standards: ['USP <857>', 'Beer-Lambert A = ε·b·C', 'KMnO₄ 525 nm'],
+    hasMediaGuide: false,
+    hasCalculator: true,
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
+  },
 
   // =========================================================================
   // MICROBIOLOGY & CULTURE-MEDIA LABS
@@ -270,15 +284,15 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     id: 'acid-base-titration',
     slug: 'acid-base-titration',
     title: {
-      ar: 'المعايرة الحجمية — حمضية وقاعدية',
-      en: 'Acid-Base Volumetric Titration',
+      ar: 'المعايرة الحمضية-القاعدية ومقياس pH',
+      en: 'Acid-Base Titration & pH Meter',
     },
     domain: 'analytical-chemistry',
     standards: ['USP <541>', 'ISO Volumetric'],
     hasMediaGuide: false,
     hasCalculator: true,
-    hasFullExamPhysics: false,
-    readinessTier: 'needs-upgrade',
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
   },
   {
     id: 'pharma-hplc-assay',

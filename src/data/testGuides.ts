@@ -19,6 +19,7 @@ export type TestStartGuideId =
   | 'iodine-clock-kinetics'
   | 'equilibrium-ksp-qualitative'
   | 'redox-titration'
+  | 'uv-vis-beer-lambert'
   | 'rapid-biochem-id'
   | 'imvic-tsi-id'
   | 'ziehl-neelsen-afb'
@@ -351,43 +352,43 @@ export const TEST_START_GUIDES: Readonly<
   'acid-base-titration': {
     id: 'acid-base-titration',
     title: {
-      ar: 'المعايرة الحجمية حمض–قاعدة ومنحنى \u2066pH\u2069',
-      en: 'Acid-Base Volumetric Titration & pH Curve',
+      ar: 'المعايرة الحمضية-القاعدية ومقياس \u2066pH\u2069',
+      en: 'Acid-Base Titration & pH Meter',
     },
     objective: {
-      ar: 'تحديد نقطة التكافؤ بدقة عبر تنقيط السحاحة، مراقبة تحول لون الكاشف ومنحنى \u2066pH\u2069، وحساب المولارية المجهولة.',
-      en: 'Reach the equivalence endpoint via precision burette dosing, observe indicator & pH transitions, and compute unknown molarity.',
+      ar: 'تهيئة السحاحة وطرد فقاعة الهواء، معايرة مقياس \u2066pH\u2069 ثنائي النقطة (\u2066pH 7.00 / 4.00\u2069)، وإيجاد نقطة النهاية الوردية الباهتة لحساب تركيز \u2066HCl\u2069 بدقة \u2066±1.5%\u2069.',
+      en: 'Condition the burette and purge the tip air bubble, calibrate the pH meter (pH 7.00 / 4.00), and hit the faint pale pink endpoint to quantify [HCl] within ±1.5%.',
     },
     steps: [
       {
         icon: 'dropper',
-        ar: 'اختر اتجاه المعايرة وأضف بضع قطرات من الكاشف المناسب (مثل الفينولفثالين) إلى الدورق المخروطي.',
-        en: 'Select the titration direction and add drops of the proper indicator (e.g., Phenolphthalein) to the Erlenmeyer flask.',
+        ar: 'اشطف السحاحة بـ \u2066NaOH\u2069 ثم املأها، وافتح الصنبور فوق النفايات لطرد الفقاعة الهوائية، ثم أزل القمع وأقفل \u2066V_i\u2069 بمستوى العين.',
+        en: 'Rinse & fill the burette with NaOH, purge the trapped tip air bubble over waste, remove the funnel, and lock V_i at eye level.',
       },
       {
         icon: 'gauge',
-        ar: 'افتح صمام السحاحة لتدفق مستمر في البداية، ثم انتقل للتنقيط البطيء قطرة بقطرة عند الاقتراب من نقطة التكافؤ.',
-        en: 'Open the burette stopcock steadily at first, then slow to drop-by-drop dosing near the equivalence point.',
+        ar: 'اغمس قطب \u2066pH\u2069 بالتسلسل: \u2066dH₂O\u2069 ثم \u2066pH 7.00\u2069 ثم \u2066dH₂O\u2069 ثم \u2066pH 4.00\u2069 واضغط \u2066CAL\u2069 على الجهاز.',
+        en: 'Dip the pH electrode: dH₂O → pH 7.00 → dH₂O → pH 4.00 buffers, then tap the physical CAL pad.',
       },
       {
         icon: 'flask',
-        ar: 'رجّ الدورق (Swirl) لدمج اللون المؤقت ومراقبة لحظة ثبات اللون الوردي الباهت أو انعطاف منحنى \u2066pH\u2069.',
-        en: 'Swirl the flask to blend lingering color and catch the first persistent faint endpoint hue.',
+        ar: 'انقل \u206625.00 mL\u2069 من \u2066HCl\u2069 وأضف 3 قطرات فينولفثالين، ثم ثبّت الدورق على المحرّك المغناطيسي (\u2066≥ 250 RPM\u2069).',
+        en: 'Deliver 25.00 mL HCl, add 3 phenolphthalein drops, mount on the magnetic stirrer (≥ 250 RPM), and seat the calibrated probe.',
       },
       {
         icon: 'check',
-        ar: 'أوقف السحاحة فور الوصول لنقطة النهاية وأكّد الحساب للحصول على المولارية الحقيقية.',
-        en: 'Close the stopcock immediately at the endpoint and confirm your molarity calculation.',
+        ar: 'أدر الصنبور ببطء إلى قطرة-بقطرة (\u20660.05 mL\u2069) قرب \u2066pH 3.5\u2069 وتوقف عند أول وردي باهت، واقفل \u2066V_f\u2069 لتحليل \u2066ΔpH/ΔV\u2069.',
+        en: 'Slow to 0.05 mL drops past pH 3.5, stop at the first faint pale pink, lock V_f, and review ΔpH/ΔV.',
       },
     ],
     controls: [
-      { id: 'press-hold', ar: 'اضغط مطولاً للتدفق', en: 'Press & Hold Stream' },
-      { id: 'tap-equip', ar: 'انقر للتنقيط والرجّ', en: 'Tap Drop & Swirl' },
-      { id: 'drag-drop', ar: 'اسحب قطارة الكاشف', en: 'Drag Indicator Dropper' },
+      { id: 'drag-drop', ar: 'سحب الزجاجيات والقطب', en: 'Drag Glassware & Probe' },
+      { id: 'press-hold', ar: 'تدوير الصنبور والسرعة', en: 'Rotate Stopcock & RPM' },
+      { id: 'tap-equip', ar: 'قفل العدسة و CAL/LOG', en: 'Eye-Level Lock & CAL/LOG' },
     ],
     labTip: {
-      ar: 'التوقف المتأخر ولو بـ \u20660.5 mL\u2069 بعد نقطة التكافؤ يسبب تجاوزاً لونياً (Overshoot) ويرفع نسبة الخطأ في المولارية.',
-      en: 'Overshooting the endpoint by even 0.5 mL shifts the solution deep pink and introduces significant molarity error.',
+      ar: 'ترك فقاعة هواء في طرف السحاحة (\u20660.65 mL\u2069) أو إهمال شطفها بـ \u2066NaOH\u2069 يرفع حجم التكافؤ الظاهري ويضخّم تركيز \u2066HCl\u2069 المحسوب.',
+      en: 'An unpurged tip air bubble (0.65 mL) or skipped NaOH rinse inflates apparent V_eq and overestimates [HCl].',
     },
   },
 
@@ -646,6 +647,49 @@ export const TEST_START_GUIDES: Readonly<
     labTip: {
       ar: 'اقرأ الحافة العليا لمحلول \u2066KMnO₄\u2069 المعتم وقاع التقعّر لمحلول \u2066Na₂S₂O₃\u2069 الشفاف على مستوى العين 0°.',
       en: 'Read the top edge for opaque KMnO₄ and the bottom meniscus for clear Na₂S₂O₃ strictly at eye level (0°).',
+    },
+  },
+
+  'uv-vis-beer-lambert': {
+    id: 'uv-vis-beer-lambert',
+    title: {
+      ar: 'مطيافية UV-Vis وقانون بير–لامبرت (KMnO₄)',
+      en: 'UV-Vis Spectrophotometry & Beer-Lambert Law (KMnO₄)',
+    },
+    objective: {
+      ar: 'تصفير الكوفيت وتحديد \u2066λ_max = 525 nm\u2069 وبناء منحنى المعايرة لـ \u2066KMnO₄\u2069 وتعيين تركيز المجهولين A وB بدقة \u2066±3.0%\u2069.',
+      en: 'Blank the cuvette, locate λ_max = 525 nm, build the KMnO₄ Beer-Lambert curve, and quantify Unknowns A & B within ±3.0%.',
+    },
+    steps: [
+      {
+        icon: 'drag',
+        ar: 'امسح البصمات بورق العدسات، انقر على الفقاعات لإخراجها، وأدر الكوفيت لتوجيه الوجه الشفاف عبر المسار الضوئي.',
+        en: 'Wipe smudges with lens tissue, tap to pop bubbles, and rotate cuvettes so clear optical faces align with the beam.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'افتح الغطاء، ضع الكوفيت الفارغ (\u2066DI Blank\u2069)، أغلق الغطاء واضغط \u2066ZERO\u2069، ثم حرّك مؤشر الطول الموجي حتى \u2066525 nm\u2069.',
+        en: 'Slide lid open, insert the DI Blank, close lid and tap ZERO, then sweep the wavelength dial to locate 525 nm.',
+      },
+      {
+        icon: 'flask',
+        ar: 'قِس المحاليل القياسية (\u2066S1–S5\u2069) والمجهول A والمجهول B؛ وإذا تجاوزت الامتصاصية \u20661.00\u2069 خفّف العينة B بنسبة \u20661:2\u2069 بالماء المقطّر.',
+        en: 'Read standards S1–S5 and Unknowns A & B; when A exceeds 1.00, dilute Unknown B 1:2 with DI water and re-measure.',
+      },
+      {
+        icon: 'chart',
+        ar: 'أدخل الميل \u2066ε·b\u2069 و\u2066λ_max\u2069 والتراكيز المحسوبة مع تذكّر معامل التخفيف \u2066DF = 2\u2069 لفتح تشريح الأخطاء وجسر الواقع.',
+        en: 'Submit λ_max, slope ε·b, and both concentrations (remembering DF = 2 for B) to unlock the autopsy & Reality Bridge.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب الكوفيت وورق العدسات', en: 'Drag Cuvettes & Lens Tissue' },
+      { id: 'tap-equip', ar: 'أدر الكوفيت وأخرج الفقاعات', en: 'Rotate Faces & Pop Bubbles' },
+      { id: 'drag-drop', ar: 'حرّك الغطاء ومؤشر الطول الموجي', en: 'Slide Lid & Sweep Wavelength' },
+    ],
+    labTip: {
+      ar: 'احمل الكوفيت من الأوجه المعتمة دائماً، وأغلق الغطاء قبل القراءة، ولا تستخدم قياساً خاماً يتجاوز \u2066A = 1.0\u2069 في حسابات بير–لامبرت.',
+      en: 'Always handle cuvettes by their frosted sides, close the lid before reading, and dilute any sample reading above A = 1.0.',
     },
   },
   'rapid-biochem-id': {
@@ -1781,6 +1825,7 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'iodine-clock-kinetics': 'iodine-clock-kinetics',
   'equilibrium-ksp-qualitative': 'equilibrium-ksp-qualitative',
   'redox-titration': 'redox-titration',
+  'uv-vis-beer-lambert': 'uv-vis-beer-lambert',
   'rapid-biochem-id': 'rapid-biochem-id',
   'imvic-tsi-id': 'imvic-tsi-id',
   'ziehl-neelsen-afb': 'ziehl-neelsen-afb',

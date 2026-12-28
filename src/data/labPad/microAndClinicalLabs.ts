@@ -676,14 +676,14 @@ export const MICRO_AND_CLINICAL_LAB_PAD = {
         en: 'TSI (0.1% glucose : 1% lactose : 1% sucrose) contrasts the aerobic slant against the anaerobic butt: K/K (red/red, non-fermenter peptone use only), K/A (red slant/yellow butt, glucose-only fermentation with aerobic slant reversion), and A/A (yellow/yellow, glucose plus lactose/sucrose fermentation). Gas (+) appears as bubbles, cracks, or lifted agar from CO₂/H₂. Critical trap: black FeS precipitate (H₂S +) requires acid and masks the yellow butt, yet the butt is STILL scored A.',
       },
       mechanism: {
-        ar: '(\u2066I\u2069) الإندول: تريبتوفان ← إنزيم تريبتوفاناز ← إندول + كاشف كوفاكس (\u2066DMABA\u2069) ← حلقة حمراء قرمزية على السطح (\u2066+\u2069) مقابل طبقة صفراء (\u2069−\u2069). (\u2066M\u2069) أحمر الميثيل: غلوكوز ← تخمير حمضي مختلط يخفض \u2066pH < 4.4\u2069 ← أحمر مستقر (\u2066+\u2069) مقابل أصفر (\u2069−\u2069). (\u2066Vi\u2069) فوجس–بروسكاور: غلوكوز ← أسيتوين (مسار \u20662,3-butanediol\u2069) + \u2066α-Naphthol + KOH + O₂\u2069 ← شريط وردي/أحمر سطحي (\u2066+\u2069) مقابل أصفر/نحاسي (\u2069−\u2069)، وغالباً ما يكون \u2066M\u2069 و\u2066Vi\u2069 متعاكسَين في الأمعائيات. (\u2066C\u2069) سترات سيمون: سترات كمصدر كربون وحيد (بيرمياز السترات) ← نواتج قلوية ترفع \u2066pH\u2069 ← يتحوّل بروموثيمول بلو من الأخضر (\u2069−\u2069) إلى الأزرق البروسي (\u2066+\u2069).',
+        ar: '(\u2066I\u2069) الإندول: تريبتوفان ← إنزيم تريبتوفاناز ← إندول + كاشف كوفاكس (\u2066DMABA\u2069) ← حلقة حمراء قرمزية على السطح (\u2066+\u2069) مقابل طبقة صفراء (\u2066−\u2069). (\u2066M\u2069) أحمر الميثيل: غلوكوز ← تخمير حمضي مختلط يخفض \u2066pH < 4.4\u2069 ← أحمر مستقر (\u2066+\u2069) مقابل أصفر (\u2066−\u2069). (\u2066Vi\u2069) فوجس–بروسكاور: غلوكوز ← أسيتوين (مسار \u20662,3-butanediol\u2069) + \u2066α-Naphthol + KOH + O₂\u2069 ← شريط وردي/أحمر سطحي (\u2066+\u2069) مقابل أصفر/نحاسي (\u2066−\u2069)، وغالباً ما يكون \u2066M\u2069 و\u2066Vi\u2069 متعاكسَين في الأمعائيات. (\u2066C\u2069) سترات سيمون: سترات كمصدر كربون وحيد (بيرمياز السترات) ← نواتج قلوية ترفع \u2066pH\u2069 ← يتحوّل بروموثيمول بلو من الأخضر (\u2066−\u2069) إلى الأزرق البروسي (\u2066+\u2069).',
         en: "(I) Indole: tryptophan → tryptophanase → indole + Kovac's (DMABA) → cherry-red top ring (+) vs. yellow layer (−). (M) Methyl Red: glucose → mixed-acid fermentation (pH < 4.4) → stable red (+) vs. yellow (−). (Vi) Voges-Proskauer: glucose → acetoin (2,3-butanediol pathway) + Barritt's (α-Naphthol + KOH + O₂) → pink-red surface band (+) vs. yellow/coppery (−); M and Vi are usually opposite in classic Enterobacteriaceae. (C) Simmons Citrate: sole carbon citrate (citrate permease) → alkaline byproducts raise pH → bromothymol blue turns Prussian blue (+) vs. green (−).",
       },
       equations: [
         {
           formula: "I: Tryptophan —(Tryptophanase)→ Indole + DMABA (Kovac's) → Cherry-Red Ring",
           description: {
-            ar: 'انشطار التريبتوفان لإنتاج الإندول المكشوف بحلقة \u2066Kovac’s\u2069 الحمراء (\u2066+\u2069) مقابل أصفر (\u2069−\u2069).',
+            ar: 'انشطار التريبتوفان لإنتاج الإندول المكشوف بحلقة \u2066Kovac’s\u2069 الحمراء (\u2066+\u2069) مقابل أصفر (\u2066−\u2069).',
             en: "Tryptophan cleavage yielding indole detected as a cherry-red DMABA top ring (+) vs. yellow (−).",
           },
         },

@@ -270,37 +270,37 @@ export const VOICE_SCRIPTS = {
     },
   },
 
-  // 9. Acid-Base Titration
+  // 9. Acid-Base Titration & pH Meter (Wave-1 Upgrade)
   'titration-mode': {
     id: 'titration-mode',
     category: 'spotlight',
     text: {
-      ar: 'اِخْتَرِ اتِّجَاهَ الْمُعَايَرَةِ الْكِيمْيَائِيَّةِ، وَأَضِفْ قَطَرَاتِ الْكَاشِفِ اللَّوْنِيِّ الْمُنَاسِبِ، قَبْلَ فَتْحِ صِمَامِ السَّحَّاحَةِ.',
-      en: 'Select the titration direction and add indicator drops before opening the burette valve.',
+      ar: 'اشْطُفِ السَّحَّاحَةَ وَاطْرُدْ فُقَاعَةَ الْهَوَاءِ، ثُمَّ عَايِرْ مِقْيَاسَ الأُسِّ الْهِيدْرُوجِينِيِّ عِنْدَ سَبْعَةٍ وَأَرْبَعَةٍ.',
+      en: 'Rinse the burette, purge the tip air bubble, and calibrate the pH meter at pH 7.00 and 4.00.',
     },
   },
   'titration-flask': {
     id: 'titration-flask',
     category: 'spotlight',
     text: {
-      ar: 'رَاقِبْ تَغَيُّرَ لَوْنِ الكَاشِفِ، وَرُجَّ الدَّوْرَقَ بِرِفْقٍ عِنْدَ الاقْتِرَابِ مِنْ نُقْطَةِ التَّكَافُؤِ.',
-      en: 'Watch the indicator color shift closely and swirl the flask near the equivalence point.',
+      ar: 'أَضِفْ ثَلَاثَ قَطَرَاتٍ مِنَ الْفِينُولِفْثَالِينِ، وَشَغِّلِ الْمُحَرِّكَ الْمَغْنَاطِيسِيَّ لِمُرَاقَبَةِ أَوَّلِ وَرْدِيٍّ بَاهِتٍ.',
+      en: 'Add three drops of phenolphthalein and spin the magnetic stirrer to catch the first faint pale pink.',
     },
   },
   'titration-controls': {
     id: 'titration-controls',
     category: 'spotlight',
     text: {
-      ar: 'ابْدَأْ بِالتَّدَفُّقِ السَّرِيعِ، ثُمَّ انْتَقِلْ إِلَى التَّنْقِيطِ الدَّقِيقِ قَطْرَةً بِقَطْرَةٍ، لِتَجَنُّبِ تَجَاوُزِ نُقْطَةِ النِّهَايَةِ.',
-      en: 'Begin with a steady stream, then switch to drop-by-drop delivery to avoid overshooting.',
+      ar: 'أَدِرِ الصُّنْبُورَ بِبُطْءٍ إِلَى قَطْرَةٍ بِقَطْرَةٍ عِنْدَ اقْتِرَابِ نُقْطَةِ التَّكَافُؤِ، لِتَجَنُّبِ اللَّوْنِ الْفُوشِيِّ الزَّائِدِ.',
+      en: 'Rotate the stopcock smoothly to dropwise past pH 3.5 to avoid overshooting into deep fuchsia.',
     },
   },
   'titration-labpad': {
     id: 'titration-labpad',
     category: 'spotlight',
     text: {
-      ar: 'افْتَحِ اللَّوْحَ المَخْبَرِيَّ، لِمُرَاجَعَةِ مُعَادَلَةِ التَّفَاعُلِ وَمُنْحَنَى الأُسِّ الهِيدْرُوجِينِيِّ.',
-      en: 'Open LabPad to examine titration stoichiometry and your live pH curve.',
+      ar: 'افْتَحِ اللَّوْحَ الْمَخْبَرِيَّ لِمُرَاجَعَةِ قَانُونِ التَّعَادُلِ، وَمَيْلِ نِيرْنِسْت، وَمُنْحَنَى الْمُشْتَقَّةِ الْأُولَى.',
+      en: 'Open LabPad to review stoichiometry, Nernst slope, and the first-derivative ΔpH/ΔV curve.',
     },
   },
 
@@ -2674,6 +2674,14 @@ export const VOICE_SCRIPTS = {
     text: {
       ar: 'امْلَأِ السَّحَاحَةَ بِمَحْلُولِ البَرْمَنْغَنَاتِ وَأَخْرِجْ فَقَّاعَةَ الهَوَاءِ مِنَ الطَّرَفِ. حَمِّضْ بِحِمْضِ الكِبْرِيتِيكِ فَقَطْ، وَسَخِّنِ الأُوكْسَالَاتِ قَبْلَ المُعَايَرَةِ حَتَّى اللَّوْنِ الوَرْدِيِّ البَاهِتِ، وَاقْرَأِ الحَافَّةَ العُلْيَا لِلْهَلَالَةِ المُعْتِمَةِ. فِي المُعَايَرَةِ اليُودِيَّةِ أَخِّرْ إِضَافَةَ النَّشَا حَتَّى اللَّوْنِ الأَصْفَرِ القَشِّيِّ البَاهِتِ.',
       en: 'Fill the burette with permanganate and bleed the air bubble from the tip. Acidify exclusively with sulfuric acid, heat oxalate before titrating to faint pink, and read the top edge of the opaque meniscus. In iodometry, delay starch until pale straw yellow.',
+    },
+  },
+  'uv-vis-beer-lambert': {
+    id: 'uv-vis-beer-lambert',
+    category: 'spotlight',
+    text: {
+      ar: 'امْسَحِ الوَجْهَ الشَّفَّافَ لِلْكُوفِيتِ بِوَرَقِ العَدَسَاتِ، وَأَخْرِجْ فَقَّاعَاتِ الهَوَاءِ، ثُمَّ وَجِّهِ الوَجْهَ الصَّافِيَ فِي اتِّجَاهِ الحُزْمَةِ الضَّوْئِيَّةِ. أَغْلِقِ الغِطَاءَ وَصَفِّرِ الجِهَازَ بِالمَاءِ المُقَطَّرِ، وَحَرِّكْ مُؤَشِّرَ الطُّولِ المَوْجِيِّ حَتَّى خَمْسِمِئَةٍ وَخَمْسَةٍ وَعِشْرِينَ نَانُومِتْرًا. قِسِ المَحَالِيلَ القِيَاسِيَّةَ وَالمَجْهُولَيْنِ، وَخَفِّفِ العَيِّنَةَ بَاءَ بِنِسْبَةِ وَاحِدٍ إِلَى اثْنَيْنِ إِذَا تَجَاوَزَتِ الامْتِصَاصِيَّةُ وَاحِدًا صَحِيحًا.',
+      en: 'Wipe the clear cuvette faces with lens tissue, remove air bubbles, and orient the optical windows along the light beam. Close the lid and zero with distilled water, then sweep the wavelength dial to 525 nanometers. Measure all standards and both unknowns, and dilute Unknown B one-to-two when absorbance exceeds 1.0.',
     },
   },
 

@@ -41,6 +41,7 @@ export type SpotlightTourId =
   | 'iodine-clock-kinetics'
   | 'equilibrium-ksp-qualitative'
   | 'redox-titration'
+  | 'uv-vis-beer-lambert'
   | 'anatomy-cardiac-ecg';
 
 export interface SpotlightStep {
@@ -1904,6 +1905,47 @@ export const SPOTLIGHT_TOURS: Readonly<
       },
     ],
   },
+  'uv-vis-beer-lambert': {
+    id: 'uv-vis-beer-lambert',
+    steps: [
+      {
+        id: 'uvvis-prep-cuvette',
+        target: 'uvvis-rack',
+        title: {
+          ar: '1. تجهيز الكوفيت والتنظيف البصري',
+          en: '1. Optical Cuvette Prep & Cleaning',
+        },
+        instruction: {
+          ar: 'امسح البصمات بورق العدسات، انقر على الفقاعات لإخراجها، وأدر الكوفيت لتوجيه الوجه الشفاف عبر الحزمة الضوئية.',
+          en: 'Wipe smudges with lens tissue, tap to pop bubbles, and rotate cuvettes so clear faces align with the beam.',
+        },
+      },
+      {
+        id: 'uvvis-zero-scan',
+        target: 'uvvis-instrument',
+        title: {
+          ar: '2. التصفير بـ DI Blank ومسح λ_max',
+          en: '2. Blank ZERO & λ_max Sweep',
+        },
+        instruction: {
+          ar: 'افتح الغطاء، ضع الكوفيت الفارغ وأغلق الغطاء ثم اضغط ZERO، وبعدها حرّك مؤشر الطول الموجي حتى 525 nm.',
+          en: 'Slide lid open, insert the blank, close lid & press ZERO, then sweep the wavelength dial to 525 nm.',
+        },
+      },
+      {
+        id: 'uvvis-dilute-report',
+        target: 'uvvis-log-toggle',
+        title: {
+          ar: '3. السجل وتخفيف المجهول B (1:2)',
+          en: '3. Log Drawer & 1:2 Dilution',
+        },
+        instruction: {
+          ar: 'راجع القراءات في درج السجل وخفّف العينة B بنسبة 1:2 إذا تجاوزت A = 1.00 ثم انتقل لحساب التركيز.',
+          en: 'Inspect readings in the Log drawer, dilute Unknown B 1:2 when A > 1.00, and compute concentrations in Scene 4.',
+        },
+      },
+    ],
+  },
   'anatomy-cardiac-ecg': {
     id: 'anatomy-cardiac-ecg',
     steps: [
@@ -1991,6 +2033,7 @@ const SPOTLIGHT_ALIAS_MAP: Readonly<Record<string, SpotlightTourId>> = {
   'iodine-clock-kinetics': 'iodine-clock-kinetics',
   'equilibrium-ksp-qualitative': 'equilibrium-ksp-qualitative',
   'redox-titration': 'redox-titration',
+  'uv-vis-beer-lambert': 'uv-vis-beer-lambert',
   'anatomy-cardiac-ecg': 'anatomy-cardiac-ecg',
   // Playable instrument simulator IDs
   generic_hplc: 'chem-hplc-paracetamol-assay',

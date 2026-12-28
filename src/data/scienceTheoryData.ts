@@ -450,6 +450,27 @@ export function getMissionScienceSpec(
     };
   }
 
+  if (mission.id === 'uv-vis-beer-lambert') {
+    return {
+      moleculeName: {
+        ar: 'أيون البرمنغنات (\u2066MnO₄⁻\u2069) عند \u2066λ_max = 525 nm\u2069',
+        en: 'Permanganate Ion (MnO₄⁻) at λ_max = 525 nm',
+      },
+      chemicalFormula: 'A = ε · b · C   (ε = 2200 M⁻¹·cm⁻¹, b = 1.00 cm)',
+      moleculeRole: {
+        ar: 'يمتص \u2066KMnO₄\u2069 الضوء الأخضر بقوة حول \u2066525 nm\u2069 (مع قمتين اهتزازيتين مرافقتين عند \u2066506\u2069 و\u2066546 nm\u2069) فيظهر بنفسجياً للمشاهد (اللون التكميلي). عند تجاوز الامتصاصية \u2066A > 1.0\u2069 يظهر انحراف سلبي بسبب الضوء الشارد، لذا يُخفَّف المحلول المركز بنسبة \u20661:2\u2069 ويُضرب التركيز الناتج في معامل التخفيف \u2066DF = 2\u2069.',
+        en: 'KMnO₄ strongly absorbs green light around 525 nm (with vibronic shoulders at 506 and 546 nm), transmitting complementary purple light. Above A = 1.0, stray light causes negative deviation, requiring a 1:2 dilution and DF = 2 back-calculation.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}A = -\\log_{10}(T) = \\varepsilon_{\\lambda}\\, b\\, C\\\\ C_{\\text{orig}} = C_{\\text{dil}}\\times \\mathrm{DF}\\quad (\\mathrm{DF} = \\tfrac{V_{\\text{final}}}{V_{\\text{aliquot}}})\\end{gathered}',
+      equationCaption: {
+        ar: 'قانون بير–لامبرت الخطي (\u2066A ≤ 1.0\u2069) ومعادلة استرجاع التركيز الأصلي بمعامل التخفيف \u2066DF\u2069',
+        en: 'Linear Beer-Lambert law (A ≤ 1.0) and original concentration recovery via dilution factor DF',
+      },
+    };
+  }
+
   if (mission.id === 'rapid-biochem-id') {
     return {
       moleculeName: {
@@ -1025,15 +1046,15 @@ export function getMissionScienceSpec(
       },
       chemicalFormula: 'HCl + NaOH → NaCl + H₂O · C₁V₁ = C₂V₂',
       moleculeRole: {
-        ar: 'تعتمد المعايرة الحجمية بالسحاحة (\u2066±0.05 mL\u2069) على تحوّل كاشف \u2066pH\u2069 عند نقطة التكافؤ (\u2066pH ≈ 7.0\u2069) لحساب المولارية المجهولة بدقة.',
-        en: 'Burette volumetric titration (±0.05 mL) detects equivalence (pH ≈ 7.0) via Phenolphthalein, Bromothymol Blue, or Methyl Orange to compute unknown molarity.',
+        ar: 'تعتمد المعايرة التحليلية الدقيقة (\u2066±1.5%\u2069) على شطف السحاحة وطرد الفقاعة الهوائية ومعايرة قطب \u2066pH\u2069 ثنائي النقطة (\u206659.16 mV/pH\u2069 عند \u206625.0 °C\u2069) وتحديد ذروة المشتقة الأولى \u2066ΔpH/ΔV\u2069 عند \u2066pH 7.00\u2069.',
+        en: 'Precision acid-base titration (±1.5%) combines burette conditioning, tip air-bubble purging, 2-point Nernst pH calibration (59.16 mV/pH at 25.0 °C), faint pale pink phenolphthalein detection (pH 8.2–10.0), and ΔpH/ΔV equivalence peak analysis at pH 7.00.',
       },
       sdf: SDF_LACTOSE,
       equationLatex:
-        '\\begin{gathered}\\mathrm{HCl} + \\mathrm{NaOH} \\rightarrow \\mathrm{NaCl} + \\mathrm{H_2O}\\\\ C_1 V_1 = C_2 V_2 \\;\\Rightarrow\\; C_{\\text{unk}} = \\frac{C_{\\text{tit}}\\,V_{\\text{eq}}}{V_{\\text{analyte}}}\\end{gathered}',
+        '\\begin{gathered}\\mathrm{HCl} + \\mathrm{NaOH} \\rightarrow \\mathrm{NaCl} + \\mathrm{H_2O},\\quad K_w = 1.00\\times 10^{-14}\\\\ C_1 V_1 = C_2 V_2 \\;\\Rightarrow\\; E = E^0 - 0.05916\\,\\mathrm{pH}\\end{gathered}',
       equationCaption: {
-        ar: 'معادلة التعادل وقانون حساب المولارية المجهولة بقراءة التقعّر (\u20660.05 mL\u2069)',
-        en: 'Acid-base neutralization & molarity calculation at the 0.05 mL meniscus endpoint',
+        ar: 'تعادل الحمض والقاعدة، ثابت تأين الماء \u2066K_w\u2069، ومعادلة نيرنست لمقياس \u2066pH\u2069 عند \u206625.0 °C\u2069',
+        en: 'Strong acid-base neutralization, K_w equilibrium, and Nernst electrode response at 25.0 °C',
       },
     };
   }

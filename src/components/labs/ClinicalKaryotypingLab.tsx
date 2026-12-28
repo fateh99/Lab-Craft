@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowDownLeft,
   ArrowLeft,
   ArrowRight,
   BookOpen,
   Calculator,
   CheckCircle2,
   FlaskConical,
-  Minimize2,
   RotateCcw,
   Volume2,
   VolumeX,
@@ -56,12 +56,8 @@ import { PinnedStepBanner } from '../common/PinnedStepBanner';
 import { InlineCalcCoach } from '../chem/InlineCalcCoach';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
-  AlcoholSwabSVG,
-  ButterflyNeedleSVG,
   EmptyDashedSlotSVG,
-  PhlebotomyArmSVG,
-  SterileGauzeSVG,
-  TourniquetBandSVG,
+  SharedPhlebotomyStage,
   VacutainerTubeSVG,
   getPhysicalDragStyle,
 } from '../molecular/MolecularPrimitives';
@@ -80,12 +76,13 @@ import {
   KaryogramBoardSVG,
   KaryotypeQuickKeyBar,
   KaryotypeRealityBridgeCard,
-  MetaphaseMicroscopeSVG,
+  Scene2ObservationCard,
   computeKaryogramSlots,
   computeTrayPositions,
   type HarvestVisualPhase,
   type KaryogramDragState,
 } from '../molecular/KaryotypePrimitives';
+import { MetaphaseOcularViewer } from '../molecular/MetaphaseOcularViewer';
 
 export interface KaryotypingJourneyCompletion {
   caseId: MolecularCaseId;
@@ -198,6 +195,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
 
   // Interactive Scene 2 compound microscope UI states (kept local so scoring engine is untouched)
+  const [needleRemoved, setNeedleRemoved] = useState<boolean>(Boolean(hideStandalonePhlebotomy));
   const [oilApplied, setOilApplied] = useState(false);
   const [focusPct, setFocusPct] = useState(18);
   const [fovZoomed, setFovZoomed] = useState(false);
@@ -297,6 +295,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       })
     );
     setSelectedItemId(null);
+    setNeedleRemoved(Boolean(hideStandalonePhlebotomy));
     setOilApplied(false);
     setFocusPct(18);
     setFovZoomed(false);
@@ -313,6 +312,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       })
     );
     setSelectedItemId(null);
+    setNeedleRemoved(Boolean(hideStandalonePhlebotomy));
     setOilApplied(false);
     setFocusPct(18);
     setFovZoomed(false);
@@ -331,6 +331,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       })
     );
     setSelectedItemId(null);
+    setNeedleRemoved(Boolean(hideStandalonePhlebotomy));
     setOilApplied(false);
     setFocusPct(18);
     setFovZoomed(false);
@@ -747,6 +748,13 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
           label: isAr ? 'أزل' : 'Remove', stepKey: 'p-rm-tourn',
         };
       }
+      if (!needleRemoved) {
+        return {
+          instruction: isAr ? 'اسحب إبرة الفراشة للخارج من الوريد' : 'Pull butterfly needle out of vein',
+          active: true, from: { x: 204, y: 94 }, to: { x: 262, y: 74 }, actionType: 'drag',
+          label: isAr ? 'اسحب' : 'Pull', stepKey: 'p-rm-needle',
+        };
+      }
       if (!state.gauzeApplied) {
         return {
           instruction: isAr ? 'اسحب الشاش المعقّم على موضع الوخز' : 'Place sterile gauze on puncture site',
@@ -851,8 +859,8 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       }
       return {
         instruction: isAr
-          ? `فُحص الانتشار — MI = ${quality.mitoticIndexPct.toFixed(1)}% (${quality.metaphaseCells}/200)`
-          : `Spread inspected — MI = ${quality.mitoticIndexPct.toFixed(1)}% (${quality.metaphaseCells}/200)`,
+          ? 'افحص الانتشار المجهري وحدّد الصبغيات الشاذة'
+          : 'Inspect the 1000× metaphase spread',
         active: false, from: { x: 0, y: 0 }, to: { x: 0, y: 0 }, actionType: 'tap',
         label: '', stepKey: 'h-done',
       };
@@ -962,7 +970,13 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
   ];
 
   const canJumpFromPhleb =
-    state.needleInserted && state.tourniquetRemoved && state.gauzeApplied;
+    state.tourniquetRemoved &&
+    state.alcoholWiped &&
+    state.needleInserted &&
+    needleRemoved &&
+    state.tubeFillPct >= 100 &&
+    state.gauzeApplied &&
+    state.inversionCount >= 8;
   const isRuinedInExam =
     state.slideOnMicroscope && !quality.validSpread;
 
@@ -1106,12 +1120,12 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                   {isAr ? 'إلى الحصاد ←' : 'To Harvest →'}
                 </button>
               )}
-              {state.scene === 'scene2' && state.slideOnMicroscope && (
+              {state.scene === 'scene2' && state.slideOnMicroscope && !fovZoomed && (
                 <button
                   type="button"
                   data-testid="karyo-after-scope-btn"
                   onClick={() => setState((p) => ({ ...p, scene: isRuinedInExam ? 'scene4' : 'scene3' }))}
-                  className={`h-6 px-2.5 rounded-full text-white text-[10px] font-extrabold cursor-pointer whitespace-nowrap ${
+                  className={`h-7 px-3 rounded-full text-white text-[12px] font-extrabold cursor-pointer whitespace-nowrap ${
                     isRuinedInExam ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'
                   }`}
                 >
@@ -1153,25 +1167,45 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
 
       {/* ---------------- SCENE 1 & SCENE 2 (Tactile SVG Bench) ---------------- */}
       {(state.scene === 'scene1' || state.scene === 'scene2') && (
-        <main className="flex-1 min-h-0 flex flex-col items-center justify-between px-1.5 pt-1 pb-1.5 sm:px-3 sm:pt-1.5 gap-1 overflow-hidden">
-          {/* Training-only slim Case Switcher + Scene 2 FOV Zoom Toggle (never inside top tabs!) */}
-          <div className="shrink-0 w-full max-w-[460px] flex items-center justify-between gap-1.5 min-h-[24px]">
+        <main className="flex-1 min-h-0 flex flex-col items-center justify-between px-3 py-2 gap-2 overflow-hidden">
+          {/* Training-only compact Case Switcher + Scene 2 Bench FOV Zoom button */}
+          {((state.mode === 'training' && !fixedCaseId) || (state.scene === 'scene2' && state.slideOnMicroscope && !fovZoomed)) && (
+          <div className="shrink-0 w-full max-w-[460px] flex items-center justify-between gap-2 min-h-[28px]">
             {state.mode === 'training' && !fixedCaseId ? (
-              <div className="flex items-center gap-1 min-w-0 overflow-x-auto">
+              <div className="flex items-center gap-1.5 min-w-0 overflow-x-auto">
                 {KARYOTYPE_TRAINING_CASE_IDS.map((cid) => {
-                  const lbl = getMolecularCase(cid).karyotype.shortLabel[lang];
+                  const isDown = cid === 'down-tsh';
+                  const isCml = cid === 'cml-hbsag';
                   return (
                     <button
                       key={cid}
                       type="button"
                       onClick={() => handleCaseSwitch(cid)}
-                      className={`h-6 px-2 rounded-md text-[10px] font-extrabold border cursor-pointer whitespace-nowrap ${
+                      className={`h-7 px-2.5 rounded-lg text-[12.5px] font-bold border cursor-pointer whitespace-nowrap ${
                         state.caseId === cid
                           ? 'bg-teal-600 text-white border-teal-600'
-                          : 'bg-white text-teal-800 border-teal-200'
+                          : 'bg-white text-teal-800 border-teal-200 hover:bg-teal-50'
                       }`}
                     >
-                      {renderChemBidi(lbl, isAr, 'font-mono')}
+                      {isCml ? (
+                        <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                          CML t(9;22)
+                        </span>
+                      ) : isDown ? (
+                        <>
+                          {isAr ? 'داون ' : 'Down '}
+                          <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">
+                            (47, XX, +21)
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          {isAr ? 'سليم ' : 'Control '}
+                          <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">
+                            (46, XY)
+                          </span>
+                        </>
+                      )}
                     </button>
                   );
                 })}
@@ -1180,37 +1214,181 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
               <span />
             )}
 
-            {state.scene === 'scene2' && state.slideOnMicroscope && (
+            {state.scene === 'scene2' && state.slideOnMicroscope && !fovZoomed && (
               <button
                 type="button"
                 data-testid="karyo-fov-toggle"
-                onClick={() => setFovZoomed((v) => !v)}
-                className="h-6 px-2.5 rounded-md border border-sky-600 bg-sky-600 hover:bg-sky-700 text-white text-[10px] font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                onClick={() => setFovZoomed(true)}
+                className="h-7 px-3 rounded-lg border border-sky-600 bg-sky-600 hover:bg-sky-700 text-white text-[12px] font-extrabold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
               >
-                {fovZoomed ? (
-                  <>
-                    <Minimize2 className="w-3 h-3 shrink-0" />
-                    <span>{isAr ? 'المنضدة' : 'Bench'}</span>
-                  </>
-                ) : (
-                  <>
-                    <ZoomIn className="w-3 h-3 shrink-0" />
-                    <span>
-                      {isAr ? (
-                        <>
-                          {'العدسة '}
-                          <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">1000× OIL</span>
-                        </>
-                      ) : (
-                        '1000× OIL View'
-                      )}
-                    </span>
-                  </>
-                )}
+                <ZoomIn className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {isAr ? (
+                    <>
+                      {'العدسة '}
+                      <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">1000× OIL</span>
+                    </>
+                  ) : (
+                    '1000× OIL View'
+                  )}
+                </span>
               </button>
             )}
           </div>
+          )}
 
+          {state.scene === 'scene1' && state.scene1Stage === 'phlebotomy' ? (
+            <div className="w-full max-w-[460px] flex-1 min-h-0 flex flex-col">
+              <SharedPhlebotomyStage
+                mode={state.mode}
+                isAr={isAr}
+                requiredTube="HEP"
+                requiredTubeReasonAr="هيبارين الصوديوم الأخضر يُبقي الخلايا حيّة للانقسام والزراعة"
+                requiredTubeReasonEn="Green Sodium Heparin keeps lymphocytes alive for mitosis & culture"
+                hasTourniquet
+                tourniquetApplied={state.tourniquetApplied}
+                tourniquetRemoved={state.tourniquetRemoved}
+                tourniquetSeconds={state.tourniquetSeconds}
+                alcoholWiped={state.alcoholWiped}
+                needleInserted={state.needleInserted}
+                needleRemoved={needleRemoved}
+                selectedTube={state.selectedTube}
+                tubeFillPct={state.tubeFillPct}
+                gauzeApplied={state.gauzeApplied}
+                inversionCount={state.inversionCount}
+                requiredInversions={8}
+                hemolyzed={state.hemolyzed}
+                showMeTrigger={ghostTrigger}
+                onTourniquetApply={() => setState((p) => ({ ...p, tourniquetApplied: true }))}
+                onTourniquetRemove={() => setState((p) => ({ ...p, tourniquetRemoved: true }))}
+                onAlcoholComplete={() => setState((p) => ({ ...p, alcoholWiped: true }))}
+                onNeedleInsert={() =>
+                  setState((p) => ({
+                    ...p,
+                    needleInserted: true,
+                    drawnTube: p.selectedTube,
+                    tubeFillPct: p.selectedTube ? 100 : p.tubeFillPct,
+                  }))
+                }
+                onNeedleRemove={() => setNeedleRemoved(true)}
+                onTubeMount={(tubeType) =>
+                  setState((p) => ({
+                    ...p,
+                    selectedTube: tubeType,
+                    drawnTube: tubeType,
+                    tubeFillPct: p.needleInserted ? 100 : p.tubeFillPct,
+                  }))
+                }
+                onGauzeApply={() => setState((p) => ({ ...p, gauzeApplied: true }))}
+                onInvertStep={(vigorous) =>
+                  setState((p) => ({
+                    ...p,
+                    inversionCount: Math.min(8, p.inversionCount + 1),
+                    hemolyzed: p.hemolyzed || vigorous,
+                  }))
+                }
+                onNotice={(text, tone) => showToast(text, tone)}
+                nextButtonLabel={isAr ? 'إلى الزراعة' : 'To Culture'}
+                onNextStage={() => setState((p) => ({ ...p, scene1Stage: 'culture' }))}
+              />
+            </div>
+          ) : state.scene === 'scene2' && fovZoomed && state.slideOnMicroscope ? (
+            /* Balanced Zero-Whitespace 390×844 Optical Microscope Workspace (Matching Microbiology!) */
+            <div className="w-full max-w-[460px] flex-1 min-h-0 flex flex-col gap-2">
+              <MetaphaseOcularViewer
+                quality={quality}
+                caseId={state.caseId}
+                specimenId={currentCase.mrn}
+                mode={state.mode}
+                isAr={isAr}
+                oilApplied={oilApplied}
+                focusPct={focusPct}
+                onOilChange={setOilApplied}
+                onFocusPctChange={setFocusPct}
+              />
+
+              {/* Sleek non-button telemetry chip row right along the microscope frame */}
+              <div
+                data-testid="karyo-mi-telemetry"
+                className="shrink-0 w-full flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-[12.5px] font-semibold text-slate-800 shadow-2xs"
+              >
+                <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                  <span>{isAr ? 'مؤشر الانقسام' : 'Mitotic Index'}</span>
+                  <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono font-extrabold text-slate-950">
+                    {`(MI): ${quality.mitoticIndexPct.toFixed(1)}%`}
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-2 whitespace-nowrap">
+                  <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono font-bold text-slate-900">
+                    {`${quality.metaphaseCells} / 200`}
+                  </span>
+                  <span>{isAr ? 'خلية' : 'cells'}</span>
+                  {state.mode === 'training' && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[12px] font-bold ${
+                        quality.validSpread
+                          ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                          : 'bg-rose-50 text-rose-800 border border-rose-200'
+                      }`}
+                    >
+                      <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">≥ 2%</span>
+                      {isAr ? ' كافٍ للتحليل' : ' sufficient'}
+                    </span>
+                  )}
+                </span>
+              </div>
+
+              {/* Prominent High-Contrast Teaching & Observation Card (directly beneath viewer!) */}
+              <Scene2ObservationCard
+                caseId={state.caseId}
+                mode={state.mode}
+                lang={lang}
+                initialPhase={lastHarvestPhase}
+                appliedPhases={[
+                  ...(state.colcemidAdded ? (['colcemid'] as const) : []),
+                  ...(state.kclAdded ? (['kcl'] as const) : []),
+                  ...(state.fixativeAdded ? (['fixative'] as const) : []),
+                  ...(state.slideDropped
+                    ? ([(state.dropHeightZone === 'low' ? 'dropped-low' : 'dropped-optimal') as HarvestVisualPhase])
+                    : []),
+                  ...(state.trypsinGiemsaDone ? (['stained'] as const) : []),
+                ]}
+              />
+
+              {/* Crisp Thumb-Friendly 2-Button Bottom Action Footer (min-h-44px, 13.5–14px bold) */}
+              <div className="shrink-0 grid grid-cols-2 gap-2 pt-0.5">
+                <button
+                  type="button"
+                  data-testid="karyo-fov-toggle"
+                  onClick={() => {
+                    labAudio.playClick();
+                    setFovZoomed(false);
+                  }}
+                  className="min-h-[44px] px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-[13.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <ArrowDownLeft className="w-4 h-4 shrink-0" />
+                  <span>{isAr ? 'العودة للمنضدة' : 'Back to Bench'}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="karyo-after-scope-btn"
+                  onClick={() => {
+                    labAudio.playSuccess();
+                    setState((p) => ({ ...p, scene: isRuinedInExam ? 'scene4' : 'scene3' }));
+                  }}
+                  className={`min-h-[44px] px-3 rounded-xl text-white text-[13.5px] font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs ${
+                    isRuinedInExam ? 'bg-amber-600 hover:bg-amber-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                  }`}
+                >
+                  <span>
+                    {isRuinedInExam
+                      ? isAr ? 'إصدار رفض العينة ←' : 'Go Reject Sample →'
+                      : isAr ? 'ترتيب الصبغيات ←' : 'Sort Karyotype →'}
+                  </span>
+                </button>
+              </div>
+            </div>
+          ) : (
           <div className="w-full max-w-[460px] flex-1 min-h-0 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden flex items-center justify-center">
             <svg
               ref={benchSvgRef}
@@ -1225,152 +1403,6 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
             >
               {/* Soft clinical bench backdrop */}
               <rect x="0" y="0" width="400" height="356" fill="#F8FAFC" />
-
-              {/* ---- Scene 1A: Phlebotomy ---- */}
-              {state.scene === 'scene1' && state.scene1Stage === 'phlebotomy' && (
-                <g>
-                  <PhlebotomyArmSVG
-                    x={10}
-                    y={8}
-                    tourniquetApplied={state.tourniquetApplied}
-                    tourniquetRemoved={state.tourniquetRemoved}
-                    tourniquetSeconds={state.tourniquetSeconds}
-                    alcoholWiped={state.alcoholWiped}
-                    needleInserted={state.needleInserted}
-                    bloodFlash={state.tubeFillPct > 0}
-                    gauzeApplied={state.gauzeApplied}
-                    isAr={isAr}
-                    highlightZone={
-                      !state.tourniquetApplied ? 'tourniquet' : !state.alcoholWiped ? 'vein' : null
-                    }
-                  />
-
-                  {/* Selected / Drawn Vacutainer Tube floating beside arm */}
-                  {state.selectedTube && (
-                    <g
-                      data-testid="active-drawn-tube"
-                      style={{ cursor: state.needleInserted ? 'grab' : 'default' }}
-                      onPointerDown={(e) => {
-                        if (state.needleInserted) startBenchDrag(e, 'filled-tube-mix');
-                      }}
-                    >
-                      <VacutainerTubeSVG
-                        type={state.selectedTube}
-                        x={272}
-                        y={170}
-                        scale={0.85}
-                        fillPct={state.tubeFillPct}
-                        hemolyzed={state.hemolyzed}
-                        selected
-                        label={
-                          state.needleInserted
-                            ? `${state.inversionCount}/8`
-                            : VACUTAINER_TUBES[state.selectedTube].capLabel
-                        }
-                      />
-                    </g>
-                  )}
-
-                  {/* Click/Drag tray at bottom */}
-                  <rect x="14" y="228" width="372" height="106" rx="14" fill="#E2E8F0" stroke="#CBD5E1" strokeWidth="1.2" />
-
-                  {/* Tourniquet tool */}
-                  {!state.tourniquetApplied &&
-                    (benchDrag?.kind === 'tourniquet' ? (
-                      <EmptyDashedSlotSVG x={58} y={276} w={52} h={28} rx={8} isAr={isAr} />
-                    ) : (
-                      <TourniquetBandSVG
-                        x={58}
-                        y={276}
-                        scale={0.86}
-                        isAr={isAr}
-                        onPointerDown={(e) => startBenchDrag(e, 'tourniquet')}
-                      />
-                    ))}
-                  {state.tourniquetApplied && !state.tourniquetRemoved && (
-                    <g
-                      transform="translate(112, 98)"
-                      style={{ cursor: 'grab', touchAction: 'none', userSelect: 'none' }}
-                      onPointerDown={(e) => startBenchDrag(e, 'tourniquet-remove')}
-                    >
-                      <rect x="-20" y="-44" width="40" height="88" rx="6" fill="transparent" />
-                    </g>
-                  )}
-
-                  {/* 70% Alcohol swab */}
-                  {benchDrag?.kind === 'alcohol' ? (
-                    <EmptyDashedSlotSVG x={132} y={276} w={38} h={30} rx={6} isAr={isAr} />
-                  ) : (
-                    <AlcoholSwabSVG
-                      x={132}
-                      y={276}
-                      scale={0.9}
-                      opacity={state.alcoholWiped ? 0.45 : 1}
-                      isAr={isAr}
-                      onPointerDown={(e) => startBenchDrag(e, 'alcohol')}
-                    />
-                  )}
-
-                  {/* Butterfly needle */}
-                  {benchDrag?.kind === 'needle' ? (
-                    <EmptyDashedSlotSVG x={200} y={276} w={54} h={26} rx={7} isAr={isAr} />
-                  ) : (
-                    <ButterflyNeedleSVG
-                      x={200}
-                      y={276}
-                      scale={0.88}
-                      opacity={state.needleInserted ? 0.35 : 1}
-                      isAr={isAr}
-                      onPointerDown={(e) => startBenchDrag(e, 'needle')}
-                    />
-                  )}
-
-                  {/* 3 Vacutainer tubes: Yellow SST, Green Heparin, Purple EDTA */}
-                  {VACUTAINER_ORDER.map((tType, idx) => {
-                    const tx = 248 + idx * 34;
-                    const kind =
-                      tType === 'sst-yellow'
-                        ? 'tube-sst-yellow'
-                        : tType === 'heparin-green'
-                        ? 'tube-heparin-green'
-                        : 'tube-edta-purple';
-                    if (benchDrag?.kind === kind) {
-                      return <EmptyDashedSlotSVG key={tType} x={tx} y={294} w={24} h={52} rx={6} isAr={isAr} />;
-                    }
-                    return (
-                      <g
-                        key={tType}
-                        data-testid={`tray-tube-${tType}`}
-                        style={getPhysicalDragStyle(false, 'grab')}
-                        onPointerDown={(e) => startBenchDrag(e, kind)}
-                      >
-                        <VacutainerTubeSVG
-                          type={tType}
-                          x={tx}
-                          y={264}
-                          scale={0.62}
-                          fillPct={0}
-                          label={VACUTAINER_TUBES[tType].capLabel}
-                        />
-                      </g>
-                    );
-                  })}
-
-                  {/* Sterile gauze */}
-                  {benchDrag?.kind === 'gauze' ? (
-                    <EmptyDashedSlotSVG x={356} y={276} w={36} h={30} rx={6} isAr={isAr} />
-                  ) : (
-                    <SterileGauzeSVG
-                      x={356}
-                      y={276}
-                      scale={0.9}
-                      opacity={state.gauzeApplied ? 0.45 : 1}
-                      isAr={isAr}
-                      onPointerDown={(e) => startBenchDrag(e, 'gauze')}
-                    />
-                  )}
-                </g>
-              )}
 
               {/* ---- Scene 1B: RPMI-1640 Culture ---- */}
               {state.scene === 'scene1' && state.scene1Stage === 'culture' && (
@@ -1426,60 +1458,9 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                 </g>
               )}
 
-              {/* ---- Scene 2: Real Bottles, Slide Drop Ruler, Compound Microscope & Zoomed 1000× OIL Lens ---- */}
+              {/* ---- Scene 2: Real Bottles, Slide Drop Ruler & Compound Microscope ---- */}
               {state.scene === 'scene2' && (
-                fovZoomed && state.slideOnMicroscope ? (
-                  /* Full-size crisp 1000× OIL Field-of-View Zoom so chromosomes are big & readable on 390×844 */
-                  <g>
-                    <rect x="0" y="0" width="400" height="356" fill="#0F172A" />
-                    <MetaphaseMicroscopeSVG
-                      quality={quality}
-                      caseId={state.caseId}
-                      x={200}
-                      y={166}
-                      radius={116}
-                      isAr={isAr}
-                      hasSlide={state.slideOnMicroscope}
-                      focusPct={focusPct}
-                      oilApplied={oilApplied}
-                    />
-                    <g transform="translate(200, 318)">
-                      <rect
-                        x="-126"
-                        y="-16"
-                        width="252"
-                        height="32"
-                        rx="10"
-                        fill={quality.validSpread ? '#064E3B' : '#7F1D1D'}
-                        stroke={quality.validSpread ? '#10B981' : '#EF4444'}
-                        strokeWidth="1.2"
-                      />
-                      <text
-                        x="0"
-                        y="4"
-                        textAnchor="middle"
-                        fontSize="10"
-                        fontWeight="800"
-                        fill="#FFFFFF"
-                        direction={isAr ? 'rtl' : 'ltr'}
-                        unicodeBidi="plaintext"
-                      >
-                        {quality.validSpread ? (
-                          <tspan direction="ltr" fontFamily="ui-monospace, monospace">
-                            {`${quality.metaphaseCells} / 200  •  MI ${quality.mitoticIndexPct.toFixed(1)}%`}
-                          </tspan>
-                        ) : quality.status === 'no-metaphases-wrong-tube' ? (
-                          isAr ? '0 / 200 — أنبوب خاطئ!' : '0 / 200 — Wrong Tube!'
-                        ) : isAr ? (
-                          'انتشار غير صالح — راجع الخطوات!'
-                        ) : (
-                          'Invalid Spread — Check Steps!'
-                        )}
-                      </text>
-                    </g>
-                  </g>
-                ) : (
-                  <g>
+                <g>
                     {/* Subtle tabletop shelf strip */}
                     <rect x="10" y="294" width="380" height="52" rx="12" fill="#E2E8F0" opacity="0.5" />
                     <rect x="10" y="20" width="66" height="320" rx="12" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.2" />
@@ -1739,56 +1720,11 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                       </g>
                     )}
                   </g>
-                )
               )}
 
               {/* TOP SVG LAYER: Real physical dragged object (ZERO generic circle proxy!) */}
               {benchDrag && benchDrag.kind !== 'harv-focus' && benchDrag.kind !== 'tourniquet-remove' && (
                 <g pointerEvents="none">
-                  {benchDrag.kind === 'tourniquet' && (
-                    <TourniquetBandSVG
-                      x={benchDrag.x}
-                      y={benchDrag.y}
-                      scale={0.92}
-                      dragging
-                      showLabel={false}
-                      tiltDeg={benchDrag.y < 185 && benchDrag.x > 40 && benchDrag.x < 240 ? -10 : 0}
-                      isAr={isAr}
-                    />
-                  )}
-                  {benchDrag.kind === 'alcohol' && (
-                    <AlcoholSwabSVG
-                      x={benchDrag.x}
-                      y={benchDrag.y}
-                      scale={0.95}
-                      dragging
-                      showLabel={false}
-                      tiltDeg={benchDrag.y < 185 && benchDrag.x > 140 && benchDrag.x < 280 ? -14 : 0}
-                      isAr={isAr}
-                    />
-                  )}
-                  {benchDrag.kind === 'needle' && (
-                    <ButterflyNeedleSVG
-                      x={benchDrag.x}
-                      y={benchDrag.y}
-                      scale={0.92}
-                      dragging
-                      showLabel={false}
-                      tiltDeg={benchDrag.x > 165 && benchDrag.x < 280 && benchDrag.y < 190 ? -18 : 0}
-                      isAr={isAr}
-                    />
-                  )}
-                  {benchDrag.kind === 'gauze' && (
-                    <SterileGauzeSVG
-                      x={benchDrag.x}
-                      y={benchDrag.y}
-                      scale={0.95}
-                      dragging
-                      showLabel={false}
-                      tiltDeg={benchDrag.x > 160 && benchDrag.x < 280 && benchDrag.y < 190 ? 8 : 0}
-                      isAr={isAr}
-                    />
-                  )}
                   {(benchDrag.kind === 'tube-sst-yellow' ||
                     benchDrag.kind === 'tube-heparin-green' ||
                     benchDrag.kind === 'tube-edta-purple') && (
@@ -1938,9 +1874,10 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
               />
             </svg>
           </div>
+          )}
 
-          {/* Live Cause → Effect "Why?" Cell Preview Card — Scene 2 Training Mode ONLY! */}
-          {state.scene === 'scene2' && state.mode === 'training' && (
+          {/* Live Cause → Effect "Why?" Cell Preview Card — Scene 2 Bench (Training Mode ONLY!) */}
+          {state.scene === 'scene2' && !fovZoomed && state.mode === 'training' && (
             <HarvestCauseEffectCard phase={lastHarvestPhase} lang={lang} />
           )}
         </main>

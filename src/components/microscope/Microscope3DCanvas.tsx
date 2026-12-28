@@ -42,6 +42,10 @@ export interface Microscope3DCanvasProps {
     containerWidth: number,
     containerHeight: number
   ) => void;
+  /** Optional frosted-end specimen label (e.g. 'LC-20892') for cytogenetics slides */
+  slideLabel?: string;
+  /** Optional specimen mode ('cytogenetics' tints Giemsa smear patch subtly) */
+  specimenMode?: 'microbiology' | 'cytogenetics';
 }
 
 const OBJECTIVE_ANGLE_MAP: Record<ObjectivePower, number> = {
@@ -78,6 +82,8 @@ export const Microscope3DCanvas = forwardRef<
     onSelectPart,
     onHoverPartChange,
     onProjectedPositions,
+    slideLabel,
+    specimenMode = 'microbiology',
   },
   ref
 ) {
@@ -569,6 +575,41 @@ export const Microscope3DCanvas = forwardRef<
     oilDropMesh.visible = false;
     slideGroup.add(oilDropMesh);
 
+    // Optional frosted end label strip displaying specimen accession ID (e.g. LC-20892)
+    let labelCanvasTex: THREE.CanvasTexture | null = null;
+    if (slideLabel) {
+      const lblCanvas = document.createElement('canvas');
+      lblCanvas.width = 256;
+      lblCanvas.height = 128;
+      const lctx = lblCanvas.getContext('2d');
+      if (lctx) {
+        lctx.fillStyle = '#F8FAFC';
+        lctx.fillRect(0, 0, 256, 128);
+        lctx.strokeStyle = '#94A3B8';
+        lctx.lineWidth = 6;
+        lctx.strokeRect(4, 4, 248, 120);
+        lctx.fillStyle = '#0F172A';
+        lctx.font = 'bold 42px ui-monospace, SFMono-Regular, monospace';
+        lctx.textAlign = 'center';
+        lctx.textBaseline = 'middle';
+        lctx.fillText(slideLabel, 128, 54);
+        lctx.fillStyle = '#475569';
+        lctx.font = 'bold 22px system-ui, sans-serif';
+        lctx.fillText('G-BAND', 128, 96);
+      }
+      labelCanvasTex = new THREE.CanvasTexture(lblCanvas);
+      labelCanvasTex.colorSpace = THREE.SRGBColorSpace;
+      const labelMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(0.26, 0.008, 0.31),
+        new THREE.MeshStandardMaterial({
+          map: labelCanvasTex,
+          roughness: 0.65,
+        })
+      );
+      labelMesh.position.set(-0.31, 0.015, 0);
+      slideGroup.add(labelMesh);
+    }
+
     // 8. Interactive 3D Revolving Objective Nosepiece Turret (4x, 10x, 40x, 100x Oil)
     const nosepieceGroup = new THREE.Group();
     nosepieceGroup.position.set(0, 2.02, 0.36);
@@ -961,6 +1002,7 @@ export const Microscope3DCanvas = forwardRef<
       envTex.dispose();
       pmrem.dispose();
       shadowTex.dispose();
+      labelCanvasTex?.dispose();
       renderer.renderLists?.dispose();
       renderer.dispose();
       try {
@@ -971,7 +1013,7 @@ export const Microscope3DCanvas = forwardRef<
       renderer.domElement.remove();
       sceneHandlesRef.current = null;
     };
-  }, []);
+  }, [slideLabel]);
 
   // Synchronize React microscope state, selection highlight, & SOP glow onto 3D meshes
   useEffect(() => {
@@ -999,13 +1041,15 @@ export const Microscope3DCanvas = forwardRef<
 
     h.slideGroup.visible = state.slideMounted;
     h.slideSmearMat.color.set(
-      state.stainApplied === 'lpcb'
-        ? '#2563EB'
-        : state.stainApplied === 'gram'
-          ? state.stainingOutcome?.overDecolorized
-            ? '#EC4899'
-            : '#7C3AED'
-          : '#94A3B8'
+      specimenMode === 'cytogenetics'
+        ? '#6D28D9'
+        : state.stainApplied === 'lpcb'
+          ? '#2563EB'
+          : state.stainApplied === 'gram'
+            ? state.stainingOutcome?.overDecolorized
+              ? '#EC4899'
+              : '#7C3AED'
+            : '#94A3B8'
     );
     h.oilDropMesh.visible = state.slideMounted && state.oilApplied;
 
@@ -1034,7 +1078,7 @@ export const Microscope3DCanvas = forwardRef<
     });
 
     h.requestRender();
-  }, [state, selectedPart, highlightedParts, externalHoverPart]);
+  }, [state, selectedPart, highlightedParts, externalHoverPart, specimenMode]);
 
   if (webglError) {
     return (

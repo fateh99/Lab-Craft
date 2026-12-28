@@ -122,12 +122,6 @@ test('All 5 Batch A flagship legacy labs wire DomGhostDragCue strictly in traini
       testId: 'diss-ghost-cue',
     },
     {
-      file: 'src/components/titration/TitrationWorkbench.tsx',
-      dir: 'src/components/titration',
-      activePattern: /active=\{!isExamMode && Boolean\(ghostCue\)\}/,
-      testId: 'titration-ghost-cue',
-    },
-    {
       file: 'src/components/waterFiltration/WaterFiltrationWorkbench.tsx',
       dir: 'src/components/waterFiltration',
       activePattern: /active=\{!isExamMode && Boolean\(ghostCue\)\}/,
