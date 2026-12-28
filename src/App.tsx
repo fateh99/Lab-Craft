@@ -133,6 +133,9 @@ const RedoxTitrationLab = lazy(() =>
 const UvVisBeerLambertLab = lazy(() =>
   import('./components/labs/UvVisBeerLambertLab').then((m) => ({ default: m.UvVisBeerLambertLab }))
 );
+const BiomoleculesQualitativeLab = lazy(() =>
+  import('./components/labs/BiomoleculesQualitativeLab').then((m) => ({ default: m.BiomoleculesQualitativeLab }))
+);
 const ClinicalElisaDiagnosticsLab = lazy(() =>
   import('./components/labs/ClinicalElisaDiagnosticsLab').then((m) => ({
     default: m.ClinicalElisaDiagnosticsLab,
@@ -468,6 +471,7 @@ function LabCraftShell({
       activeMission?.id === 'equilibrium-ksp-qualitative' ||
       activeMission?.id === 'redox-titration' ||
       activeMission?.id === 'uv-vis-beer-lambert' ||
+      activeMission?.id === 'biomolecules-qualitative-tests' ||
       activeMission?.id === 'clinical-elisa-diagnostics' ||
       activeMission?.id === 'clinical-pcr-electrophoresis' ||
       activeMission?.id === 'clinical-karyotyping-cytogenetics' ||
@@ -592,6 +596,7 @@ function LabCraftShell({
       mission.id !== 'equilibrium-ksp-qualitative' &&
       mission.id !== 'redox-titration' &&
       mission.id !== 'uv-vis-beer-lambert' &&
+      mission.id !== 'biomolecules-qualitative-tests' &&
       mission.id !== 'clinical-elisa-diagnostics' &&
       mission.id !== 'clinical-pcr-electrophoresis' &&
       mission.id !== 'clinical-karyotyping-cytogenetics' &&
@@ -1753,6 +1758,34 @@ function LabCraftShell({
               score,
               passed,
               650
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'biomolecules-qualitative-tests') {
+    const exitBio = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="biomolecules-qualitative-tests"
+        onBack={exitBio}
+      >
+        <BiomoleculesQualitativeLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitBio}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'biomolecules-qualitative-tests',
+              score,
+              passed,
+              600
             );
           }}
         />

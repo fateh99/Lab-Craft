@@ -2684,6 +2684,14 @@ export const VOICE_SCRIPTS = {
       en: 'Wipe the clear cuvette faces with lens tissue, remove air bubbles, and orient the optical windows along the light beam. Close the lid and zero with distilled water, then sweep the wavelength dial to 525 nanometers. Measure all standards and both unknowns, and dilute Unknown B one-to-two when absorbance exceeds 1.0.',
     },
   },
+  'biomolecules-qualitative-tests': {
+    id: 'biomolecules-qualitative-tests',
+    category: 'spotlight',
+    text: {
+      ar: 'اسْكُبْ مَلِيْلِتْرَيْنِ مِنَ العَيِّنَةِ المَجْهُولَةِ فِي كُلِّ أُنْبُوبٍ، ثُمَّ أَضِفْ كُلَّ كَاشِفٍ إِلَى أُنْبُوبِهِ المُخَصَّصِ. ثَبِّتِ المِلْقَطَ الخَشَبِيَّ عَلَى أُنْبُوبِ بِنْدِكْت وَسَخِّنْهُ فِي الحَمَّامِ المَائِيِّ ثَلَاثَ دَقَائِقَ. دَوِّرْ بِيُورِيت وَلُوغُول عِنْدَ حَرَارَةِ الغُرْفَةِ دُونَ تَسْخِينٍ، وَرُجَّ سُودَان ثَلَاثَةً بِقُوَّةٍ، ثُمَّ حَدِّدْ هُوِيَّةَ العَيِّنَةِ المَجْهُولَةِ.',
+      en: 'Pour 2 milliliters of unknown sample into each tube and dispense each reagent into its matching tube. Clamp the Benedict tube and boil it at 95 degrees Celsius for 3 minutes. Swirl Biuret and Lugol at room temperature without heating, shake stoppered Sudan III vigorously, and identify the unknown specimen.',
+    },
+  },
 
   // ==================== CLINICAL MOLECULAR & CYTOGENETICS (VOICE SCRIPTS) ====================
   'clinical-elisa-diagnostics': {

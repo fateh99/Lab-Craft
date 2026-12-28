@@ -2036,6 +2036,56 @@ export const MISSIONS: MissionDefinition[] = [
     ],
   },
   {
+    id: 'biomolecules-qualitative-tests',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'biochemistry',
+    subCategories: ['analytical-chemistry', 'immunology-biochem'],
+    level: 'university',
+    secondaryLevels: ['beginner', 'professional'],
+    thumbnailKey: 'biomolecules-qualitative-tests',
+    techniques: [
+      { ar: 'كاشف \u2066Benedict\u2069 والحمام المائي (\u206695 °C\u2069)', en: 'Benedict Assay & Boiling Bath (95 °C)' },
+      { ar: 'معقد \u2066Biuret\u2069 واختبار \u2066Lugol\u2069 لليود', en: 'Biuret Complex & Lugol Iodine Test' },
+      { ar: 'صبغة \u2066Sudan III\u2069 لليبيدات والعيّنة المجهولة', en: 'Sudan III Lipid Ring & Unknown ID' },
+    ],
+    order: 48,
+    title: {
+      ar: 'الكشف النوعي عن الجزيئات الحيوية (بندكت، بيوريت، لوغول وسودان)',
+      en: 'Qualitative Biomolecules Assay (Benedict, Biuret, Lugol & Sudan III)',
+    },
+    subtitle: {
+      ar: 'كشف السكريات المرجِعة والبروتينات والنشاء والدهون في عيّنة مجهولة مع مصفوفة الاستدلال',
+      en: 'Screen reducing sugars, proteins, starch & lipids in an unknown sample with deduction matrix',
+    },
+    difficulty: 'beginner',
+    isFree: true,
+    xpReward: 600,
+    estimatedMinutes: 12,
+    storyCase: {
+      ar: 'أرسل مختبر الكيمياء الحيوية عيّنة غذائية مجهولة لتحديد محتواها النوعي من الكربوهيدرات المرجِعة والبروتينات والنشاء والليبيدات عبر أربعة كواشف قياسية (\u2066Benedict, Biuret, Lugol, Sudan III\u2069). احرص على تثبيت الملقط الخشبي عند غليان \u2066Benedict\u2069 وعدم تسخين أنبوب \u2066Lugol\u2069.',
+      en: 'The biochemistry lab received an unknown food specimen requiring qualitative screening for reducing sugars, proteins, starch, and lipids using Benedict, Biuret, Lugol, and Sudan III reagents. Clamp T1 before boiling and keep Lugol at room temperature.',
+    },
+    scientificBrief: {
+      ar: 'منضدة لمسية خالصة من 4 مراحل بدون أزرار تنفيذ مخبرية في التحضير والتفاعل: اسحب العيّنة (\u20662.0 mL\u2069) والكواشف الأربعة، ثبّت الملقط وانقل \u2066T1\u2069 إلى الحمام المائي (\u206695.0 °C • 3:00 د\u2069)، دوّر \u2066Biuret\u2069 و\u2066Lugol\u2069 ورجّ \u2066Sudan III\u2069 المسدود، ثم طابق القراءات لتحديد العيّنة المجهولة.',
+      en: 'Four-scene tactile workbench with zero button-based lab actions in Scenes 1–2: pour 2.0 mL unknown sample and dispense 4 reagents, clamp & boil Benedict at 95.0 °C for 3:00 min, swirl Biuret/Lugol, vigorously shake stoppered Sudan III, then match the profile to identify the unknown.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تمييز السكريات المرجِعة عن السكروز غير المرجع باستخدام كاشف \u2066Benedict\u2069 عند الغليان (\u206685–100 °C\u2069 لمدة \u20662–3\u2069 دقائق)',
+        en: 'Distinguish reducing sugars from non-reducing sucrose with boiled Benedict reagent (85–100 °C, 2–3 min)',
+      },
+      {
+        ar: 'تفسير شرط الرابطتَين الببتيديتَين (\u2066≥ 2\u2069) في \u2066Biuret\u2069 وانحسار لون \u2066Lugol\u2069 العكسي بالحرارة',
+        en: 'Explain the ≥ 2 peptide-bond requirement in Biuret and heat-reversible fading of Lugol starch complex',
+      },
+      {
+        ar: 'تشخيص أخطاء التحضير (نقص الغليان، غياب الملقط، تسخين \u2066Lugol\u2069، خلط الكواشف، إغفال رجّ \u2066Sudan III\u2069)',
+        en: 'Diagnose under-boiling, missing tube clamp, heated Lugol, cross-reagent mix, and unshaken Sudan III errors',
+      },
+    ],
+  },
+  {
     id: 'clinical-elisa-diagnostics',
     category: 'tests',
     track: 'medical',

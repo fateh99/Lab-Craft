@@ -1812,6 +1812,99 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
     },
   },
+  'biomolecules-qualitative-tests': {
+    labId: 'biomolecules-qualitative-tests',
+    title: {
+      ar: 'الكشف النوعي عن الجزيئات الحيوية (بندكت، بيوريت، لوغول وسودان)',
+      en: 'Qualitative Biomolecules Assay (Benedict, Biuret, Lugol & Sudan III)',
+    },
+    trackLabel: {
+      ar: 'الكيمياء الحيوية والتحليلية',
+      en: 'Organic & Analytical Biochemistry',
+    },
+    standardCode: 'Benedict Cu₂O · Biuret CuSO₄ · Lugol I₂/KI · Sudan III',
+    overview: {
+      objective: {
+        ar: 'إجراء أربعة اختبارات لونية نوعية على عيّنة غذائية مجهولة وتحديد تركيبها الجزيئي من بين \u20667\u2069 ملفات فريدة.',
+        en: 'Execute 4 classic qualitative colorimetric assays on an unknown specimen and identify it from 7 unique profiles.',
+      },
+      importance: {
+        ar: 'تمثّل هذه الاختبارات الأربعة حجر الأساس لتعليم الكيمياء الحيوية وتشخيص السكريات المرجِعة والبروتينات والسكريات المعقدة والدهون.',
+        en: 'These four assays form the foundation of biochemistry screening for reducing sugars, proteins, starch, and lipids.',
+      },
+      specimenContext: {
+        ar: 'في التدريب: حليب كامل الدسم (\u2066++ | + | − | +\u2069). في الامتحان: تتغيّر العيّنة عشوائياً بين \u20667\u2069 عيّنات تشمل فخ السكروز غير المرجع (\u2066− | − | − | −\u2069).',
+        en: 'Training defaults to Whole Milk (++ | + | − | +). Exam randomizes across 7 unique specimens including non-reducing sucrose (− | − | − | −).',
+      },
+      keyEquipment: [
+        { ar: 'حمام مائي حراري (\u206695.0 °C\u2069) بمؤقت رقمي وزر \u2066START\u2069 على الجهاز', en: 'Boiling water bath (95.0 °C) with digital timer & physical START pad' },
+        { ar: 'ملقط أنابيب خشبي للسلامة الحرارية عند نقل \u2066T1\u2069', en: 'Wooden spring test-tube clamp for safe hot tube transfer' },
+        { ar: 'أربعة كواشف قياسية بقطّارات مستقلة (منها زجاجة عنبرية لـ \u2066Lugol\u2069)', en: '4 dropper reagent bottles (including amber glass for Lugol iodine)' },
+      ],
+    },
+    missions: [
+      {
+        id: 'bio-step-1',
+        order: 1,
+        guidedTitle: { ar: 'صبّ العيّنة وإضافة الكواشف الأربعة', en: 'Dispense sample & 4 assay reagents' },
+        realisticTitle: { ar: 'تحضير الأنابيب الأربعة دون خلط كواشف', en: 'Set up 4 tubes without cross-contamination' },
+        guidedHint: {
+          ar: 'اسكب \u20662.0 mL\u2069 من العيّنة في كل أنبوب ثم أضف قطّارة كل كاشف إلى أنبوبه المخصّص.',
+          en: 'Pour 2.0 mL sample into every tube, then add each reagent dropper strictly to its matching tube.',
+        },
+      },
+      {
+        id: 'bio-step-2',
+        order: 2,
+        guidedTitle: { ar: 'غليان بندكت والتدوير ورجّ سودان', en: 'Boil Benedict, swirl & shake Sudan III' },
+        realisticTitle: { ar: 'تنفيذ المعاملة الحرارية والميكانيكية الصحيحة', en: 'Apply proper thermal & mechanical conditions' },
+        guidedHint: {
+          ar: 'استخدم الملقط لنقل \u2066T1\u2069 للغليان (\u20663:00 د\u2069)، دوّر \u2066T2\u2069 و\u2066T3\u2069 دون تسخين، ورجّ \u2066T4\u2069 المسدود بقوة.',
+          en: 'Clamp T1 to boil 3:00 min, swirl T2 & T3 at room temp, and shake stoppered T4 vigorously.',
+        },
+      },
+      {
+        id: 'bio-step-3',
+        order: 3,
+        guidedTitle: { ar: 'قراءة النتائج وتشخيص العيّنة المجهولة', en: 'Read colors & identify unknown sample' },
+        realisticTitle: { ar: 'الاستدلال الكيميائي الحيوي واعتماد التقرير', en: 'Biochemical deduction & final report' },
+        guidedHint: {
+          ar: 'طابق القراءات الأربع في مصفوفة الاستدلال لمعرفة هوية العيّنة المجهولة.',
+          en: 'Compare your four recorded readings against the profile matrix to deduce the unknown.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'لكل كاشف هدف جزيئي دقيق: \u2066Benedict\u2069 للسكريات المرجِعة (غليان)، \u2066Biuret\u2069 للروابط الببتيدية، \u2066Lugol\u2069 للأميلوز الحلزوني (بارد)، و\u2066Sudan III\u2069 للدهون غير القطبية.',
+        en: 'Each reagent targets a specific chemical motif: Benedict for reducing sugars (boiled), Biuret for peptide bonds, Lugol for amylose helices (cool), and Sudan III for nonpolar lipids.',
+      },
+      mechanism: {
+        ar: 'يتدرج لون \u2066Benedict\u2069 من الأزرق إلى الأخضر فالأصفر فالبرتقالي وحتى راسب \u2066Cu₂O\u2069 الأحمر القرميدي حسب كمية السكر المرجع. بينما تتلاشى زرقة \u2066Lugol\u2069 عكسياً بالتسخين.',
+        en: 'Benedict shifts blue → green → yellow → orange → brick-red Cu₂O precipitate with reducing sugar concentration. Lugol blue-black fades reversibly when heated.',
+      },
+      equations: [
+        {
+          formula: 'R-CHO + 2Cu²⁺ + 5OH⁻ → R-COO⁻ + Cu₂O↓ (red) + 3H₂O',
+          description: { ar: 'اختزال أيونات النحاس الزرقاء في كاشف Benedict عند 85–100 °C.', en: 'Thermal reduction of blue Cu²⁺ ions in Benedict reagent at 85–100 °C.' },
+        },
+        {
+          formula: 'I₃⁻ + Amylose helix ⇌ Blue-Black Complex (Δ reverses!)',
+          description: { ar: 'تداخل ثلاثي اليوديد داخل حلزون النشاء عند حرارة الغرفة.', en: 'Triiodide intercalation inside amylose at room temperature.' },
+        },
+      ],
+      acceptanceCriteria: [
+        { parameter: { ar: 'زمن غليان Benedict', en: 'Benedict Boiling Time' }, limit: '≥ 2:00 min (Ideal 3:00)' },
+        { parameter: { ar: 'حرارة Biuret / Lugol', en: 'Biuret / Lugol Temp' }, limit: 'Room Temp (No Boil)' },
+        { parameter: { ar: 'مطابقة القراءات', en: 'Reading Accuracy' }, limit: '≥ 3 / 4 & Exact ID' },
+      ],
+      pitfalls: [
+        { ar: 'السكروز غير مرجع فيبقى أزرق في \u2066Benedict\u2069 رغم الغليان الكامل.', en: 'Sucrose is non-reducing and stays blue in Benedict even after 3:00 min boiling.' },
+        { ar: 'تسخين \u2066Lugol\u2069 يفكك حلزون الأميلوز عكسياً فيعطي نتيجة سلبية كاذبة.', en: 'Boiling Lugol uncoils the amylose helix, producing a false negative amber shade.' },
+        { ar: 'ترك \u2066Sudan III\u2069 دون رجّ قوي يمنع تشكّل الحلقة الدهنية الحمراء-البرتقالية.', en: 'Skipping vigorous shaking prevents Sudan III from partitioning into the lipid ring.' },
+      ],
+    },
+  },
 } satisfies Record<
   | 'chem-hplc-paracetamol-assay'
   | 'pharma-hplc-assay'
@@ -1827,6 +1920,7 @@ export const PHARMA_CHEM_LAB_PAD = {
   | 'iodine-clock-kinetics'
   | 'equilibrium-ksp-qualitative'
   | 'redox-titration'
-  | 'uv-vis-beer-lambert',
+  | 'uv-vis-beer-lambert'
+  | 'biomolecules-qualitative-tests',
   LabPadContent
 >;

@@ -48,6 +48,7 @@ export interface ChromosomeSVGProps {
   showMorphBadge?: boolean; // Training-only p/q label helper
   showLabel?: boolean;
   ghosted?: boolean; // Faint unbanded state when Trypsin+Giemsa skipped
+  highlightLandmark?: boolean; // Training-only glowing signature G-band pulse
   opacity?: number;
 }
 
@@ -61,6 +62,7 @@ export const ChromosomeSVG: React.FC<ChromosomeSVGProps> = ({
   showMorphBadge = false,
   showLabel = false,
   ghosted = false,
+  highlightLandmark = false,
   opacity = 1,
 }) => {
   const spec = CHROMOSOME_SPECS[kind];
@@ -166,6 +168,27 @@ export const ChromosomeSVG: React.FC<ChromosomeSVGProps> = ({
                 opacity={0.95}
               />
             )}
+            {/* Training-only live pulse on signature darkest G-band */}
+            {highlightLandmark && !spec.distalGraft && spec.bands.length > 0 && (() => {
+              const landmark = spec.bands.reduce(
+                (best, cur) => (cur.density > best.density ? cur : best),
+                spec.bands[0]
+              );
+              const ly = topY + landmark.start * h;
+              const lh = Math.max(2.4, (landmark.end - landmark.start) * h);
+              return (
+                <rect
+                  x={-16}
+                  y={ly}
+                  width={32}
+                  height={lh}
+                  fill="#0EA5E9"
+                  opacity={0.45}
+                >
+                  <animate attributeName="opacity" values="0.2;0.65;0.2" dur="1.4s" repeatCount="indefinite" />
+                </rect>
+              );
+            })()}
           </g>
         )}
 
@@ -1957,174 +1980,495 @@ export const CHROMOSOME_PAIR_HINTS: Record<ChromosomeKind, { ar: string; en: str
   Y: { ar: 'قصير طرفي بلا سواتل وذراع q داكن جداً ← خانة X / Y', en: 'Short acrocentric, NO satellites, very dark q → X / Y slot' },
 };
 
-export interface KaryotypeQuickKeyBarProps {
-  isAr: boolean;
+/* -------------------------------------------------------------------------- */
+/* 3C. Exam-Safe Labels + "محقق الصبغيات" Detective Match Helpers & Card      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * Exam Mode MUST NEVER reveal total chromosome count (e.g. 47) or per-group denominator (e.g. G+Sex 0/7).
+ */
+export function getExamSafeCountLabel(
+  placed: number,
+  total: number,
+  mode: LabMode,
+  isAr: boolean
+): string {
+  if (mode === 'exam') {
+    return isAr ? `مرتّب: ${placed}` : `Sorted: ${placed}`;
+  }
+  return `${placed}/${total}`;
 }
 
-export const KaryotypeQuickKeyBar: React.FC<KaryotypeQuickKeyBarProps> = ({ isAr }) => {
-  const [open, setOpen] = useState(false);
+export function getExamSafeGroupTabLabel(
+  placed: number,
+  total: number,
+  mode: LabMode
+): string {
+  if (mode === 'exam') {
+    return `(${placed})`;
+  }
+  return `${placed}/${total}`;
+}
+
+const PAIR_DEFAULT_KIND_MAP: Record<string, ChromosomeKind> = {
+  '1': '1', '2': '2', '3': '3',
+  '4': '4', '5': '5',
+  '6': '6', '7': '7', '8': '8', '9': '9',
+  '10': '10', '11': '11', '12': '12',
+  '13': '13', '14': '14', '15': '15',
+  '16': '16', '17': '17', '18': '18',
+  '19': '19', '20': '20',
+  '21': '21', '22': '22',
+  Sex: 'X',
+};
+
+export interface DetectiveClueData {
+  kind: ChromosomeKind;
+  expectedPairKey: string;
+  morphLabel: string;
+  morphology: KaryotypeMorphology;
+  pRatioPct: number;
+  qRatioPct: number;
+  hasSatellites: boolean;
+  inverted: boolean;
+  isTranslocation: boolean;
+  iscnRuleText: string;
+  bandClue: string;
+}
+
+/**
+ * Pure helper powering the Training-Mode Detective Match Card.
+ * Strictly returns null in Exam Mode so zero morphological or diagnostic clues leak.
+ */
+export function buildDetectiveClue(
+  item: KaryotypeSpecimenItem | null,
+  mode: LabMode,
+  isAr: boolean
+): DetectiveClueData | null {
+  if (mode === 'exam' || !item) return null;
+
+  const spec = CHROMOSOME_SPECS[item.kind];
+  const pRatioPct = Math.max(12, Math.min(50, Math.round(spec.centromereRatio * 100)));
+  const qRatioPct = 100 - pRatioPct;
+  const baseMorph = MORPHOLOGY_LABELS[spec.morphology][isAr ? 'ar' : 'en'];
+  const morphLabel = spec.satellites
+    ? isAr
+      ? `${baseMorph} + سواتل`
+      : `${baseMorph} + sat.`
+    : baseMorph;
+
+  const inverted = item.currentOrientation === 180;
+  const isTranslocation = item.kind === 'der9' || item.kind === 'der22';
+
+  let bandClue = CHROMOSOME_PAIR_HINTS[item.kind][isAr ? 'ar' : 'en'];
+  if (isAr) {
+    if (item.kind === '1') bandClue = 'أطول صبغي + ذراعان شبه متساويين + حزمة قاتمة بارزة قرب القسيم';
+    else if (item.kind === '2') bandClue = 'طويل أيضاً لكن القسيم أقرب للأعلى (ذراع p أقصر بوضوح من q)';
+    else if (item.kind === '21') bandClue = 'صغير جداً بذراع p دقيق مع سواتل — افحص عدد النسخ في المجموعة G!';
+    else if (item.kind === 'der9') bandClue = 'شريط أصفر مُضاف طرفياً على q (انتقال متبادل من الصبغي 22)';
+    else if (item.kind === 'der22') bandClue = 'صبغي فيلادلفيا (Ph): قصير ومبتور الذراع q بسبب انتقال t(9;22)';
+  }
+
+  return {
+    kind: item.kind,
+    expectedPairKey: item.expectedPairKey,
+    morphLabel,
+    morphology: spec.morphology,
+    pRatioPct,
+    qRatioPct,
+    hasSatellites: Boolean(spec.satellites),
+    inverted,
+    isTranslocation,
+    iscnRuleText: isAr
+      ? 'مقلوب! حسب قاعدة ISCN نضع الذراع القصير p دائماً للأعلى والذراع الطويل q للأسفل — انقر لتدويره 180°.'
+      : 'Inverted! ISCN places the short p-arm UP and long q-arm DOWN — tap to flip 180°.',
+    bandClue,
+  };
+}
+
+/**
+ * Generates a warm, educational comparative explanation when a learner drops into the wrong slot.
+ */
+export function buildMismatchExplanation(
+  item: KaryotypeSpecimenItem,
+  attemptedPairKey: string,
+  isAr: boolean
+): string {
+  const actualSpec = CHROMOSOME_SPECS[item.kind];
+  const targetKind: ChromosomeKind =
+    PAIR_DEFAULT_KIND_MAP[attemptedPairKey] ?? (attemptedPairKey === 'Sex' ? 'X' : item.kind);
+  const targetSpec = CHROMOSOME_SPECS[targetKind];
+  const actualMorph = MORPHOLOGY_LABELS[actualSpec.morphology][isAr ? 'ar' : 'en'];
+  const targetMorph = MORPHOLOGY_LABELS[targetSpec.morphology][isAr ? 'ar' : 'en'];
+  const pairLbl = attemptedPairKey === 'Sex' ? 'X / Y' : attemptedPairKey;
+
+  if (!isAr) {
+    if (actualSpec.morphology !== targetSpec.morphology) {
+      return `Not pair ${pairLbl}: this piece is ${actualMorph} (p:q ratio), whereas pair ${pairLbl} is ${targetMorph}.`;
+    }
+    if (actualSpec.heightPx > targetSpec.heightPx + 4) {
+      return `Not pair ${pairLbl}: this chromosome is noticeably longer than pair ${pairLbl}. Compare against the ruler & bands.`;
+    }
+    if (actualSpec.heightPx + 4 < targetSpec.heightPx) {
+      return `Not pair ${pairLbl}: this chromosome is shorter than pair ${pairLbl}. Check the ghost silhouette!`;
+    }
+    return `Close, but not pair ${pairLbl}: check the G-band barcode stripes carefully.`;
+  }
+
+  if (actualSpec.morphology !== targetSpec.morphology) {
+    if (actualSpec.morphology === 'metacentric' && targetSpec.morphology === 'submetacentric') {
+      return `ليس الزوج ${pairLbl}: لاحظ أن ذراعَي هذا الصبغي شبه متساويين (${actualMorph})، بينما الزوج ${pairLbl} يملك ذراعاً قصيراً p واضح القِصر (${targetMorph}).`;
+    }
+    return `ليس الزوج ${pairLbl}: هذا الصبغي ${actualMorph}، بينما الزوج ${pairLbl} ${targetMorph}. طابق موضع القسيم المركزي أولاً!`;
+  }
+  if (actualSpec.heightPx > targetSpec.heightPx + 4) {
+    return `ليس الزوج ${pairLbl}: هذا الصبغي أطول من القالب الظلي للزوج ${pairLbl}. قارنه بالمسطرة الجانبية!`;
+  }
+  if (actualSpec.heightPx + 4 < targetSpec.heightPx) {
+    return `ليس الزوج ${pairLbl}: هذا الصبغي أقصر من الزوج ${pairLbl}. افحص الطول وموقع الأشرطة القاتمة!`;
+  }
+  return `قريب جداً! لكنه ليس الزوج ${pairLbl}: طابق باركود الأشرطة القاتمة والفاتحة مع القالب.`;
+}
+
+/**
+ * Concise 1-line "Aha!" proof message shown after a correct placement in Training Mode.
+ */
+export function buildMatchSuccessProof(
+  item: KaryotypeSpecimenItem,
+  justFlippedRight: boolean,
+  isAr: boolean
+): string {
+  const lbl = item.expectedPairKey === 'Sex' ? 'X / Y' : item.expectedPairKey;
+  if (justFlippedRight) {
+    return isAr
+      ? `أحسنت! الذراع القصير p الآن للأعلى وفق ISCN — وتطابق مع الزوج ${lbl}.`
+      : `Nice! Short p-arm is upright per ISCN and matches pair ${lbl}.`;
+  }
+  if (isAr) {
+    if (item.kind === '1') return 'ممتاز! تطابق الزوج 1 — الأطول إطلاقاً بذراعين متساويين تقريباً.';
+    if (item.kind === '2') return 'ممتاز! تطابق الزوج 2 — طويل بذراع p أقصر من q.';
+    if (item.kind === '21') return 'ممتاز! تطابق الزوج 21 — صغير طرفي بسواتل في المجموعة G.';
+    if (item.kind === 'der22') return 'اكتشاف عبقري! هذا صبغي فيلادلفيا der(22) المبتور في CML.';
+    if (item.kind === 'der9') return 'اكتشاف رائع! هذا der(9) الحامل للشريط المنقول من 22q.';
+    return `ممتاز! تطابق الزوج ${lbl} (${MORPHOLOGY_LABELS[CHROMOSOME_SPECS[item.kind].morphology].ar}).`;
+  }
+  return `Spot on! Matched pair ${lbl} (${MORPHOLOGY_LABELS[CHROMOSOME_SPECS[item.kind].morphology].en}).`;
+}
+
+/** Soft translucent ISCN ghost silhouette placed inside EMPTY slots in Training Mode ONLY. */
+export const GhostIdeogramSlotSVG: React.FC<{
+  kind: ChromosomeKind;
+  x: number;
+  y: number;
+  scale?: number;
+  pulse?: boolean;
+}> = ({ kind, x, y, scale = 0.9, pulse = false }) => {
+  const spec = CHROMOSOME_SPECS[kind];
+  const h = spec.heightPx;
+  const halfH = h / 2;
+  const cenY = -halfH + h * spec.centromereRatio;
+  const armW = h >= 50 ? 6.2 : h >= 36 ? 5.6 : 5.1;
+  const halfSpan = armW * 0.62;
+  const topY = -halfH;
+  const botY = halfH;
+
+  const leftPath = [
+    `M ${(-halfSpan).toFixed(2)} ${topY.toFixed(2)}`,
+    `C ${(-halfSpan - armW * 0.5).toFixed(2)} ${(topY + 2).toFixed(2)}, ${(-halfSpan - armW * 0.5).toFixed(2)} ${(cenY - 3).toFixed(2)}, ${(-1.1).toFixed(2)} ${cenY.toFixed(2)}`,
+    `C ${(-halfSpan - armW * 0.5).toFixed(2)} ${(cenY + 3).toFixed(2)}, ${(-halfSpan - armW * 0.5).toFixed(2)} ${(botY - 2).toFixed(2)}, ${(-halfSpan).toFixed(2)} ${botY.toFixed(2)}`,
+    `C ${(-halfSpan + armW * 0.4).toFixed(2)} ${(botY - 2).toFixed(2)}, ${(-0.5).toFixed(2)} ${(cenY + 2).toFixed(2)}, ${(-0.4).toFixed(2)} ${cenY.toFixed(2)}`,
+    `C ${(-0.5).toFixed(2)} ${(cenY - 2).toFixed(2)}, ${(-halfSpan + armW * 0.4).toFixed(2)} ${(topY + 2).toFixed(2)}, ${(-halfSpan).toFixed(2)} ${topY.toFixed(2)}`,
+    'Z',
+  ].join(' ');
+  const rightPath = [
+    `M ${halfSpan.toFixed(2)} ${topY.toFixed(2)}`,
+    `C ${(halfSpan + armW * 0.5).toFixed(2)} ${(topY + 2).toFixed(2)}, ${(halfSpan + armW * 0.5).toFixed(2)} ${(cenY - 3).toFixed(2)}, ${(1.1).toFixed(2)} ${cenY.toFixed(2)}`,
+    `C ${(halfSpan + armW * 0.5).toFixed(2)} ${(cenY + 3).toFixed(2)}, ${(halfSpan + armW * 0.5).toFixed(2)} ${(botY - 2).toFixed(2)}, ${halfSpan.toFixed(2)} ${botY.toFixed(2)}`,
+    `C ${(halfSpan - armW * 0.4).toFixed(2)} ${(botY - 2).toFixed(2)}, ${(0.5).toFixed(2)} ${(cenY + 2).toFixed(2)}, ${(0.4).toFixed(2)} ${cenY.toFixed(2)}`,
+    `C ${(0.5).toFixed(2)} ${(cenY - 2).toFixed(2)}, ${(halfSpan - armW * 0.4).toFixed(2)} ${(topY + 2).toFixed(2)}, ${halfSpan.toFixed(2)} ${topY.toFixed(2)}`,
+    'Z',
+  ].join(' ');
+
+  const landmarkBands = [...spec.bands].sort((a, b) => b.density - a.density).slice(0, 2);
+  const clipId = `ghost-slot-${kind}`;
 
   return (
-    <div className="w-full max-w-xl shrink-0 px-1.5" data-testid="karyo-quick-key">
-      <div className="rounded-xl border border-indigo-200 bg-indigo-50/90 overflow-hidden">
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="w-full h-7 px-2.5 flex items-center justify-between gap-2 text-[10px] font-black text-indigo-900 cursor-pointer"
+    <g transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) scale(${scale})`} pointerEvents="none" opacity={pulse ? 0.92 : 0.44}>
+      <defs>
+        <clipPath id={clipId}>
+          <path d={leftPath} />
+          <path d={rightPath} />
+        </clipPath>
+      </defs>
+      {pulse && (
+        <ellipse
+          cx={0}
+          cy={0}
+          rx={armW * 2.1}
+          ry={halfH + 6}
+          fill="rgba(14,165,233,0.18)"
+          stroke="#0284C7"
+          strokeWidth={1.3}
+          strokeDasharray="3 2"
         >
-          <span className="inline-flex items-center gap-1">
-            <HelpCircle className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
-            <span>{isAr ? '؟ كيف نطابق الكروموسومات؟' : '? How to Pair Chromosomes'}</span>
-          </span>
-          <span className="inline-flex items-center gap-1 text-[9.5px] font-bold text-indigo-700">
-            {open ? (isAr ? 'إخفاء' : 'Hide') : (isAr ? '3 قواعد' : '3 Rules')}
-            {open ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          </span>
-        </button>
-
-        {open && (
-          <div className="px-2 pb-2 pt-0.5 grid grid-cols-3 gap-1.5 border-t border-indigo-200/70 bg-white/85">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-center space-y-0.5">
-              <div className="text-[9.5px] font-black text-slate-900">
-                ① {isAr ? 'الطول' : 'Length'}
-              </div>
-              <div className="text-[8.5px] font-bold text-slate-600 leading-tight">
-                {isAr ? (
-                  <>
-                    {'الأطول ← الأقصر '}
-                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">(A → G)</span>
-                  </>
-                ) : (
-                  'Longest → Shortest (A → G)'
-                )}
-              </div>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-center space-y-0.5">
-              <div className="text-[9.5px] font-black text-slate-900">
-                ② {isAr ? 'القسيم المركزي' : 'Centromere'}
-              </div>
-              <div className="text-[8.5px] font-bold text-slate-600 leading-tight">
-                {isAr ? (
-                  <>
-                    {'وسطي / تحت وسطي / طرفي ('}
-                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">p</span>
-                    {' للأعلى)'}
-                  </>
-                ) : (
-                  'Meta / Submeta / Acro (p-arm up)'
-                )}
-              </div>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-1.5 text-center space-y-0.5">
-              <div className="text-[9.5px] font-black text-slate-900">
-                ③ {isAr ? 'باركود الأشرطة' : 'G-Bands'}
-              </div>
-              <div className="text-[8.5px] font-bold text-slate-600 leading-tight">
-                {isAr ? 'تطابق الخطوط الداكنة والفاتحة مع الشقيق' : 'Match dark/light stripes to its pair'}
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+          <animate attributeName="opacity" values="0.35;0.95;0.35" dur="1.1s" repeatCount="indefinite" />
+        </ellipse>
+      )}
+      {spec.satellites && (
+        <g stroke="#94A3B8" strokeWidth="0.9" fill="#94A3B8">
+          <circle cx={-halfSpan * 0.95} cy={topY - 4.2} r="1.2" />
+          <circle cx={halfSpan * 0.95} cy={topY - 4.2} r="1.2" />
+        </g>
+      )}
+      <path d={leftPath} fill={pulse ? '#E0F2FE' : '#E2E8F0'} stroke={pulse ? '#0284C7' : '#94A3B8'} strokeWidth="1" strokeDasharray="2 1.5" />
+      <path d={rightPath} fill={pulse ? '#E0F2FE' : '#E2E8F0'} stroke={pulse ? '#0284C7' : '#94A3B8'} strokeWidth="1" strokeDasharray="2 1.5" />
+      <g clipPath={`url(#${clipId})`}>
+        {landmarkBands.map((b, i) => (
+          <rect
+            key={i}
+            x={-14}
+            y={topY + b.start * h}
+            width={28}
+            height={Math.max(2.2, (b.end - b.start) * h)}
+            fill={pulse ? '#0369A1' : '#64748B'}
+            opacity={pulse ? 0.55 : 0.42}
+          />
+        ))}
+      </g>
+      {/* Subtle centromere notch line */}
+      <line x1={-armW * 1.1} y1={cenY} x2={armW * 1.1} y2={cenY} stroke={pulse ? '#0284C7' : '#64748B'} strokeWidth="1" strokeDasharray="1.5 1.5" />
+    </g>
   );
 };
 
-export interface ChromosomeComparisonStripProps {
+/* Kept exported for backwards compatibility with any external import */
+export const KaryotypeQuickKeyBar: React.FC<{ isAr: boolean }> = () => null;
+export const ChromosomeComparisonStrip: React.FC<{
   item: KaryotypeSpecimenItem | null;
   isAr: boolean;
+}> = ({ item, isAr }) => (
+  <DetectiveMatchCard
+    mode="training"
+    item={item}
+    isAr={isAr}
+    showBlueprints={true}
+    onToggleBlueprints={() => {}}
+    matchStreak={0}
+    feedback={null}
+  />
+);
+
+export interface DetectiveMatchCardProps {
+  mode: LabMode;
+  item: KaryotypeSpecimenItem | null;
+  isAr: boolean;
+  showBlueprints: boolean;
+  onToggleBlueprints: () => void;
+  matchStreak: number;
+  feedback: { tone: 'ok' | 'warn'; text: string } | null;
+  totalPlaced?: number;
+  totalChromosomes?: number;
 }
 
-export const ChromosomeComparisonStrip: React.FC<ChromosomeComparisonStripProps> = ({
+/**
+ * Prominent full-width "محقق الصبغيات" Detective Match Card seated directly ABOVE the karyogram slot box.
+ * Strictly returns null in Exam Mode so zero morphological or diagnostic hints are exposed.
+ */
+export const DetectiveMatchCard: React.FC<DetectiveMatchCardProps> = ({
+  mode,
   item,
   isAr,
+  showBlueprints,
+  onToggleBlueprints,
+  matchStreak,
+  feedback,
+  totalPlaced = 0,
+  totalChromosomes = 46,
 }) => {
-  if (!item) {
-    return (
-      <div
-        data-testid="karyo-comparison-strip"
-        className="w-full max-w-xl shrink-0 px-1.5"
-      >
-        <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[10px] font-bold text-slate-500 text-center">
-          {isAr
-            ? 'دليل المطابقة: انقر أو اسحب أي كروموسوم لعرض شكله وأشرطته ومطابقته'
-            : 'Match Coach: Tap or drag any chromosome to inspect its shape, p/q orientation & G-band clue'}
-        </div>
-      </div>
-    );
-  }
+  if (mode === 'exam') return null;
 
-  const spec = CHROMOSOME_SPECS[item.kind];
-  const upsideDown = item.currentOrientation === 180;
-  const morphLabel = MORPHOLOGY_LABELS[spec.morphology][isAr ? 'ar' : 'en'];
-  const hint = CHROMOSOME_PAIR_HINTS[item.kind][isAr ? 'ar' : 'en'];
+  const clue = buildDetectiveClue(item, mode, isAr);
 
   return (
-    <div
-      data-testid="karyo-comparison-strip"
+    <section
+      data-testid="karyo-detective-card"
       className="w-full max-w-xl shrink-0 px-1.5"
     >
       <div
-        className={`rounded-xl border px-2 py-1.5 flex items-center gap-2 ${
-          upsideDown
-            ? 'border-amber-300 bg-amber-50/90'
-            : 'border-teal-200 bg-teal-50/80'
+        className={`rounded-2xl border px-3.5 py-2.5 space-y-2 transition-colors ${
+          feedback?.tone === 'ok'
+            ? 'bg-emerald-50/90 border-emerald-300'
+            : feedback?.tone === 'warn'
+            ? 'bg-amber-50/95 border-amber-300'
+            : clue?.inverted
+            ? 'bg-amber-50/90 border-amber-300'
+            : 'bg-slate-50 border-slate-200'
         }`}
       >
-        {/* Mini live morphology SVG preview */}
-        <svg
-          viewBox="0 0 36 44"
-          direction="ltr"
-          className="w-8 h-10 shrink-0 rounded-lg bg-white border border-slate-200"
-          style={{ direction: 'ltr' }}
-        >
-          <ChromosomeSVG
-            kind={item.kind}
-            x={18}
-            y={22}
-            scale={0.48}
-            orientation={item.currentOrientation}
-          />
-        </svg>
+        {/* Top Title Row + Streak + Blueprints Toggle */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <Sparkles className="w-4 h-4 text-teal-600 shrink-0" aria-hidden="true" />
+            <h2 className="text-[14px] sm:text-[15px] font-black text-slate-900 leading-tight truncate">
+              {clue
+                ? isAr
+                  ? `محقق الصبغيات · ${clue.morphLabel}`
+                  : `Chromosome Detective · ${clue.morphLabel}`
+                : isAr
+                ? 'محقق الصبغيات'
+                : 'Chromosome Detective'}
+            </h2>
+          </div>
 
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[10px] font-black text-slate-900">
-              {isAr ? `دليل المطابقة · ${morphLabel}` : `Coach · ${morphLabel}`}
-            </span>
-            <span
-              className={`inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[8.8px] font-black border ${
-                upsideDown
-                  ? 'bg-amber-200/80 text-amber-950 border-amber-400'
-                  : 'bg-emerald-100 text-emerald-900 border-emerald-300'
+          <div className="flex items-center gap-1.5 shrink-0">
+            {matchStreak > 0 && (
+              <span
+                data-testid="karyo-streak-badge"
+                className="inline-flex items-center gap-1 rounded-full bg-amber-100 border border-amber-300 px-2 py-0.5 text-[12px] font-black text-amber-950"
+              >
+                {isAr ? `سلسلة: ${matchStreak} ★` : `Streak: ${matchStreak} ★`}
+              </span>
+            )}
+            <button
+              type="button"
+              data-testid="karyo-toggle-blueprints"
+              onClick={onToggleBlueprints}
+              className={`h-7 px-2.5 rounded-full border text-[12px] font-extrabold cursor-pointer transition-colors whitespace-nowrap ${
+                showBlueprints
+                  ? 'bg-sky-600 border-sky-600 text-white'
+                  : 'bg-white border-slate-300 text-slate-700 hover:border-sky-400'
               }`}
             >
-              {upsideDown ? (
-                <>
-                  <RotateCw className="w-2.5 h-2.5 shrink-0" />
-                  <span>{isAr ? 'مقلوب — انقر للتدوير 180°' : 'Upside-down — Tap 180°'}</span>
-                </>
-              ) : (
-                <span>
+              {showBlueprints
+                ? isAr
+                  ? 'إظهار القوالب'
+                  : 'Blueprints ON'
+                : isAr
+                ? 'تحدّي ذاتي'
+                : 'Self-Test'}
+            </button>
+          </div>
+        </div>
+
+        {/* Instant "Aha!" or Comparative Feedback Strip */}
+        {feedback && (
+          <div
+            data-testid="karyo-detective-feedback"
+            role="status"
+            className={`rounded-xl border px-3 py-1.5 text-[13px] font-extrabold leading-snug ${
+              feedback.tone === 'ok'
+                ? 'bg-emerald-100/90 border-emerald-300 text-emerald-950'
+                : 'bg-amber-100/90 border-amber-400 text-amber-950'
+            }`}
+          >
+            {renderChemBidi(feedback.text, isAr, 'font-mono')}
+          </div>
+        )}
+
+        {/* Active Selected Chromosome Clues */}
+        {clue ? (
+          <div className="space-y-1.5">
+            {/* 1. Mini p : q Visual Arm-Ratio Bar */}
+            <div className="flex items-center gap-2">
+              <div className="text-[12px] font-extrabold text-slate-700 shrink-0">
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">p : q</span>
+              </div>
+              <div className="flex-1 h-3 rounded-full overflow-hidden flex border border-slate-300 bg-white" dir="ltr">
+                <div
+                  className="bg-teal-500 h-full transition-all"
+                  style={{ width: `${clue.pRatioPct}%` }}
+                  title={`p-arm ${clue.pRatioPct}%`}
+                />
+                <div className="w-[2px] bg-slate-900 shrink-0" />
+                <div
+                  className="bg-indigo-500 h-full transition-all"
+                  style={{ width: `${clue.qRatioPct}%` }}
+                  title={`q-arm ${clue.qRatioPct}%`}
+                />
+              </div>
+              <span className="text-[12px] font-black text-slate-800 shrink-0">
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">
+                  {clue.pRatioPct}:{clue.qRatioPct}
+                </span>
+              </span>
+            </div>
+
+            {/* 2. ISCN Orientation Rule Nudge when Inverted */}
+            {clue.inverted && (
+              <div
+                data-testid="karyo-inverted-nudge"
+                className="rounded-xl bg-amber-100 border border-amber-300 px-2.5 py-1.5 flex items-start gap-1.5 text-[13px] font-extrabold text-amber-950 leading-snug"
+              >
+                <RotateCw className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{renderChemBidi(clue.iscnRuleText, isAr, 'font-mono')}</span>
+              </div>
+            )}
+
+            {/* 3. Signature Band Clue */}
+            <p
+              data-testid="karyo-band-clue"
+              className={`text-[13px] font-bold leading-snug ${
+                clue.isTranslocation ? 'text-amber-900' : 'text-slate-800'
+              }`}
+            >
+              <strong>{isAr ? 'بصمة الأشرطة: ' : 'Band clue: '}</strong>
+              {renderChemBidi(clue.bandClue, isAr, 'font-mono')}
+            </p>
+          </div>
+        ) : (
+          /* Default Idle 3-Icon Visual Formula Bar (always visible, never collapsed!) */
+          <div className="space-y-1.5">
+            <div className="grid grid-cols-3 gap-1.5 text-center">
+              <div className="rounded-xl bg-white border border-slate-200 px-1.5 py-1.5">
+                <div className="text-[12px] font-black text-slate-900">
+                  {isAr ? '1. الطول' : '1. Length'}
+                </div>
+                <div className="text-[12px] font-bold text-slate-600 leading-tight">
+                  {isAr ? 'الأطول ← الأقصر' : 'Long → Short'}
+                </div>
+              </div>
+              <div className="rounded-xl bg-white border border-slate-200 px-1.5 py-1.5">
+                <div className="text-[12px] font-black text-slate-900">
                   {isAr ? (
                     <>
-                      {'معتدل · '}
-                      <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">p</span>
-                      {' للأعلى ✓'}
+                      {'2. القسيم ('}
+                      <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">p:q</span>
+                      {')'}
                     </>
                   ) : (
-                    'Upright · p-arm up ✓'
+                    '2. Centromere'
                   )}
-                </span>
-              )}
-            </span>
+                </div>
+                <div className="text-[12px] font-bold text-slate-600 leading-tight">
+                  {isAr ? 'وسطي / طرفي' : 'Meta / Acro'}
+                </div>
+              </div>
+              <div className="rounded-xl bg-white border border-slate-200 px-1.5 py-1.5">
+                <div className="text-[12px] font-black text-slate-900">
+                  {isAr ? '3. الأشرطة' : '3. G-Bands'}
+                </div>
+                <div className="text-[12px] font-bold text-slate-600 leading-tight">
+                  {isAr ? 'طابق الباركود' : 'Match stripes'}
+                </div>
+              </div>
+            </div>
+            {totalChromosomes === 47 && (
+              <p className="text-[12px] font-bold text-indigo-800 text-center">
+                {isAr ? (
+                  <>
+                    {'ملاحظة تشخيصية: عدّ جميع الصبغيات ('}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">{totalPlaced}/{totalChromosomes}</span>
+                    {') — وجود 47 صبغياً يعني تثلثاً!'}
+                  </>
+                ) : (
+                  `Diagnostic clue: count all chromosomes (${totalPlaced}/${totalChromosomes}) — 47 indicates trisomy!`
+                )}
+              </p>
+            )}
           </div>
-          <p className="text-[9.6px] font-bold text-slate-700 leading-tight truncate">
-            {renderChemBidi(hint, isAr, 'font-mono')}
-          </p>
-        </div>
+        )}
       </div>
-    </div>
+    </section>
   );
 };
 
@@ -2210,6 +2554,8 @@ export interface KaryogramBoardSVGProps {
   isAr: boolean;
   drag: KaryogramDragState | null;
   selectedItemId: string | null;
+  showBlueprints?: boolean;
+  totalPlaced?: number;
   onSelectGroup: (group: KaryotypeGroupId) => void;
   onItemPointerDown: (
     e: React.PointerEvent<SVGGElement>,
@@ -2224,6 +2570,8 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
   isAr,
   drag,
   selectedItemId,
+  showBlueprints = true,
+  totalPlaced = 0,
   onSelectGroup,
   onItemPointerDown,
 }) => {
@@ -2238,25 +2586,29 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
   const startX = (420 - totalW) / 2;
 
   const draggedItem = drag ? state.items.find((i) => i.id === drag.itemId) ?? null : null;
+  const activeItem = draggedItem ?? (selectedItemId ? state.items.find((i) => i.id === selectedItemId) ?? null : null);
 
-  // Compact ISCN quick-review strip showing which of the 8 groups are completely filled
   const placedMap = new Map<string, KaryotypeSpecimenItem>();
   for (const item of state.items) {
     if (item.placedSlotId) placedMap.set(item.placedSlotId, item);
   }
   const showTrainingCoach = state.mode === 'training';
-  const groupRule = DENVER_GROUP_RULES[state.activeGroup][isAr ? 'ar' : 'en'];
-  const firstUpsideDownId = showTrainingCoach
+  const showFlipLabels = showTrainingCoach && totalPlaced < 2;
+  const firstUpsideDownId = showFlipLabels
     ? trayPositions.find((p) => p.item.currentOrientation === 180)?.item.id ?? null
     : null;
-  const boxTopY = showTrainingCoach ? 94 : 80;
+  const boxTopY = showTrainingCoach ? 90 : 78;
+  const groupRule = DENVER_GROUP_RULES[state.activeGroup][isAr ? 'ar' : 'en'];
+
+  // Compute gentle horizontal centromere datum Y for reference in Training Mode
+  const datumCy = showTrainingCoach ? 159 : 148;
 
   return (
     <g>
-      {/* Background workspace card */}
-      <rect x="4" y="4" width="412" height="512" rx="14" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.4" />
+      {/* Background workspace card (tightened — NO duplicate bottom tab strip!) */}
+      <rect x="4" y="4" width="412" height="430" rx="14" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.4" />
 
-      {/* 8 Group Selector Tabs (2 rows × 4 for crisp 390px tap targets) */}
+      {/* SINGLE Crisp Top Group Selector Bar (2 rows × 4 for comfortable 390px tap targets) */}
       {KARYOTYPE_GROUPS.map((grp, idx) => {
         const col = idx % 4;
         const row = Math.floor(idx / 4);
@@ -2266,7 +2618,9 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
         const ty = 12 + row * 30;
         const active = grp.id === state.activeGroup;
         const prog = getGroupProgress(state, grp.id);
-        const complete = prog.placed === prog.total && prog.total > 0;
+        // CRITICAL: Never leak true totals (e.g. G+Sex 0/7) in Exam Mode!
+        const badgeText = getExamSafeGroupTabLabel(prog.placed, prog.total, state.mode);
+        const complete = state.mode === 'training' && prog.placed === prog.total && prog.total > 0;
 
         return (
           <g
@@ -2289,7 +2643,7 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
             <text
               x="8"
               y="16.5"
-              fontSize="8.8"
+              fontSize="9"
               fontWeight="800"
               fill={active ? '#FFFFFF' : '#0F172A'}
               fontFamily="ui-monospace, monospace"
@@ -2301,27 +2655,27 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
               x={tw - 7}
               y="16.5"
               textAnchor="end"
-              fontSize="7.6"
+              fontSize="8.2"
               fontWeight="800"
               fill={active ? '#38BDF8' : complete ? '#059669' : '#64748B'}
               fontFamily="ui-monospace, monospace"
               direction="ltr"
             >
-              {prog.placed}/{prog.total}
+              {badgeText}
             </text>
           </g>
         );
       })}
 
-      {/* Training-ONLY Active Group Rule Strip */}
+      {/* Training-ONLY concise group rule strip */}
       {showTrainingCoach && (
-        <g data-testid="karyo-active-group-rule" transform="translate(14, 71)">
-          <rect x="0" y="0" width="392" height="19" rx="6" fill="#EEF2FF" stroke="#C7D2FE" strokeWidth="1" />
+        <g data-testid="karyo-active-group-rule" transform="translate(14, 70)">
+          <rect x="0" y="0" width="392" height="17" rx="5" fill="#EEF2FF" stroke="#C7D2FE" strokeWidth="1" />
           <text
             x="196"
-            y="12.5"
+            y="11.5"
             textAnchor="middle"
-            fontSize="7.9"
+            fontSize="7.8"
             fontWeight="800"
             fill="#312E81"
             direction={isAr ? 'rtl' : 'ltr'}
@@ -2332,11 +2686,30 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
         </g>
       )}
 
+      {/* Training-ONLY Left-Edge Mini Size Ruler */}
+      {showTrainingCoach && (
+        <g transform={`translate(7, ${boxTopY + 26})`} pointerEvents="none" opacity={0.75}>
+          <line x1="2" y1="0" x2="2" y2="76" stroke="#64748B" strokeWidth="1" />
+          <line x1="0" y1="0" x2="5" y2="0" stroke="#64748B" strokeWidth="1" />
+          <line x1="0" y1="25" x2="4" y2="25" stroke="#64748B" strokeWidth="0.9" />
+          <line x1="0" y1="50" x2="4" y2="50" stroke="#64748B" strokeWidth="0.9" />
+          <line x1="0" y1="76" x2="5" y2="76" stroke="#64748B" strokeWidth="1" />
+        </g>
+      )}
+
       {/* Pair Slot Boxes */}
       {groupSpec.pairs.map((pairKey, pIdx) => {
         const bx = startX + pIdx * (boxW + 8);
         const pairSlots = slots.filter((s) => s.pairKey === pairKey);
         const displayTitle = pairKey === 'Sex' ? 'X / Y' : pairKey;
+        const refKind = PAIR_DEFAULT_KIND_MAP[pairKey] ?? '1';
+        const morphTag = MORPHOLOGY_LABELS[CHROMOSOME_SPECS[refKind].morphology][isAr ? 'ar' : 'en'];
+        const allPairSlotsFilled =
+          pairSlots.length > 0 && pairSlots.every((sl) => placedMap.has(sl.slotId));
+        const pairHeaderMatches =
+          showTrainingCoach &&
+          allPairSlotsFilled &&
+          pairSlots.every((sl) => placedMap.get(sl.slotId)?.expectedPairKey === pairKey);
 
         return (
           <g key={pairKey}>
@@ -2346,25 +2719,64 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
               width={boxW}
               height={showTrainingCoach ? 114 : 122}
               rx="10"
-              fill="#F8FAFC"
-              stroke="#CBD5E1"
-              strokeWidth="1.3"
+              fill={pairHeaderMatches ? '#F0FDF4' : '#F8FAFC'}
+              stroke={pairHeaderMatches ? '#10B981' : '#CBD5E1'}
+              strokeWidth={pairHeaderMatches ? 1.8 : 1.3}
             />
-            {/* Pair header bar */}
-            <rect x={bx} y={boxTopY} width={boxW} height="19" rx="10" fill="#E2E8F0" />
-            <rect x={bx} y={boxTopY + 10} width={boxW} height="9" fill="#E2E8F0" />
+            {/* Pair header bar (emerald ✓ when complete in Training Mode) */}
+            <rect
+              x={bx}
+              y={boxTopY}
+              width={boxW}
+              height="20"
+              rx="10"
+              fill={pairHeaderMatches ? '#BBF7D0' : '#E2E8F0'}
+            />
+            <rect
+              x={bx}
+              y={boxTopY + 10}
+              width={boxW}
+              height="10"
+              fill={pairHeaderMatches ? '#BBF7D0' : '#E2E8F0'}
+            />
             <text
               x={bx + boxW / 2}
-              y={boxTopY + 13}
+              y={boxTopY + 13.5}
               textAnchor="middle"
-              fontSize="9.4"
+              fontSize="8.8"
               fontWeight="900"
-              fill="#0F172A"
-              fontFamily="ui-monospace, monospace"
-              direction="ltr"
+              fill={pairHeaderMatches ? '#065F46' : '#0F172A'}
+              direction={isAr ? 'rtl' : 'ltr'}
+              unicodeBidi="plaintext"
             >
-              {displayTitle}
+              {showTrainingCoach ? (
+                <>
+                  <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
+                    {displayTitle}
+                  </tspan>
+                  {pairHeaderMatches ? ' ✓' : ` • ${morphTag}`}
+                </>
+              ) : (
+                <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
+                  {displayTitle}
+                </tspan>
+              )}
             </text>
+
+            {/* Training-ONLY Horizontal Centromere Datum Reference Line */}
+            {showTrainingCoach && (
+              <line
+                x1={bx + 6}
+                y1={datumCy - 4}
+                x2={bx + boxW - 6}
+                y2={datumCy - 4}
+                stroke="#94A3B8"
+                strokeWidth="0.9"
+                strokeDasharray="3 2"
+                pointerEvents="none"
+                opacity={0.7}
+              />
+            )}
 
             {/* Individual drop slots */}
             {pairSlots.map((slot) => {
@@ -2378,6 +2790,12 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
                 occupying &&
                 state.mode === 'training' &&
                 (occupying.expectedPairKey !== slot.pairKey || occupying.currentOrientation === 180);
+              const pulseGhost =
+                showTrainingCoach &&
+                showBlueprints &&
+                !occupying &&
+                activeItem !== null &&
+                activeItem.expectedPairKey === slot.pairKey;
 
               return (
                 <g key={slot.slotId} data-testid={`karyo-slot-${slot.slotId}`}>
@@ -2410,6 +2828,18 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
                     strokeWidth={isDragHover ? 2 : 1.2}
                     strokeDasharray={occupying ? undefined : isExtraOptional ? '2 3' : '4 3'}
                   />
+
+                  {/* Training-ONLY Translucent ISCN Ghost Ideogram Silhouette */}
+                  {showTrainingCoach && showBlueprints && !occupying && !isExtraOptional && (
+                    <GhostIdeogramSlotSVG
+                      kind={refKind}
+                      x={slot.cx}
+                      y={displayCy}
+                      scale={0.88}
+                      pulse={pulseGhost}
+                    />
+                  )}
+
                   {isExtraOptional && !occupying && (
                     <text
                       x={slot.cx}
@@ -2423,7 +2853,7 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
                     </text>
                   )}
 
-                  {/* Placed chromosome inside slot (draggable to swap/remove in Exam or Training) */}
+                  {/* Placed chromosome inside slot */}
                   {occupying && drag?.itemId !== occupying.id && (
                     <g
                       data-testid={`karyo-chr-${occupying.id}`}
@@ -2448,12 +2878,12 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
         );
       })}
 
-      {/* Unplaced Specimen Tray */}
+      {/* Unplaced Specimen Tray (expanded cleanly into reclaimed bottom space) */}
       <rect
         x="14"
-        y="214"
+        y="212"
         width="392"
-        height="224"
+        height="214"
         rx="12"
         fill="#F1F5F9"
         stroke="#CBD5E1"
@@ -2461,9 +2891,9 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
       />
       <text
         x="210"
-        y="233"
+        y="231"
         textAnchor="middle"
-        fontSize="9"
+        fontSize="9.2"
         fontWeight="800"
         fill="#334155"
         direction={isAr ? 'rtl' : 'ltr'}
@@ -2504,6 +2934,7 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
           );
         }
         const showFlipHint = item.id === firstUpsideDownId;
+        const spec = CHROMOSOME_SPECS[item.kind];
         return (
           <g
             key={item.id}
@@ -2521,10 +2952,11 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
               orientation={item.currentOrientation}
               selected={selectedItemId === item.id}
               showMorphBadge={state.mode === 'training'}
+              highlightLandmark={showTrainingCoach && selectedItemId === item.id}
             />
-            {/* Clear Training-ONLY ⟳ تدوير 180° hint pill on first upside-down chromosome */}
+            {/* Offset ⟳ تدوير 180° hint pill cleanly ABOVE chromosome (never covering bands/p/q!) */}
             {showFlipHint && (
-              <g transform={`translate(${x}, ${y - 44})`} pointerEvents="none">
+              <g transform={`translate(${x}, ${y - Math.max(44, spec.heightPx * 0.62 + 22)})`} pointerEvents="none">
                 <rect x="-32" y="-8.5" width="64" height="16" rx="8" fill="#D97706" stroke="#FFFFFF" strokeWidth="1" />
                 <text
                   x="0"
@@ -2550,79 +2982,6 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
           </g>
         );
       })}
-
-      {/* Bottom Compact ISCN Quick-Review Strip */}
-      <g transform="translate(14, 448)">
-        <rect x="0" y="0" width="392" height="58" rx="10" fill="#F8FAFC" stroke="#E2E8F0" strokeWidth="1.2" />
-        <text
-          x={isAr ? 380 : 12}
-          y="16"
-          textAnchor={isAr ? 'end' : 'start'}
-          fontSize="8"
-          fontWeight="800"
-          fill="#64748B"
-          direction={isAr ? 'rtl' : 'ltr'}
-          unicodeBidi="plaintext"
-        >
-          {isAr ? (
-            <>
-              {'مراجعة سريعة لجميع المجموعات ('}
-              <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">ISCN</tspan>
-              {')'}
-            </>
-          ) : (
-            'Full Karyogram Progress (Groups A–G)'
-          )}
-        </text>
-        {KARYOTYPE_GROUPS.map((grp, idx) => {
-          const prog = getGroupProgress(state, grp.id);
-          const done = prog.placed === prog.total;
-          const bx = 12 + idx * 46.5;
-          return (
-            <g
-              key={grp.id}
-              transform={`translate(${bx}, 24)`}
-              style={{ cursor: 'pointer' }}
-              onClick={() => onSelectGroup(grp.id)}
-            >
-              <rect
-                x="0"
-                y="0"
-                width="42"
-                height="24"
-                rx="6"
-                fill={done ? '#DCFCE7' : grp.id === state.activeGroup ? '#E0F2FE' : '#FFFFFF'}
-                stroke={done ? '#10B981' : grp.id === state.activeGroup ? '#0284C7' : '#CBD5E1'}
-                strokeWidth="1.1"
-              />
-              <text
-                x="21"
-                y="11"
-                textAnchor="middle"
-                fontSize="7.4"
-                fontWeight="900"
-                fill="#0F172A"
-                fontFamily="ui-monospace, monospace"
-                direction="ltr"
-              >
-                {grp.id}
-              </text>
-              <text
-                x="21"
-                y="20"
-                textAnchor="middle"
-                fontSize="6.7"
-                fontWeight="800"
-                fill={done ? '#047857' : '#64748B'}
-                fontFamily="ui-monospace, monospace"
-                direction="ltr"
-              >
-                {prog.placed}/{prog.total}
-              </text>
-            </g>
-          );
-        })}
-      </g>
 
       {/* Active dragged chromosome + 1.8× Floating G-band Loupe */}
       {drag && draggedItem && (

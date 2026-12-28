@@ -118,6 +118,20 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     hasFullExamPhysics: true,
     readinessTier: 'release-ready',
   },
+  {
+    id: 'biomolecules-qualitative-tests',
+    slug: 'biomolecules-qualitative-tests',
+    title: {
+      ar: 'الكشف النوعي عن الجزيئات الحيوية',
+      en: 'Qualitative Biomolecules Assay',
+    },
+    domain: 'analytical-chemistry',
+    standards: ['Benedict Cu₂O', 'Biuret CuSO₄', 'Lugol I₂/KI', 'Sudan III'],
+    hasMediaGuide: false,
+    hasCalculator: true,
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
+  },
 
   // =========================================================================
   // MICROBIOLOGY & CULTURE-MEDIA LABS

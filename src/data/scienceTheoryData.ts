@@ -471,6 +471,27 @@ export function getMissionScienceSpec(
     };
   }
 
+  if (mission.id === 'biomolecules-qualitative-tests') {
+    return {
+      moleculeName: {
+        ar: 'السكريات المرجِعة والروابط الببتيدية والأميلوز والليبيدات',
+        en: 'Reducing Sugars, Peptide Bonds, Amylose & Nonpolar Lipids',
+      },
+      chemicalFormula: 'Cu²⁺ → Cu₂O↓ (brick-red) · Cu²⁺/OH⁻ (violet) · I₃⁻/Amylose · Sudan III',
+      moleculeRole: {
+        ar: 'تعتمد الكواشف النوعية الأربعة على خصائص بنيوية محددة: تختزل مجموعة الألدهيد/الكيتون الحرة أيونات \u2066Cu²⁺\u2069 في \u2066Benedict\u2069 إلى راسب \u2066Cu₂O\u2069 قرميدي عند الغليان، بينما ينسّق \u2066Biuret\u2069 مع \u2066≥ 2\u2069 رابطة ببتيدية عند حرارة الغرفة، وتنحشر \u2066I₃⁻\u2069 داخل حلزون الأميلوز في \u2066Lugol\u2069 (يتلاشى عكسياً بالحرارة)، وتتركّز صبغة \u2066Sudan III\u2069 المحبة للدهون في الطور الزيتي الطافي.',
+        en: 'Four classic qualitative reagents target distinct molecular motifs: free reducing ends reduce Cu²⁺ in boiled Benedict to brick-red Cu₂O; alkaline Biuret chelates ≥ 2 peptide bonds at room temp; I₃⁻ intercalates into the amylose helix (heat-reversible fade); and lipophilic Sudan III partitions into nonpolar lipid droplets.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{R{-}CHO + 2\\,Cu^{2+} + 5\\,OH^-} \\xrightarrow{\\Delta\\;95^\\circ C} \\mathrm{R{-}COO^- + Cu_2O}\\downarrow_{\\text{(red)}} + \\mathrm{3\\,H_2O}\\\\ \\mathrm{I_3^- + Amylose\\;(helix)} \\xrightleftharpoons[\\Delta]{\\text{cool}} \\mathrm{[Amylose{\\cdot}I_3^-]}\\;(\\text{Blue-Black})\\end{gathered}',
+      equationCaption: {
+        ar: 'تفاعل اختزال بندكت الحراري (\u2066Cu₂O\u2069) واتزان معقد لوغول–الأميلوز العكسي بالحرارة',
+        en: 'Thermal Benedict Cu₂O reduction and reversible Lugol–amylose helix equilibrium',
+      },
+    };
+  }
+
   if (mission.id === 'rapid-biochem-id') {
     return {
       moleculeName: {

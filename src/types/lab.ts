@@ -78,6 +78,7 @@ export type ThumbnailKey =
   | 'equilibrium-ksp-qualitative'
   | 'redox-titration'
   | 'uv-vis-beer-lambert'
+  | 'biomolecules-qualitative-tests'
   | 'patient-diagnostic-journey';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';

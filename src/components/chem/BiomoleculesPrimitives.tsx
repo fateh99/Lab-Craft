@@ -1,0 +1,909 @@
+import React, { useState } from 'react';
+import { Eye, Lock, Microscope } from 'lucide-react';
+import type { Language } from '../../types/lab';
+import type { LabMode } from '../../types/labDiagnostics';
+import {
+  BIOMOLECULES_ATLAS_SLOTS,
+  REAGENT_META,
+  formatTimerClock,
+  shouldShowAtlasAttribution,
+  type AtlasImageStatus,
+  type BiomoleculeReagentId,
+  type BiomoleculeTubeId,
+  type TubeVisualAppearance,
+} from './biomoleculesEngine';
+import { LtrToken } from '../common/TrainingCoachKit';
+
+/* -------------------------------------------------------------------------- */
+/* 1. AssayTestTubeSVG (Realistic Borosilicate Glass + Biochemical Optics)    */
+/* -------------------------------------------------------------------------- */
+
+export interface AssayTestTubeSVGProps {
+  id: BiomoleculeTubeId;
+  x: number;
+  y: number;
+  sampleMl: number; // 0..2.0
+  visual: TubeVisualAppearance;
+  label: string;
+  reagentHint?: string;
+  hasStopper?: boolean;
+  stopperOn?: boolean;
+  boiling?: boolean;
+  selected?: boolean;
+  highlighted?: boolean;
+  swirlAngleDeg?: number;
+  shakeOffsetX?: number;
+  shakeOffsetY?: number;
+  scale?: number;
+  showBadge?: boolean;
+  onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+  onClick?: () => void;
+  testId?: string;
+  /** Render internal elements only without wrapping interactive role */
+  ariaLabel?: string;
+}
+
+export const AssayTestTubeSVG: React.FC<AssayTestTubeSVGProps> = ({
+  id,
+  x,
+  y,
+  sampleMl,
+  visual,
+  label,
+  reagentHint,
+  hasStopper = false,
+  stopperOn = false,
+  boiling = false,
+  selected = false,
+  highlighted = false,
+  swirlAngleDeg = 0,
+  shakeOffsetX = 0,
+  shakeOffsetY = 0,
+  scale = 1,
+  showBadge = true,
+  onPointerDown,
+  onClick,
+  testId,
+  ariaLabel,
+}) => {
+  const clipId = `bio-tube-clip-${id}-${Math.round(scale * 100)}`;
+  const gradGlassId = `bio-tube-glass-${id}`;
+  const hasLiquid = visual.statusCode !== 'empty';
+  // Total liquid height scales smoothly with sample + reagent presence
+  const baseFill = sampleMl > 0 ? Math.min(1, sampleMl / 2.0) * 58 : 0;
+  const reagentBonus = visual.statusCode === 'reagent-only' ? 28 : hasLiquid ? 16 : 0;
+  const fillHeight = Math.min(78, Math.max(hasLiquid ? 22 : 0, baseFill + reagentBonus));
+  const surfaceY = 46 - fillHeight; // tube interior bottom y=46, top rim y=-54
+
+  return (
+    <g
+      data-testid={testId ?? `bio-tube-${id}`}
+      transform={`translate(${x + shakeOffsetX}, ${y + shakeOffsetY}) scale(${scale}) rotate(${swirlAngleDeg}, 0, -24)`}
+      onPointerDown={onPointerDown}
+      onClick={onClick}
+      style={{ cursor: onPointerDown || onClick ? 'grab' : 'default' }}
+      role={onClick || onPointerDown ? 'button' : undefined}
+      aria-label={ariaLabel ?? `${label} ${visual.labelEn}`}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <path d="M -16,-52 L 16,-52 L 16,28 A 16,18 0 0 1 -16,28 Z" />
+        </clipPath>
+        <linearGradient id={gradGlassId} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="rgba(255,255,255,0.65)" />
+          <stop offset="18%" stopColor="rgba(255,255,255,0.14)" />
+          <stop offset="55%" stopColor="rgba(148,163,184,0.06)" />
+          <stop offset="86%" stopColor="rgba(255,255,255,0.30)" />
+          <stop offset="100%" stopColor="rgba(100,116,139,0.22)" />
+        </linearGradient>
+      </defs>
+
+      {/* Soft contact shadow / selection aura */}
+      {(selected || highlighted) && (
+        <rect
+          x="-24"
+          y="-60"
+          width="48"
+          height="112"
+          rx="20"
+          fill={highlighted ? 'rgba(14,165,233,0.14)' : 'rgba(16,185,129,0.12)'}
+          stroke={highlighted ? '#0284C7' : '#059669'}
+          strokeWidth="2"
+          strokeDasharray={highlighted ? '4 3' : undefined}
+        />
+      )}
+
+      {/* Subtle glass body backing */}
+      <path
+        d="M -17,-54 L 17,-54 L 17,28 A 17,19 0 0 1 -17,28 Z"
+        fill="rgba(241,245,249,0.45)"
+        stroke="#64748B"
+        strokeWidth="1.6"
+      />
+
+      {/* Clipped interior liquid, rings, droplets, precipitates */}
+      <g clipPath={`url(#${clipId})`}>
+        {hasLiquid && (
+          <>
+            {/* Main liquid column */}
+            <rect
+              x="-18"
+              y={surfaceY}
+              width="36"
+              height={48 - surfaceY + 4}
+              fill={visual.liquidColor}
+            />
+
+            {/* Subtle depth shadow at right side of liquid */}
+            <rect
+              x="5"
+              y={surfaceY}
+              width="12"
+              height={48 - surfaceY + 4}
+              fill="rgba(15,23,42,0.12)"
+            />
+
+            {/* Unmixed / Biuret violet / Lugol surface ring */}
+            {visual.topRingColor && !visual.lipidRingActive && (
+              <rect
+                x="-17"
+                y={surfaceY}
+                width="34"
+                height={visual.unmixedTopOnly ? 12 : 5}
+                fill={visual.topRingColor}
+                opacity={visual.unmixedTopOnly ? 0.92 : 0.45}
+              />
+            )}
+
+            {/* Sudan III bright red-orange floating nonpolar lipid ring + oil globules */}
+            {visual.lipidRingActive && (
+              <>
+                <rect x="-17" y={surfaceY} width="34" height="12" fill="#DC2626" opacity="0.95" />
+                <rect x="-17" y={surfaceY + 11} width="34" height="4" fill="#F97316" opacity="0.85" />
+                <ellipse cx="-6" cy={surfaceY + 4} rx="4" ry="2.2" fill="#FDBA74" opacity="0.7" />
+                <ellipse cx="7" cy={surfaceY + 6} rx="3.4" ry="1.8" fill="#FEE2E2" opacity="0.55" />
+                {visual.oilDroplets && (
+                  <>
+                    <circle cx="-8" cy={surfaceY + 21} r="2.2" fill="#EA580C" opacity="0.85" />
+                    <circle cx="4" cy={surfaceY + 26} r="1.8" fill="#DC2626" opacity="0.8" />
+                    <circle cx="-2" cy={surfaceY + 33} r="1.5" fill="#F97316" opacity="0.75" />
+                    <circle cx="8" cy={surfaceY + 19} r="1.4" fill="#DC2626" opacity="0.7" />
+                  </>
+                )}
+              </>
+            )}
+
+            {/* Granular settled precipitate (Benedict brick-red Cu₂O / yellow / green / contamination) */}
+            {visual.bottomPrecipitateColor && visual.precipitateHeight > 0 && (
+              <g>
+                <rect
+                  x="-17"
+                  y={47 - visual.precipitateHeight}
+                  width="34"
+                  height={visual.precipitateHeight + 2}
+                  fill={visual.bottomPrecipitateColor}
+                  opacity="0.95"
+                />
+                {/* Fine granular texture dots */}
+                <circle cx="-9" cy={46 - visual.precipitateHeight * 0.5} r="1.4" fill="#FEF2F2" opacity="0.28" />
+                <circle cx="-2" cy={45 - visual.precipitateHeight * 0.35} r="1.7" fill="#450A0A" opacity="0.32" />
+                <circle cx="6" cy={45 - visual.precipitateHeight * 0.6} r="1.4" fill="#FEF2F2" opacity="0.25" />
+                <circle cx="2" cy={46 - visual.precipitateHeight * 0.85} r="1.1" fill="#450A0A" opacity="0.28" />
+              </g>
+            )}
+
+            {/* Boiling bubbles inside tube */}
+            {boiling && (
+              <g>
+                <circle cx="-5" cy={surfaceY + 28} r="1.9" fill="#FFFFFF" opacity="0.72">
+                  <animate attributeName="cy" values={`${40};${surfaceY + 2}`} dur="0.95s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0.8;0.1" dur="0.95s" repeatCount="indefinite" />
+                </circle>
+                <circle cx="4" cy={surfaceY + 18} r="1.4" fill="#FFFFFF" opacity="0.68">
+                  <animate attributeName="cy" values={`${42};${surfaceY + 2}`} dur="1.25s" repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0.75;0.1" dur="1.25s" repeatCount="indefinite" />
+                </circle>
+                <circle cx="0" cy={surfaceY + 10} r="1.2" fill="#FFFFFF" opacity="0.62">
+                  <animate attributeName="cy" values={`${38};${surfaceY + 1}`} dur="0.78s" repeatCount="indefinite" />
+                </circle>
+              </g>
+            )}
+
+            {/* Concave meniscus arc */}
+            <path
+              d={`M -16,${surfaceY} Q 0,${surfaceY + 4.5} 16,${surfaceY}`}
+              fill="none"
+              stroke="rgba(255,255,255,0.8)"
+              strokeWidth="1.8"
+            />
+          </>
+        )}
+
+        {/* Volume graduation ticks */}
+        <line x1="8" y1="-22" x2="14" y2="-22" stroke="#64748B" strokeWidth="1" opacity="0.6" />
+        <line x1="10" y1="0" x2="14" y2="0" stroke="#64748B" strokeWidth="1" opacity="0.6" />
+        <line x1="8" y1="20" x2="14" y2="20" stroke="#64748B" strokeWidth="1" opacity="0.6" />
+
+        {/* Cross-mix contamination swirl cue */}
+        {visual.contaminated && (
+          <text
+            x="0"
+            y="8"
+            textAnchor="middle"
+            fontSize="11"
+            fontWeight="900"
+            fill="#FEF08A"
+            direction="ltr"
+          >
+            !
+          </text>
+        )}
+      </g>
+
+      {/* Glass specular sheen overlay */}
+      <path
+        d="M -16,-52 L 16,-52 L 16,28 A 16,18 0 0 1 -16,28 Z"
+        fill={`url(#${gradGlassId})`}
+        pointerEvents="none"
+      />
+      <path
+        d="M -11,-46 L -11,26"
+        stroke="rgba(255,255,255,0.78)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        pointerEvents="none"
+      />
+
+      {/* Rounded glass rim lip */}
+      <rect x="-20" y="-57" width="40" height="5.5" rx="2.7" fill="#E2E8F0" stroke="#475569" strokeWidth="1.4" />
+
+      {/* Rubber stopper (for Sudan III vigorous shaking) */}
+      {hasStopper && stopperOn && (
+        <g pointerEvents="none">
+          <path d="M -15,-68 L 15,-68 L 12,-54 L -12,-54 Z" fill="#334155" stroke="#0F172A" strokeWidth="1.4" />
+          <ellipse cx="0" cy="-68" rx="15" ry="3.2" fill="#475569" stroke="#0F172A" strokeWidth="1" />
+        </g>
+      )}
+
+      {/* Optional tube label sticker & crisp LTR code */}
+      {showBadge && (
+        <g transform="translate(0, 62)" pointerEvents="none">
+          <rect x="-24" y="-9" width="48" height="17" rx="5" fill="#0F172A" opacity="0.9" />
+          <text
+            x="0"
+            y="3"
+            textAnchor="middle"
+            fontSize="9.5"
+            fontWeight="900"
+            fill="#F8FAFC"
+            direction="ltr"
+          >
+            {label}
+          </text>
+          {reagentHint && (
+            <text
+              x="0"
+              y="18"
+              textAnchor="middle"
+              fontSize="7.8"
+              fontWeight="800"
+              fill="#334155"
+              direction="ltr"
+            >
+              {reagentHint}
+            </text>
+          )}
+        </g>
+      )}
+    </g>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 2. ReagentDropperBottleSVG (Glass/Amber Dropper Bottle)                    */
+/* -------------------------------------------------------------------------- */
+
+export interface ReagentDropperBottleSVGProps {
+  reagentId: BiomoleculeReagentId;
+  x: number;
+  y: number;
+  dragging?: boolean;
+  pouring?: boolean;
+  completed?: boolean;
+  onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+  testId?: string;
+}
+
+export const ReagentDropperBottleSVG: React.FC<ReagentDropperBottleSVGProps> = ({
+  reagentId,
+  x,
+  y,
+  dragging = false,
+  pouring = false,
+  completed = false,
+  onPointerDown,
+  testId,
+}) => {
+  const meta = REAGENT_META[reagentId];
+  const isAmber = Boolean(meta.amberGlass);
+
+  return (
+    <g
+      data-testid={testId ?? `bio-reagent-${reagentId}`}
+      transform={`translate(${x}, ${y}) rotate(${pouring ? -28 : 0}) scale(${dragging ? 1.07 : 1})`}
+      onPointerDown={onPointerDown}
+      style={{ cursor: 'grab' }}
+      role="button"
+      aria-label={`${meta.label} dropper bottle`}
+    >
+      {/* Active drop stream */}
+      {pouring && (
+        <g pointerEvents="none">
+          <circle cx="0" cy="-42" r="3" fill={meta.liquidColor}>
+            <animate attributeName="cy" values="-38;18" dur="0.45s" repeatCount="indefinite" />
+          </circle>
+          <circle cx="0" cy="-42" r="2.2" fill={meta.liquidColor} opacity="0.8">
+            <animate attributeName="cy" values="-38;22" dur="0.45s" begin="0.22s" repeatCount="indefinite" />
+          </circle>
+        </g>
+      )}
+
+      {/* Ground shadow */}
+      {!dragging && <ellipse cx="0" cy="41" rx="22" ry="4.5" fill="rgba(15,23,42,0.16)" />}
+
+      {/* Dropper rubber bulb */}
+      <path
+        d="M -7,-46 C -7,-58 7,-58 7,-46 L 6,-34 L -6,-34 Z"
+        fill={isAmber ? '#78350F' : '#1E293B'}
+        stroke="#0F172A"
+        strokeWidth="1.2"
+      />
+      {/* Threaded collar */}
+      <rect x="-11" y="-35" width="22" height="10" rx="3" fill={meta.collarColor} stroke="#0F172A" strokeWidth="1.2" />
+
+      {/* Bottle shoulder & glass body */}
+      <path
+        d="M -11,-25 L 11,-25 L 22,-8 L 22,34 A 6,6 0 0 1 16,40 L -16,40 A 6,6 0 0 1 -22,34 L -22,-8 Z"
+        fill={isAmber ? '#92400E' : '#F1F5F9'}
+        stroke={isAmber ? '#451A03' : '#475569'}
+        strokeWidth="1.6"
+      />
+
+      {/* Colored liquid visible inside */}
+      <rect
+        x="-19.5"
+        y="1"
+        width="39"
+        height="36"
+        rx="4"
+        fill={meta.liquidColor}
+        opacity={isAmber ? 0.8 : 0.72}
+      />
+
+      {/* Specular glass reflection */}
+      <rect x="-16" y="-6" width="4.5" height="40" rx="2" fill="rgba(255,255,255,0.45)" pointerEvents="none" />
+
+      {/* Printed reagent label card */}
+      <rect x="-19" y="5" width="38" height="23" rx="3.5" fill="#FFFFFF" stroke={meta.collarColor} strokeWidth="1.4" />
+      <rect x="-19" y="5" width="38" height="6" rx="2" fill={meta.collarColor} />
+      <text
+        x="0"
+        y="19.5"
+        textAnchor="middle"
+        fontSize={reagentId === 'sudan' ? '7.2' : '8'}
+        fontWeight="900"
+        fill="#0F172A"
+        direction="ltr"
+      >
+        {meta.label}
+      </text>
+      <text
+        x="0"
+        y="26"
+        textAnchor="middle"
+        fontSize="6"
+        fontWeight="800"
+        fill="#475569"
+      >
+        {meta.shortAr}
+      </text>
+
+      {/* Tiny completion check badge */}
+      {completed && (
+        <g transform="translate(18, -22)" pointerEvents="none">
+          <circle cx="0" cy="0" r="8" fill="#059669" stroke="#FFFFFF" strokeWidth="1.8" />
+          <path d="M -3.5,0 L -1,2.6 L 3.8,-2.5" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </g>
+      )}
+    </g>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 3. BoilingWaterBathSVG (Brand-Neutral 95.0 °C Bath w/ Physical START Pad)  */
+/* -------------------------------------------------------------------------- */
+
+export interface BoilingWaterBathSVGProps {
+  x: number;
+  y: number;
+  tempC: number;
+  boilSeconds: number;
+  running: boolean;
+  hasTubeInside: boolean;
+  dropHighlight?: boolean;
+  isAr: boolean;
+  onTogglePower: () => void;
+  testId?: string;
+}
+
+export const BoilingWaterBathSVG: React.FC<BoilingWaterBathSVGProps> = ({
+  x,
+  y,
+  tempC,
+  boilSeconds,
+  running,
+  hasTubeInside,
+  dropHighlight = false,
+  isAr,
+  onTogglePower,
+  testId = 'bio-water-bath',
+}) => {
+  const timerStr = formatTimerClock(boilSeconds);
+  const done = boilSeconds >= 180;
+
+  return (
+    <g data-testid={testId} transform={`translate(${x}, ${y})`}>
+      {/* Ground bench shadow */}
+      <ellipse cx="0" cy="126" rx="76" ry="8" fill="rgba(15,23,42,0.18)" />
+
+      {/* Rubber instrument feet */}
+      <rect x="-64" y="114" width="18" height="10" rx="3" fill="#0F172A" />
+      <rect x="46" y="114" width="18" height="10" rx="3" fill="#0F172A" />
+
+      {/* Recessed stainless-steel thermal well rim (accepts clamped tube!) */}
+      <rect
+        x="-62"
+        y="-4"
+        width="124"
+        height="34"
+        rx="10"
+        fill={dropHighlight ? '#BAE6FD' : '#CBD5E1'}
+        stroke={dropHighlight ? '#0284C7' : '#475569'}
+        strokeWidth={dropHighlight ? 3 : 2}
+        strokeDasharray={dropHighlight ? '5 3' : undefined}
+      />
+      <rect x="-52" y="2" width="104" height="22" rx="6" fill="#0C4A6E" opacity="0.88" />
+      {/* Shimmering hot water surface inside well */}
+      <rect x="-49" y="5" width="98" height="16" rx="4" fill="#0EA5E9" opacity="0.62" />
+
+      {/* Rising steam wisps when running or hot */}
+      {(running || hasTubeInside) && (
+        <g pointerEvents="none" opacity={running ? 0.78 : 0.35}>
+          <path d="M -26,0 Q -32,-16 -22,-28 T -26,-52" fill="none" stroke="#E2E8F0" strokeWidth="3.5" strokeLinecap="round">
+            <animate attributeName="opacity" values="0.15;0.75;0.05" dur="2.1s" repeatCount="indefinite" />
+          </path>
+          <path d="M 0,-2 Q 6,-18 -4,-34 T 2,-58" fill="none" stroke="#F1F5F9" strokeWidth="3.5" strokeLinecap="round">
+            <animate attributeName="opacity" values="0.2;0.8;0.05" dur="1.75s" begin="0.4s" repeatCount="indefinite" />
+          </path>
+          <path d="M 26,0 Q 32,-14 22,-28 T 28,-50" fill="none" stroke="#E2E8F0" strokeWidth="3" strokeLinecap="round">
+            <animate attributeName="opacity" values="0.12;0.7;0.05" dur="2.4s" begin="0.8s" repeatCount="indefinite" />
+          </path>
+        </g>
+      )}
+
+      {/* Main powder-coated benchtop chassis */}
+      <path
+        d="M -68,26 L 68,26 A 8,8 0 0 1 76,34 L 76,108 A 8,8 0 0 1 68,116 L -68,116 A 8,8 0 0 1 -76,108 L -76,34 A 8,8 0 0 1 -68,26 Z"
+        fill="#E2E8F0"
+        stroke="#475569"
+        strokeWidth="2"
+      />
+      <rect x="-70" y="32" width="140" height="7" rx="3" fill="#CBD5E1" />
+
+      {/* Slanted dark control fascia */}
+      <rect x="-64" y="45" width="128" height="60" rx="8" fill="#0F172A" stroke="#334155" strokeWidth="1.6" />
+
+      {/* Title label on fascia */}
+      <text x="0" y="56" textAnchor="middle" fontSize="6.8" fontWeight="800" fill="#94A3B8" direction="ltr">
+        {isAr ? 'حمام مائي • 85–100 °C' : 'WATER BATH • 95.0 °C'}
+      </text>
+
+      {/* Dual LED readout screen */}
+      <rect x="-56" y="61" width="70" height="35" rx="5" fill="#020617" stroke="#1E293B" strokeWidth="1.2" />
+      <text x="-50" y="75" fontSize="10.5" fontWeight="900" fontFamily="monospace" fill="#FB923C" direction="ltr">
+        {`${tempC.toFixed(1)} °C`}
+      </text>
+      <text
+        x="-50"
+        y="90"
+        fontSize="9.8"
+        fontWeight="900"
+        fontFamily="monospace"
+        fill={done ? '#34D399' : '#38BDF8'}
+        direction="ltr"
+      >
+        {`${timerStr} / 3:00`}
+      </text>
+      {/* Heating indicator LED */}
+      <circle cx="6" cy="71" r="3.4" fill={running ? '#EF4444' : done ? '#10B981' : '#334155'}>
+        {running && <animate attributeName="opacity" values="1;0.35;1" dur="0.9s" repeatCount="indefinite" />}
+      </circle>
+
+      {/* Physical ON-DEVICE tactile START / STOP SVG pad */}
+      <g
+        data-testid="bio-bath-power-btn"
+        onClick={(e) => {
+          e.stopPropagation();
+          onTogglePower();
+        }}
+        role="button"
+        tabIndex={0}
+        aria-label={running ? 'Stop water bath' : 'Start water bath'}
+        style={{ cursor: 'pointer' }}
+      >
+        <rect
+          x="20"
+          y="61"
+          width="38"
+          height="35"
+          rx="6"
+          fill={running ? '#DC2626' : done ? '#059669' : '#0284C7'}
+          stroke={running ? '#FCA5A5' : '#7DD3FC'}
+          strokeWidth="1.8"
+        />
+        <text
+          x="39"
+          y="77"
+          textAnchor="middle"
+          fontSize="8.6"
+          fontWeight="900"
+          fill="#FFFFFF"
+          direction="ltr"
+        >
+          {running ? 'STOP' : done ? 'DONE' : 'START'}
+        </text>
+        <text
+          x="39"
+          y="89"
+          textAnchor="middle"
+          fontSize="6.8"
+          fontWeight="800"
+          fill="#E0F2FE"
+        >
+          {running ? (isAr ? 'إيقاف' : 'HOLD') : done ? (isAr ? 'مكتمل' : 'OK') : isAr ? 'تشغيل' : 'HEAT'}
+        </text>
+      </g>
+
+      {/* Simmering indicator bar */}
+      {running && (
+        <rect x="-56" y="99" width={Math.min(112, (boilSeconds / 180) * 112)} height="3" rx="1.5" fill="#F97316" />
+      )}
+    </g>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 4. TestTubeClampSVG (Wooden Handle + Spring Wire Clamp)                    */
+/* -------------------------------------------------------------------------- */
+
+export interface TestTubeClampSVGProps {
+  x: number;
+  y: number;
+  attached?: boolean;
+  dragging?: boolean;
+  onPointerDown?: (e: React.PointerEvent<SVGGElement>) => void;
+  testId?: string;
+}
+
+export const TestTubeClampSVG: React.FC<TestTubeClampSVGProps> = ({
+  x,
+  y,
+  attached = false,
+  dragging = false,
+  onPointerDown,
+  testId = 'bio-tube-clamp',
+}) => (
+  <g
+    data-testid={testId}
+    transform={`translate(${x}, ${y}) rotate(${attached ? -12 : -22}) scale(${dragging ? 1.08 : 1})`}
+    onPointerDown={onPointerDown}
+    style={{ cursor: 'grab' }}
+    role="button"
+    aria-label="Wooden test tube clamp"
+  >
+    {/* Wire spring jaws */}
+    <path
+      d="M -20,-8 L -2,-3 C 4,-3 12,-5 18,-5 L 18,5 C 12,5 4,3 -2,3 L -20,8"
+      fill="none"
+      stroke="#64748B"
+      strokeWidth="3.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    {/* Jaw grip pads */}
+    <rect x="-22" y="-12" width="6" height="24" rx="2.5" fill="#94A3B8" stroke="#334155" strokeWidth="1.2" />
+    {/* Turned wooden handle */}
+    <rect x="18" y="-6.5" width="46" height="13" rx="5.5" fill="#B45309" stroke="#78350F" strokeWidth="1.5" />
+    <line x1="25" y1="-2" x2="57" y2="-2" stroke="#D97706" strokeWidth="1.5" opacity="0.6" />
+    <circle cx="57" cy="0" r="2.2" fill="#78350F" />
+  </g>
+);
+
+/* -------------------------------------------------------------------------- */
+/* 5. BenedictScaleLegendSVG (5-Tube Authentic Quantitative Color Ramp)       */
+/* -------------------------------------------------------------------------- */
+
+export const BenedictScaleLegendSVG: React.FC<{ isAr: boolean }> = ({ isAr }) => {
+  const stops = [
+    { key: '-', color: '#0284C7', bottom: null, lbl: isAr ? 'أزرق 0%' : 'Blue 0%' },
+    { key: '+', color: '#16A34A', bottom: '#15803D', lbl: isAr ? 'أخضر +' : 'Green +' },
+    { key: '++a', color: '#EAB308', bottom: '#CA8A04', lbl: isAr ? 'أصفر ++' : 'Yellow ++' },
+    { key: '++b', color: '#EA580C', bottom: '#C2410C', lbl: isAr ? 'برتقالي ++' : 'Orange ++' },
+    { key: '+++', color: '#DC2626', bottom: '#991B1B', lbl: isAr ? 'قرميدي +++' : 'Brick +++' },
+  ];
+
+  return (
+    <svg
+      viewBox="0 0 260 56"
+      className="w-full h-auto"
+      direction="ltr"
+      role="img"
+      aria-label={isAr ? 'تدرّج ألوان كاشف Benedict' : 'Benedict color gradient scale'}
+    >
+      <rect x="0" y="0" width="260" height="56" rx="8" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1" />
+      {stops.map((st, idx) => {
+        const cx = 26 + idx * 52;
+        return (
+          <g key={st.key} transform={`translate(${cx}, 6)`}>
+            <rect x="-10" y="2" width="20" height="29" rx="7" fill={st.color} stroke="#475569" strokeWidth="1.2" />
+            {st.bottom && (
+              <rect x="-9" y="22" width="18" height="8" rx="4" fill={st.bottom} opacity="0.95" />
+            )}
+            <rect x="-7" y="4" width="3" height="19" rx="1.5" fill="rgba(255,255,255,0.45)" />
+            <text x="0" y="43" textAnchor="middle" fontSize="6.8" fontWeight="800" fill="#0F172A">
+              {st.lbl}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+};
+
+/* -------------------------------------------------------------------------- */
+/* 6. BiomoleculesRealityBridgeCard (Scene 4 ONLY — Honest Atlas Attribution) */
+/* -------------------------------------------------------------------------- */
+
+export interface BiomoleculesRealityBridgeCardProps {
+  mode: LabMode;
+  submitted: boolean;
+  lang: Language;
+}
+
+export const BiomoleculesRealityBridgeCard: React.FC<BiomoleculesRealityBridgeCardProps> = ({
+  mode,
+  submitted,
+  lang,
+}) => {
+  const isAr = lang === 'ar';
+  const isLocked = mode === 'exam' && !submitted;
+  const [activeSlot, setActiveSlot] = useState<'benedict' | 'biuret' | 'lugol-sudan'>('benedict');
+  const [imgStatus, setImgStatus] = useState<Record<string, AtlasImageStatus>>({
+    benedict: 'loading',
+    biuret: 'loading',
+    'lugol-sudan': 'loading',
+  });
+
+  const renderSchematic = (slotId: 'benedict' | 'biuret' | 'lugol-sudan') => {
+    if (slotId === 'benedict') {
+      return <BenedictScaleLegendSVG isAr={isAr} />;
+    }
+    if (slotId === 'biuret') {
+      return (
+        <svg viewBox="0 0 220 76" className="w-full h-auto" direction="ltr" role="img" aria-label="Biuret comparison schematic">
+          <rect width="220" height="76" rx="8" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1" />
+          {/* Negative */}
+          <g transform="translate(65, 10)">
+            <rect x="-14" y="2" width="28" height="44" rx="10" fill="#60A5FA" stroke="#334155" strokeWidth="1.5" />
+            <text x="0" y="60" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0F172A">
+              {isAr ? 'أزرق (−)' : 'Blue (−)'}
+            </text>
+          </g>
+          {/* Positive */}
+          <g transform="translate(155, 10)">
+            <rect x="-14" y="2" width="28" height="44" rx="10" fill="#7C3AED" stroke="#334155" strokeWidth="1.5" />
+            <text x="0" y="60" textAnchor="middle" fontSize="8" fontWeight="800" fill="#4C1D95">
+              {isAr ? 'بنفسجي (+)' : 'Violet (+)'}
+            </text>
+          </g>
+        </svg>
+      );
+    }
+    return (
+      <svg viewBox="0 0 220 76" className="w-full h-auto" direction="ltr" role="img" aria-label="Lugol and Sudan III schematic">
+        <rect width="220" height="76" rx="8" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1" />
+        {/* Lugol */}
+        <g transform="translate(65, 10)">
+          <rect x="-14" y="2" width="28" height="44" rx="10" fill="#1E1B4B" stroke="#334155" strokeWidth="1.5" />
+          <text x="0" y="60" textAnchor="middle" fontSize="7.6" fontWeight="800" fill="#0F172A">
+            Lugol (+)
+          </text>
+        </g>
+        {/* Sudan III */}
+        <g transform="translate(155, 10)">
+          <rect x="-14" y="2" width="28" height="44" rx="10" fill="rgba(254,215,170,0.65)" stroke="#334155" strokeWidth="1.5" />
+          <rect x="-13" y="8" width="26" height="11" rx="2" fill="#DC2626" />
+          <text x="0" y="60" textAnchor="middle" fontSize="7.6" fontWeight="800" fill="#991B1B">
+            Sudan III (+)
+          </text>
+        </g>
+      </svg>
+    );
+  };
+
+  return (
+    <section
+      data-testid="bio-reality-bridge"
+      className="rounded-2xl border border-sky-200 bg-sky-50/60 p-3.5 sm:p-4 space-y-3"
+    >
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-sky-600 text-white shrink-0">
+            {isLocked ? (
+              <Lock className="w-4 h-4" aria-hidden="true" />
+            ) : (
+              <Microscope className="w-4 h-4" aria-hidden="true" />
+            )}
+          </span>
+          <div>
+            <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
+              {isAr
+                ? 'جسر الواقع المخبري – مقارنة الكواشف الحقيقية'
+                : 'Reality Bridge – Real Assay Comparison'}
+            </h3>
+            <p className="text-[10.5px] font-semibold text-slate-600">
+              {isAr
+                ? 'مقارنة نتائجك مع المخطط الكيميائي والصور المرجعية الحقيقية'
+                : 'Compare your tube colors against reference chemistry and real lab imagery'}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {isLocked ? (
+        <div
+          data-testid="bio-reality-bridge-locked"
+          className="rounded-xl border border-dashed border-amber-300 bg-amber-50/75 p-4 text-center space-y-1"
+        >
+          <p className="text-xs font-extrabold text-amber-950">
+            {isAr
+              ? 'وضع الامتحان يُقفل جسر الواقع حتى اعتماد النتيجة النهائية'
+              : 'Exam Mode locks the Reality Bridge until final submission'}
+          </p>
+          <p className="text-[11px] font-semibold text-amber-800">
+            {isAr
+              ? 'أرسل قراءاتك وتعريف العيّنة المجهولة لفتح الصور والشروحات.'
+              : 'Submit your readings and sample identification to unlock references.'}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+            {BIOMOLECULES_ATLAS_SLOTS.map((slot) => {
+              const status = imgStatus[slot.id] ?? 'loading';
+              const showCredit = shouldShowAtlasAttribution(status);
+              const isSelected = activeSlot === slot.id;
+
+              return (
+                <button
+                  key={slot.id}
+                  type="button"
+                  onClick={() => setActiveSlot(slot.id)}
+                  className={`text-start rounded-xl border p-2.5 space-y-2 transition-all cursor-pointer ${
+                    isSelected
+                      ? 'border-sky-500 bg-white ring-2 ring-sky-200'
+                      : 'border-slate-200 bg-white/85 hover:border-sky-300'
+                  }`}
+                >
+                  <div className="text-[11px] font-extrabold text-slate-900">
+                    {isAr ? slot.title.ar : slot.title.en}
+                  </div>
+
+                  {/* Real photo (shown ONLY when loaded!) + honest placeholder */}
+                  <div className="relative rounded-lg overflow-hidden bg-slate-100 border border-slate-200 aspect-[16/10] flex items-center justify-center">
+                    <img
+                      src={slot.src}
+                      alt={isAr ? slot.title.ar : slot.title.en}
+                      loading="lazy"
+                      onLoad={() => setImgStatus((p) => ({ ...p, [slot.id]: 'loaded' }))}
+                      onError={() => setImgStatus((p) => ({ ...p, [slot.id]: 'missing' }))}
+                      className={`w-full h-full object-cover ${status === 'loaded' ? 'block' : 'hidden'}`}
+                    />
+                    {status !== 'loaded' && (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-1 px-2 text-center">
+                        <span className="text-[10px] font-extrabold text-slate-500">
+                          {isAr ? 'بانتظار الصورة الحقيقية' : 'Awaiting real atlas photo'}
+                        </span>
+                        <span className="text-[8.5px] font-lab-mono text-slate-400">
+                          <LtrToken>{slot.filename}</LtrToken>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Honest attribution: strictly ONLY when real photo loaded */}
+                  {showCredit && (
+                    <div className="text-[9.5px] font-bold text-emerald-700 flex items-center gap-1">
+                      <Eye className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <LtrToken>{slot.credit}</LtrToken>
+                    </div>
+                  )}
+
+                  {/* Schematic diagram always crisp beside it */}
+                  {renderSchematic(slot.id)}
+
+                  <p className="text-[10px] font-semibold text-slate-600 leading-snug">
+                    {isAr ? slot.caption.ar : slot.caption.en}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Interactive Hotspot Biochemistry Deep Dive */}
+          <div className="rounded-xl border border-sky-200 bg-white p-3 text-[11px] font-semibold text-slate-800 leading-relaxed space-y-1">
+            {activeSlot === 'benedict' && (
+              <p>
+                {isAr ? (
+                  <>
+                    <strong>فخ السكروز غير المرجع:</strong> تستهلك الرابطة الغليكوزيدية في السكروز مجموعتَي الألدهيد والكيتون الحرّتَين فلا يستطيع اختزال{' '}
+                    <LtrToken>Cu²⁺</LtrToken> إلى <LtrToken>Cu₂O</LtrToken> حتى بعد الغليان لمدة{' '}
+                    <LtrToken>3:00</LtrToken> دقائق! على العكس، يمتلك الغلوكوز واللاكتوز طرفاً مرجِعاً حراً.
+                  </>
+                ) : (
+                  <>
+                    <strong>Non-reducing Sucrose Trap:</strong> Sucrose locks both reactive anomeric carbons inside its glycosidic bond, so it cannot reduce{' '}
+                    <LtrToken>Cu²⁺</LtrToken> to brick-red <LtrToken>Cu₂O</LtrToken> even after boiling 3:00 min.
+                  </>
+                )}
+              </p>
+            )}
+            {activeSlot === 'biuret' && (
+              <p>
+                {isAr ? (
+                  <>
+                    <strong>شرط الرابطتَين الببتيديتَين:</strong> يحتاج معقد{' '}
+                    <LtrToken>Biuret</LtrToken> (<LtrToken>CuSO₄ / NaOH</LtrToken>) إلى{' '}
+                    <LtrToken>≥ 2</LtrToken> رابطة ببتيدية (ثلاثي ببتيد فأكثر) عند حرارة الغرفة؛ لذا تعطي الأحماض الأمينية الحرة نتيجة سلبية (أزرق).
+                  </>
+                ) : (
+                  <>
+                    <strong>Peptide Bond Rule:</strong> The violet coordination complex requires{' '}
+                    <LtrToken>≥ 2</LtrToken> peptide bonds at room temperature; free amino acids stay pale blue.
+                  </>
+                )}
+              </p>
+            )}
+            {activeSlot === 'lugol-sudan' && (
+              <p>
+                {isAr ? (
+                  <>
+                    <strong>انحسار لون اليود بالحرارة وتوزّع الدهون:</strong> تسخين أنبوب{' '}
+                    <LtrToken>Lugol</LtrToken> يفكك حلزون الأميلوز عكسياً فتخرج أيونات{' '}
+                    <LtrToken>I₃⁻</LtrToken> ويبهت اللون إلى الكهرماني، ثم يعود عند التبريد. أما صبغة{' '}
+                    <LtrToken>Sudan III</LtrToken> فهي محبة للدهون فتذوب في الطور غير القطبي مكوّنةً حلقة حمراء-برتقالية علوية.
+                  </>
+                ) : (
+                  <>
+                    <strong>Heat-Reversible Helix &amp; Dye Partitioning:</strong> Boiling unwinds the amylose helix, expelling{' '}
+                    <LtrToken>I₃⁻</LtrToken> until cooled. Lipophilic <LtrToken>Sudan III</LtrToken> dissolves preferentially in nonpolar oil droplets to form a floating red-orange layer.
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+};

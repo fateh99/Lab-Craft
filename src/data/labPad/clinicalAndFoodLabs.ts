@@ -1396,6 +1396,34 @@ export const CLINICAL_AND_FOOD_LAB_PAD = {
           parameter: { ar: 'ارتفاع إسقاط الشريحة', en: 'Slide Drop Height' },
           limit: '40 – 60 cm',
         },
+        {
+          parameter: { ar: 'المجموعة \u2066A (1–3)\u2069 • الأطول', en: 'Group A (1–3) • Largest' },
+          limit: '1,3 Meta · 2 Submeta',
+        },
+        {
+          parameter: { ar: 'المجموعة \u2066B (4–5)\u2069 • طويلة', en: 'Group B (4–5) • Large' },
+          limit: 'Submeta (short p)',
+        },
+        {
+          parameter: { ar: 'المجموعة \u2066C (6–12 + X)\u2069 • متوسطة', en: 'Group C (6–12 + X) • Medium' },
+          limit: 'Submeta (9q dark band)',
+        },
+        {
+          parameter: { ar: 'المجموعة \u2066D (13–15)\u2069 • متوسطة', en: 'Group D (13–15) • Medium' },
+          limit: 'Acro + Satellites',
+        },
+        {
+          parameter: { ar: 'المجموعة \u2066E (16–18)\u2069 • قصيرة', en: 'Group E (16–18) • Short' },
+          limit: '16 Meta · 17–18 Submeta',
+        },
+        {
+          parameter: { ar: 'المجموعة \u2066F (19–20)\u2069 • قصيرة جداً', en: 'Group F (19–20) • Very Short' },
+          limit: 'Meta (symmetric)',
+        },
+        {
+          parameter: { ar: 'المجموعة \u2066G (21–22 + Y)\u2069 • الأقصر', en: 'Group G (21–22 + Y) • Shortest' },
+          limit: '21–22 Acro+Sat · Y no sat',
+        },
       ],
       pitfalls: [
         {
@@ -1405,6 +1433,10 @@ export const CLINICAL_AND_FOOD_LAB_PAD = {
         {
           ar: 'الصبغي \u2066Y\u2069 لا يحمل سواتل بينما تحملها صبغيات المجموعتين \u2066D (13–15)\u2069 و\u2066G (21–22)\u2069.',
           en: 'Chromosome Y has no satellites, unlike acrocentric groups D (13–15) and G (21–22).',
+        },
+        {
+          ar: 'حسب قاعدة \u2066ISCN\u2069 يُوضع الذراع القصير \u2066p\u2069 دائماً للأعلى والذراع الطويل \u2066q\u2069 للأسفل.',
+          en: 'Per ISCN nomenclature, always orient the short p-arm UP and long q-arm DOWN.',
         },
       ],
     },

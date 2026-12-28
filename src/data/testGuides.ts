@@ -20,6 +20,7 @@ export type TestStartGuideId =
   | 'equilibrium-ksp-qualitative'
   | 'redox-titration'
   | 'uv-vis-beer-lambert'
+  | 'biomolecules-qualitative-tests'
   | 'rapid-biochem-id'
   | 'imvic-tsi-id'
   | 'ziehl-neelsen-afb'
@@ -690,6 +691,48 @@ export const TEST_START_GUIDES: Readonly<
     labTip: {
       ar: 'احمل الكوفيت من الأوجه المعتمة دائماً، وأغلق الغطاء قبل القراءة، ولا تستخدم قياساً خاماً يتجاوز \u2066A = 1.0\u2069 في حسابات بير–لامبرت.',
       en: 'Always handle cuvettes by their frosted sides, close the lid before reading, and dilute any sample reading above A = 1.0.',
+    },
+  },
+  'biomolecules-qualitative-tests': {
+    id: 'biomolecules-qualitative-tests',
+    title: {
+      ar: 'الكشف النوعي عن الجزيئات الحيوية (Benedict, Biuret, Lugol, Sudan III)',
+      en: 'Qualitative Biomolecules Assay (Benedict, Biuret, Lugol, Sudan III)',
+    },
+    objective: {
+      ar: 'كشف السكريات المرجِعة والبروتينات والنشاء والليبيدات في عيّنة مجهولة ومطابقتها مع مصفوفة الملفات السبع المميزة.',
+      en: 'Screen reducing sugars, proteins, starch, and lipids in an unknown sample and match it against 7 unique profiles.',
+    },
+    steps: [
+      {
+        icon: 'dropper',
+        ar: 'اسحب زجاجة العيّنة المجهولة لصب \u20662.0 mL\u2069 في الأنابيب \u2066T1–T4\u2069، ثم أضف قطّارة كل كاشف إلى أنبوبه المخصّص.',
+        en: 'Drag the unknown sample bottle to pour 2.0 mL into tubes T1–T4, then add each reagent dropper to its matching tube.',
+      },
+      {
+        icon: 'flame',
+        ar: 'ثبّت الملقط الخشبي على \u2066T1 (Benedict)\u2069 وانقله إلى الحمام المائي (\u206695.0 °C\u2069) واضغط \u2066START\u2069 للغليان \u20663:00\u2069 دقائق.',
+        en: 'Clamp T1 (Benedict), place it in the 95.0 °C boiling water bath, and tap START on the device for 3:00 min.',
+      },
+      {
+        icon: 'drag',
+        ar: 'دوّر \u2066T2 (Biuret)\u2069 و\u2066T3 (Lugol)\u2069 عند حرارة الغرفة (لا تسخّن اليود!)، ورجّ أنبوب \u2066T4 (Sudan III)\u2069 المسدود بقوة.',
+        en: 'Swirl T2 (Biuret) and T3 (Lugol) at room temp (do NOT heat Lugol!), and shake stoppered T4 (Sudan III) vigorously.',
+      },
+      {
+        icon: 'check',
+        ar: 'سجّل قراءة كل كاشف (\u2066− / + / ++ / +++\u2069) وحدّد هوية العيّنة المجهولة لفتح التقرير وجسر الواقع.',
+        en: 'Record all 4 assay readings (− / + / ++ / +++) and pick the unknown specimen to open the report & Reality Bridge.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'اسحب العيّنة والكواشف والملقط', en: 'Drag Sample, Reagents & Clamp' },
+      { id: 'tap-equip', ar: 'اضغط START على الحمام المائي', en: 'Tap On-Device START Pad' },
+      { id: 'drag-drop', ar: 'دوّر Biuret/Lugol ورجّ Sudan III', en: 'Swirl Biuret/Lugol & Shake Sudan III' },
+    ],
+    labTip: {
+      ar: 'السكروز غير مرجع فيبقى أزرق مع \u2066Benedict\u2069 حتى بعد الغليان، بينما تسخين \u2066Lugol\u2069 يفكك حلزون الأميلوز عكسياً فيبهت اللون!',
+      en: 'Non-reducing sucrose stays blue in Benedict even after boiling; heating Lugol reversibly unfolds amylose and fades its color!',
     },
   },
   'rapid-biochem-id': {
@@ -1826,6 +1869,7 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'equilibrium-ksp-qualitative': 'equilibrium-ksp-qualitative',
   'redox-titration': 'redox-titration',
   'uv-vis-beer-lambert': 'uv-vis-beer-lambert',
+  'biomolecules-qualitative-tests': 'biomolecules-qualitative-tests',
   'rapid-biochem-id': 'rapid-biochem-id',
   'imvic-tsi-id': 'imvic-tsi-id',
   'ziehl-neelsen-afb': 'ziehl-neelsen-afb',

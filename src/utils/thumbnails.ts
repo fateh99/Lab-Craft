@@ -35,6 +35,7 @@ import simIodineClockKinetics from '../assets/images/sim_iodine_clock_kinetics_1
 import simEquilibriumKsp from '../assets/images/equilibrium_ksp_thumb_1797625226575.jpg';
 import simRedoxTitration from '../assets/images/redox_titration_thumb_1797629116016.jpg';
 import simUvVisBeerLambert from '../assets/images/uv_vis_beer_lambert_thumb_1798493515398.jpg';
+import simBiomoleculesQualitative from '../assets/images/biomolecules_qualitative_thumb.svg';
 import simPatientDiagnosticJourney from '../assets/images/patient_diagnostic_journey_thumb.svg';
 import { ThumbnailKey } from '../types/lab';
 
@@ -189,6 +190,10 @@ export const SIMULATION_THUMBNAILS: Record<
   'uv-vis-beer-lambert': {
     src: simUvVisBeerLambert,
     fallbackGradient: 'from-purple-100 via-emerald-50 to-sky-50',
+  },
+  'biomolecules-qualitative-tests': {
+    src: simBiomoleculesQualitative,
+    fallbackGradient: 'from-slate-900 via-indigo-900 to-amber-900',
   },
   'patient-diagnostic-journey': {
     src: simPatientDiagnosticJourney,

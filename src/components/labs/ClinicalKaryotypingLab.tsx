@@ -62,23 +62,25 @@ import {
   getPhysicalDragStyle,
 } from '../molecular/MolecularPrimitives';
 import {
-  ChromosomeComparisonStrip,
   ChromosomeSVG,
   CompoundMicroscopeSVG,
   CultureBenchSVG,
   CultureBloodTubeSVG,
   CultureFlaskSVG,
   CulturePhaVialSVG,
+  DetectiveMatchCard,
   DropperReagentBottleSVG,
   GlassMicroscopeSlideSVG,
   HarvestCauseEffectCard,
   HarvestDropperSVG,
   KaryogramBoardSVG,
-  KaryotypeQuickKeyBar,
   KaryotypeRealityBridgeCard,
   Scene2ObservationCard,
+  buildMatchSuccessProof,
+  buildMismatchExplanation,
   computeKaryogramSlots,
   computeTrayPositions,
+  getExamSafeCountLabel,
   type HarvestVisualPhase,
   type KaryogramDragState,
 } from '../molecular/KaryotypePrimitives';
@@ -213,6 +215,11 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
     moved: boolean;
   } | null>(null);
   const [karyoDrag, setKaryoDrag] = useState<KaryogramDragState | null>(null);
+  const [showBlueprints, setShowBlueprints] = useState<boolean>(true);
+  const [matchStreak, setMatchStreak] = useState<number>(0);
+  const [detectiveFeedback, setDetectiveFeedback] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
+  const [flippedItemIds, setFlippedItemIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [manualShowCue, setManualShowCue] = useState<boolean>(false);
   const pointerDownRef = useRef<{ x: number; y: number; itemId: string; moved: boolean } | null>(null);
 
   const rafRef = useRef<number | null>(null);
@@ -623,19 +630,42 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
     // Short tap → flip 180° upright/inverted
     if (!down.moved) {
       labAudio.playClick();
+      const nextOrientation = item.currentOrientation === 0 ? 180 : 0;
       setState((prev) => ({
         ...prev,
         items: prev.items.map((it) =>
           it.id === item.id
-            ? { ...it, currentOrientation: it.currentOrientation === 0 ? 180 : 0 }
+            ? { ...it, currentOrientation: nextOrientation }
             : it
         ),
       }));
+      if (state.mode === 'training') {
+        setFlippedItemIds((prev) => {
+          const next = new Set(prev);
+          if (nextOrientation === 0) next.add(item.id);
+          return next;
+        });
+        setDetectiveFeedback(
+          nextOrientation === 0
+            ? {
+                tone: 'ok',
+                text: isAr
+                  ? 'أحسنت! الذراع القصير p الآن للأعلى وفق ISCN — اسحبه إلى زوجه المطابق.'
+                  : 'Nice! Short p-arm is now upright per ISCN — drag to its matching pair.',
+              }
+            : {
+                tone: 'warn',
+                text: isAr
+                  ? 'انقلب الصبغي (p للأسفل). انقر مجدداً لإعادته وفق قاعدة ISCN.'
+                  : 'Flipped upside-down (p-arm down). Tap again to orient upright per ISCN.',
+              }
+        );
+      }
       return;
     }
 
     // Drop below tray line → return to tray
-    if (drag.y > 218) {
+    if (drag.y > 214) {
       setState((prev) => ({
         ...prev,
         items: prev.items.map((it) =>
@@ -662,28 +692,33 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       return;
     }
 
-    // In Training Mode, softly bounce wrong pair or upside-down with concise guidance
+    // In Training Mode, softly bounce wrong pair or upside-down with comparative educational feedback
     if (state.mode === 'training') {
       if (item.currentOrientation === 180) {
         setState((prev) => ({ ...prev, upsideDownAttempts: prev.upsideDownAttempts + 1 }));
-        showToast(
-          isAr ? 'مقلوب! انقر على الصبغي لقلبه 180° (الذراع p للأعلى).' : 'Upside-down! Tap to flip 180° (p-arm up).',
-          'warn'
-        );
+        setMatchStreak(0);
+        setDetectiveFeedback({
+          tone: 'warn',
+          text: isAr
+            ? 'مقلوب! حسب قاعدة ISCN نضع الذراع القصير p دائماً للأعلى والذراع الطويل q للأسفل — انقر لتدويره 180° أولاً.'
+            : 'Inverted! ISCN requires the short p-arm UP and long q-arm DOWN — tap to flip 180° first.',
+        });
         return;
       }
       if (nearest.pairKey !== item.expectedPairKey) {
         setState((prev) => ({ ...prev, wrongGroupAttempts: prev.wrongGroupAttempts + 1 }));
-        showToast(
-          isAr ? 'راجع الطول وموقع السنترومير وأشرطة G-Bands.' : 'Check relative length, centromere ratio, and G-bands.',
-          'warn'
-        );
+        setMatchStreak(0);
+        setDetectiveFeedback({
+          tone: 'warn',
+          text: buildMismatchExplanation(item, nearest.pairKey, isAr),
+        });
         return;
       }
     }
 
     // Commit placement (swap gracefully if occupied)
     labAudio.playSuccess();
+    setManualShowCue(false);
     setState((prev) => {
       const existing = prev.items.find((it) => it.placedSlotId === nearest.slotId && it.id !== item.id);
       return {
@@ -697,6 +732,13 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
         }),
       };
     });
+    if (state.mode === 'training') {
+      setMatchStreak((s) => s + 1);
+      setDetectiveFeedback({
+        tone: 'ok',
+        text: buildMatchSuccessProof(item, flippedItemIds.has(item.id), isAr),
+      });
+    }
   };
 
   /* ---------------------------------------------------------------------- */
@@ -866,10 +908,11 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       };
     }
 
-    // Scene 3: exact dynamic tray position -> matching pair slot (or next incomplete group tab)
+    // Scene 3: exact dynamic tray position -> matching pair slot (auto-quiet after 2 placements unless "؟ أرني" clicked!)
     const groupItems = getGroupChromosomes(state, state.activeGroup);
     const trayPositions = computeTrayPositions(groupItems);
     const firstEntry = trayPositions[0];
+    const autoCueAllowed = totalPlaced < 2 || manualShowCue;
     if (firstEntry) {
       const first = firstEntry.item;
       const slots = computeKaryogramSlots(state.activeGroup, state.mode, state.items);
@@ -881,16 +924,22 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
         slots.find((sl) => !occupiedIds.has(sl.slotId)) ??
         slots[0];
       const needsFlip = first.currentOrientation === 180;
+      const countLbl = getExamSafeCountLabel(totalPlaced, totalChromosomes, state.mode, isAr);
       return {
         instruction: isAr
-          ? needsFlip
+          ? state.mode === 'exam'
+            ? `رتّب الصبغيات وفق الطول وموضع القسيم والأشرطة (${countLbl})`
+            : needsFlip
             ? 'الصبغي مقلوب! انقر لتدويره 180° (الذراع p للأعلى)'
-            : `اسحب الصبغي إلى زوجه المطابق (${totalPlaced}/${totalChromosomes})`
+            : `اسحب الصبغي إلى زوجه المطابق (${countLbl})`
+          : state.mode === 'exam'
+          ? `Sort chromosomes by length, centromere & G-bands (${countLbl})`
           : needsFlip
           ? 'Upside-down! Tap to rotate 180° (p-arm up)'
-          : `Drag chromosome into its matching pair (${totalPlaced}/${totalChromosomes})`,
-        active: true,
-        from: { x: firstEntry.x, y: firstEntry.y },
+          : `Drag chromosome into its matching pair (${countLbl})`,
+        active: autoCueAllowed,
+        // Offset tap cue above chromosome so label never covers G-bands or p/q markers
+        from: needsFlip ? { x: firstEntry.x, y: firstEntry.y - 36 } : { x: firstEntry.x, y: firstEntry.y },
         to: targetSlot ? { x: targetSlot.cx, y: targetSlot.cy } : { x: 210, y: 159 },
         actionType: needsFlip ? 'tap' : 'drag',
         label: needsFlip ? (isAr ? 'تدوير 180°' : 'Flip 180°') : isAr ? 'أفلت' : 'Drop',
@@ -909,11 +958,12 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       const row = Math.floor(nextGroupIdx / 4);
       const tabCx = 14 + col * 99 + 48;
       const tabCy = 12 + row * 30 + 13;
+      const countLbl = getExamSafeCountLabel(totalPlaced, totalChromosomes, state.mode, isAr);
       return {
         instruction: isAr
-          ? `اكتملت المجموعة! انتقل إلى المجموعة ${nextGrp.label} (${totalPlaced}/${totalChromosomes})`
-          : `Group complete! Tap Group ${nextGrp.label} (${totalPlaced}/${totalChromosomes})`,
-        active: true,
+          ? `اكتملت المجموعة! انتقل إلى المجموعة ${nextGrp.label} (${countLbl})`
+          : `Group complete! Tap Group ${nextGrp.label} (${countLbl})`,
+        active: autoCueAllowed,
         from: { x: tabCx, y: tabCy },
         to: { x: tabCx, y: tabCy },
         actionType: 'tap',
@@ -933,7 +983,7 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       label: '',
       stepKey: 'k-all-done',
     };
-  }, [state, isAr, oilApplied, focusPct, quality.mitoticIndexPct, quality.metaphaseCells, totalPlaced, totalChromosomes]);
+  }, [state, isAr, oilApplied, focusPct, quality.mitoticIndexPct, quality.metaphaseCells, totalPlaced, totalChromosomes, manualShowCue]);
 
   const handleSubmitReport = () => {
     setState((p) => ({ ...p, submitted: true }));
@@ -1095,7 +1145,14 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
         <PinnedStepBanner
           mode={state.mode}
           instruction={renderChemBidi(cue.instruction, isAr)}
-          onShowMe={state.mode === 'training' ? () => setGhostTrigger((c) => c + 1) : undefined}
+          onShowMe={
+            state.mode === 'training'
+              ? () => {
+                  setManualShowCue(true);
+                  setGhostTrigger((c) => c + 1);
+                }
+              : undefined
+          }
           isAr={isAr}
           tone={state.scene === 'scene3' ? 'purple' : 'sky'}
           rightSlot={
@@ -1139,9 +1196,12 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                   type="button"
                   data-testid="karyo-to-report-btn"
                   onClick={() => setState((p) => ({ ...p, scene: 'scene4' }))}
-                  className="h-6 px-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-extrabold cursor-pointer whitespace-nowrap"
+                  className="h-7 px-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-extrabold cursor-pointer whitespace-nowrap"
                 >
-                  {totalPlaced}/{totalChromosomes} · {isAr ? 'التقرير ←' : 'Report →'}
+                  <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">
+                    {getExamSafeCountLabel(totalPlaced, totalChromosomes, state.mode, isAr)}
+                  </span>{' '}
+                  · {isAr ? 'التقرير ←' : 'Report →'}
                 </button>
               )}
             </>
@@ -1891,16 +1951,30 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
         </main>
       )}
 
-      {/* ---------------- SCENE 3 (Full 46/47 Karyogram Board + Training Coach) ---------------- */}
+      {/* ---------------- SCENE 3 ("محقق الصبغيات" — Full 46/47 Karyogram Board) ---------------- */}
       {state.scene === 'scene3' && (
-        <main className="flex-1 min-h-0 flex flex-col items-center justify-between py-1 gap-1 overflow-hidden">
-          {/* Training-ONLY 3-Rule Quick-Key Bar */}
-          {state.mode === 'training' && <KaryotypeQuickKeyBar isAr={isAr} />}
+        <main className="flex-1 min-h-0 flex flex-col items-center justify-start py-1.5 gap-1.5 overflow-hidden">
+          {/* Prominent Full-Width Detective Match Card seated DIRECTLY ABOVE the karyogram slots (Training Mode ONLY) */}
+          <DetectiveMatchCard
+            mode={state.mode}
+            item={
+              selectedItemId
+                ? state.items.find((it) => it.id === selectedItemId) ?? null
+                : null
+            }
+            isAr={isAr}
+            showBlueprints={showBlueprints}
+            onToggleBlueprints={() => setShowBlueprints((v) => !v)}
+            matchStreak={matchStreak}
+            feedback={detectiveFeedback}
+            totalPlaced={totalPlaced}
+            totalChromosomes={totalChromosomes}
+          />
 
           <div className="w-full max-w-xl flex-1 min-h-0 px-1 flex items-center justify-center">
             <svg
               ref={karyoSvgRef}
-              viewBox="0 0 420 520"
+              viewBox="0 0 420 438"
               preserveAspectRatio="xMidYMid meet"
               direction="ltr"
               className="w-full h-full select-none touch-none"
@@ -1914,14 +1988,17 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                 isAr={isAr}
                 drag={karyoDrag}
                 selectedItemId={selectedItemId}
+                showBlueprints={showBlueprints}
+                totalPlaced={totalPlaced}
                 onSelectGroup={(grp: KaryotypeGroupId) => {
                   labAudio.playClick();
+                  setDetectiveFeedback(null);
                   setState((p) => ({ ...p, activeGroup: grp }));
                 }}
                 onItemPointerDown={onKaryoItemPointerDown}
               />
               <GhostDragCue
-                active={state.mode === 'training' && cue.active}
+                active={state.mode === 'training' && cue.active && !karyoDrag}
                 from={cue.from}
                 to={cue.to}
                 actionType={cue.actionType}
@@ -1933,18 +2010,6 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
               />
             </svg>
           </div>
-
-          {/* Training-ONLY Live Selected-Chromosome Comparison Coach */}
-          {state.mode === 'training' && (
-            <ChromosomeComparisonStrip
-              item={
-                selectedItemId
-                  ? state.items.find((it) => it.id === selectedItemId) ?? null
-                  : getGroupChromosomes(state, state.activeGroup).find((it) => !it.placedSlotId) ?? null
-              }
-              isAr={isAr}
-            />
-          )}
         </main>
       )}
 
