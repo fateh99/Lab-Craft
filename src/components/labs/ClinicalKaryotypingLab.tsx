@@ -138,19 +138,19 @@ type BenchDragKind =
   | 'harv-focus';
 
 const S2_ANCHORS = {
-  colcemid: { x: 42, y: 74 },
-  kcl: { x: 42, y: 146 },
-  fixative: { x: 42, y: 218 },
-  giemsa: { x: 42, y: 294 },
-  harvestTube: { x: 118, y: 174 },
-  rulerX: 168,
-  dropZoneOptimal: { x: 204, y: 90 },
-  dropperRest: { x: 158, y: 254 },
-  slideRest: { x: 204, y: 296 },
-  microscopeOrigin: { x: 318, y: 156 },
-  microscopeStage: { x: 303, y: 160 },
-  microscopeOilZone: { x: 302, y: 148 },
-  microscopeFocusKnob: { x: 344, y: 192 },
+  colcemid: { x: 47, y: 69 },
+  kcl: { x: 47, y: 148 },
+  fixative: { x: 47, y: 227 },
+  giemsa: { x: 47, y: 304 },
+  harvestTube: { x: 126, y: 174 },
+  rulerX: 172,
+  dropZoneOptimal: { x: 212, y: 90 },
+  dropperRest: { x: 146, y: 266 },
+  slideRest: { x: 224, y: 300 },
+  microscopeOrigin: { x: 318, y: 158 },
+  microscopeStage: { x: 303, y: 162 },
+  microscopeOilZone: { x: 302, y: 150 },
+  microscopeFocusKnob: { x: 344, y: 194 },
   oilBottle: { x: 356, y: 304 },
 } as const;
 
@@ -1237,6 +1237,11 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
           </div>
           )}
 
+          {/* Live Cause → Effect "Why?" Cell Preview Card — ABOVE Scene 2 Bench (Training Mode ONLY!) */}
+          {state.scene === 'scene2' && !fovZoomed && state.mode === 'training' && (
+            <HarvestCauseEffectCard phase={lastHarvestPhase} lang={lang} />
+          )}
+
           {state.scene === 'scene1' && state.scene1Stage === 'phlebotomy' ? (
             <div className="w-full max-w-[460px] flex-1 min-h-0 flex flex-col">
               <SharedPhlebotomyStage
@@ -1389,10 +1394,10 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
               </div>
             </div>
           ) : (
-          <div className="w-full max-w-[460px] flex-1 min-h-0 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden flex items-center justify-center">
+          <div className="w-full max-w-[460px] flex-1 min-h-0 rounded-2xl border border-slate-200 bg-slate-50 shadow-xs overflow-hidden flex items-center justify-center">
             <svg
               ref={benchSvgRef}
-              viewBox="0 0 400 356"
+              viewBox={state.scene === 'scene2' ? '0 32 400 322' : '0 0 400 356'}
               preserveAspectRatio="xMidYMid meet"
               direction="ltr"
               className="w-full h-full select-none touch-none"
@@ -1402,7 +1407,13 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
               onPointerCancel={onBenchPointerUp}
             >
               {/* Soft clinical bench backdrop */}
-              <rect x="0" y="0" width="400" height="356" fill="#F8FAFC" />
+              <rect
+                x="0"
+                y={state.scene === 'scene2' ? 32 : 0}
+                width="400"
+                height={state.scene === 'scene2' ? 322 : 356}
+                fill="#F8FAFC"
+              />
 
               {/* ---- Scene 1B: RPMI-1640 Culture ---- */}
               {state.scene === 'scene1' && state.scene1Stage === 'culture' && (
@@ -1461,9 +1472,9 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
               {/* ---- Scene 2: Real Bottles, Slide Drop Ruler & Compound Microscope ---- */}
               {state.scene === 'scene2' && (
                 <g>
-                    {/* Subtle tabletop shelf strip */}
-                    <rect x="10" y="294" width="380" height="52" rx="12" fill="#E2E8F0" opacity="0.5" />
-                    <rect x="10" y="20" width="66" height="320" rx="12" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.2" />
+                    {/* Subtle tabletop shelf strip & widened reagent rack */}
+                    <rect x="6" y="294" width="388" height="56" rx="12" fill="#E2E8F0" opacity="0.52" />
+                    <rect x="6" y="36" width="82" height="314" rx="12" fill="#FFFFFF" stroke="#E2E8F0" strokeWidth="1.2" />
 
                     {/* 3 Realistic Glass Dropper Reagent Bottles + Coplin Stain Jar (dashed slot while airborne!) */}
                     {benchDrag?.kind === 'harv-colcemid' ? (
@@ -1559,8 +1570,8 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                         x="0"
                         y="-67"
                         textAnchor="middle"
-                        fontSize="7.6"
-                        fontWeight="800"
+                        fontSize="10"
+                        fontWeight="700"
                         fill="#0F172A"
                         direction={isAr ? 'rtl' : 'ltr'}
                         unicodeBidi="plaintext"
@@ -1574,13 +1585,13 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                       <rect x="0" y="48" width="10" height="178" rx="4" fill="#E2E8F0" stroke="#94A3B8" strokeWidth="1" />
                       <rect x="0" y="48" width="10" height="86" rx="3" fill="#BBF7D0" stroke="#16A34A" strokeWidth="1" />
                       {/* Optimal target drop line */}
-                      <line x1="12" y1="90" x2="62" y2="90" stroke="#16A34A" strokeWidth="1" strokeDasharray="3 2" opacity="0.65" />
+                      <line x1="12" y1="90" x2="68" y2="90" stroke="#16A34A" strokeWidth="1.2" strokeDasharray="3 2" opacity="0.7" />
                       <text
-                        x="36"
-                        y="62"
+                        x="42"
+                        y="64"
                         textAnchor="middle"
-                        fontSize="7.4"
-                        fontWeight="900"
+                        fontSize="9.8"
+                        fontWeight="800"
                         fill="#15803D"
                         fontFamily="ui-monospace, monospace"
                         direction="ltr"
@@ -1588,10 +1599,10 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                         40–60 cm
                       </text>
                       <text
-                        x="36"
+                        x="42"
                         y="182"
                         textAnchor="middle"
-                        fontSize="7.2"
+                        fontSize="9.6"
                         fontWeight="800"
                         fill="#B45309"
                         fontFamily="ui-monospace, monospace"
@@ -1630,6 +1641,8 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
                             x={S2_ANCHORS.dropperRest.x}
                             y={S2_ANCHORS.dropperRest.y}
                             hasSuspension={state.fixativeAdded || state.kclAdded}
+                            showLabel
+                            isAr={isAr}
                           />
                         </g>
                       ))}
@@ -1874,11 +1887,6 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
               />
             </svg>
           </div>
-          )}
-
-          {/* Live Cause → Effect "Why?" Cell Preview Card — Scene 2 Bench (Training Mode ONLY!) */}
-          {state.scene === 'scene2' && !fovZoomed && state.mode === 'training' && (
-            <HarvestCauseEffectCard phase={lastHarvestPhase} lang={lang} />
           )}
         </main>
       )}

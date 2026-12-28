@@ -49,7 +49,10 @@ import {
   ElisaRealityBridgeCard,
   SharedPhlebotomyStage,
 } from '../molecular/MolecularPrimitives';
-import type { ShortTubeCode } from '../molecular/phlebotomyEngine';
+import {
+  REQUIRED_INVERSIONS,
+  type ShortTubeCode,
+} from '../molecular/phlebotomyEngine';
 import { PcrRealityBridgeCard } from '../molecular/PcrGelPrimitives';
 import { KaryotypeRealityBridgeCard } from '../molecular/KaryotypePrimitives';
 import { ClinicalElisaDiagnosticsLab } from './ClinicalElisaDiagnosticsLab';
@@ -81,12 +84,16 @@ const TUBE_SHORT: Record<JourneyTubeType, { ar: string; en: string; color: strin
   'purple-edta': { ar: 'بنفسجي EDTA', en: 'Purple EDTA', color: '#7C3AED' },
 };
 
-const STAGES: Array<{ id: JourneyStageId; label: { ar: string; en: string } }> = [
-  { id: 'intake', label: { ar: 'سحب الدم', en: 'CLSI Draw' } },
-  { id: 'elisa', label: { ar: '1. ELISA', en: '1. ELISA' } },
-  { id: 'pcr', label: { ar: '2. PCR / Gel', en: '2. PCR / Gel' } },
-  { id: 'karyotype', label: { ar: '3. Karyotype', en: '3. Karyotype' } },
-  { id: 'report', label: { ar: 'التقرير النهائي', en: 'Final Report' } },
+const STAGES: Array<{
+  id: JourneyStageId;
+  label: { ar: string; en: string };
+  shortLabel: { ar: string; en: string };
+}> = [
+  { id: 'intake', label: { ar: 'سحب الدم', en: 'CLSI Draw' }, shortLabel: { ar: 'سحب', en: 'Draw' } },
+  { id: 'elisa', label: { ar: '1. ELISA', en: '1. ELISA' }, shortLabel: { ar: 'ELISA', en: 'ELISA' } },
+  { id: 'pcr', label: { ar: '2. PCR/Gel', en: '2. PCR/Gel' }, shortLabel: { ar: 'PCR', en: 'PCR' } },
+  { id: 'karyotype', label: { ar: '3. Karyo', en: '3. Karyo' }, shortLabel: { ar: 'Karyo', en: 'Karyo' } },
+  { id: 'report', label: { ar: 'التقرير النهائي', en: 'Final Report' }, shortLabel: { ar: 'تقرير', en: 'Report' } },
 ];
 
 type IntakeDragKind =
@@ -390,25 +397,41 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
         label: isAr ? 'شاش' : 'Gauze', stepKey: 'j-gauze',
       };
     }
-    const unmixedTube = TUBE_ORDER.find((t) => journey.inversionCounts[t] < 3);
+    const unmixedTube = TUBE_ORDER.find((t) => journey.inversionCounts[t] < REQUIRED_INVERSIONS);
     if (unmixedTube) {
       const idx = TUBE_ORDER.indexOf(unmixedTube);
+      const count = journey.inversionCounts[unmixedTube];
       return {
         instruction: isAr
-          ? `اقلب ${TUBE_SHORT[unmixedTube].ar} بلطف للمزج دون رجّ (${journey.inversionCounts[unmixedTube]}/3)`
-          : `Gently invert ${TUBE_SHORT[unmixedTube].en} to mix (${journey.inversionCounts[unmixedTube]}/3)`,
+          ? `اقلب ${TUBE_SHORT[unmixedTube].ar} بلطف للمزج (${count}/${REQUIRED_INVERSIONS})`
+          : `Gently invert ${TUBE_SHORT[unmixedTube].en} to mix (${count}/${REQUIRED_INVERSIONS})`,
         active: true,
         from: { x: 248 + idx * 52, y: 244 },
         to: { x: 248 + idx * 52, y: 204 },
-        actionType: 'swirl',
-        label: isAr ? 'امزج' : 'Invert',
-        stepKey: `j-mix-${unmixedTube}`,
+        actionType: 'tap',
+        label: isAr ? `انقر للقلب (${count}/${REQUIRED_INVERSIONS})` : `Tap to invert (${count}/${REQUIRED_INVERSIONS})`,
+        stepKey: `invert-${unmixedTube}`,
+      };
+    }
+    const mismatchedRoom = (['elisa', 'pcr', 'karyotype'] as const).find(
+      (rm) => journey.tubeAssignments[rm] !== ROOM_REQUIRED_TUBE[rm]
+    );
+    if (mismatchedRoom) {
+      const req = ROOM_REQUIRED_TUBE[mismatchedRoom];
+      const roomLabel = mismatchedRoom === 'elisa' ? '1. ELISA' : mismatchedRoom === 'pcr' ? '2. PCR/Gel' : '3. Karyo';
+      return {
+        instruction: isAr
+          ? `توزيع الأنابيب على الغرف: اسحب ${TUBE_SHORT[req].ar} إلى ${roomLabel}`
+          : `Route tubes: drag ${TUBE_SHORT[req].en} to ${roomLabel}`,
+        active: true, from: { x: 0, y: 0 }, to: { x: 0, y: 0 },
+        actionType: 'drag',
+        label: roomLabel, stepKey: `route-${mismatchedRoom}`,
       };
     }
     return {
       instruction: isAr
-        ? 'اكتمل سحب CLSI! راجع توزيع الأنابيب وابدأ غرفة 1 (ELISA)'
-        : 'CLSI draw complete! Verify tube labels & enter Room 1 (ELISA)',
+        ? 'اكتمل سحب CLSI 3/3! اضغط دخول 1. ELISA ←'
+        : 'CLSI 3/3 complete! Tap Enter 1. ELISA →',
       active: false, from: { x: 0, y: 0 }, to: { x: 0, y: 0 },
       actionType: 'tap',
       label: '', stepKey: 'j-done',
@@ -420,25 +443,71 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
   /* ---------------------------------------------------------------------- */
 
   const renderBreadcrumbBar = () => (
-    <div className="shrink-0 bg-slate-900 text-white px-2 sm:px-3 py-1.5 flex items-center justify-between gap-2 z-30 border-b border-slate-700">
-      <div className="flex items-center gap-1.5 min-w-0">
-        <button
-          type="button"
-          onClick={onExit}
-          aria-label={isAr ? 'خروج' : 'Exit'}
-          className="h-6 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
-        >
-          {isAr ? <ArrowRight className="w-3 h-3" /> : <ArrowLeft className="w-3 h-3" />}
-        </button>
-        <div className="hidden sm:block min-w-0">
-          <div className="text-[10.5px] font-black text-white truncate">
-            {caseData.patientName[lang]} · <span dir="ltr" className="text-sky-300 font-mono">{caseData.mrn}</span>
+    <div className="shrink-0 bg-slate-900 text-white px-2 sm:px-3 py-1.5 z-30 border-b border-slate-700 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between sm:gap-2">
+      {/* Row 1 (mobile): Exit + Controls | Desktop: Exit + Patient */}
+      <div className="flex items-center justify-between gap-2 sm:min-w-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <button
+            type="button"
+            onClick={onExit}
+            aria-label={isAr ? 'خروج' : 'Exit'}
+            className="h-6 px-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0"
+          >
+            {isAr ? <ArrowRight className="w-3 h-3" /> : <ArrowLeft className="w-3 h-3" />}
+          </button>
+          <div className="min-w-0">
+            <div className="text-[10.5px] font-black text-white truncate">
+              {caseData.patientName[lang]} ·{' '}
+              <span dir="ltr" className="text-sky-300 font-mono [unicode-bidi:isolate]">{caseData.mrn}</span>
+            </div>
           </div>
+        </div>
+
+        {/* Utility controls placed on row 1 on mobile so nav pills get full 390px width */}
+        <div className="flex items-center gap-1 shrink-0 sm:hidden">
+          {journey.stage === 'intake' && (
+            <LabModeToggle labMode={activeMode} onLabModeChange={handleModeChange} compact hideCalculatorButton />
+          )}
+          <button
+            type="button"
+            onClick={() => setCalcOpen((v) => !v)}
+            aria-label="Calculator"
+            className="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 inline-flex items-center justify-center cursor-pointer"
+          >
+            <Calculator className="w-3 h-3" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setLabPadOpen(true)}
+            aria-label="Lab Pad"
+            className="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 inline-flex items-center justify-center cursor-pointer"
+          >
+            <BookOpen className="w-3 h-3" />
+          </button>
+          <button
+            type="button"
+            onClick={onToggleMute}
+            aria-label={muted ? 'Unmute' : 'Mute'}
+            className="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 inline-flex items-center justify-center cursor-pointer"
+          >
+            {muted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3" />}
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            aria-label="Reset"
+            className="w-6 h-6 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 inline-flex items-center justify-center cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+          </button>
         </div>
       </div>
 
-      {/* Breadcrumb stage chips */}
-      <nav className="flex items-center gap-1 overflow-x-auto min-w-0">
+      {/* Stage breadcrumb chips — zero clipping on 390px! */}
+      <nav
+        data-testid="journey-top-nav"
+        className="flex items-center justify-between sm:justify-center gap-0.5 sm:gap-1 w-full sm:w-auto sm:min-w-0"
+      >
         {STAGES.map((st, idx) => {
           const active = journey.stage === st.id;
           const roomDone =
@@ -453,17 +522,20 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
             (st.id === 'pcr' && Boolean(journey.pcrResult?.passed)) ||
             (st.id === 'karyotype' && Boolean(journey.karyotypeResult?.passed)) ||
             (st.id === 'report' && evaluation.passed && journey.submitted);
+          const isLatinShort = st.id === 'elisa' || st.id === 'pcr' || st.id === 'karyotype';
 
           return (
             <React.Fragment key={st.id}>
               {idx > 0 && (
-                <span className="text-slate-500 text-[9px] shrink-0">{isAr ? '←' : '→'}</span>
+                <span className="text-slate-500 text-[9px] shrink-0" aria-hidden="true">
+                  {isAr ? '←' : '→'}
+                </span>
               )}
               <button
                 type="button"
                 data-testid={`journey-crumb-${st.id}`}
                 onClick={() => setJourney((p) => ({ ...p, stage: st.id }))}
-                className={`h-6 px-2 rounded-full text-[9.5px] font-extrabold whitespace-nowrap inline-flex items-center gap-1 border cursor-pointer transition-colors ${
+                className={`h-6 px-1.5 sm:px-2 rounded-full text-[9.5px] font-extrabold whitespace-nowrap inline-flex items-center gap-0.5 sm:gap-1 border cursor-pointer transition-colors shrink-0 ${
                   active
                     ? 'bg-sky-500 text-slate-950 border-sky-400'
                     : roomDone
@@ -473,15 +545,27 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
                     : 'bg-slate-800 text-slate-300 border-slate-700 hover:bg-slate-700'
                 }`}
               >
-                {roomDone && (roomPassed ? '✓' : '!')}
-                <span>{st.label[lang]}</span>
+                {roomDone && <span>{roomPassed ? '✓' : '!'}</span>}
+                <span
+                  dir={isLatinShort ? 'ltr' : undefined}
+                  className={`sm:hidden ${isLatinShort ? '[unicode-bidi:isolate] font-mono' : ''}`}
+                >
+                  {st.shortLabel[lang]}
+                </span>
+                <span
+                  dir={isLatinShort ? 'ltr' : undefined}
+                  className={`hidden sm:inline ${isLatinShort ? '[unicode-bidi:isolate]' : ''}`}
+                >
+                  {st.label[lang]}
+                </span>
               </button>
             </React.Fragment>
           );
         })}
       </nav>
 
-      <div className="flex items-center gap-1 shrink-0">
+      {/* Desktop controls */}
+      <div className="hidden sm:flex items-center gap-1 shrink-0">
         {journey.stage === 'intake' && (
           <LabModeToggle labMode={activeMode} onLabModeChange={handleModeChange} compact hideCalculatorButton />
         )}
@@ -537,6 +621,7 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
             onExit={() => setJourney((p) => ({ ...p, stage: 'intake' }))}
             onCompleted={() => undefined}
             journeyMode
+            embeddedInJourney
             fixedCaseId={journey.caseId}
             hideStandalonePhlebotomy
             injectedTubeState={getInjectedTubeForRoom(journey, 'elisa')}
@@ -705,16 +790,24 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
                   needleRemoved &&
                   journey.gauzeApplied &&
                   journey.tourniquetRemoved &&
-                  journey.inversionCounts['yellow-sst'] >= 3 &&
-                  journey.inversionCounts['green-heparin'] >= 3 &&
-                  journey.inversionCounts['purple-edta'] >= 3 && (
+                  journey.inversionCounts['yellow-sst'] >= REQUIRED_INVERSIONS &&
+                  journey.inversionCounts['green-heparin'] >= REQUIRED_INVERSIONS &&
+                  journey.inversionCounts['purple-edta'] >= REQUIRED_INVERSIONS && (
                   <button
                     type="button"
                     data-testid="journey-enter-elisa-btn"
                     onClick={() => setJourney((p) => ({ ...p, stage: 'elisa' }))}
                     className="h-6 px-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold cursor-pointer whitespace-nowrap"
                   >
-                    {isAr ? 'دخول 1. ELISA ←' : 'Enter 1. ELISA →'}
+                    {isAr ? (
+                      <>
+                        {'دخول '}
+                        <span dir="ltr" className="inline-block [unicode-bidi:isolate] font-mono">1. ELISA</span>
+                        {' ←'}
+                      </>
+                    ) : (
+                      'Enter 1. ELISA →'
+                    )}
                   </button>
                 )}
               </div>
@@ -764,7 +857,7 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
                       journey.inversionCounts['green-heparin'],
                       journey.inversionCounts['purple-edta']
                     )}
-                    requiredInversions={3}
+                    requiredInversions={REQUIRED_INVERSIONS}
                     showMeTrigger={ghostTrigger}
                     multiTubeMode
                     drawnSequence={journey.drawSequence.map(toShort)}
@@ -819,11 +912,23 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
                         ...prev,
                         inversionCounts: {
                           ...prev.inversionCounts,
-                          [tube]: Math.min(3, prev.inversionCounts[tube] + 1),
+                          [tube]: Math.min(REQUIRED_INVERSIONS, prev.inversionCounts[tube] + 1),
                         },
                         hemolyzedByTube: vigorous
                           ? { ...prev.hemolyzedByTube, [tube]: true }
                           : prev.hemolyzedByTube,
+                      }));
+                    }}
+                    onJourneyUnmixedRouteWarning={(code) => {
+                      const tube = fromShort(code);
+                      setJourney((prev) => ({
+                        ...prev,
+                        unmixedByTube: {
+                          'yellow-sst': prev.unmixedByTube?.['yellow-sst'] ?? false,
+                          'green-heparin': prev.unmixedByTube?.['green-heparin'] ?? false,
+                          'purple-edta': prev.unmixedByTube?.['purple-edta'] ?? false,
+                          [tube]: true,
+                        },
                       }));
                     }}
                     journeyRooms={{

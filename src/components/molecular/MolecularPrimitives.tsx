@@ -931,18 +931,21 @@ export const MicropipetteSVG: React.FC<MicropipetteSVGProps> = ({
       data-testid="micropipette-tool"
       style={{ cursor: 'grab' }}
     >
-      {/* Plunger cap */}
-      <rect x="-7" y="-82" width="14" height="8" rx="3" fill="#0284C7" stroke="#0C4A6E" strokeWidth="1" />
-      <rect x="-3.5" y="-74" width="7" height="10" fill="#94A3B8" />
-      {/* Body handle */}
-      <rect x="-9" y="-64" width="18" height="44" rx="5" fill="#F8FAFC" stroke="#334155" strokeWidth="1.5" />
-      {/* Volume window */}
-      <rect x="-6" y="-54" width="12" height="18" rx="2" fill="#0F172A" />
+      {/* Generous invisible pointer hitbox (>= 44x44 rendered px) */}
+      <rect x="-24" y="-88" width="48" height="128" fill="transparent" />
+      {/* Ergonomic Plunger cap */}
+      <rect x="-8" y="-84" width="16" height="9" rx="3.5" fill="#0284C7" stroke="#0C4A6E" strokeWidth="1.1" />
+      <rect x="-3.5" y="-75" width="7" height="10" fill="#94A3B8" stroke="#475569" strokeWidth="0.6" />
+      {/* Finger hook */}
+      <path d="M 9 -60 Q 17 -60 15 -50 Q 14 -46 9 -47 Z" fill="#0284C7" stroke="#0C4A6E" strokeWidth="0.9" />
+      {/* Body handle with subtle side grip */}
+      <rect x="-10" y="-65" width="20" height="45" rx="6" fill="#F8FAFC" stroke="#334155" strokeWidth="1.5" />
+      <rect x="-7" y="-56" width="14" height="20" rx="2.5" fill="#0F172A" />
       <text
         x="0"
-        y="-42"
+        y="-43"
         textAnchor="middle"
-        fontSize="6.5"
+        fontSize="6.8"
         fontWeight="900"
         fontFamily="ui-monospace, monospace"
         fill="#7DD3FC"
@@ -950,22 +953,35 @@ export const MicropipetteSVG: React.FC<MicropipetteSVGProps> = ({
       >
         50
       </text>
+      <text
+        x="0"
+        y="-38"
+        textAnchor="middle"
+        fontSize="4.2"
+        fontWeight="800"
+        fontFamily="ui-monospace, monospace"
+        fill="#94A3B8"
+        direction="ltr"
+      >
+        µL
+      </text>
       {/* Ejector collar */}
-      <rect x="-7" y="-20" width="14" height="7" rx="1.5" fill="#0D9488" />
-      {/* Shaft */}
-      <path d="M -5 -13 L 5 -13 L 3 12 L -3 12 Z" fill="#CBD5E1" stroke="#475569" strokeWidth="1" />
+      <rect x="-8" y="-20" width="16" height="7" rx="1.8" fill="#0D9488" stroke="#0F766E" strokeWidth="0.8" />
+      {/* Shaft cone */}
+      <path d="M -5.5 -13 L 5.5 -13 L 3 12 L -3 12 Z" fill="#CBD5E1" stroke="#475569" strokeWidth="1.1" />
+      <line x1="-1.8" y1="-10" x2="-1" y2="10" stroke="#FFFFFF" strokeWidth="1.2" opacity="0.7" />
       {/* Disposable pipette tip */}
       {hasTip && (
         <g>
           <path
-            d="M -4 12 L 4 12 L 1.4 36 L -1.4 36 Z"
-            fill="rgba(255,255,255,0.85)"
+            d="M -4.2 12 L 4.2 12 L 1.4 36 L -1.4 36 Z"
+            fill="rgba(255,255,255,0.9)"
             stroke="#64748B"
             strokeWidth="1"
           />
           {plugColor && (
             <path
-              d="M -2.6 22 L 2.6 22 L 1.3 35 L -1.3 35 Z"
+              d="M -2.7 21 L 2.7 21 L 1.25 35 L -1.25 35 Z"
               fill={plugColor}
             />
           )}
@@ -975,41 +991,61 @@ export const MicropipetteSVG: React.FC<MicropipetteSVGProps> = ({
   );
 };
 
-export const TipBoxSVG: React.FC<{ x: number; y: number; isAr: boolean; highlight?: boolean }> = ({
-  x,
-  y,
-  isAr,
-  highlight = false,
-}) => (
+export const TipBoxSVG: React.FC<{
+  x: number;
+  y: number;
+  isAr: boolean;
+  highlight?: boolean;
+  usedSlots?: number;
+}> = ({ x, y, isAr, highlight = false, usedSlots = 0 }) => (
   <g transform={`translate(${x}, ${y})`} data-testid="elisa-tip-box">
+    {/* Hinged translucent open lid peeking behind */}
+    <rect
+      x="2"
+      y="-8"
+      width="70"
+      height="10"
+      rx="3"
+      fill="rgba(186,230,253,0.55)"
+      stroke={highlight ? '#0284C7' : '#94A3B8'}
+      strokeWidth="1"
+    />
+    {/* Outer rack housing */}
     <rect
       x="0"
       y="0"
       width="74"
-      height="58"
+      height="50"
       rx="8"
       fill={highlight ? '#E0F2FE' : '#F1F5F9'}
       stroke={highlight ? '#0284C7' : '#64748B'}
       strokeWidth={highlight ? 2.2 : 1.4}
     />
+    {/* Sterile blue tip grid (blanks out consumed tips) */}
     {[0, 1, 2, 3].map((row) =>
-      [0, 1, 2, 3, 4].map((col) => (
-        <circle
-          key={`${row}-${col}`}
-          cx={12 + col * 12.5}
-          cy={12 + row * 9}
-          r="3.2"
-          fill="#FFFFFF"
-          stroke="#0284C7"
-          strokeWidth="1"
-        />
-      ))
+      [0, 1, 2, 3, 4].map((col) => {
+        const idx = row * 5 + col;
+        const consumed = idx < usedSlots;
+        return (
+          <circle
+            key={`${row}-${col}`}
+            cx={12 + col * 12.5}
+            cy={10.5 + row * 9.5}
+            r="3.2"
+            fill={consumed ? '#E2E8F0' : '#FFFFFF'}
+            stroke={consumed ? '#94A3B8' : '#0284C7'}
+            strokeWidth={consumed ? 0.8 : 1.2}
+            strokeDasharray={consumed ? '1.5 1.5' : undefined}
+          />
+        );
+      })
     )}
+    {/* Label cleanly BELOW outer rim — never overlaps bottom tip circles! */}
     <text
       x="37"
-      y="53"
+      y="62"
       textAnchor="middle"
-      fontSize="8"
+      fontSize="8.5"
       fontWeight="800"
       fill="#0F172A"
       direction={isAr ? 'rtl' : 'ltr'}
@@ -1027,18 +1063,42 @@ export const WasteBinSVG: React.FC<{ x: number; y: number; isAr: boolean; highli
   highlight = false,
 }) => (
   <g transform={`translate(${x}, ${y})`} data-testid="elisa-waste-bin">
+    {/* Hinged red lid slightly angled open */}
     <path
-      d="M 6 12 L 58 12 L 52 58 L 12 58 Z"
+      d="M 4 8 L 58 2 L 60 8 L 4 12 Z"
+      fill="#DC2626"
+      stroke="#7F1D1D"
+      strokeWidth="1.1"
+    />
+    {/* Drop-slot rim */}
+    <rect
+      x="2"
+      y="9"
+      width="60"
+      height="7"
+      rx="3"
+      fill="#B91C1C"
+      stroke="#7F1D1D"
+      strokeWidth="1"
+    />
+    {/* Bin body */}
+    <path
+      d="M 7 16 L 57 16 L 52 50 L 12 50 Z"
       fill={highlight ? '#FEF2F2' : '#FEE2E2'}
       stroke={highlight ? '#DC2626' : '#B91C1C'}
       strokeWidth={highlight ? 2.2 : 1.4}
     />
-    <rect x="2" y="4" width="60" height="8" rx="3" fill="#B91C1C" />
+    {/* Inner drop slot hint */}
+    <rect x="18" y="10.8" width="28" height="3.2" rx="1.6" fill="#450A0A" opacity="0.65" />
+    {/* Minimal biohazard emblem */}
+    <circle cx="32" cy="33" r="6" fill="none" stroke="#B91C1C" strokeWidth="1.4" opacity="0.7" />
+    <circle cx="32" cy="33" r="2.2" fill="#B91C1C" opacity="0.7" />
+    {/* Label cleanly BELOW bin body */}
     <text
       x="32"
-      y="39"
+      y="62"
       textAnchor="middle"
-      fontSize="8"
+      fontSize="8.5"
       fontWeight="900"
       fill="#7F1D1D"
       direction={isAr ? 'rtl' : 'ltr'}
@@ -1061,14 +1121,21 @@ const WELL_LABELS: Record<ElisaWellId, string> = {
   pt2: 'Pt-2',
 };
 
+/** Exact 4 wells washed by the PBST comb (Blank is NOT washed in clinicalElisaEngine). */
+export const ELISA_WASH_TARGET_WELLS: readonly ElisaWellId[] = ['nc', 'pc', 'pt1', 'pt2'];
+export const ELISA_WASH_COMB_NOZZLE_COUNT = ELISA_WASH_TARGET_WELLS.length; // 4 aligned nozzles
+
 export interface ElisaStripPlateSVGProps {
   x?: number;
   y?: number;
   wells: Record<ElisaWellId, ElisaWellState>;
   phase: ElisaAssayPhase;
   hemolyzedSerum: boolean;
-  highlightWell?: ElisaWellId | 'all' | null;
+  highlightWell?: ElisaWellId | 'all' | 'washed' | null;
   measuredOd?: MeasuredOdSet | null;
+  isAr?: boolean;
+  dragReady?: boolean;
+  showDragGripHint?: boolean;
 }
 
 export const ElisaStripPlateSVG: React.FC<ElisaStripPlateSVGProps> = ({
@@ -1079,94 +1146,141 @@ export const ElisaStripPlateSVG: React.FC<ElisaStripPlateSVGProps> = ({
   hemolyzedSerum,
   highlightWell = null,
   measuredOd = null,
+  isAr = true,
+  dragReady = false,
+  showDragGripHint = false,
 }) => {
   const order: ElisaWellId[] = ['blank', 'nc', 'pc', 'pt1', 'pt2'];
 
+  const getWellStatusLabel = (id: ElisaWellId, well: ElisaWellState): string => {
+    if (measuredOd) return measuredOd[id].toFixed(2);
+    if ((phase === 'wash-1' || phase === 'wash-2') && id !== 'blank') {
+      const washCount = phase === 'wash-1' ? well.washCount1 : well.washCount2;
+      return `${washCount}/3W`;
+    }
+    if (well.stopAdded) return isAr ? 'موقوف' : 'STOP';
+    if (well.tmbAdded) return '+TMB';
+    if (well.conjugateAdded) return '+HRP';
+    if (well.washCount1 >= 3 && id !== 'blank') return isAr ? 'مغسول' : 'WASHED';
+    if (well.sampleAdded) return isAr ? 'مصل' : 'SERUM';
+    if (id === 'blank') return isAr ? 'شاهد' : 'BLANK';
+    return isAr ? 'فارغ' : '—';
+  };
+
   return (
     <g transform={`translate(${x}, ${y})`} data-testid="elisa-strip-plate">
-      {/* Plate carrier housing */}
+      {/* Recessed plate carrier housing */}
       <rect
         x="0"
         y="0"
         width="340"
-        height="92"
+        height="94"
         rx="12"
         fill="#FFFFFF"
-        stroke="#475569"
-        strokeWidth="2"
+        stroke={dragReady ? '#0D9488' : '#475569'}
+        strokeWidth={dragReady ? 2.4 : 2}
       />
-      <rect x="8" y="8" width="324" height="76" rx="8" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1" />
+      <rect x="8" y="8" width="324" height="78" rx="8" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1" />
+
+      {/* Subtle glowing side grip handle when strip movement is unlocked */}
+      {dragReady && (
+        <g data-testid="elisa-strip-drag-grip" pointerEvents="none">
+          <rect x="-10" y="24" width="12" height="46" rx="4" fill="#0D9488" stroke="#FFFFFF" strokeWidth="1.2" />
+          <line x1="-6" y1="36" x2="-6" y2="58" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
+          <line x1="-3" y1="36" x2="-3" y2="58" stroke="#FFFFFF" strokeWidth="1.5" strokeLinecap="round" />
+          {showDragGripHint && (
+            <g transform="translate(170, -10)">
+              <rect x="-46" y="-9" width="92" height="17" rx="8.5" fill="#0D9488" stroke="#FFFFFF" strokeWidth="1.2" />
+              <text
+                x="0"
+                y="2.5"
+                textAnchor="middle"
+                fontSize="8.5"
+                fontWeight="900"
+                fill="#FFFFFF"
+                direction={isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="plaintext"
+              >
+                {isAr ? 'اسحب الشريحة' : 'Drag Strip'}
+              </text>
+            </g>
+          )}
+        </g>
+      )}
 
       {order.map((id, idx) => {
         const cx = 42 + idx * 64;
-        const cy = 44;
+        const cy = 46;
         const well = wells[id];
         const fill = getWellDisplayColor(well, phase, hemolyzedSerum);
-        const isHighlighted = highlightWell === id || highlightWell === 'all';
-        const showWashBadge = phase === 'wash-1' || phase === 'wash-2';
-        const washCount = phase === 'wash-1' ? well.washCount1 : well.washCount2;
+        const isHighlighted =
+          highlightWell === id ||
+          highlightWell === 'all' ||
+          (highlightWell === 'washed' && id !== 'blank');
+        const statusText = getWellStatusLabel(id, well);
+        const isLatinStatus = /^[+\dA-Z—/.-]+$/i.test(statusText);
 
         return (
           <g key={id} data-testid={`elisa-well-${id}`}>
-            {/* Generous touch target ring */}
+            {/* Generous touch target / wash alignment halo */}
             <circle
               cx={cx}
               cy={cy}
-              r="25"
+              r="24"
               fill={isHighlighted ? 'rgba(14,165,233,0.14)' : 'transparent'}
               stroke={isHighlighted ? '#0284C7' : 'transparent'}
               strokeWidth="2"
               strokeDasharray={isHighlighted ? '4 2' : undefined}
             />
             {/* Optical flat-bottom well */}
-            <circle cx={cx} cy={cy} r="20" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.6" />
-            <circle cx={cx} cy={cy} r="17" fill={fill} />
+            <circle cx={cx} cy={cy} r="19.5" fill="#FFFFFF" stroke="#64748B" strokeWidth="1.6" />
+            <circle cx={cx} cy={cy} r="16.5" fill={fill} />
             {/* Specular rim */}
             <path
-              d={`M ${cx - 10} ${cy - 8} Q ${cx} ${cy - 14} ${cx + 10} ${cy - 8}`}
+              d={`M ${cx - 9} ${cy - 7} Q ${cx} ${cy - 13} ${cx + 9} ${cy - 7}`}
               fill="none"
               stroke="#FFFFFF"
               strokeWidth="2"
-              opacity="0.7"
+              opacity="0.72"
               strokeLinecap="round"
             />
-            {/* Label above */}
+            {/* Well ID above */}
             <text
               x={cx}
-              y="19"
+              y="20"
               textAnchor="middle"
               fontSize="9"
               fontWeight="900"
               fontFamily="ui-monospace, monospace"
               fill="#0F172A"
               direction="ltr"
+              unicodeBidi="isolate"
             >
               {WELL_LABELS[id]}
             </text>
-            {/* Status below */}
+            {/* Factual assay progression label below */}
             <text
               x={cx}
-              y="80"
+              y="81"
               textAnchor="middle"
-              fontSize="8"
+              fontSize="7.8"
               fontWeight="800"
-              fontFamily="ui-monospace, monospace"
-              fill={measuredOd ? '#0C4A6E' : '#475569'}
-              direction="ltr"
-            >
-              {measuredOd
-                ? measuredOd[id].toFixed(2)
-                : showWashBadge && id !== 'blank'
-                  ? `${washCount}/3W`
+              fontFamily={isLatinStatus ? 'ui-monospace, monospace' : undefined}
+              fill={
+                measuredOd
+                  ? '#0C4A6E'
                   : well.stopAdded
-                    ? 'STOP'
+                    ? '#92400E'
                     : well.tmbAdded
-                      ? 'TMB'
+                      ? '#1D4ED8'
                       : well.conjugateAdded
-                        ? 'HRP'
-                        : well.sampleAdded
-                          ? 'OK'
-                          : '—'}
+                        ? '#C2410C'
+                        : '#475569'
+              }
+              direction={isLatinStatus ? 'ltr' : isAr ? 'rtl' : 'ltr'}
+              unicodeBidi={isLatinStatus ? 'isolate' : 'plaintext'}
+            >
+              {statusText}
             </text>
           </g>
         );
@@ -1175,31 +1289,88 @@ export const ElisaStripPlateSVG: React.FC<ElisaStripPlateSVGProps> = ({
   );
 };
 
-export const ElisaWashCombSVG: React.FC<{ x: number; y: number; isAr: boolean; active?: boolean }> = ({
-  x,
-  y,
-  isAr,
-  active = false,
-}) => (
-  <g transform={`translate(${x}, ${y})`} data-testid="elisa-wash-comb" style={{ cursor: 'grab' }}>
-    <rect
-      x="0"
-      y="0"
-      width="112"
-      height="22"
-      rx="6"
-      fill={active ? '#0284C7' : '#0EA5E9'}
-      stroke="#0C4A6E"
-      strokeWidth="1.4"
-    />
-    {[18, 44, 70, 96].map((nx) => (
-      <rect key={nx} x={nx - 3} y="22" width="6" height="16" rx="1.5" fill="#CBD5E1" stroke="#475569" strokeWidth="1" />
-    ))}
-    <text x="56" y="14" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#FFFFFF">
-      {isAr ? 'مشط الغسيل PBST' : 'PBST Wash Comb'}
-    </text>
-  </g>
-);
+export const ElisaWashCombSVG: React.FC<{
+  x: number;
+  y: number;
+  isAr: boolean;
+  active?: boolean;
+  streaming?: boolean;
+  showGuide?: boolean;
+}> = ({ x, y, isAr, active = false, streaming = false, showGuide = false }) => {
+  // 4 nozzles spaced EXACTLY 64px apart so when comb x=132 they sit dead-center over NC(146), PC(210), Pt-1(274), Pt-2(338)!
+  const nozzleXs = [14, 78, 142, 206];
+  return (
+    <g transform={`translate(${x}, ${y})`} data-testid="elisa-wash-comb" data-nozzle-count="4" style={{ cursor: 'grab' }}>
+      {/* Generous grab handle hitbox */}
+      <rect x="-6" y="-6" width="232" height="50" fill="transparent" />
+      {/* Training alignment guide lines descending to NC..Pt-2 */}
+      {showGuide &&
+        nozzleXs.map((nx) => (
+          <line
+            key={`g-${nx}`}
+            x1={nx}
+            y1={40}
+            x2={nx}
+            y2={76}
+            stroke="#0284C7"
+            strokeWidth="1.2"
+            strokeDasharray="3 3"
+            opacity="0.6"
+            pointerEvents="none"
+          />
+        ))}
+      {/* Manifold bar */}
+      <rect
+        x="0"
+        y="0"
+        width="220"
+        height="24"
+        rx="7"
+        fill={active ? '#0284C7' : '#0EA5E9'}
+        stroke="#0C4A6E"
+        strokeWidth="1.5"
+      />
+      {/* Subtle sheen */}
+      <rect x="6" y="3" width="208" height="4" rx="2" fill="#FFFFFF" opacity="0.28" pointerEvents="none" />
+      {/* 4 steel dispensing nozzles aligned to NC, PC, Pt-1, Pt-2 */}
+      {nozzleXs.map((nx) => (
+        <g key={nx}>
+          <rect x={nx - 3.5} y="24" width="7" height="16" rx="1.5" fill="#CBD5E1" stroke="#475569" strokeWidth="1" />
+          <circle cx={nx} cy="40" r="2" fill="#0EA5E9" />
+          {streaming && (
+            <g pointerEvents="none">
+              <line x1={nx} y1="41" x2={nx} y2="66" stroke="#38BDF8" strokeWidth="3" strokeLinecap="round" opacity="0.72" />
+              <circle cx={nx - 2} cy="56" r="1.8" fill="#7DD3FC" opacity="0.85" />
+              <circle cx={nx + 2.5} cy="63" r="1.5" fill="#BAE6FD" opacity="0.9" />
+            </g>
+          )}
+        </g>
+      ))}
+      <text
+        x="110"
+        y="15.5"
+        textAnchor="middle"
+        fontSize="9.2"
+        fontWeight="900"
+        fill="#FFFFFF"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+        pointerEvents="none"
+      >
+        {isAr ? (
+          <>
+            {'مشط الغسيل '}
+            <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
+              PBST
+            </tspan>
+          </>
+        ) : (
+          'PBST Wash Comb'
+        )}
+      </text>
+    </g>
+  );
+};
 
 export const ElisaReaderSVG: React.FC<{
   x: number;
@@ -1207,47 +1378,97 @@ export const ElisaReaderSVG: React.FC<{
   plateInserted: boolean;
   ready: boolean;
   isAr: boolean;
-}> = ({ x, y, plateInserted, ready, isAr }) => (
-  <g transform={`translate(${x}, ${y})`} data-testid="elisa-reader-unit">
-    <rect
-      x="0"
-      y="0"
-      width="148"
-      height="66"
-      rx="10"
-      fill="#F8FAFC"
-      stroke={ready ? '#0284C7' : '#64748B'}
-      strokeWidth={ready ? 2.2 : 1.5}
-    />
-    <rect x="10" y="10" width="128" height="20" rx="5" fill="#0F172A" />
-    <text
-      x="74"
-      y="23"
-      textAnchor="middle"
-      fontSize="9"
-      fontWeight="900"
-      fontFamily="ui-monospace, monospace"
-      fill={plateInserted ? '#4ADE80' : '#7DD3FC'}
-      direction="ltr"
-    >
-      {plateInserted ? 'READING 450nm…' : 'READER • 450 nm'}
-    </text>
-    {/* Plate bay slot */}
-    <rect
-      x="18"
-      y="38"
-      width="112"
-      height="14"
-      rx="3"
-      fill={plateInserted ? '#0D9488' : '#E2E8F0'}
-      stroke="#475569"
-      strokeWidth="1.2"
-    />
-    <text x="74" y="61" textAnchor="middle" fontSize="8" fontWeight="800" fill="#334155">
-      {isAr ? 'اسحب الشريحة للقراءة' : 'Drop Strip to Read'}
-    </text>
-  </g>
-);
+  measuredOd?: MeasuredOdSet | null;
+}> = ({ x, y, plateInserted, ready, isAr, measuredOd = null }) => {
+  const barKeys: ElisaWellId[] = ['blank', 'nc', 'pc', 'pt1', 'pt2'];
+  return (
+    <g transform={`translate(${x}, ${y})`} data-testid="elisa-reader-unit">
+      {/* Sleek benchtop microplate reader housing */}
+      <rect
+        x="0"
+        y="0"
+        width="174"
+        height="76"
+        rx="12"
+        fill="#F8FAFC"
+        stroke={ready ? '#0284C7' : '#64748B'}
+        strokeWidth={ready ? 2.4 : 1.6}
+      />
+      <rect x="0" y="0" width="174" height="10" rx="5" fill="#E2E8F0" opacity="0.65" />
+      {/* Dark digital readout */}
+      <rect x="10" y="10" width="154" height="23" rx="6" fill="#0F172A" />
+      <text
+        x="87"
+        y="25"
+        textAnchor="middle"
+        fontSize="9.2"
+        fontWeight="900"
+        fill={plateInserted ? '#4ADE80' : '#7DD3FC'}
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+      >
+        {plateInserted ? (
+          <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
+            450 nm • READING…
+          </tspan>
+        ) : isAr ? (
+          <>
+            {'قارئ '}
+            <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
+              OD • 450 nm
+            </tspan>
+          </>
+        ) : (
+          <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
+            READER • 450 nm
+          </tspan>
+        )}
+      </text>
+      {/* Live mini OD₄₅₀ bars when read OR motorized strip drawer slot */}
+      {measuredOd ? (
+        <g transform="translate(22, 41)">
+          {barKeys.map((k, idx) => {
+            const h = Math.max(3, Math.min(20, (measuredOd[k] / 2.2) * 20));
+            return (
+              <rect
+                key={k}
+                x={idx * 26}
+                y={20 - h}
+                width="18"
+                height={h}
+                rx="2"
+                fill={k === 'pc' ? '#0284C7' : k === 'nc' || k === 'blank' ? '#94A3B8' : '#0D9488'}
+              />
+            );
+          })}
+        </g>
+      ) : (
+        <rect
+          x="16"
+          y="42"
+          width="142"
+          height="16"
+          rx="4"
+          fill={plateInserted ? '#0D9488' : ready ? '#E0F2FE' : '#E2E8F0'}
+          stroke={ready ? '#0284C7' : '#475569'}
+          strokeWidth="1.3"
+        />
+      )}
+      <text
+        x="87"
+        y="69"
+        textAnchor="middle"
+        fontSize="8.3"
+        fontWeight="800"
+        fill="#334155"
+        direction={isAr ? 'rtl' : 'ltr'}
+        unicodeBidi="plaintext"
+      >
+        {isAr ? 'اسحب الشريحة للقراءة' : 'Drop Strip to Read'}
+      </text>
+    </g>
+  );
+};
 
 /* -------------------------------------------------------------------------- */
 /* 6. ElisaRealityBridgeCard (Scene 4 ONLY — Exam Mode Locked Until Submit)   */

@@ -5,6 +5,15 @@ export type ShortTubeCode = 'SST' | 'HEP' | 'EDTA';
 
 export const SHORT_TUBE_ORDER: readonly ShortTubeCode[] = ['SST', 'HEP', 'EDTA'] as const;
 
+/** Single source of truth for gentle inversions required per tube in CLSI journey (3 × 3 = 9). */
+export const REQUIRED_INVERSIONS = 3;
+
+/** Tap-to-invert allows small finger wobble (< 12 px) before treating gesture as a drag/swipe. */
+export const TAP_MAX_DISTANCE_PX = 12;
+
+/** Vertical swipe distance (|dy| >= 22 px) triggering 1 gentle inversion flip on a drawn rack tube. */
+export const SWIPE_INVERT_MIN_DY_PX = 22;
+
 export function shortCodeToVacutainer(code: ShortTubeCode): VacutainerTubeType {
   if (code === 'HEP') return 'heparin-green';
   if (code === 'EDTA') return 'edta-purple';
@@ -140,6 +149,14 @@ export const TOURNIQUET_SNAP_RADIUS = 64;
 /* Strict Ordered Phlebotomy State Machine                                    */
 /* -------------------------------------------------------------------------- */
 
+export interface JourneyRoomCueTarget {
+  roomId: 'elisa' | 'pcr' | 'karyotype';
+  assignedTube: ShortTubeCode;
+  requiredTube: ShortTubeCode;
+  labelAr: string;
+  labelEn: string;
+}
+
 export interface PhlebotomySnapshot {
   mode: LabMode;
   hasTourniquet: boolean;
@@ -163,6 +180,42 @@ export interface PhlebotomySnapshot {
   /** Multi-tube mode only */
   multiTubeMode?: boolean;
   nextJourneyTube?: ShortTubeCode | null;
+  drawnSequence?: readonly ShortTubeCode[];
+  inversionsByCode?: Record<ShortTubeCode, number>;
+  journeyRooms?: readonly JourneyRoomCueTarget[];
+}
+
+export function getTubeSlotCenter(code: ShortTubeCode): { x: number; y: number } {
+  const slot = PHLEB_ANCHORS.tubeSlots[code];
+  return { x: slot.x, y: slot.centerY };
+}
+
+export function getJourneyRoomAnchor(roomIdx: number): { x: number; y: number } {
+  const clamped = Math.max(0, Math.min(2, roomIdx));
+  return { x: 18 + clamped * 120 + 56, y: PHLEB_ANCHORS.roomBay.y + 40 };
+}
+
+export function getNextUnmixedJourneyTube(
+  drawnSequence: readonly ShortTubeCode[],
+  inversionsByCode: Record<ShortTubeCode, number> | undefined,
+  requiredInversions: number
+): ShortTubeCode | null {
+  if (!inversionsByCode) return null;
+  return (
+    SHORT_TUBE_ORDER.find(
+      (code) => drawnSequence.includes(code) && (inversionsByCode[code] ?? 0) < requiredInversions
+    ) ?? null
+  );
+}
+
+export function canInvertJourneyTube(
+  code: ShortTubeCode,
+  drawnSequence: readonly ShortTubeCode[],
+  needleRemoved: boolean,
+  inversionsDone: number,
+  requiredInversions: number
+): boolean {
+  return drawnSequence.includes(code) && needleRemoved && inversionsDone < requiredInversions;
 }
 
 export function isAlcoholComplete(alcoholPct: number): boolean {
@@ -271,7 +324,30 @@ export function computePhlebotomyCue(
   snap: PhlebotomySnapshot,
   isAr: boolean
 ): PhlebotomyCue | null {
-  if (snap.mode === 'exam' || isPhlebotomyComplete(snap)) return null;
+  if (snap.mode === 'exam') return null;
+
+  // In multi-tube mode, after all 9 inversions finish, still guide any misrouted room card before returning null.
+  if (isPhlebotomyComplete(snap)) {
+    if (snap.multiTubeMode && snap.journeyRooms) {
+      const mismatchIdx = snap.journeyRooms.findIndex((r) => r.assignedTube !== r.requiredTube);
+      if (mismatchIdx !== -1) {
+        const rm = snap.journeyRooms[mismatchIdx];
+        const fromPt = getTubeSlotCenter(rm.requiredTube);
+        const toPt = getJourneyRoomAnchor(mismatchIdx);
+        return {
+          stepKey: `route-${rm.roomId}-${rm.requiredTube.toLowerCase()}`,
+          instruction: isAr
+            ? `اسحب ${rm.requiredTube} إلى ${rm.labelAr}`
+            : `Drag ${rm.requiredTube} onto ${rm.labelEn}`,
+          from: fromPt,
+          to: toPt,
+          actionType: 'drag',
+          targetLabel: `${rm.requiredTube} → ${isAr ? rm.labelAr : rm.labelEn}`,
+        };
+      }
+    }
+    return null;
+  }
 
   if (snap.requiresBarcode && !snap.barcodeVerified) {
     return {
@@ -389,6 +465,27 @@ export function computePhlebotomyCue(
       actionType: 'drag',
       targetLabel: isAr ? 'شاش' : 'Gauze',
     };
+  }
+
+  if (snap.multiTubeMode) {
+    const seq = snap.drawnSequence ?? SHORT_TUBE_ORDER;
+    const unmixedTube = getNextUnmixedJourneyTube(seq, snap.inversionsByCode, snap.requiredInversions);
+    if (unmixedTube) {
+      const done = snap.inversionsByCode?.[unmixedTube] ?? 0;
+      const slotPt = getTubeSlotCenter(unmixedTube);
+      return {
+        stepKey: `invert-${unmixedTube.toLowerCase()}`,
+        instruction: isAr
+          ? `انقر للقلب ${unmixedTube} (${done}/${snap.requiredInversions})`
+          : `Tap to invert ${unmixedTube} (${done}/${snap.requiredInversions})`,
+        from: slotPt,
+        to: { x: slotPt.x, y: slotPt.y - 34 },
+        actionType: 'tap',
+        targetLabel: isAr
+          ? `انقر للقلب (${done}/${snap.requiredInversions})`
+          : `Tap to invert (${done}/${snap.requiredInversions})`,
+      };
+    }
   }
 
   if (snap.inversionsDone < snap.requiredInversions) {

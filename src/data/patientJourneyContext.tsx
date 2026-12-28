@@ -143,6 +143,7 @@ export interface PatientJourneyState {
   drawnFillPct: Record<JourneyTubeType, number>;
   inversionCounts: Record<JourneyTubeType, number>;
   hemolyzedByTube: Record<JourneyTubeType, boolean>;
+  unmixedByTube?: Record<JourneyTubeType, boolean>;
   clsiOrderOk: boolean;
   tubeAssignments: Record<JourneyRoomId, JourneyTubeType>;
 
@@ -215,6 +216,11 @@ export function createInitialJourneyState(
       'purple-edta': 0,
     },
     hemolyzedByTube: {
+      'yellow-sst': false,
+      'green-heparin': false,
+      'purple-edta': false,
+    },
+    unmixedByTube: {
       'yellow-sst': false,
       'green-heparin': false,
       'purple-edta': false,
@@ -359,6 +365,19 @@ export function evaluateIntegratedJourney(
         detail: {
           ar: 'الرجّ العنيف يكسّر كريات الدم الحمراء ويشوّه قراءات التحليل.',
           en: 'Vigorous shaking ruptured RBCs and compromised downstream analytical accuracy.',
+        },
+      });
+    }
+    if (state.unmixedByTube?.[entry.assigned]) {
+      findings.push({
+        severity: 'warning',
+        title: {
+          ar: `نقل أنبوب غير مقلوب لغرفة ${room.toUpperCase()}`,
+          en: `Unmixed Tube Routed to ${room.toUpperCase()}`,
+        },
+        detail: {
+          ar: 'عدم قلب الأنبوب بلطف يسبّب تجلطات دقيقة (Microclots) أو عدم تجانس المضافات.',
+          en: 'Routing a tube before complete gentle inversion risks microclots or uneven additive mixing.',
         },
       });
     }

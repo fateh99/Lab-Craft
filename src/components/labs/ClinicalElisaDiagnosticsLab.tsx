@@ -102,6 +102,8 @@ export interface ClinicalElisaDiagnosticsLabProps {
   };
   fixedCaseId?: MolecularCaseId;
   hideStandalonePhlebotomy?: boolean;
+  /** Suppresses duplicated inner header/icons when embedded inside FullPatientJourneyLab */
+  embeddedInJourney?: boolean;
   onJourneyRoomComplete?: (summary: ElisaJourneyRoomSummary) => void;
 }
 
@@ -123,23 +125,114 @@ type DragItem =
   | 'wash-comb'
   | 'elisa-plate';
 
-interface ReagentBottleSpec {
+export interface ReagentBottleSpec {
   id: Exclude<PipetteTipState, 'none' | 'clean'>;
   x: number;
   y: number;
   label: string;
-  color: string;
+  capColor: string;
+  glassColor: string;
+  liquidColor: string;
   textColor: string;
+  amberGlass?: boolean;
+  acidRing?: boolean;
 }
 
-const REAGENT_BOTTLES: readonly ReagentBottleSpec[] = [
-  { id: 'nc', x: 24, y: 246, label: 'NC', color: '#E2E8F0', textColor: '#0F172A' },
-  { id: 'pc', x: 86, y: 246, label: 'PC', color: '#F59E0B', textColor: '#FFFFFF' },
-  { id: 'patient', x: 148, y: 246, label: 'PT', color: '#FDE047', textColor: '#0F172A' },
-  { id: 'conjugate', x: 210, y: 246, label: 'HRP', color: '#FB923C', textColor: '#FFFFFF' },
-  { id: 'tmb', x: 272, y: 246, label: 'TMB', color: '#2563EB', textColor: '#FFFFFF' },
-  { id: 'stop', x: 334, y: 246, label: 'H₂SO₄', color: '#0F172A', textColor: '#FFFFFF' },
+/** Single shared coordinate map for ELISA Scene 3 (viewBox="0 0 420 500"). */
+export const S3_ANCHORS = {
+  stripOrigin: { x: 40, y: 74 },
+  stripCenter: { x: 210, y: 121 },
+  /** Wash comb parked directly above the 4 washed wells (NC, PC, Pt-1, Pt-2; Blank NOT washed). */
+  washCombDock: { x: 132, y: 12 },
+  wells: {
+    blank: { x: 82, y: 120 },
+    nc: { x: 146, y: 120 },
+    pc: { x: 210, y: 120 },
+    pt1: { x: 274, y: 120 },
+    pt2: { x: 338, y: 120 },
+  } as Record<ElisaWellId, { x: number; y: number }>,
+  tipBoxOrigin: { x: 22, y: 304 },
+  tipBoxCenter: { x: 59, y: 329 },
+  wasteBinOrigin: { x: 126, y: 304 },
+  wasteBinCenter: { x: 158, y: 329 },
+  tipStatusCard: { x: 214, y: 304, w: 108, h: 52 },
+  /** Dedicated right-side stand strictly clear of reagent bottles (y<=268) and strip (y<=168). */
+  pipetteStand: { x: 368, y: 342 },
+  readerOrigin: { x: 20, y: 406 },
+  readerCenter: { x: 107, y: 444 },
+  incubatorOrigin: { x: 212, y: 406 },
+  incubatorCenter: { x: 306, y: 444 },
+} as const;
+
+export const REAGENT_BOTTLES: readonly ReagentBottleSpec[] = [
+  {
+    id: 'nc',
+    x: 20,
+    y: 198,
+    label: 'NC',
+    capColor: '#64748B',
+    glassColor: '#F8FAFC',
+    liquidColor: '#CBD5E1',
+    textColor: '#0F172A',
+  },
+  {
+    id: 'pc',
+    x: 84,
+    y: 198,
+    label: 'PC',
+    capColor: '#D97706',
+    glassColor: '#FFFBEB',
+    liquidColor: '#FDE68A',
+    textColor: '#78350F',
+  },
+  {
+    id: 'patient',
+    x: 148,
+    y: 198,
+    label: 'PT',
+    capColor: '#EAB308',
+    glassColor: '#FEFCE8',
+    liquidColor: '#FACC15',
+    textColor: '#713F12',
+  },
+  {
+    id: 'conjugate',
+    x: 212,
+    y: 198,
+    label: 'HRP',
+    capColor: '#EA580C',
+    glassColor: '#FFF7ED',
+    liquidColor: '#FB923C',
+    textColor: '#7C2D12',
+  },
+  {
+    id: 'tmb',
+    x: 276,
+    y: 198,
+    label: 'TMB',
+    capColor: '#2563EB',
+    glassColor: '#78350F',
+    liquidColor: '#451A03',
+    textColor: '#FEF3C7',
+    amberGlass: true,
+  },
+  {
+    id: 'stop',
+    x: 340,
+    y: 198,
+    label: 'H₂SO₄',
+    capColor: '#0F172A',
+    glassColor: '#334155',
+    liquidColor: '#475569',
+    textColor: '#F8FAFC',
+    acidRing: true,
+  },
 ];
+
+/** Strict phase gating: ELISA strip drag is ONLY unlocked when moving to incubator or reader! */
+export function isElisaStripDragAllowed(phase: ReturnType<typeof getElisaAssayPhase>): boolean {
+  return phase === 'incubate-1' || phase === 'incubate-2' || phase === 'read';
+}
 
 const SCENE_TABS: Array<{ id: ClinicalElisaSceneId; num: number; title: LocalizedText }> = [
   { id: 'scene1', num: 1, title: { ar: 'السحب', en: 'Draw' } },
@@ -148,13 +241,7 @@ const SCENE_TABS: Array<{ id: ClinicalElisaSceneId; num: number; title: Localize
   { id: 'scene4', num: 4, title: { ar: 'القرار', en: 'Report' } },
 ];
 
-const WELL_CENTERS: Record<ElisaWellId, { x: number; y: number }> = {
-  blank: { x: 82, y: 174 },
-  nc: { x: 146, y: 174 },
-  pc: { x: 210, y: 174 },
-  pt1: { x: 274, y: 174 },
-  pt2: { x: 338, y: 174 },
-};
+const WELL_CENTERS: Record<ElisaWellId, { x: number; y: number }> = S3_ANCHORS.wells;
 
 function dist(a: { x: number; y: number }, b: { x: number; y: number }): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -169,8 +256,10 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
   injectedTubeState,
   fixedCaseId,
   hideStandalonePhlebotomy = false,
+  embeddedInJourney,
   onJourneyRoomComplete,
 }) => {
+  const isEmbedded = embeddedInJourney ?? journeyMode;
   const { lang, isRtl } = useI18n();
   const isAr = lang === 'ar';
   const diagCtx = useLabDiagnosticsOptional();
@@ -235,13 +324,20 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
   const [dragPt, setDragPt] = useState<{ x: number; y: number } | null>(null);
   const [needleOffset, setNeedleOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [flipAngle, setFlipAngle] = useState<0 | 180>(0);
-  const [pipettePos, setPipettePos] = useState<{ x: number; y: number }>({ x: 354, y: 378 });
-  const [washPos, setWashPos] = useState<{ x: number; y: number }>({ x: 154, y: 80 });
+  const [pipettePos, setPipettePos] = useState<{ x: number; y: number }>(S3_ANCHORS.pipetteStand);
+  const [washPos, setWashPos] = useState<{ x: number; y: number }>(S3_ANCHORS.washCombDock);
+  const [washStreaming, setWashStreaming] = useState(false);
+  const [hoverTarget, setHoverTarget] = useState<string | null>(null);
+  const [dropletFx, setDropletFx] = useState<{ x: number; y: number; color: string; id: number } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [showMeTrigger, setShowMeTrigger] = useState(0);
   const [labPadOpen, setLabPadOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [calcContext, setCalcContext] = useState<CalcContextValue[]>([]);
+
+  // Initial grab offset so objects never jump sideways on touch-down
+  const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const dropletTimerRef = useRef<number | null>(null);
 
   // Shake / inversion velocity tracking (smooth vertical 0°↔180° flip)
   const mixLastYRef = useRef<number | null>(null);
@@ -251,6 +347,19 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
   const mixMovedRef = useRef(false);
   const washPassedPlateRef = useRef(false);
   const completionFiredRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      if (dropletTimerRef.current !== null) window.clearTimeout(dropletTimerRef.current);
+    };
+  }, []);
+
+  // Automatically park micropipette safely in stand when strip-moving phase begins
+  useEffect(() => {
+    if (state.scene === 'scene3' && isElisaStripDragAllowed(assayPhase) && activeDrag !== 'pipette') {
+      setPipettePos(S3_ANCHORS.pipetteStand);
+    }
+  }, [state.scene, assayPhase, activeDrag]);
 
   const triggerGentleFlip = useCallback(() => {
     setFlipAngle((prev) => (prev === 0 ? 180 : 0));
@@ -433,8 +542,8 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
       setState(createInitialClinicalElisaState(nextMode, nextCase));
       setNeedleOffset({ x: 0, y: 0 });
       setFlipAngle(0);
-      setPipettePos({ x: 354, y: 378 });
-      setWashPos({ x: 154, y: 80 });
+      setPipettePos(S3_ANCHORS.pipetteStand);
+      setWashPos(S3_ANCHORS.washCombDock);
     },
     [diagCtx]
   );
@@ -447,8 +556,8 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
     setState(createInitialClinicalElisaState(mode, nextCase));
     setNeedleOffset({ x: 0, y: 0 });
     setFlipAngle(0);
-    setPipettePos({ x: 354, y: 378 });
-    setWashPos({ x: 154, y: 80 });
+    setPipettePos(S3_ANCHORS.pipetteStand);
+    setWashPos(S3_ANCHORS.washCombDock);
   }, [mode, state.caseId]);
 
   const handleCaseSelect = useCallback(
@@ -459,8 +568,8 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
       setState(createInitialClinicalElisaState('training', nextId));
       setNeedleOffset({ x: 0, y: 0 });
       setFlipAngle(0);
-      setPipettePos({ x: 354, y: 378 });
-      setWashPos({ x: 154, y: 80 });
+      setPipettePos(S3_ANCHORS.pipetteStand);
+      setWashPos(S3_ANCHORS.washCombDock);
     },
     [mode]
   );
@@ -683,6 +792,7 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
     }
 
     if (state.scene === 'scene3') {
+      const standOrigin = S3_ANCHORS.pipetteStand;
       if (assayPhase === 'sample-loading') {
         const nextWell: ElisaWellId = !state.wells.nc.sampleAdded
           ? 'nc'
@@ -696,9 +806,9 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
         if (state.tipState === 'none') {
           return {
             stepKey: `s3-tip-${nextWell}`,
-            instruction: isAr ? 'اسحب الماصّة لعلبة الأطراف لتركيب طرف نظيف' : 'Drag pipette to tip box for fresh tip',
-            from: { x: pipettePos.x, y: pipettePos.y },
-            to: { x: 65, y: 382 },
+            instruction: isAr ? 'اسحب الماصّة 50 µL لعلبة الأطراف لتركيب طرف نظيف' : 'Drag 50 µL pipette to tip box for fresh tip',
+            from: standOrigin,
+            to: S3_ANCHORS.tipBoxCenter,
             actionType: 'drag',
             label: isAr ? 'طرف جديد' : 'New tip',
           };
@@ -707,8 +817,8 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
           return {
             stepKey: `s3-eject-${nextWell}`,
             instruction: isAr ? 'اسحب الماصّة لسلة النفايات لتغيير الطرف' : 'Drag pipette to waste bin to eject tip',
-            from: { x: pipettePos.x, y: pipettePos.y },
-            to: { x: 158, y: 382 },
+            from: standOrigin,
+            to: S3_ANCHORS.wasteBinCenter,
             actionType: 'drag',
             label: isAr ? 'تخلّص' : 'Eject',
           };
@@ -718,28 +828,30 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
           return {
             stepKey: `s3-asp-${neededReagent}`,
             instruction: isAr ? `اسحب الماصّة لزجاجة ${bottle.label} للشفط` : `Aspirate ${bottle.label} with micropipette`,
-            from: { x: pipettePos.x, y: pipettePos.y },
-            to: { x: bottle.x + 25, y: bottle.y + 22 },
+            from: standOrigin,
+            to: { x: bottle.x + 27, y: bottle.y + 12 },
             actionType: 'drag',
             label: bottle.label,
           };
         }
         return {
           stepKey: `s3-disp-${nextWell}`,
-          instruction: isAr ? `وزّع ${neededReagent.toUpperCase()} في البئر ${nextWell.toUpperCase()}` : `Dispense into ${nextWell.toUpperCase()} well`,
-          from: { x: pipettePos.x, y: pipettePos.y },
+          instruction: isAr
+            ? `وزّع ${neededReagent === 'patient' ? 'PT' : neededReagent.toUpperCase()} في البئر ${nextWell === 'pt1' ? 'Pt-1' : nextWell === 'pt2' ? 'Pt-2' : nextWell.toUpperCase()}`
+            : `Dispense into ${nextWell.toUpperCase()} well`,
+          from: standOrigin,
           to: WELL_CENTERS[nextWell],
           actionType: 'drag',
-          label: nextWell.toUpperCase(),
+          label: nextWell === 'pt1' ? 'Pt-1' : nextWell === 'pt2' ? 'Pt-2' : nextWell.toUpperCase(),
         };
       }
 
       if (assayPhase === 'incubate-1' || assayPhase === 'incubate-2') {
         return {
           stepKey: `s3-${assayPhase}`,
-          instruction: isAr ? 'اسحب شريحة ELISA إلى حاضنة 37 °C' : 'Drag ELISA strip into 37 °C incubator',
-          from: { x: 210, y: 174 },
-          to: { x: 274, y: 444 },
+          instruction: isAr ? 'اسحب شريحة ELISA إلى الحاضنة عند 37 °C' : 'Drag ELISA strip into 37 °C incubator',
+          from: S3_ANCHORS.stripCenter,
+          to: S3_ANCHORS.incubatorCenter,
           actionType: 'drag',
           label: '37 °C',
         };
@@ -748,9 +860,9 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
       if (assayPhase === 'wash-1' || assayPhase === 'wash-2') {
         return {
           stepKey: `s3-${assayPhase}`,
-          instruction: isAr ? 'مرّر مشط الغسيل PBST فوق الآبار (3×)' : 'Swipe PBST wash comb across wells (3×)',
-          from: { x: washPos.x + 56, y: washPos.y + 18 },
-          to: { x: 210, y: 174 },
+          instruction: isAr ? 'مرّر مشط الغسيل PBST فوق NC و PC و Pt-1 و Pt-2 (3×)' : 'Swipe PBST wash comb across NC–Pt-2 (3×)',
+          from: { x: S3_ANCHORS.washCombDock.x + 110, y: S3_ANCHORS.washCombDock.y + 18 },
+          to: { x: 242, y: S3_ANCHORS.stripCenter.y },
           actionType: 'drag',
           label: isAr ? 'غسيل 3×' : 'Wash 3×',
         };
@@ -766,56 +878,69 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
               ? !state.wells[id].tmbAdded
               : !state.wells[id].stopAdded
         )!;
+        const wellLabel = nextWell === 'pt1' ? 'Pt-1' : nextWell === 'pt2' ? 'Pt-2' : nextWell.toUpperCase();
         if (state.tipState === 'none') {
           return {
             stepKey: `s3-tip-${reagentId}`,
-            instruction: isAr ? `ركّب طرفاً نظيفاً قبل إضافة ${bottle.label}` : `Mount fresh tip for ${bottle.label}`,
-            from: { x: pipettePos.x, y: pipettePos.y },
-            to: { x: 65, y: 382 },
+            instruction: isAr
+              ? reagentId === 'conjugate'
+                ? 'ركّب طرفاً نظيفاً لإضافة كاشف HRP-Conjugate للآبار'
+                : `ركّب طرفاً نظيفاً قبل إضافة ${bottle.label}`
+              : `Mount fresh tip for ${bottle.label}`,
+            from: standOrigin,
+            to: S3_ANCHORS.tipBoxCenter,
             actionType: 'drag',
+            label: isAr ? 'طرف جديد' : 'New tip',
           };
         }
         if (state.tipState !== 'clean' && state.tipState !== reagentId) {
           return {
             stepKey: `s3-eject-${reagentId}`,
             instruction: isAr ? 'ارمِ الطرف المستعمل في النفايات' : 'Eject previous tip into waste bin',
-            from: { x: pipettePos.x, y: pipettePos.y },
-            to: { x: 158, y: 382 },
+            from: standOrigin,
+            to: S3_ANCHORS.wasteBinCenter,
             actionType: 'drag',
+            label: isAr ? 'تخلّص' : 'Eject',
           };
         }
         if (state.tipState === 'clean') {
           return {
             stepKey: `s3-asp-${reagentId}`,
-            instruction: isAr ? `اشفط ${bottle.label} من الزجاجة` : `Aspirate ${bottle.label} reagent`,
-            from: { x: pipettePos.x, y: pipettePos.y },
-            to: { x: bottle.x + 25, y: bottle.y + 22 },
+            instruction: isAr
+              ? reagentId === 'conjugate'
+                ? 'أضف كاشف HRP-Conjugate للآبار — اشفط من زجاجة HRP'
+                : `اشفط ${bottle.label} من الزجاجة`
+              : `Aspirate ${bottle.label} reagent`,
+            from: standOrigin,
+            to: { x: bottle.x + 27, y: bottle.y + 12 },
             actionType: 'drag',
             label: bottle.label,
           };
         }
         return {
           stepKey: `s3-disp-${reagentId}-${nextWell}`,
-          instruction: isAr ? `أضف ${bottle.label} إلى البئر ${nextWell.toUpperCase()}` : `Dispense ${bottle.label} into ${nextWell.toUpperCase()}`,
-          from: { x: pipettePos.x, y: pipettePos.y },
+          instruction: isAr
+            ? `أضف ${reagentId === 'conjugate' ? 'كاشف HRP-Conjugate' : bottle.label} إلى البئر ${wellLabel}`
+            : `Dispense ${bottle.label} into ${wellLabel}`,
+          from: standOrigin,
           to: WELL_CENTERS[nextWell],
           actionType: 'drag',
-          label: nextWell.toUpperCase(),
+          label: wellLabel,
         };
       }
 
       return {
         stepKey: 's3-read',
-        instruction: isAr ? 'اسحب شريحة ELISA إلى قارئ 450 nm' : 'Drag ELISA strip into 450 nm reader',
-        from: { x: 210, y: 174 },
-        to: { x: 98, y: 448 },
+        instruction: isAr ? 'اسحب شريحة ELISA إلى قارئ OD • 450 nm' : 'Drag ELISA strip into 450 nm reader',
+        from: S3_ANCHORS.stripCenter,
+        to: S3_ANCHORS.readerCenter,
         actionType: 'drag',
         label: '450 nm',
       };
     }
 
     return null;
-  }, [assayPhase, isAr, mode, pipettePos, state, washPos]);
+  }, [assayPhase, isAr, mode, state]);
 
   // Unified SVG pointer handlers
   const handlePointerMove = useCallback(
@@ -827,17 +952,36 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
       setDragPt(pt);
 
       if (activeDrag === 'pipette') {
-        setPipettePos(pt);
+        const nextX = pt.x - dragOffsetRef.current.x;
+        const nextY = pt.y - dragOffsetRef.current.y;
+        setPipettePos({ x: nextX, y: nextY });
+        const tipPt = { x: nextX, y: nextY + 30 };
+        if (dist(tipPt, S3_ANCHORS.tipBoxCenter) < 48) {
+          setHoverTarget('tip-box');
+        } else if (dist(tipPt, S3_ANCHORS.wasteBinCenter) < 48) {
+          setHoverTarget('waste-bin');
+        } else {
+          const b = REAGENT_BOTTLES.find((bt) => dist(tipPt, { x: bt.x + 27, y: bt.y + 24 }) < 34);
+          if (b) setHoverTarget(`bottle-${b.id}`);
+          else {
+            const w = (Object.keys(WELL_CENTERS) as ElisaWellId[]).find((id) => dist(tipPt, WELL_CENTERS[id]) < 34);
+            setHoverTarget(w ? `well-${w}` : null);
+          }
+        }
       } else if (activeDrag === 'needle-remove') {
         setNeedleOffset({
           x: pt.x - 224,
           y: pt.y - 188,
         });
       } else if (activeDrag === 'wash-comb') {
-        setWashPos({ x: pt.x - 56, y: pt.y - 12 });
-        if (pt.y > 142 && pt.y < 214 && pt.x > 70 && pt.x < 350) {
+        const cx = pt.x - dragOffsetRef.current.x;
+        const cy = pt.y - dragOffsetRef.current.y;
+        setWashPos({ x: cx, y: cy });
+        const overStrip = cy > 46 && cy < 138 && cx + 110 > 120 && cx + 110 < 360;
+        setWashStreaming(overStrip);
+        if (overStrip) {
           washPassedPlateRef.current = true;
-        } else if (washPassedPlateRef.current && (pt.y < 126 || pt.y > 228)) {
+        } else if (washPassedPlateRef.current && (cy < 32 || cy > 152)) {
           washPassedPlateRef.current = false;
           setState((prev) => {
             const p = getElisaAssayPhase(prev);
@@ -854,6 +998,10 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
             return { ...prev, wells: nextWells };
           });
         }
+      } else if (activeDrag === 'elisa-plate') {
+        if (dist(pt, S3_ANCHORS.incubatorCenter) < 84) setHoverTarget('incubator');
+        else if (dist(pt, S3_ANCHORS.readerCenter) < 88) setHoverTarget('reader');
+        else setHoverTarget(null);
       } else if (activeDrag === 'filled-tube-mix' && state.inversionCount < REQUIRED_INVERSIONS) {
         const startPt = mixDragStartRef.current;
         if (startPt && Math.hypot(pt.x - startPt.x, pt.y - startPt.y) > 12) {
@@ -1012,8 +1160,13 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
           setState((prev) => ({ ...prev, rotorLidClosed: true }));
         }
       } else if (activeDrag === 'pipette') {
+        // Hit-test via pipette tip mouth (exact match with visual tip coordinate!)
+        const tipPt = {
+          x: pt.x - dragOffsetRef.current.x,
+          y: pt.y - dragOffsetRef.current.y + 30,
+        };
         // 1. Tip box mount
-        if (dist(pt, { x: 65, y: 382 }) < 52) {
+        if (dist(tipPt, S3_ANCHORS.tipBoxCenter) < 52 || dist(pt, S3_ANCHORS.tipBoxCenter) < 52) {
           labAudio.playClick();
           setState((prev) => ({
             ...prev,
@@ -1022,32 +1175,33 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
           }));
         }
         // 2. Waste bin eject
-        else if (dist(pt, { x: 158, y: 382 }) < 52) {
+        else if (dist(tipPt, S3_ANCHORS.wasteBinCenter) < 52 || dist(pt, S3_ANCHORS.wasteBinCenter) < 52) {
           labAudio.playClick();
           setState((prev) => ({ ...prev, tipState: 'none' }));
         }
         // 3. Reagent aspiration
         else {
           const hitBottle = REAGENT_BOTTLES.find(
-            (b) => dist(pt, { x: b.x + 25, y: b.y + 24 }) < 34
+            (b) =>
+              dist(tipPt, { x: b.x + 27, y: b.y + 24 }) < 34 ||
+              dist(pt, { x: b.x + 27, y: b.y + 24 }) < 34
           );
           if (hitBottle) {
             if (state.tipState === 'none') {
               showToast(
-                isAr ? 'ركّب طرفاً معقّماً (Tip) أولاً!' : 'Mount a fresh sterile tip first!'
+                isAr ? 'ركّب طرفاً معقّماً أولاً!' : 'Mount a fresh sterile tip first!'
               );
             } else {
               labAudio.playClick();
               setState((prev) => ({ ...prev, tipState: hitBottle.id }));
             }
           } else {
-            // 4. Well dispense
+            // 4. Well dispense (passive geometric hit-testing against WELL_CENTERS!)
             const hitWell = (Object.keys(WELL_CENTERS) as ElisaWellId[]).find(
-              (id) => dist(pt, WELL_CENTERS[id]) < 34
+              (id) => dist(tipPt, WELL_CENTERS[id]) < 36 || dist(pt, WELL_CENTERS[id]) < 32
             );
             if (hitWell && state.tipState !== 'none' && state.tipState !== 'clean') {
               const reagent = state.tipState;
-              // Training guard warns; Exam permits cross-contamination!
               const caseObj = getMolecularCase(state.caseId);
               const isPositiveTip =
                 reagent === 'pc' ||
@@ -1061,16 +1215,29 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
               } else {
                 labAudio.playClick();
                 setState((prev) => applyDispenseToWell(prev, hitWell, reagent));
+                const bottleColor =
+                  REAGENT_BOTTLES.find((b) => b.id === reagent)?.liquidColor ?? '#38BDF8';
+                setDropletFx({
+                  x: WELL_CENTERS[hitWell].x,
+                  y: WELL_CENTERS[hitWell].y,
+                  color: bottleColor,
+                  id: Date.now(),
+                });
+                if (dropletTimerRef.current !== null) window.clearTimeout(dropletTimerRef.current);
+                dropletTimerRef.current = window.setTimeout(() => setDropletFx(null), 460);
               }
             }
           }
         }
+        // Smoothly park pipette back in its dedicated right-hand stand so it never gets stuck over the strip!
+        setPipettePos(S3_ANCHORS.pipetteStand);
       } else if (activeDrag === 'wash-comb') {
         washPassedPlateRef.current = false;
-        setWashPos({ x: 154, y: 80 });
+        setWashStreaming(false);
+        setWashPos(S3_ANCHORS.washCombDock);
       } else if (activeDrag === 'elisa-plate') {
         // Incubator drop
-        if (dist(pt, { x: 274, y: 444 }) < 78) {
+        if (dist(pt, S3_ANCHORS.incubatorCenter) < 86) {
           if (areSamplesLoaded(state) && !state.incubation1Done) {
             labAudio.playClick();
             setState((prev) => ({ ...prev, plateInIncubator: true }));
@@ -1080,7 +1247,7 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
           }
         }
         // Reader drop
-        else if (dist(pt, { x: 98, y: 448 }) < 84) {
+        else if (dist(pt, S3_ANCHORS.readerCenter) < 90) {
           if (isTmbComplete(state)) {
             if (mode === 'training' && !isStopComplete(state)) {
               showToast(
@@ -1103,6 +1270,7 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
       mixDirRef.current = 0;
       mixDragStartRef.current = null;
       mixMovedRef.current = false;
+      setHoverTarget(null);
       setNeedleOffset({ x: 0, y: 0 });
       setActiveDrag(null);
       setDragPt(null);
@@ -1112,11 +1280,27 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
 
   const startDrag = useCallback(
     (item: DragItem) => (e: React.PointerEvent) => {
+      // Strict phase gating: never allow grabbing the ELISA strip during pipetting or washing!
+      if (item === 'elisa-plate' && !isElisaStripDragAllowed(assayPhase)) {
+        return;
+      }
       e.stopPropagation();
       svgRef.current?.setPointerCapture?.(e.pointerId);
       const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY, {
         pointerType: e.pointerType,
       });
+      if (item === 'pipette') {
+        dragOffsetRef.current = { x: pt.x - pipettePos.x, y: pt.y - pipettePos.y };
+      } else if (item === 'wash-comb') {
+        dragOffsetRef.current = { x: pt.x - washPos.x, y: pt.y - washPos.y };
+      } else if (item === 'elisa-plate') {
+        dragOffsetRef.current = {
+          x: pt.x - S3_ANCHORS.stripCenter.x,
+          y: pt.y - S3_ANCHORS.stripCenter.y,
+        };
+      } else {
+        dragOffsetRef.current = { x: 0, y: 0 };
+      }
       if (item === 'filled-tube-mix') {
         mixDragStartRef.current = pt;
         mixMovedRef.current = false;
@@ -1127,7 +1311,7 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
       setActiveDrag(item);
       setDragPt(pt);
     },
-    []
+    [assayPhase, pipettePos, washPos]
   );
 
   const handleCentrifugePower = useCallback(
@@ -1225,77 +1409,83 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
     <div
       data-testid="clinical-elisa-diagnostics-lab"
       className={`${
-        isZeroScrollScene ? 'h-[100dvh] overflow-hidden' : 'min-h-[100dvh]'
+        isEmbedded
+          ? 'h-full min-h-0 overflow-hidden'
+          : isZeroScrollScene
+            ? 'h-[100dvh] overflow-hidden'
+            : 'min-h-[100dvh]'
       } flex flex-col bg-slate-50 text-slate-900 select-none`}
       dir={isRtl ? 'rtl' : 'ltr'}
     >
-      {/* Compact Clinical Top Bar */}
-      <header className="shrink-0 h-12 px-2.5 sm:px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-2 z-20">
-        <div className="flex items-center gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={onExit}
-            aria-label={isAr ? 'العودة' : 'Back'}
-            className="w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer"
-          >
-            {isRtl ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
-          </button>
-          <div className="min-w-0">
-            <h1 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate leading-tight">
-              {isAr ? 'تحليل ELISA' : 'Clinical ELISA & Phlebotomy'}
-            </h1>
-            <p className="text-[10px] font-semibold text-slate-500 truncate">
-              {caseData.patientName[lang]} ({caseData.patientAge[lang]}) •{' '}
-              <ChemText className="font-mono">{caseData.elisa.targetCode}</ChemText>
-            </p>
+      {/* Compact Clinical Top Bar (suppressed when embedded inside FullPatientJourneyLab!) */}
+      {!isEmbedded && (
+        <header className="shrink-0 h-12 px-2.5 sm:px-4 bg-white border-b border-slate-200 flex items-center justify-between gap-2 z-20">
+          <div className="flex items-center gap-2 min-w-0">
+            <button
+              type="button"
+              onClick={onExit}
+              aria-label={isAr ? 'العودة' : 'Back'}
+              className="w-8 h-8 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 flex items-center justify-center shrink-0 cursor-pointer"
+            >
+              {isRtl ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
+            </button>
+            <div className="min-w-0">
+              <h1 className="text-xs sm:text-sm font-extrabold text-slate-900 truncate leading-tight">
+                {isAr ? 'تحليل ELISA' : 'Clinical ELISA & Phlebotomy'}
+              </h1>
+              <p className="text-[10px] font-semibold text-slate-500 truncate">
+                {caseData.patientName[lang]} ({caseData.patientAge[lang]}) •{' '}
+                <ChemText className="font-mono">{caseData.elisa.targetCode}</ChemText>
+              </p>
+            </div>
           </div>
-        </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <LabModeToggle
-            labMode={mode}
-            onLabModeChange={handleModeChange}
-            compact
-            hideCalculatorButton
-            testIdPrefix="elisa-clinical-mode"
-          />
-          <button
-            type="button"
-            onClick={() => {
-              setCalcContext(calcChips);
-              setCalcOpen(true);
-            }}
-            aria-label={isAr ? 'الآلة الحاسبة' : 'Calculator'}
-            className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center cursor-pointer"
-          >
-            <Calculator className="w-4 h-4 text-teal-700" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setLabPadOpen(true)}
-            aria-label={isAr ? 'دليل المختبر' : 'LabPad'}
-            className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center cursor-pointer"
-          >
-            <BookOpen className="w-4 h-4 text-slate-700" />
-          </button>
-          <button
-            type="button"
-            onClick={onToggleMute}
-            aria-label={isAr ? 'الصوت' : 'Audio'}
-            className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center cursor-pointer"
-          >
-            {muted ? <VolumeX className="w-4 h-4 text-slate-500" /> : <Volume2 className="w-4 h-4 text-teal-700" />}
-          </button>
-          <button
-            type="button"
-            onClick={handleReset}
-            aria-label={isAr ? 'إعادة' : 'Reset'}
-            className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center cursor-pointer"
-          >
-            <RotateCcw className="w-4 h-4 text-slate-700" />
-          </button>
-        </div>
-      </header>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <LabModeToggle
+              labMode={mode}
+              onLabModeChange={handleModeChange}
+              compact
+              hideCalculatorButton
+              testIdPrefix="elisa-clinical-mode"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setCalcContext(calcChips);
+                setCalcOpen(true);
+              }}
+              aria-label={isAr ? 'الآلة الحاسبة' : 'Calculator'}
+              className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center cursor-pointer"
+            >
+              <Calculator className="w-4 h-4 text-teal-700" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setLabPadOpen(true)}
+              aria-label={isAr ? 'دليل المختبر' : 'LabPad'}
+              className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center cursor-pointer"
+            >
+              <BookOpen className="w-4 h-4 text-slate-700" />
+            </button>
+            <button
+              type="button"
+              onClick={onToggleMute}
+              aria-label={isAr ? 'الصوت' : 'Audio'}
+              className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center cursor-pointer"
+            >
+              {muted ? <VolumeX className="w-4 h-4 text-slate-500" /> : <Volume2 className="w-4 h-4 text-teal-700" />}
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              aria-label={isAr ? 'إعادة' : 'Reset'}
+              className="w-8 h-8 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4 text-slate-700" />
+            </button>
+          </div>
+        </header>
+      )}
 
       {/* Scene Stepper */}
       <nav className="shrink-0 bg-white border-b border-slate-200 px-2 sm:px-4 py-1.5 flex items-center justify-between gap-1 overflow-x-auto">
@@ -1622,224 +1812,466 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
               </g>
             )}
 
-            {/* ================= SCENE 3: 96-WELL ELISA EXECUTION ================= */}
-            {state.scene === 'scene3' && (
-              <g>
-                {/* Compact Assay Phase Header */}
-                <rect x="18" y="12" width="384" height="36" rx="10" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.2" />
-                <text x="210" y="34" textAnchor="middle" fontSize="10.5" fontWeight="900" fill="#0F172A">
-                  {assayPhase === 'sample-loading'
-                    ? isAr
-                      ? 'الخطوة 1: توزيع NC و PC و Pt-1 و Pt-2 (طرف جديد لكل بئر)'
-                      : 'Step 1: Load NC, PC, Pt-1 & Pt-2 (fresh tip each)'
-                    : assayPhase === 'incubate-1' || assayPhase === 'incubate-2'
-                      ? isAr
-                        ? 'التحضين عند 37 °C — اسحب الصفيحة للحاضنة'
-                        : '37 °C Incubation — drag strip into incubator'
-                      : assayPhase === 'wash-1' || assayPhase === 'wash-2'
-                        ? isAr
-                          ? 'مرّر مشط الغسيل PBST فوق الصفيحة 3 مرات'
-                          : 'Swipe PBST wash comb across strip 3×'
-                        : assayPhase === 'conjugate'
-                          ? isAr
-                            ? 'أضف كاشف HRP-Conjugate للآبار'
-                            : 'Add HRP-Conjugate to wells'
-                          : assayPhase === 'tmb'
-                            ? isAr
-                              ? 'أضف ركيزة TMB (يتحوّل اللون للأزرق)'
-                              : 'Add TMB substrate (develops blue)'
-                            : assayPhase === 'stop'
-                              ? isAr
-                                ? 'أضف حمض الإيقاف H₂SO₄ (أصفر ثابت)'
-                                : 'Add H₂SO₄ stop solution (turns yellow)'
-                              : isAr
-                                ? 'اسحب الصفيحة لقارئ 450 nm'
-                                : 'Drag strip into 450 nm reader'}
-                </text>
+            {/* ================= SCENE 3: 96-WELL ELISA EXECUTION (STRICT 5-LAYER Z-ORDER) ================= */}
+            {state.scene === 'scene3' && (() => {
+              const stripDragAllowed = isElisaStripDragAllowed(assayPhase);
+              const requiredReagentId: Exclude<PipetteTipState, 'none' | 'clean'> | null =
+                mode !== 'training'
+                  ? null
+                  : assayPhase === 'sample-loading'
+                    ? !state.wells.nc.sampleAdded
+                      ? 'nc'
+                      : !state.wells.pc.sampleAdded
+                        ? 'pc'
+                        : 'patient'
+                    : assayPhase === 'conjugate'
+                      ? 'conjugate'
+                      : assayPhase === 'tmb'
+                        ? 'tmb'
+                        : assayPhase === 'stop'
+                          ? 'stop'
+                          : null;
+              const incPct = Math.round(
+                !state.incubation1Done ? state.incubation1Pct : state.incubation2Pct
+              );
+              const ringR = 16;
+              const ringC = 2 * Math.PI * ringR;
+              const tipStatusLabel = isAr
+                ? state.tipState === 'none'
+                  ? 'بلا طرف'
+                  : state.tipState === 'clean'
+                    ? 'طرف نظيف'
+                    : state.tipState === 'patient'
+                      ? 'مصل PT'
+                      : state.tipState === 'conjugate'
+                        ? 'كاشف HRP'
+                        : state.tipState === 'stop'
+                          ? 'حمض H₂SO₄'
+                          : state.tipState === 'tmb'
+                            ? 'ركيزة TMB'
+                            : state.tipState.toUpperCase()
+                : state.tipState.toUpperCase();
 
-                {/* Draggable PBST Wash Comb */}
-                <g
-                  style={getPhysicalDragStyle(activeDrag === 'wash-comb', 'grab')}
-                  onPointerDown={startDrag('wash-comb')}
-                >
-                  <ElisaWashCombSVG
-                    x={washPos.x}
-                    y={washPos.y}
-                    isAr={isAr}
-                    active={assayPhase === 'wash-1' || assayPhase === 'wash-2'}
-                  />
-                </g>
-
-                {/* Draggable 5-Well ELISA Strip Plate */}
-                <g
-                  style={getPhysicalDragStyle(activeDrag === 'elisa-plate', 'grab')}
-                  onPointerDown={startDrag('elisa-plate')}
-                >
-                  <ElisaStripPlateSVG
-                    x={activeDrag === 'elisa-plate' && dragPt ? dragPt.x - 170 : 40}
-                    y={activeDrag === 'elisa-plate' && dragPt ? dragPt.y - 46 : 128}
-                    wells={state.wells}
-                    phase={assayPhase}
-                    hemolyzedSerum={state.hemolyzed}
-                    highlightWell={
-                      assayPhase === 'wash-1' || assayPhase === 'wash-2' ? 'all' : null
-                    }
-                    measuredOd={state.measuredOd}
-                  />
-                </g>
-
-                {/* Reagents Row: NC, PC, PT, HRP, TMB, H₂SO₄ */}
-                {REAGENT_BOTTLES.map((b) => (
-                  <g key={b.id} data-testid={`reagent-bottle-${b.id}`}>
-                    <rect
-                      x={b.x}
-                      y={b.y}
-                      width="52"
-                      height="62"
-                      rx="10"
-                      fill={b.color}
-                      stroke="#334155"
-                      strokeWidth="1.5"
-                    />
-                    <rect x={b.x + 12} y={b.y - 8} width="28" height="10" rx="3" fill="#475569" />
-                    <text
-                      x={b.x + 26}
-                      y={b.y + 36}
-                      textAnchor="middle"
-                      fontSize="10"
-                      fontWeight="900"
-                      fontFamily="ui-monospace, monospace"
-                      fill={b.textColor}
-                      direction="ltr"
-                    >
-                      {b.label}
-                    </text>
-                  </g>
-                ))}
-
-                {/* Tip Box & Waste Bin */}
-                <TipBoxSVG x={28} y={338} isAr={isAr} highlight={state.tipState === 'none'} />
-                <WasteBinSVG x={126} y={338} isAr={isAr} highlight={state.tipState !== 'none' && state.tipState !== 'clean'} />
-
-                {/* Active Tip Status Card */}
-                <rect x="206" y="338" width="112" height="58" rx="10" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.2" />
-                <text
-                  x="262"
-                  y="357"
-                  textAnchor="middle"
-                  fontSize="8.5"
-                  fontWeight="800"
-                  fill="#475569"
-                  direction={isAr ? 'rtl' : 'ltr'}
-                  unicodeBidi="plaintext"
-                >
-                  {isAr ? 'حالة الطرف' : 'Tip Status'}
-                </text>
-                <text
-                  x="262"
-                  y="376"
-                  textAnchor="middle"
-                  fontSize="9.5"
-                  fontWeight="900"
-                  fill="#0F172A"
-                  direction={isAr ? 'rtl' : 'ltr'}
-                  unicodeBidi="plaintext"
-                >
-                  {isAr
-                    ? state.tipState === 'none'
-                      ? 'بدون طرف'
-                      : state.tipState === 'clean'
-                        ? 'طرف نظيف'
-                        : state.tipState === 'patient'
-                          ? 'مصل المريض'
-                          : state.tipState === 'conjugate'
-                            ? 'كاشف HRP'
-                            : state.tipState === 'stop'
-                              ? 'حمض H₂SO₄'
-                              : state.tipState.toUpperCase()
-                    : state.tipState.toUpperCase()}
-                </text>
-
-                {/* Bottom Row: 450 nm Reader & 37 °C Incubator */}
-                <ElisaReaderSVG
-                  x={24}
-                  y={416}
-                  plateInserted={state.plateInReader}
-                  ready={assayPhase === 'read'}
-                  isAr={isAr}
-                />
-
-                <g data-testid="elisa-incubator-unit">
+              return (
+                <g data-testid="elisa-scene3-root">
+                  {/* ---------- LAYER 1: Bench, Hardware, Tip Box, Waste Bin, Stand, Bottles ---------- */}
+                  {/* Subtle recessed bench tray lines */}
                   <rect
-                    x="194"
-                    y="416"
-                    width="158"
-                    height="66"
-                    rx="10"
-                    fill={state.plateInIncubator ? '#FFFBEB' : '#F8FAFC'}
-                    stroke={
-                      assayPhase === 'incubate-1' || assayPhase === 'incubate-2'
-                        ? '#D97706'
-                        : '#64748B'
-                    }
-                    strokeWidth="2"
+                    x="12"
+                    y="186"
+                    width="396"
+                    height="94"
+                    rx="14"
+                    fill="#F1F5F9"
+                    stroke="#CBD5E1"
+                    strokeWidth="1"
                   />
-                  <rect x="204" y="426" width="138" height="20" rx="5" fill="#0F172A" />
+
+                  {/* Realistic 6 Reagent Bottles Row */}
+                  {REAGENT_BOTTLES.map((b) => {
+                    const isReq = requiredReagentId === b.id;
+                    const isHovered = hoverTarget === `bottle-${b.id}`;
+                    return (
+                      <g
+                        key={b.id}
+                        data-testid={`reagent-bottle-${b.id}`}
+                        transform={`translate(${b.x}, ${b.y})`}
+                      >
+                        {/* Training-only glowing halo on active reagent bottle */}
+                        {(isReq || isHovered) && (
+                          <rect
+                            x="-4"
+                            y="-12"
+                            width="62"
+                            height="76"
+                            rx="12"
+                            fill={isHovered ? 'rgba(13,148,136,0.16)' : 'rgba(14,165,233,0.12)'}
+                            stroke={isHovered ? '#0D9488' : '#0284C7'}
+                            strokeWidth="2"
+                            strokeDasharray={isHovered ? undefined : '4 3'}
+                            pointerEvents="none"
+                          />
+                        )}
+                        {/* Ribbed screw cap */}
+                        <rect
+                          x="15"
+                          y="-8"
+                          width="24"
+                          height="10"
+                          rx="2.5"
+                          fill={b.capColor}
+                          stroke="#0F172A"
+                          strokeWidth="1"
+                        />
+                        <line x1="20" y1="-7" x2="20" y2="1" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.4" />
+                        <line x1="27" y1="-7" x2="27" y2="1" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.4" />
+                        <line x1="34" y1="-7" x2="34" y2="1" stroke="#FFFFFF" strokeWidth="0.9" opacity="0.4" />
+                        {/* Acid hazard collar ring for H₂SO₄ */}
+                        {b.acidRing && (
+                          <rect x="13" y="2" width="28" height="3.5" rx="1.5" fill="#DC2626" />
+                        )}
+                        {/* Rounded glass bottle body */}
+                        <path
+                          d="M 16 2 L 38 2 L 48 16 Q 50 19 50 24 L 50 50 Q 50 56 44 56 L 10 56 Q 4 56 4 50 L 4 24 Q 4 19 6 16 Z"
+                          fill={b.glassColor}
+                          stroke={b.amberGlass ? '#451A03' : '#334155'}
+                          strokeWidth="1.4"
+                        />
+                        {/* Liquid fill inside bottle */}
+                        <path
+                          d="M 6 26 L 48 26 L 48 49 Q 48 54 43 54 L 11 54 Q 6 54 6 49 Z"
+                          fill={b.liquidColor}
+                          opacity={b.amberGlass ? 0.55 : 0.85}
+                        />
+                        <line x1="6" y1="26" x2="48" y2="26" stroke="#FFFFFF" strokeWidth="1.2" opacity="0.65" />
+                        {/* Crisp centered glass sheen */}
+                        <path d="M 11 18 Q 10 34 11 48" stroke="#FFFFFF" strokeWidth="2" opacity="0.45" strokeLinecap="round" fill="none" />
+                        {/* White/contrast front label */}
+                        <rect
+                          x="9"
+                          y="31"
+                          width="36"
+                          height="16"
+                          rx="3"
+                          fill={b.amberGlass ? '#451A03' : b.acidRing ? '#1E293B' : '#FFFFFF'}
+                          opacity="0.92"
+                        />
+                        <text
+                          x="27"
+                          y="42.5"
+                          textAnchor="middle"
+                          fontSize="8.8"
+                          fontWeight="900"
+                          fontFamily="ui-monospace, monospace"
+                          fill={b.amberGlass || b.acidRing ? '#FFFFFF' : '#0F172A'}
+                          direction="ltr"
+                          unicodeBidi="isolate"
+                        >
+                          {b.label}
+                        </text>
+                        {/* Readable label below bottle */}
+                        <text
+                          x="27"
+                          y="70"
+                          textAnchor="middle"
+                          fontSize="9"
+                          fontWeight="800"
+                          fontFamily="ui-monospace, monospace"
+                          fill={isReq ? '#0369A1' : '#334155'}
+                          direction="ltr"
+                          unicodeBidi="isolate"
+                        >
+                          {b.label}
+                        </text>
+                      </g>
+                    );
+                  })}
+
+                  {/* Tip Box (blanking consumed tips, label below!) */}
+                  <TipBoxSVG
+                    x={S3_ANCHORS.tipBoxOrigin.x}
+                    y={S3_ANCHORS.tipBoxOrigin.y}
+                    isAr={isAr}
+                    highlight={state.tipState === 'none' || hoverTarget === 'tip-box'}
+                    usedSlots={state.tipsUsedCount + (state.tipState !== 'none' ? 1 : 0)}
+                  />
+
+                  {/* Benchtop Waste Bin (hinged red lid, label below!) */}
+                  <WasteBinSVG
+                    x={S3_ANCHORS.wasteBinOrigin.x}
+                    y={S3_ANCHORS.wasteBinOrigin.y}
+                    isAr={isAr}
+                    highlight={
+                      (state.tipState !== 'none' && state.tipState !== 'clean') ||
+                      hoverTarget === 'waste-bin'
+                    }
+                  />
+
+                  {/* Active Tip Status Card (strictly clear of pipette stand!) */}
+                  <rect
+                    x={S3_ANCHORS.tipStatusCard.x}
+                    y={S3_ANCHORS.tipStatusCard.y}
+                    width={S3_ANCHORS.tipStatusCard.w}
+                    height={S3_ANCHORS.tipStatusCard.h}
+                    rx="10"
+                    fill="#FFFFFF"
+                    stroke="#CBD5E1"
+                    strokeWidth="1.3"
+                  />
                   <text
-                    x="273"
-                    y="439"
-                    textAnchor="middle"
-                    fontSize="9"
-                    fontWeight="900"
-                    fill="#FCD34D"
-                    direction={isAr ? 'rtl' : 'ltr'}
-                    unicodeBidi="plaintext"
-                  >
-                    {state.plateInIncubator ? (
-                      <tspan direction="ltr" fontFamily="ui-monospace, monospace">
-                        {`37.0 °C • ${Math.round(!state.incubation1Done ? state.incubation1Pct : state.incubation2Pct)}%`}
-                      </tspan>
-                    ) : isAr ? (
-                      <>
-                        {'الحاضنة • '}
-                        <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
-                          {'37 °C'}
-                        </tspan>
-                      </>
-                    ) : (
-                      <tspan direction="ltr" fontFamily="ui-monospace, monospace">
-                        {'INCUBATOR • 37 °C'}
-                      </tspan>
-                    )}
-                  </text>
-                  <text
-                    x="273"
-                    y="468"
+                    x={S3_ANCHORS.tipStatusCard.x + S3_ANCHORS.tipStatusCard.w / 2}
+                    y={S3_ANCHORS.tipStatusCard.y + 18}
                     textAnchor="middle"
                     fontSize="8.5"
                     fontWeight="800"
-                    fill="#334155"
+                    fill="#475569"
                     direction={isAr ? 'rtl' : 'ltr'}
                     unicodeBidi="plaintext"
                   >
-                    {isAr ? 'اسحب الشريحة للتحضين' : 'Drop Strip to Incubate'}
+                    {isAr ? 'حالة الطرف' : 'Tip Status'}
                   </text>
-                </g>
+                  <text
+                    x={S3_ANCHORS.tipStatusCard.x + S3_ANCHORS.tipStatusCard.w / 2}
+                    y={S3_ANCHORS.tipStatusCard.y + 38}
+                    textAnchor="middle"
+                    fontSize="10"
+                    fontWeight="900"
+                    fill="#0F172A"
+                    direction={isAr ? 'rtl' : 'ltr'}
+                    unicodeBidi="plaintext"
+                  >
+                    {tipStatusLabel}
+                  </text>
 
-                {/* Draggable Micropipette */}
-                <g
-                  style={getPhysicalDragStyle(activeDrag === 'pipette', 'grab')}
-                  onPointerDown={startDrag('pipette')}
-                >
-                  <MicropipetteSVG
-                    x={pipettePos.x}
-                    y={pipettePos.y}
-                    tipState={state.tipState}
-                    angleDeg={activeDrag === 'pipette' ? -18 : 0}
+                  {/* Dedicated Micropipette Stand Base (strictly separated from strip & tip card) */}
+                  <g data-testid="elisa-pipette-stand" pointerEvents="none">
+                    <rect x="342" y="366" width="52" height="10" rx="4" fill="#334155" />
+                    <rect x="354" y="358" width="28" height="10" rx="3" fill="#475569" />
+                    <text
+                      x="368"
+                      y="389"
+                      textAnchor="middle"
+                      fontSize="8"
+                      fontWeight="800"
+                      fill="#334155"
+                      direction={isAr ? 'rtl' : 'ltr'}
+                      unicodeBidi="plaintext"
+                    >
+                      {isAr ? 'حامل الماصة' : 'Pipette Stand'}
+                    </text>
+                  </g>
+
+                  {/* Bottom Row: 450 nm Microplate Reader & 37.0 °C Incubator */}
+                  <ElisaReaderSVG
+                    x={S3_ANCHORS.readerOrigin.x}
+                    y={S3_ANCHORS.readerOrigin.y}
+                    plateInserted={state.plateInReader}
+                    ready={assayPhase === 'read' || hoverTarget === 'reader'}
+                    isAr={isAr}
+                    measuredOd={state.measuredOd}
                   />
+
+                  <g
+                    transform={`translate(${S3_ANCHORS.incubatorOrigin.x}, ${S3_ANCHORS.incubatorOrigin.y})`}
+                    data-testid="elisa-incubator-unit"
+                  >
+                    <rect
+                      x="0"
+                      y="0"
+                      width="186"
+                      height="76"
+                      rx="12"
+                      fill={state.plateInIncubator ? '#FFFBEB' : '#F8FAFC'}
+                      stroke={
+                        assayPhase === 'incubate-1' ||
+                        assayPhase === 'incubate-2' ||
+                        hoverTarget === 'incubator'
+                          ? '#D97706'
+                          : '#64748B'
+                      }
+                      strokeWidth={
+                        assayPhase === 'incubate-1' || assayPhase === 'incubate-2' ? 2.4 : 1.6
+                      }
+                    />
+                    <rect x="0" y="0" width="186" height="10" rx="5" fill="#E2E8F0" opacity="0.65" />
+                    {/* Dark LED Display */}
+                    <rect x="10" y="10" width="166" height="23" rx="6" fill="#0F172A" />
+                    <text
+                      x="93"
+                      y="25"
+                      textAnchor="middle"
+                      fontSize="9.2"
+                      fontWeight="900"
+                      fill="#FCD34D"
+                      direction={isAr ? 'rtl' : 'ltr'}
+                      unicodeBidi="plaintext"
+                    >
+                      {state.plateInIncubator ? (
+                        <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
+                          {`37.0 °C • ${incPct}%`}
+                        </tspan>
+                      ) : isAr ? (
+                        <>
+                          {'الحاضنة • '}
+                          <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
+                            {'37.0 °C'}
+                          </tspan>
+                        </>
+                      ) : (
+                        <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
+                          {'INCUBATOR • 37.0 °C'}
+                        </tspan>
+                      )}
+                    </text>
+
+                    {/* Recessed amber bay + live radial countdown ring during incubation */}
+                    <rect
+                      x="16"
+                      y="40"
+                      width={state.plateInIncubator ? 114 : 154}
+                      height="20"
+                      rx="4"
+                      fill={state.plateInIncubator ? '#FEF3C7' : '#FFFBEB'}
+                      stroke="#D97706"
+                      strokeWidth="1.2"
+                      strokeDasharray={state.plateInIncubator ? undefined : '4 2'}
+                    />
+                    {state.plateInIncubator && (
+                      <g transform="translate(154, 50)">
+                        <circle r={ringR} fill="#0F172A" opacity="0.06" />
+                        <circle r={ringR} fill="none" stroke="#FDE68A" strokeWidth="3.5" />
+                        <circle
+                          r={ringR}
+                          fill="none"
+                          stroke="#D97706"
+                          strokeWidth="3.5"
+                          strokeLinecap="round"
+                          strokeDasharray={ringC}
+                          strokeDashoffset={ringC * (1 - incPct / 100)}
+                          transform="rotate(-90)"
+                        />
+                        <text
+                          y="3"
+                          textAnchor="middle"
+                          fontSize="7.5"
+                          fontWeight="900"
+                          fontFamily="ui-monospace, monospace"
+                          fill="#92400E"
+                          direction="ltr"
+                        >
+                          {`${incPct}%`}
+                        </text>
+                      </g>
+                    )}
+                    <text
+                      x={state.plateInIncubator ? 73 : 93}
+                      y="53"
+                      textAnchor="middle"
+                      fontSize="8.2"
+                      fontWeight="800"
+                      fill="#92400E"
+                      direction={isAr ? 'rtl' : 'ltr'}
+                      unicodeBidi="plaintext"
+                    >
+                      {state.plateInIncubator
+                        ? isAr
+                          ? 'جاري التحضين…'
+                          : 'Incubating…'
+                        : isAr
+                          ? 'اسحب الشريحة للتحضين'
+                          : 'Drop Strip to Incubate'}
+                    </text>
+                  </g>
+
+                  {/* Recessed strip cradle backdrop */}
+                  <rect
+                    x={S3_ANCHORS.stripOrigin.x - 6}
+                    y={S3_ANCHORS.stripOrigin.y - 6}
+                    width="352"
+                    height="106"
+                    rx="15"
+                    fill="#E2E8F0"
+                    opacity="0.55"
+                    stroke="#94A3B8"
+                    strokeWidth="1.2"
+                    strokeDasharray="5 3"
+                    pointerEvents="none"
+                  />
+
+                  {/* ---------- LAYER 2: ELISA 5-Well Strip (pointer-events: none during pipetting/washing!) ---------- */}
+                  <g
+                    data-testid="elisa-strip-drag-layer"
+                    data-drag-enabled={stripDragAllowed ? 'true' : 'false'}
+                    pointerEvents={stripDragAllowed ? 'auto' : 'none'}
+                    style={
+                      stripDragAllowed
+                        ? getPhysicalDragStyle(activeDrag === 'elisa-plate', 'grab')
+                        : { pointerEvents: 'none' }
+                    }
+                    onPointerDown={stripDragAllowed ? startDrag('elisa-plate') : undefined}
+                  >
+                    <ElisaStripPlateSVG
+                      x={
+                        activeDrag === 'elisa-plate' && dragPt
+                          ? dragPt.x - dragOffsetRef.current.x - 170
+                          : S3_ANCHORS.stripOrigin.x
+                      }
+                      y={
+                        activeDrag === 'elisa-plate' && dragPt
+                          ? dragPt.y - dragOffsetRef.current.y - 47
+                          : S3_ANCHORS.stripOrigin.y
+                      }
+                      wells={state.wells}
+                      phase={assayPhase}
+                      hemolyzedSerum={state.hemolyzed}
+                      highlightWell={
+                        assayPhase === 'wash-1' || assayPhase === 'wash-2'
+                          ? 'washed'
+                          : hoverTarget?.startsWith('well-')
+                            ? (hoverTarget.replace('well-', '') as ElisaWellId)
+                            : null
+                      }
+                      measuredOd={state.measuredOd}
+                      isAr={isAr}
+                      dragReady={stripDragAllowed}
+                      showDragGripHint={stripDragAllowed && mode === 'training'}
+                    />
+                  </g>
+
+                  {/* Crisp falling droplet animation on dispense */}
+                  {dropletFx && (
+                    <circle
+                      key={dropletFx.id}
+                      cx={dropletFx.x}
+                      cy={dropletFx.y - 12}
+                      r="4"
+                      fill={dropletFx.color}
+                      stroke="#FFFFFF"
+                      strokeWidth="0.8"
+                      pointerEvents="none"
+                    >
+                      <animate attributeName="cy" from={dropletFx.y - 24} to={dropletFx.y} dur="0.38s" fill="freeze" />
+                      <animate attributeName="opacity" from="1" to="0" dur="0.44s" fill="freeze" />
+                    </circle>
+                  )}
+
+                  {/* ---------- LAYER 3: PBST Wash Comb (ALWAYS ABOVE ELISA Strip!) ---------- */}
+                  <g
+                    data-testid="elisa-wash-comb-layer"
+                    style={getPhysicalDragStyle(activeDrag === 'wash-comb', 'grab')}
+                    onPointerDown={startDrag('wash-comb')}
+                  >
+                    <ElisaWashCombSVG
+                      x={washPos.x}
+                      y={washPos.y}
+                      isAr={isAr}
+                      active={assayPhase === 'wash-1' || assayPhase === 'wash-2'}
+                      streaming={washStreaming}
+                      showGuide={
+                        mode === 'training' &&
+                        (assayPhase === 'wash-1' || assayPhase === 'wash-2') &&
+                        !activeDrag
+                      }
+                    />
+                  </g>
+
+                  {/* ---------- LAYER 4: Micropipette (50 µL) ALWAYS ABOVE Strip, Comb, Bottles, Tip Box, Waste ---------- */}
+                  <g
+                    data-testid="elisa-pipette-drag-layer"
+                    style={getPhysicalDragStyle(activeDrag === 'pipette', 'grab')}
+                    onPointerDown={startDrag('pipette')}
+                  >
+                    <MicropipetteSVG
+                      x={pipettePos.x}
+                      y={pipettePos.y}
+                      tipState={state.tipState}
+                      scale={0.86}
+                      angleDeg={activeDrag === 'pipette' ? -14 : 0}
+                    />
+                  </g>
                 </g>
-              </g>
-            )}
+              );
+            })()}
 
 
 

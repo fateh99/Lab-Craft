@@ -27,6 +27,8 @@ import {
   PHLEB_VIEWBOX_H_JOURNEY,
   PHLEB_VIEWBOX_W,
   SHORT_TUBE_ORDER,
+  SWIPE_INVERT_MIN_DY_PX,
+  TAP_MAX_DISTANCE_PX,
   TOURNIQUET_SNAP_RADIUS,
   TUBE_META,
   canInsertNeedle,
@@ -35,6 +37,7 @@ import {
   canUntieTourniquet,
   computePhlebotomyCue,
   evaluateTubeSelection,
+  getNextUnmixedJourneyTube,
   isAlcoholComplete,
   isPhlebotomyComplete,
   shortCodeToVacutainer,
@@ -99,6 +102,7 @@ export interface SharedPhlebotomyStageProps {
   inversionsByCode?: Record<ShortTubeCode, number>;
   onJourneyDrawTube?: (code: ShortTubeCode) => void;
   onJourneyInvertTube?: (code: ShortTubeCode, vigorous: boolean) => void;
+  onJourneyUnmixedRouteWarning?: (code: ShortTubeCode) => void;
   journeyRooms?: JourneyRoomAssignmentConfig;
   /** Optional next-stage button shown strictly gated inside the footer row */
   nextButtonLabel?: string;
@@ -164,6 +168,7 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
   inversionsByCode,
   onJourneyDrawTube,
   onJourneyInvertTube,
+  onJourneyUnmixedRouteWarning,
   journeyRooms,
   nextButtonLabel,
   onNextStage,
@@ -181,6 +186,11 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
   const [dragPt, setDragPt] = useState<{ x: number; y: number } | null>(null);
   const [needleOffset, setNeedleOffset] = useState<{ x: number; y: number } | undefined>(undefined);
   const [dockFlipDeg, setDockFlipDeg] = useState<0 | 180>(0);
+  const [tubeFlipDeg, setTubeFlipDeg] = useState<Record<ShortTubeCode, 0 | 180>>({
+    SST: 0,
+    HEP: 0,
+    EDTA: 0,
+  });
   const [localBanner, setLocalBanner] = useState<{ text: string; tone: 'info' | 'warn' | 'ok' } | null>(null);
 
   const lastScrubPtRef = useRef<{ x: number; y: number } | null>(null);
@@ -189,6 +199,9 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
   const lastInvertTsRef = useRef(0);
   const lastInvertYRef = useRef<number | null>(null);
   const movedDuringDragRef = useRef(false);
+  const swipeInvertedRef = useRef(false);
+  const tubeFlipLockRef = useRef<Record<ShortTubeCode, number>>({ SST: 0, HEP: 0, EDTA: 0 });
+  const flipTimersRef = useRef<number[]>([]);
 
   // Sync external alcohol reset (e.g. mode switch or lab reset)
   useEffect(() => {
@@ -204,8 +217,10 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
   }, [alcoholWiped]);
 
   useEffect(() => {
+    const timers = flipTimersRef.current;
     return () => {
       if (dryingTimerRef.current !== null) window.clearTimeout(dryingTimerRef.current);
+      timers.forEach((id) => window.clearTimeout(id));
     };
   }, []);
 
@@ -239,6 +254,18 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
 
   const totalJourneyRequiredInversions = multiTubeMode ? requiredInversions * 3 : requiredInversions;
 
+  const journeyCueRooms = useMemo(
+    () =>
+      journeyRooms?.rooms.map((rm) => ({
+        roomId: rm.id,
+        assignedTube: rm.assignedTube,
+        requiredTube: rm.requiredTube,
+        labelAr: rm.labelAr,
+        labelEn: rm.labelEn,
+      })),
+    [journeyRooms]
+  );
+
   const snapshot: PhlebotomySnapshot = useMemo(
     () => ({
       mode,
@@ -260,6 +287,9 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
       targetTube: multiTubeMode ? nextJourneyTube ?? 'SST' : requiredTube,
       multiTubeMode,
       nextJourneyTube,
+      drawnSequence: multiTubeMode ? drawnSequence : undefined,
+      inversionsByCode: multiTubeMode ? inversionsByCode : undefined,
+      journeyRooms: multiTubeMode ? journeyCueRooms : undefined,
     }),
     [
       mode,
@@ -273,7 +303,7 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
       needleRemoved,
       selectedShort,
       multiTubeMode,
-      drawnSequence.length,
+      drawnSequence,
       tubeFillPct,
       gauzeApplied,
       journeyMinInversions,
@@ -281,6 +311,8 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
       requiredInversions,
       nextJourneyTube,
       requiredTube,
+      inversionsByCode,
+      journeyCueRooms,
     ]
   );
 
@@ -292,25 +324,51 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
 
   const cue = useMemo(() => computePhlebotomyCue(snapshot, isAr), [snapshot, isAr]);
 
-  // Reset dock flip cleanly upright once complete
+  // Reset dock / rack tube flip cleanly upright once complete
   useEffect(() => {
     if (inversionCount >= requiredInversions && !multiTubeMode) {
       setDockFlipDeg(0);
     }
   }, [inversionCount, requiredInversions, multiTubeMode]);
 
+  useEffect(() => {
+    if (!multiTubeMode || !inversionsByCode) return;
+    setTubeFlipDeg((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      SHORT_TUBE_ORDER.forEach((code) => {
+        if ((inversionsByCode[code] ?? 0) >= requiredInversions && next[code] !== 0) {
+          next[code] = 0;
+          changed = true;
+        }
+      });
+      return changed ? next : prev;
+    });
+  }, [multiTubeMode, inversionsByCode, requiredInversions]);
+
   const triggerFlip = useCallback(
     (vigorous: boolean, targetCode?: ShortTubeCode) => {
+      if (multiTubeMode && targetCode && onJourneyInvertTube) {
+        const now = performance.now();
+        if (now - tubeFlipLockRef.current[targetCode] < 220) return;
+        tubeFlipLockRef.current[targetCode] = now;
+        setTubeFlipDeg((prev) => ({ ...prev, [targetCode]: 180 }));
+        const timerId = window.setTimeout(() => {
+          setTubeFlipDeg((prev) => ({ ...prev, [targetCode]: 0 }));
+        }, 210);
+        flipTimersRef.current.push(timerId);
+        labAudio.playClick();
+        onJourneyInvertTube(targetCode, vigorous);
+        return;
+      }
+
       setDockFlipDeg((prev) => (prev === 0 ? 180 : 0));
-      window.setTimeout(() => {
+      const timerId = window.setTimeout(() => {
         setDockFlipDeg(0);
       }, 260);
+      flipTimersRef.current.push(timerId);
       labAudio.playClick();
-      if (multiTubeMode && targetCode && onJourneyInvertTube) {
-        onJourneyInvertTube(targetCode, vigorous);
-      } else {
-        onInvertStep(vigorous);
-      }
+      onInvertStep(vigorous);
     },
     [multiTubeMode, onInvertStep, onJourneyInvertTube]
   );
@@ -330,8 +388,10 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
       lastScrubPtRef.current = pt;
       dragStartRef.current = { x: pt.x, y: pt.y, ts: performance.now() };
       lastInvertYRef.current = pt.y;
+      lastInvertTsRef.current = performance.now();
       lastInvertDirRef.current = 0;
       movedDuringDragRef.current = false;
+      swipeInvertedRef.current = false;
     },
     []
   );
@@ -366,7 +426,7 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
       const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY);
       setDragPt(pt);
 
-      if (dragStartRef.current && dist(pt, dragStartRef.current) > 8) {
+      if (dragStartRef.current && dist(pt, dragStartRef.current) > TAP_MAX_DISTANCE_PX) {
         movedDuringDragRef.current = true;
       }
 
@@ -399,9 +459,38 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
             triggerFlip(velocity > 0.65);
           }
         }
+      } else if (activeDrag.startsWith('tube-') && multiTubeMode && needleRemoved) {
+        const code = activeDrag.replace('tube-', '') as ShortTubeCode;
+        const invDoneCount = inversionsByCode?.[code] ?? 0;
+        const isDrawn = drawnSequence.includes(code);
+        const insideRoomDragZone = journeyRooms && pt.y >= PHLEB_ANCHORS.roomBay.y - 16;
+        if (isDrawn && invDoneCount < requiredInversions && !insideRoomDragZone) {
+          const lastY = lastInvertYRef.current ?? pt.y;
+          const dy = pt.y - lastY;
+          if (Math.abs(dy) >= SWIPE_INVERT_MIN_DY_PX) {
+            const now = performance.now();
+            const dt = Math.max(16, now - lastInvertTsRef.current);
+            const velocity = Math.abs(dy) / dt;
+            lastInvertYRef.current = pt.y;
+            lastInvertTsRef.current = now;
+            swipeInvertedRef.current = true;
+            triggerFlip(velocity > 0.9, code);
+          }
+        }
       }
     },
-    [activeDrag, advanceAlcoholBy, needleRemoved, triggerFlip, tubeFillPct]
+    [
+      activeDrag,
+      advanceAlcoholBy,
+      drawnSequence,
+      inversionsByCode,
+      journeyRooms,
+      multiTubeMode,
+      needleRemoved,
+      requiredInversions,
+      triggerFlip,
+      tubeFillPct,
+    ]
   );
 
   const handlePointerUp = useCallback(
@@ -545,22 +634,45 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
 
       if (currentDrag.startsWith('tube-')) {
         const code = currentDrag.replace('tube-', '') as ShortTubeCode;
+        const isDrawn = multiTubeMode && drawnSequence.includes(code);
+        const invCount = inversionsByCode?.[code] ?? 0;
 
-        // Multi-tube Journey: dragging onto room bay assigns tube to room!
+        // Multi-tube Journey: dragging onto room bay assigns tube to room (gated by inversions in Training!)
         if (multiTubeMode && journeyRooms && pt.y >= PHLEB_ANCHORS.roomBay.y - 10) {
+          if (isDrawn && invCount < requiredInversions && mode === 'training') {
+            showFeedback(
+              isAr
+                ? `اقلب الأنبوب أولاً ${invCount}/${requiredInversions}`
+                : `Invert ${code} first (${invCount}/${requiredInversions})`,
+              'warn'
+            );
+            return;
+          }
           const roomIdx = Math.max(0, Math.min(2, Math.floor(((pt.x - 8) / 374) * 3)));
           const targetRoom = journeyRooms.rooms[roomIdx];
           if (targetRoom) {
+            if (isDrawn && invCount < requiredInversions && mode === 'exam') {
+              onJourneyUnmixedRouteWarning?.(code);
+            }
             journeyRooms.onAssignTube(targetRoom.id, code);
             labAudio.playClick();
           }
           return;
         }
 
-        // Multi-tube Journey: if already drawn, tapping/dragging in tray inverts it!
-        if (multiTubeMode && drawnSequence.includes(code)) {
-          if (!wasMoved && needleRemoved) {
-            triggerFlip(false, code);
+        // Multi-tube Journey: if already drawn, tapping in rack flips & inverts it directly!
+        if (isDrawn) {
+          if (!wasMoved && !swipeInvertedRef.current) {
+            if (!needleRemoved && mode === 'training') {
+              showFeedback(
+                isAr ? 'أخرج الإبرة من الوريد أولاً قبل قلب الأنبوب' : 'Remove the needle before inverting the tube',
+                'warn'
+              );
+              return;
+            }
+            if (needleRemoved && invCount < requiredInversions) {
+              triggerFlip(false, code);
+            }
           }
           return;
         }
@@ -639,6 +751,7 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
       hasTourniquet,
       inversionCount,
       isAr,
+      inversionsByCode,
       journeyRooms,
       mode,
       multiTubeMode,
@@ -646,6 +759,7 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
       needleRemoved,
       onGauzeApply,
       onJourneyDrawTube,
+      onJourneyUnmixedRouteWarning,
       onNeedleInsert,
       onNeedleRemove,
       onTourniquetApply,
@@ -1001,57 +1115,91 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
             </text>
 
             {multiTubeMode ? (
-              <g transform={`translate(${PHLEB_ANCHORS.dockBox.w / 2}, 70)`} pointerEvents="none">
-                <text
-                  x="0"
-                  y="-16"
-                  textAnchor="middle"
-                  fontSize="10.5"
-                  fontWeight="800"
-                  fill="#0F172A"
-                  direction="ltr"
+              drawnSequence.length >= 3 ? (
+                <g
+                  data-testid="phleb-dock-complete"
+                  transform={`translate(${PHLEB_ANCHORS.dockBox.w / 2}, 74)`}
+                  pointerEvents="none"
                 >
-                  {`CLSI ${drawnSequence.length}/3`}
-                </text>
-                {SHORT_TUBE_ORDER.map((c, idx) => {
-                  const drawn = drawnSequence[idx];
-                  return (
-                    <g key={idx} transform={`translate(${-26 + idx * 26}, 10)`}>
-                      <circle
-                        cx="0"
-                        cy="0"
-                        r="10"
-                        fill={drawn ? TUBE_META[drawn].capHex : '#E2E8F0'}
-                        stroke="#334155"
-                        strokeWidth="1.4"
-                      />
-                      {drawn && (
-                        <text x="0" y="3.5" textAnchor="middle" fontSize="7" fontWeight="900" fill="#FFFFFF" direction="ltr">
-                          {drawn}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-                <text
-                  x="0"
-                  y="40"
-                  textAnchor="middle"
-                  fontSize="9.8"
-                  fontWeight="700"
-                  fill="#475569"
-                  direction={isAr ? 'rtl' : 'ltr'}
-                  unicodeBidi="plaintext"
-                >
-                  {drawnSequence.length < 3
-                    ? isAr
-                      ? 'اسحب هنا'
-                      : 'Drop here'
-                    : isAr
-                      ? 'اكتمل ✓'
-                      : 'Done ✓'}
-                </text>
-              </g>
+                  <circle cx="0" cy="-14" r="16" fill="#ECFDF5" stroke="#10B981" strokeWidth="2.2" />
+                  <text x="0" y="-8.5" textAnchor="middle" fontSize="15" fontWeight="900" fill="#059669">
+                    ✓
+                  </text>
+                  <text
+                    x="0"
+                    y="16"
+                    textAnchor="middle"
+                    fontSize="11"
+                    fontWeight="800"
+                    fill="#047857"
+                    direction={isAr ? 'rtl' : 'ltr'}
+                    unicodeBidi="plaintext"
+                  >
+                    {isAr ? 'تم السحب' : 'Drawn'}
+                  </text>
+                  <text
+                    x="0"
+                    y="33"
+                    textAnchor="middle"
+                    fontSize="10.5"
+                    fontWeight="800"
+                    fill="#0F172A"
+                    fontFamily="ui-monospace, monospace"
+                    direction="ltr"
+                    unicodeBidi="isolate"
+                  >
+                    CLSI 3/3
+                  </text>
+                </g>
+              ) : (
+                <g transform={`translate(${PHLEB_ANCHORS.dockBox.w / 2}, 70)`} pointerEvents="none">
+                  <text
+                    x="0"
+                    y="-16"
+                    textAnchor="middle"
+                    fontSize="10.5"
+                    fontWeight="800"
+                    fill="#0F172A"
+                    fontFamily="ui-monospace, monospace"
+                    direction="ltr"
+                    unicodeBidi="isolate"
+                  >
+                    {`CLSI ${drawnSequence.length}/3`}
+                  </text>
+                  {SHORT_TUBE_ORDER.map((c, idx) => {
+                    const drawn = drawnSequence[idx];
+                    return (
+                      <g key={c} transform={`translate(${-26 + idx * 26}, 10)`}>
+                        <circle
+                          cx="0"
+                          cy="0"
+                          r="9.5"
+                          fill={drawn ? TUBE_META[drawn].capHex : '#E2E8F0'}
+                          stroke="#334155"
+                          strokeWidth="1.4"
+                        />
+                        {drawn && (
+                          <text x="0" y="3" textAnchor="middle" fontSize="6.6" fontWeight="900" fill="#FFFFFF" direction="ltr">
+                            {drawn}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                  <text
+                    x="0"
+                    y="39"
+                    textAnchor="middle"
+                    fontSize="9.8"
+                    fontWeight="700"
+                    fill="#475569"
+                    direction={isAr ? 'rtl' : 'ltr'}
+                    unicodeBidi="plaintext"
+                  >
+                    {isAr ? 'اسحب هنا' : 'Drop here'}
+                  </text>
+                </g>
+              )
             ) : selectedTube && selectedShort ? (
               <g
                 data-testid="active-drawn-tube"
@@ -1265,6 +1413,13 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
             const isDraggingThis = activeDrag === `tube-${code}` || activeDrag === `assign-${code}`;
             const isDockedSingle = !multiTubeMode && selectedShort === code;
             const isDrawnJourney = multiTubeMode && drawnSequence.includes(code);
+            const invCount = inversionsByCode?.[code] ?? 0;
+            const invDone = multiTubeMode ? invCount >= requiredInversions : false;
+            const nextUnmixedCode =
+              mode === 'training' && multiTubeMode && needleRemoved && gauzeApplied
+                ? getNextUnmixedJourneyTube(drawnSequence, inversionsByCode, requiredInversions)
+                : null;
+            const showInvertRing = nextUnmixedCode === code;
             const showRequiredRing =
               mode === 'training' &&
               !multiTubeMode &&
@@ -1272,27 +1427,30 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
               !isDockedSingle;
             const fill = multiTubeMode ? (drawnFillByCode?.[code] ?? 0) : 0;
             const hemo = multiTubeMode ? (hemolyzedByCode?.[code] ?? false) : false;
-            const invDone = multiTubeMode
-              ? (inversionsByCode?.[code] ?? 0) >= requiredInversions
-              : false;
+            // While tapping or vertically swiping an un-inverted drawn tube, keep it visible right in the rack so the 180° flip shines!
+            const showAirborneSlot =
+              isDockedSingle ||
+              (isDraggingThis &&
+                (!isDrawnJourney || invDone || Boolean(dragPt && dragPt.y >= PHLEB_ANCHORS.roomBay.y - 24)));
+            const flipDeg = isDrawnJourney && !invDone ? tubeFlipDeg[code] : 0;
 
             return (
               <g key={code}>
-                {/* Subtle tile frame (training-only soft ring on required tube; identical in Exam Mode!) */}
+                {/* Subtle tile frame (training-only ring highlights next tube to draw/invert; identical in Exam Mode!) */}
                 <rect
                   x={slot.x - 54}
                   y={PHLEB_ANCHORS.tubesRow.y + 6}
                   width="108"
                   height="98"
                   rx="12"
-                  fill={showRequiredRing ? meta.softBg : '#F8FAFC'}
-                  stroke={showRequiredRing ? meta.accentRing : '#E2E8F0'}
-                  strokeWidth={showRequiredRing ? 2 : 1.1}
+                  fill={showInvertRing ? '#F0FDFA' : showRequiredRing ? meta.softBg : '#F8FAFC'}
+                  stroke={showInvertRing ? '#0D9488' : showRequiredRing ? meta.accentRing : invDone ? '#10B981' : '#E2E8F0'}
+                  strokeWidth={showInvertRing || showRequiredRing ? 2.2 : invDone ? 1.5 : 1.1}
                   pointerEvents="none"
                 />
 
                 {/* Single-copy guarantee: docked OR airborne tube renders an empty dashed ghost slot! */}
-                {isDraggingThis || isDockedSingle ? (
+                {showAirborneSlot ? (
                   <g pointerEvents="none">
                     <rect
                       x={slot.x - 16}
@@ -1309,39 +1467,56 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
                 ) : (
                   <g
                     data-testid={`tray-tube-${meta.vacType}`}
-                    style={getPhysicalDragStyle(false, 'grab')}
+                    data-tube-code={code}
+                    data-inversions={invCount}
+                    data-ready-to-route={invDone ? 'true' : 'false'}
+                    data-flip-deg={flipDeg}
+                    style={getPhysicalDragStyle(false, isDrawnJourney && !invDone ? 'pointer' : 'grab')}
                     onPointerDown={startDrag(`tube-${code}`)}
                   >
-                    <rect x={slot.x - 42} y={slot.y - 4} width="84" height="82" fill="transparent" />
-                    <VacutainerTubeSVG
-                      type={meta.vacType}
-                      x={slot.x}
-                      y={slot.y}
-                      scale={0.78}
-                      fillPct={fill}
-                      hemolyzed={hemo}
-                      label={code}
-                    />
+                    <rect x={slot.x - 46} y={slot.y - 6} width="92" height="86" fill="transparent" />
+                    <g
+                      style={{
+                        transformOrigin: `${slot.x}px ${slot.y + 34}px`,
+                        transform: `rotate(${flipDeg}deg)`,
+                        transition: 'transform 210ms cubic-bezier(0.37, 0, 0.63, 1)',
+                      }}
+                    >
+                      <VacutainerTubeSVG
+                        type={meta.vacType}
+                        x={slot.x}
+                        y={slot.y}
+                        scale={0.78}
+                        fillPct={fill}
+                        hemolyzed={hemo}
+                        label={code}
+                      />
+                    </g>
                     {isDrawnJourney && (
-                      <g transform={`translate(${slot.x + 20}, ${slot.y + 8})`} pointerEvents="none">
+                      <g
+                        data-testid={`tray-tube-badge-${code.toLowerCase()}`}
+                        transform={`translate(${slot.x + 21}, ${slot.y + 8})`}
+                        pointerEvents="none"
+                      >
                         <circle
                           cx="0"
                           cy="0"
-                          r="8.5"
+                          r="9"
                           fill={invDone ? '#10B981' : '#0284C7'}
                           stroke="#FFFFFF"
                           strokeWidth="1.6"
                         />
                         <text
                           x="0"
-                          y="3"
+                          y="3.2"
                           textAnchor="middle"
-                          fontSize="8"
+                          fontSize="8.5"
                           fontWeight="900"
                           fill="#FFFFFF"
                           direction="ltr"
+                          unicodeBidi="isolate"
                         >
-                          {invDone ? '✓' : `${inversionsByCode?.[code] ?? 0}`}
+                          {invDone ? '✓' : `${invCount}`}
                         </text>
                       </g>
                     )}
@@ -1439,8 +1614,8 @@ export const SharedPhlebotomyStage: React.FC<SharedPhlebotomyStageProps> = ({
                       fontSize="10.5"
                       fontWeight="800"
                       fill="#0F172A"
-                      direction={isAr ? 'rtl' : 'ltr'}
-                      unicodeBidi="plaintext"
+                      direction="ltr"
+                      unicodeBidi="isolate"
                     >
                       {isAr ? rm.labelAr : rm.labelEn}
                     </text>

@@ -1,5 +1,19 @@
-import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Eye, HelpCircle, Lock, RotateCw, Sparkles } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronUp,
+  Columns2,
+  Eye,
+  HelpCircle,
+  ImageOff,
+  Lock,
+  Maximize2,
+  RotateCw,
+  Sparkles,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import {
   CHROMOSOME_SPECS,
   KARYOTYPE_GROUPS,
@@ -450,6 +464,8 @@ export interface HarvestDropperSVGProps {
   hasSuspension: boolean;
   isDragging?: boolean;
   tiltDeg?: number;
+  showLabel?: boolean;
+  isAr?: boolean;
 }
 
 export const HarvestDropperSVG: React.FC<HarvestDropperSVGProps> = ({
@@ -458,11 +474,15 @@ export const HarvestDropperSVG: React.FC<HarvestDropperSVGProps> = ({
   hasSuspension,
   isDragging = false,
   tiltDeg = 0,
+  showLabel = false,
+  isAr = true,
 }) => (
   <g
     transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tiltDeg}) scale(${isDragging ? 1.07 : 1})`}
     style={getPhysicalDragStyle(isDragging, 'grab')}
   >
+    {/* Generous invisible hitbox */}
+    <rect x="-22" y="-38" width="44" height="68" rx="8" fill="transparent" />
     {/* Rubber bulb */}
     <rect x="-7" y="-34" width="14" height="18" rx="7" fill="#0F766E" stroke="#115E59" strokeWidth="1.3" />
     {/* Glass barrel */}
@@ -473,6 +493,33 @@ export const HarvestDropperSVG: React.FC<HarvestDropperSVGProps> = ({
     {/* Hanging drop */}
     {hasSuspension && (
       <circle cx="0" cy="18" r="3" fill="#38BDF8" stroke="#0284C7" strokeWidth="0.9" />
+    )}
+    {/* Crisp label beneath resting green dropper so beginners recognize it */}
+    {showLabel && !isDragging && (
+      <g transform="translate(0, 32)" pointerEvents="none">
+        <rect
+          x="-32"
+          y="-8.5"
+          width="64"
+          height="16.5"
+          rx="8"
+          fill="#FFFFFF"
+          stroke="#99F6E4"
+          strokeWidth="1"
+        />
+        <text
+          x="0"
+          y="3"
+          textAnchor="middle"
+          fontSize="8.8"
+          fontWeight="700"
+          fill="#0F172A"
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="plaintext"
+        >
+          {isAr ? 'قطّارة الحصاد' : 'Dropper'}
+        </text>
+      </g>
     )}
   </g>
 );
@@ -528,13 +575,13 @@ export const DropperReagentBottleSVG: React.FC<DropperReagentBottleSVGProps> = (
       {/* Generous invisible hitbox */}
       <rect x="-26" y="-28" width="52" height="62" rx="10" fill="transparent" />
 
-      {/* Next-step soft pulsing halo */}
+      {/* Next-step soft pulsing halo — ends cleanly at y=22 so caption below never overlaps */}
       {highlight && !done && !dragging && (
         <rect
           x={isJar ? -25 : -20}
-          y={isJar ? -23 : -27}
+          y={isJar ? -24 : -28}
           width={isJar ? 50 : 40}
-          height={isJar ? 46 : 52}
+          height={isJar ? 45 : 49.5}
           rx="10"
           fill="rgba(14,165,233,0.10)"
           stroke="#0284C7"
@@ -637,17 +684,17 @@ export const DropperReagentBottleSVG: React.FC<DropperReagentBottleSVGProps> = (
         </g>
       )}
 
-      {/* Compact caption below bottle */}
+      {/* High-contrast caption below bottle with generous clearance from base & dashed halo */}
       {subLabel && (
         <text
           x="0"
-          y={isJar ? 29.5 : 29.5}
+          y={isJar ? 32.5 : 33.5}
           textAnchor="middle"
-          fontSize="6.9"
-          fontWeight="800"
-          fill={done ? '#059669' : '#334155'}
-          direction={isAr ? 'rtl' : 'ltr'}
-          unicodeBidi="plaintext"
+          fontSize="9.6"
+          fontWeight="700"
+          fill={done ? '#059669' : '#0F172A'}
+          direction={isAr && /[\u0600-\u06FF]/.test(subLabel) ? 'rtl' : 'ltr'}
+          unicodeBidi="isolate"
           pointerEvents="none"
         >
           {subLabel}
@@ -787,10 +834,10 @@ export const GlassMicroscopeSlideSVG: React.FC<GlassMicroscopeSlideSVGProps> = (
     {showCaption && (
       <text
         x="0"
-        y="22.5"
+        y="25.5"
         textAnchor="middle"
-        fontSize="7.4"
-        fontWeight="800"
+        fontSize="9.6"
+        fontWeight="700"
         fill={stained ? '#5B21B6' : '#0F172A'}
         direction={isAr ? 'rtl' : 'ltr'}
         unicodeBidi="plaintext"
@@ -1024,38 +1071,52 @@ export const CompoundMicroscopeSVG: React.FC<CompoundMicroscopeSVGProps> = ({
           <circle cx="0" cy="0" r="7.5" fill={isFocused ? '#10B981' : '#94A3B8'} stroke="#0F172A" strokeWidth="1.1" />
           <line x1="0" y1="-6.5" x2="0" y2="-2.5" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" />
         </g>
-        <text
-          x="0"
-          y="25.5"
-          textAnchor="middle"
-          fontSize="6.7"
-          fontWeight="800"
-          fill={isFocused ? '#059669' : slidePlaced ? '#0369A1' : '#64748B'}
-          direction={isAr ? 'rtl' : 'ltr'}
-          unicodeBidi="plaintext"
-          pointerEvents="none"
-        >
-          {isAr ? 'ضبط البؤرة' : 'Focus'}
-        </text>
+        {/* Focus label shifted slightly right/below on a crisp white pill backdrop so it never cuts across the dark arm */}
+        <g transform="translate(14, 29)" pointerEvents="none">
+          <rect
+            x="-31"
+            y="-9"
+            width="62"
+            height="17.5"
+            rx="8.75"
+            fill="#FFFFFF"
+            stroke={isFocused ? '#6EE7B7' : slidePlaced ? '#7DD3FC' : '#CBD5E1'}
+            strokeWidth="1.1"
+          />
+          <text
+            x="0"
+            y="3"
+            textAnchor="middle"
+            fontSize="9.2"
+            fontWeight="700"
+            fill={isFocused ? '#059669' : slidePlaced ? '#0369A1' : '#0F172A'}
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="plaintext"
+          >
+            {isAr ? 'ضبط البؤرة' : 'Focus'}
+          </text>
+        </g>
       </g>
 
       {/* Objective active label pill cleanly below base */}
-      <g transform="translate(-4, 102)" pointerEvents="none">
+      <g transform="translate(-8, 104)" pointerEvents="none">
         <rect
-          x="-46"
-          y="-8"
-          width="92"
-          height="16"
-          rx="8"
+          x="-54"
+          y="-10"
+          width="108"
+          height="20"
+          rx="10"
           fill={isFocused ? '#065F46' : slidePlaced ? '#0F172A' : '#E2E8F0'}
+          stroke={isFocused ? '#059669' : slidePlaced ? '#334155' : '#CBD5E1'}
+          strokeWidth="0.9"
         />
         <text
           x="0"
-          y="3"
+          y="3.4"
           textAnchor="middle"
-          fontSize="7"
-          fontWeight="800"
-          fill={isFocused ? '#ECFDF5' : slidePlaced ? '#38BDF8' : '#475569'}
+          fontSize="9.4"
+          fontWeight="700"
+          fill={isFocused ? '#ECFDF5' : slidePlaced ? '#38BDF8' : '#0F172A'}
           direction={isAr ? 'rtl' : 'ltr'}
           unicodeBidi="plaintext"
         >
@@ -1154,42 +1215,51 @@ export const HarvestCauseEffectCard: React.FC<HarvestCauseEffectCardProps> = ({
   const copy = HARVEST_EXPLAIN[phase];
   const isWarn = phase === 'dropped-low';
 
+  const toneClasses =
+    phase === 'colcemid'
+      ? 'bg-violet-50/90 border-violet-200'
+      : phase === 'kcl'
+      ? 'bg-sky-50/90 border-sky-200'
+      : phase === 'fixative'
+      ? 'bg-teal-50/90 border-teal-200'
+      : phase === 'dropped-optimal'
+      ? 'bg-emerald-50/90 border-emerald-200'
+      : phase === 'dropped-low'
+      ? 'bg-amber-50/95 border-amber-300'
+      : phase === 'stained'
+      ? 'bg-indigo-50/90 border-indigo-200'
+      : 'bg-slate-50/95 border-slate-200';
+
   return (
     <div
       data-testid="harvest-cause-effect-card"
-      className={`w-full max-w-[460px] shrink-0 rounded-xl border px-2.5 py-1.5 flex items-center gap-2.5 shadow-2xs ${
-        isWarn
-          ? 'bg-amber-50/90 border-amber-300'
-          : phase === 'stained'
-          ? 'bg-violet-50/90 border-violet-200'
-          : 'bg-sky-50/80 border-sky-200'
-      }`}
+      className={`w-full max-w-[460px] shrink-0 rounded-2xl border px-3.5 py-2.5 flex items-center gap-3 shadow-sm transition-colors duration-200 ${toneClasses}`}
     >
-      {/* Live Animated Cell / Chromosome State Bubble */}
+      {/* Enlarged Live Animated Cell / Chromosome State Bubble (58×56 px, seated right in RTL) */}
       <svg
-        viewBox="0 0 60 44"
+        viewBox="0 0 60 52"
         direction="ltr"
-        className="w-[54px] h-[40px] shrink-0 rounded-lg bg-white border border-slate-200"
+        className="w-[58px] h-[56px] shrink-0 rounded-xl bg-white border border-slate-200 shadow-2xs"
         style={{ direction: 'ltr' }}
       >
         {phase === 'idle' && (
-          <g>
-            <circle cx="30" cy="22" r="14" fill="#FEE2E2" stroke="#E11D48" strokeWidth="1.3" />
-            <circle cx="30" cy="22" r="7" fill="#9F1239" opacity="0.65" />
+          <g transform="translate(0, 4)">
+            <circle cx="30" cy="22" r="15" fill="#FEE2E2" stroke="#E11D48" strokeWidth="1.5" />
+            <circle cx="30" cy="22" r="7.5" fill="#9F1239" opacity="0.68" />
           </g>
         )}
         {phase === 'colcemid' && (
-          <g>
-            <circle cx="30" cy="22" r="15" fill="#EDE9FE" stroke="#7C3AED" strokeWidth="1.4" />
-            <line x1="21" y1="22" x2="39" y2="22" stroke="#7C3AED" strokeWidth="1" strokeDasharray="2 2" />
+          <g transform="translate(0, 4)">
+            <circle cx="30" cy="22" r="16" fill="#EDE9FE" stroke="#7C3AED" strokeWidth="1.6" />
+            <line x1="20" y1="22" x2="40" y2="22" stroke="#7C3AED" strokeWidth="1.1" strokeDasharray="2 2" />
             <g transform="translate(24,22) rotate(12)"><rect x="-2" y="-7" width="4" height="14" rx="1.5" fill="#4C1D95" /></g>
             <g transform="translate(30,22) rotate(-8)"><rect x="-2" y="-8" width="4" height="16" rx="1.5" fill="#5B21B6" /></g>
             <g transform="translate(36,22) rotate(22)"><rect x="-2" y="-6" width="4" height="12" rx="1.5" fill="#4C1D95" /></g>
           </g>
         )}
         {phase === 'kcl' && (
-          <g>
-            <circle cx="30" cy="22" r="19" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.5" strokeDasharray="3 2" />
+          <g transform="translate(0, 4)">
+            <circle cx="30" cy="22" r="20" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.6" strokeDasharray="3 2" />
             <g transform="translate(19,17) rotate(32)"><rect x="-1.6" y="-5" width="3.2" height="10" rx="1.2" fill="#0369A1" /></g>
             <g transform="translate(41,16) rotate(-40)"><rect x="-1.6" y="-5" width="3.2" height="10" rx="1.2" fill="#0369A1" /></g>
             <g transform="translate(29,30) rotate(72)"><rect x="-1.6" y="-5" width="3.2" height="10" rx="1.2" fill="#0284C7" /></g>
@@ -1197,46 +1267,46 @@ export const HarvestCauseEffectCard: React.FC<HarvestCauseEffectCardProps> = ({
           </g>
         )}
         {phase === 'fixative' && (
-          <g>
-            <circle cx="30" cy="22" r="16" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1.6" />
+          <g transform="translate(0, 4)">
+            <circle cx="30" cy="22" r="17" fill="#CCFBF1" stroke="#0F766E" strokeWidth="1.6" />
             <g transform="translate(22,18) rotate(20)"><rect x="-1.8" y="-5.5" width="3.6" height="11" rx="1.4" fill="#115E59" /></g>
             <g transform="translate(38,19) rotate(-25)"><rect x="-1.8" y="-5.5" width="3.6" height="11" rx="1.4" fill="#0F766E" /></g>
             <g transform="translate(30,29) rotate(60)"><rect x="-1.8" y="-5.5" width="3.6" height="11" rx="1.4" fill="#115E59" /></g>
           </g>
         )}
         {phase === 'dropped-optimal' && (
-          <g>
-            <path d="M 10 22 A 20 16 0 0 1 20 8 M 42 8 A 20 16 0 0 1 50 24 M 44 35 A 20 16 0 0 1 16 35" fill="none" stroke="#16A34A" strokeWidth="1.3" strokeDasharray="3 2" />
-            <g transform="translate(15,15) rotate(24)"><ChromosomeSVG kind="1" scale={0.22} /></g>
-            <g transform="translate(42,14) rotate(-35)"><ChromosomeSVG kind="4" scale={0.22} /></g>
-            <g transform="translate(30,22) rotate(12)"><ChromosomeSVG kind="9" scale={0.23} /></g>
-            <g transform="translate(18,32) rotate(-65)"><ChromosomeSVG kind="13" scale={0.24} /></g>
-            <g transform="translate(44,32) rotate(50)"><ChromosomeSVG kind="21" scale={0.28} /></g>
+          <g transform="translate(0, 4)">
+            <path d="M 10 22 A 20 16 0 0 1 20 8 M 42 8 A 20 16 0 0 1 50 24 M 44 35 A 20 16 0 0 1 16 35" fill="none" stroke="#16A34A" strokeWidth="1.4" strokeDasharray="3 2" />
+            <g transform="translate(15,15) rotate(24)"><ChromosomeSVG kind="1" scale={0.23} /></g>
+            <g transform="translate(42,14) rotate(-35)"><ChromosomeSVG kind="4" scale={0.23} /></g>
+            <g transform="translate(30,22) rotate(12)"><ChromosomeSVG kind="9" scale={0.24} /></g>
+            <g transform="translate(18,32) rotate(-65)"><ChromosomeSVG kind="13" scale={0.25} /></g>
+            <g transform="translate(44,32) rotate(50)"><ChromosomeSVG kind="21" scale={0.29} /></g>
           </g>
         )}
         {phase === 'dropped-low' && (
-          <g>
-            <circle cx="30" cy="22" r="14" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.4" />
-            <g transform="translate(27,20) rotate(25)"><ChromosomeSVG kind="1" scale={0.22} /></g>
-            <g transform="translate(33,22) rotate(-42)"><ChromosomeSVG kind="4" scale={0.22} /></g>
-            <g transform="translate(29,25) rotate(72)"><ChromosomeSVG kind="9" scale={0.22} /></g>
-            <g transform="translate(31,18) rotate(-14)"><ChromosomeSVG kind="13" scale={0.22} /></g>
+          <g transform="translate(0, 4)">
+            <circle cx="30" cy="22" r="15" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.5" />
+            <g transform="translate(27,20) rotate(25)"><ChromosomeSVG kind="1" scale={0.23} /></g>
+            <g transform="translate(33,22) rotate(-42)"><ChromosomeSVG kind="4" scale={0.23} /></g>
+            <g transform="translate(29,25) rotate(72)"><ChromosomeSVG kind="9" scale={0.23} /></g>
+            <g transform="translate(31,18) rotate(-14)"><ChromosomeSVG kind="13" scale={0.23} /></g>
           </g>
         )}
         {phase === 'stained' && (
-          <g>
-            <g transform="translate(18,22) rotate(-6)"><ChromosomeSVG kind="1" scale={0.44} /></g>
-            <g transform="translate(31,22) rotate(0)"><ChromosomeSVG kind="9" scale={0.5} /></g>
-            <g transform="translate(44,24) rotate(6)"><ChromosomeSVG kind="21" scale={0.62} /></g>
+          <g transform="translate(0, 4)">
+            <g transform="translate(18,22) rotate(-6)"><ChromosomeSVG kind="1" scale={0.46} /></g>
+            <g transform="translate(31,22) rotate(0)"><ChromosomeSVG kind="9" scale={0.52} /></g>
+            <g transform="translate(44,24) rotate(6)"><ChromosomeSVG kind="21" scale={0.64} /></g>
           </g>
         )}
       </svg>
 
       <div className="min-w-0 flex-1 space-y-0.5">
-        <div className={`text-[13px] font-bold leading-tight truncate ${isWarn ? 'text-amber-900' : 'text-slate-900'}`}>
+        <div className={`text-[15px] sm:text-[16px] font-extrabold leading-snug ${isWarn ? 'text-amber-950' : 'text-slate-900'}`}>
           {renderChemBidi(isAr ? copy.titleAr : copy.titleEn, isAr, 'font-mono')}
         </div>
-        <p className={`text-[12.5px] font-medium leading-snug ${isWarn ? 'text-amber-800' : 'text-slate-700'}`}>
+        <p className={`text-[13.5px] sm:text-[14px] font-medium leading-relaxed ${isWarn ? 'text-amber-900' : 'text-slate-700'}`}>
           {renderChemBidi(isAr ? copy.ar : copy.en, isAr, 'font-mono')}
         </p>
       </div>
@@ -2600,72 +2670,130 @@ export const KaryogramBoardSVG: React.FC<KaryogramBoardSVGProps> = ({
 /* 5. KaryotypeRealityBridgeCard — Scene 4 ONLY, Exam-locked until submit     */
 /* -------------------------------------------------------------------------- */
 
-interface AtlasPhotoItem {
-  id: string;
+export type AtlasMediaStatus = 'loading' | 'loaded' | 'missing';
+
+export interface AtlasPhotoItem {
+  id: 'spread' | 'normal' | 't21' | 'ph' | 'bands';
   src: string;
+  isDiagramOnly?: boolean;
   title: { ar: string; en: string };
   caption: { ar: string; en: string };
+  /** Configurable creator & license — rendered ONLY when real image status === 'loaded'. */
   credit: string;
+  license: string;
   fallbackKind: 'spread' | 'normal' | 't21' | 'ph' | 'bands';
 }
 
-const KARYOTYPE_ATLAS_ITEMS: readonly AtlasPhotoItem[] = [
+export const KARYOTYPE_ATLAS_ITEMS: readonly AtlasPhotoItem[] = [
   {
     id: 'spread',
-    src: '/images/atlas/metaphase-spread-real.webp',
-    title: { ar: 'انتشار استوائي حقيقي', en: 'Real Metaphase Spread' },
+    src: '/images/atlas/karyo-metaphase-spread.webp',
+    title: { ar: 'انتشار استوائي حقيقي (Metaphase Spread)', en: 'Real Metaphase Spread' },
     caption: {
       ar: 'خلايا لمفاوية محفّزة بـ PHA ومتوقفة بـ Colcemid عند 1000×',
       en: 'PHA-stimulated, Colcemid-arrested lymphocytes at 1000× oil',
     },
-    credit: 'Wikimedia Commons · CC BY-SA',
+    credit: 'Wikimedia Commons',
+    license: 'CC BY-SA',
     fallbackKind: 'spread',
   },
   {
     id: 'normal',
-    src: '/images/atlas/karyotype-normal-46xy.webp',
-    title: { ar: 'مخطط ذكري طبيعي 46,XY', en: 'Normal Male 46,XY' },
+    src: '/images/atlas/karyo-normal-46xy.webp',
+    title: { ar: 'مخطط ذكري طبيعي (46,XY)', en: 'Normal Male 46,XY' },
     caption: {
       ar: '22 زوجاً جسمياً متماثلاً مع صبغي X كبير و Y قصير بلا سواتل',
-      en: '22 symmetric autosomal pairs with X and short non-satellited Y',
+      en: '22 symmetric autosomal pairs with large X and short non-satellited Y',
     },
-    credit: 'Wikimedia Commons / NHGRI · Public Domain',
+    credit: 'Wikimedia Commons / NHGRI',
+    license: 'Public Domain',
     fallbackKind: 'normal',
   },
   {
     id: 't21',
-    src: '/images/atlas/karyotype-trisomy21.webp',
-    title: { ar: 'مرجع تثلث 21 (ذكر 47,XY,+21)', en: 'Reference Trisomy 21 (47,XY,+21)' },
+    src: '/images/atlas/karyo-trisomy-21.webp',
+    title: { ar: 'مرجع تثلث 21 (47,XY,+21 / مقارنة بـ 47,XX,+21)', en: 'Reference Trisomy 21 (47,XY,+21 vs 47,XX,+21)' },
     caption: {
-      ar: 'صورة مرجعية لذكر (47,XY,+21) — مقارنةً بحالة ليان الأنثوية (47,XX,+21)',
-      en: 'Reference male example (47,XY,+21) shown for comparison vs. Layan (47,XX,+21)',
+      ar: 'مثال مرجعي لذكر (47,XY,+21) للمقارنة البصرية مع الحالة الأنثوية (47,XX,+21)',
+      en: 'Reference male G-band example (47,XY,+21) shown for comparison vs. female (47,XX,+21)',
     },
-    credit: 'Wikimedia Commons / NHGRI · Public Domain',
+    credit: 'Wikimedia Commons / NHGRI',
+    license: 'Public Domain',
     fallbackKind: 't21',
   },
   {
     id: 'ph',
-    src: '/images/atlas/philadelphia-t9-22-cml.webp',
-    title: { ar: 'صبغي فيلادلفيا t(9;22) (CML)', en: 'Philadelphia t(9;22) (CML)' },
+    src: '/images/atlas/karyo-philadelphia-t9-22.webp',
+    title: { ar: 'صبغي فيلادلفيا (CML t(9;22))', en: 'Philadelphia Chromosome (CML t(9;22))' },
     caption: {
       ar: 'انتقال متبادل ينتج der(9) متطاولاً و der(22) [Ph] قصيراً',
       en: 'Reciprocal exchange creating elongated der(9) and shortened Ph der(22)',
     },
-    credit: 'Wikimedia Commons · CC BY-SA',
+    credit: 'Wikimedia Commons',
+    license: 'CC BY-SA',
     fallbackKind: 'ph',
   },
   {
     id: 'bands',
-    src: '/images/atlas/karyotype-bands-guide.webp',
-    title: { ar: 'دليل أشرطة G-Bands', en: 'G-Band Morphology Guide' },
+    src: '/images/atlas/karyo-morphology-pq.webp',
+    isDiagramOnly: true,
+    title: { ar: 'مواقع القسيم المركزي (p / q)', en: 'Centromere Morphology Guide (p / q)' },
     caption: {
-      ar: 'مقارنة الذراع القصير (p) للأعلى والطويل (q) للأسفل وموقع السنترومير',
-      en: 'Compare short p-arm (up), long q-arm (down), and centromere position',
+      ar: 'مخطط توضيحي مرجعي لمقارنة الذراع القصير (p) للأعلى والطويل (q) للأسفل',
+      en: 'Reference schematic comparing short p-arm (up), long q-arm (down), and centromere position',
     },
-    credit: 'Wikimedia Commons / NCBI · Public Domain',
+    credit: '',
+    license: '',
     fallbackKind: 'bands',
   },
 ];
+
+export function getAtlasCandidateUrls(src: string): string[] {
+  const base = src.replace(/\.(webp|png|jpe?g)$/i, '');
+  return [`${base}.webp`, `${base}.jpg`, `${base}.png`];
+}
+
+export function getAtlasFilename(src: string): string {
+  const parts = src.split('/');
+  return parts[parts.length - 1] ?? src;
+}
+
+export function resolveAtlasCardAttribution(
+  item: AtlasPhotoItem,
+  status: AtlasMediaStatus
+): { showAttribution: boolean; text: string } {
+  if (item.isDiagramOnly || status !== 'loaded' || !item.credit.trim()) {
+    return { showAttribution: false, text: '' };
+  }
+  return {
+    showAttribution: true,
+    text: item.license.trim() ? `${item.credit} • ${item.license}` : item.credit,
+  };
+}
+
+/** Isolates cytogenetic tokens, karyotype formulas, and magnifications cleanly in RTL Arabic. */
+const CYTO_TOKEN_RE =
+  /(CML t\(9;22\)|Metaphase Spread|47,XY,\+21|47,XX,\+21|46,XY|t\(9;22\)|der\(22\)|der\(9\)|G-Bands?|Colcemid|Heparin|1000×|ISCN|EDTA|PHA|SST|p \/ q|p\/q|karyo-[a-z0-9-]+\.(?:webp|jpg|png)|(?<![A-Za-z0-9])(?:Ph|X|Y|p|q)(?![A-Za-z0-9]))/g;
+
+function renderCytoText(text: string, isAr: boolean): React.ReactNode {
+  if (!isAr) return text;
+  const parts = text.split(CYTO_TOKEN_RE);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (idx % 2 === 1) {
+      return (
+        <span
+          key={idx}
+          dir="ltr"
+          className="inline-block [unicode-bidi:isolate] font-mono font-bold"
+        >
+          {part}
+        </span>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
 
 const HOTSPOTS: readonly {
   id: 'tube' | 'bands' | 'abnormal';
@@ -2682,10 +2810,10 @@ const HOTSPOTS: readonly {
   },
   {
     id: 'bands',
-    label: { ar: 'الشكل وأشرطة p/q', en: 'Morphology & p/q G-Bands' },
+    label: { ar: 'الشكل وأشرطة p / q', en: 'Morphology & p / q G-Bands' },
     body: {
-      ar: 'المجموعة A وسطية السنترومير، بينما D (13–15) و G (21–22) طرفية السنترومير مع سواتل علوية. وفق ISCN يُوضع الذراع p دائماً للأعلى.',
-      en: 'Group A is metacentric, while D (13–15) and G (21–22) are acrocentric with satellites. ISCN always places the short p-arm upward.',
+      ar: 'المجموعة A وسطية السنترومير، بينما D (13–15) و G (21–22) طرفية السنترومير مع سواتل علوية. وفق ISCN يُوضع الذراع p دائماً للأعلى و q للأسفل.',
+      en: 'Group A is metacentric, while D (13–15) and G (21–22) are acrocentric with satellites. ISCN always places the short p-arm upward and long q-arm downward.',
     },
   },
   {
@@ -2698,11 +2826,20 @@ const HOTSPOTS: readonly {
   },
 ];
 
-const AtlasSvgFallback: React.FC<{ kind: AtlasPhotoItem['fallbackKind'] }> = ({ kind }) => (
-  <svg viewBox="0 0 180 108" className="w-full h-24 bg-slate-50 rounded-lg border border-slate-200">
+const AtlasSvgFallback: React.FC<{
+  kind: AtlasPhotoItem['fallbackKind'];
+  className?: string;
+}> = ({ kind, className = 'w-full h-32' }) => (
+  <svg
+    viewBox="0 0 180 108"
+    direction="ltr"
+    preserveAspectRatio="xMidYMid meet"
+    className={`${className} bg-white rounded-lg border border-slate-200`}
+    style={{ direction: 'ltr' }}
+  >
     {kind === 'spread' && (
       <g transform="translate(90, 54)">
-        <circle cx="0" cy="0" r="44" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.5" />
+        <circle cx="0" cy="0" r="44" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1.5" />
         <ChromosomeSVG kind="1" x={-20} y={-10} scale={0.42} />
         <ChromosomeSVG kind="4" x={18} y={-16} scale={0.42} />
         <ChromosomeSVG kind="13" x={-4} y={18} scale={0.42} />
@@ -2751,104 +2888,462 @@ export interface KaryotypeRealityBridgeCardProps {
   mode: LabMode;
   submitted: boolean;
   lang: Language;
+  /** Optional override for deterministic rendering in unit tests */
+  initialMediaStatus?: Partial<Record<AtlasPhotoItem['id'], AtlasMediaStatus>>;
 }
 
 export const KaryotypeRealityBridgeCard: React.FC<KaryotypeRealityBridgeCardProps> = ({
   mode,
   submitted,
   lang,
+  initialMediaStatus,
 }) => {
   const isAr = lang === 'ar';
   const locked = mode === 'exam' && !submitted;
+  const [viewMode, setViewMode] = useState<'side-by-side' | 'full-photo'>('side-by-side');
   const [activeSpot, setActiveSpot] = useState<'tube' | 'bands' | 'abnormal'>('tube');
-  const [failedImgs, setFailedImgs] = useState<Record<string, boolean>>({});
+  const [candidateIdx, setCandidateIdx] = useState<Partial<Record<AtlasPhotoItem['id'], number>>>({});
+  const [mediaStatus, setMediaStatus] = useState<Partial<Record<AtlasPhotoItem['id'], AtlasMediaStatus>>>(
+    () => initialMediaStatus ?? {}
+  );
+  const [lightboxItem, setLightboxItem] = useState<AtlasPhotoItem | null>(null);
+  const [zoomLevel, setZoomLevel] = useState<1 | 2 | 3>(1);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [panStart, setPanStart] = useState<{ x: number; y: number } | null>(null);
+  const [compareInModal, setCompareInModal] = useState(false);
+
   const spotObj = HOTSPOTS.find((h) => h.id === activeSpot) ?? HOTSPOTS[0];
+  const realSlots = KARYOTYPE_ATLAS_ITEMS.filter((i) => !i.isDiagramOnly);
+  const loadedRealCount = realSlots.filter((i) => (mediaStatus[i.id] ?? 'loading') === 'loaded').length;
+
+  useEffect(() => {
+    if (!lightboxItem) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLightboxItem(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [lightboxItem]);
+
+  const openLightbox = (item: AtlasPhotoItem) => {
+    setLightboxItem(item);
+    setZoomLevel(1);
+    setPanOffset({ x: 0, y: 0 });
+    setCompareInModal(false);
+  };
+
+  const handleImgError = (item: AtlasPhotoItem) => {
+    const candidates = getAtlasCandidateUrls(item.src);
+    const currentIdx = candidateIdx[item.id] ?? 0;
+    if (currentIdx + 1 < candidates.length) {
+      setCandidateIdx((prev) => ({ ...prev, [item.id]: currentIdx + 1 }));
+    } else {
+      setMediaStatus((prev) => ({ ...prev, [item.id]: 'missing' }));
+    }
+  };
+
+  const handleImgLoad = (item: AtlasPhotoItem) => {
+    setMediaStatus((prev) => ({ ...prev, [item.id]: 'loaded' }));
+  };
+
+  const activeLightboxSrc = lightboxItem
+    ? getAtlasCandidateUrls(lightboxItem.src)[candidateIdx[lightboxItem.id] ?? 0] ?? lightboxItem.src
+    : '';
 
   return (
     <section
       data-testid="karyotype-reality-bridge"
-      className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs"
+      data-locked={locked ? 'true' : 'false'}
+      className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-2xs space-y-3"
     >
-      <div className="flex items-center justify-between gap-2 mb-2.5">
-        <div className="flex items-center gap-1.5">
+      {/* Header Bar + Compact View Toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 min-w-0">
           {locked ? (
             <Lock className="w-4 h-4 text-amber-600 shrink-0" />
           ) : (
             <Sparkles className="w-4 h-4 text-teal-600 shrink-0" />
           )}
-          <h3 className="text-xs sm:text-sm font-black text-slate-900">
-            {isAr ? 'جسر الواقع المخبري — أطلس الكروموسومات الحقيقي' : 'Reality Bridge — Real Cytogenetics Atlas'}
+          <h3 className="text-[14px] sm:text-[15px] font-black text-slate-900 leading-snug">
+            {isAr ? 'جسر الواقع المخبري – أطلس الكروموسومات الحقيقي' : 'Reality Bridge – Real Cytogenetics Atlas'}
           </h3>
         </div>
-        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-          {locked ? (isAr ? 'مقفل في الامتحان' : 'Exam Locked') : isAr ? 'أطلس حقيقي' : 'Real Atlas'}
-        </span>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          {!locked && (
+            <div
+              role="group"
+              aria-label={isAr ? 'وضع عرض الأطلس' : 'Atlas view mode'}
+              className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5"
+            >
+              <button
+                type="button"
+                data-testid="atlas-view-split-btn"
+                onClick={() => setViewMode('side-by-side')}
+                className={`h-7 px-2.5 rounded-md text-[12px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                  viewMode === 'side-by-side'
+                    ? 'bg-white text-teal-800 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Columns2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAr ? 'جنباً إلى جنب' : 'Side-by-Side'}</span>
+              </button>
+              <button
+                type="button"
+                data-testid="atlas-view-full-btn"
+                onClick={() => setViewMode('full-photo')}
+                className={`h-7 px-2.5 rounded-md text-[12px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                  viewMode === 'full-photo'
+                    ? 'bg-white text-teal-800 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <Maximize2 className="w-3.5 h-3.5 shrink-0" />
+                <span>{isAr ? 'الصورة كاملة' : 'Full Photo'}</span>
+              </button>
+            </div>
+          )}
+
+          <span
+            data-testid="atlas-header-status-badge"
+            className={`text-[12px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${
+              locked
+                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                : loadedRealCount > 0
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : 'bg-slate-100 text-slate-700 border-slate-200'
+            }`}
+          >
+            {locked
+              ? isAr ? 'مقفل في الامتحان' : 'Exam Locked'
+              : loadedRealCount > 0
+              ? isAr ? `أطلس حقيقي (${loadedRealCount}/${realSlots.length})` : `Real Atlas (${loadedRealCount}/${realSlots.length})`
+              : isAr ? 'مخططات توضيحية' : 'Schematic Reference'}
+          </span>
+        </div>
       </div>
 
       {locked ? (
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-center">
-          <Eye className="w-5 h-5 text-amber-600 mx-auto mb-1" />
-          <p className="text-xs font-bold text-amber-900">
-            {isAr
-              ? 'تُكشف صور المرجع الحقيقية بعد اعتماد التقرير النهائي في وضع الامتحان.'
-              : 'Real reference micrographs unlock immediately after you submit your Exam report.'}
-          </p>
+        <div
+          data-testid="karyotype-reality-bridge-locked"
+          className="relative overflow-hidden rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-center"
+        >
+          <div aria-hidden="true" className="blur-sm opacity-35 pointer-events-none select-none grid grid-cols-2 gap-2 mb-2">
+            <AtlasSvgFallback kind="spread" className="w-full h-16" />
+            <AtlasSvgFallback kind="normal" className="w-full h-16" />
+          </div>
+          <div className="relative z-10 space-y-1">
+            <Eye className="w-5 h-5 text-amber-600 mx-auto" />
+            <p className="text-[13px] font-bold text-amber-900 leading-relaxed">
+              {isAr
+                ? 'تُكشف صور المرجع الحقيقية بعد اعتماد التقرير النهائي في وضع الامتحان.'
+                : 'Real reference micrographs unlock immediately after you submit your Exam report.'}
+            </p>
+          </div>
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {KARYOTYPE_ATLAS_ITEMS.map((item) => (
-              <figure
-                key={item.id}
-                className="rounded-xl border border-slate-200 bg-slate-50/70 p-2 flex flex-col gap-1.5"
-              >
-                {failedImgs[item.id] ? (
-                  <AtlasSvgFallback kind={item.fallbackKind} />
-                ) : (
-                  <img
-                    src={item.src}
-                    alt={item.title[lang]}
-                    referrerPolicy="no-referrer"
-                    onError={() => setFailedImgs((prev) => ({ ...prev, [item.id]: true }))}
-                    className="w-full h-24 object-contain bg-white rounded-lg border border-slate-200"
-                  />
-                )}
-                <figcaption className="space-y-0.5">
-                  <div className="text-[11px] font-extrabold text-slate-900">
-                    {renderChemBidi(item.title[lang], isAr)}
+          <div className="grid grid-cols-1 gap-3">
+            {KARYOTYPE_ATLAS_ITEMS.map((item) => {
+              const status: AtlasMediaStatus = item.isDiagramOnly
+                ? 'missing'
+                : mediaStatus[item.id] ?? 'loading';
+              const candidates = getAtlasCandidateUrls(item.src);
+              const activeSrc = candidates[candidateIdx[item.id] ?? 0] ?? item.src;
+              const isLoaded = !item.isDiagramOnly && status === 'loaded';
+              const isMissing = !item.isDiagramOnly && status === 'missing';
+              const attribution = resolveAtlasCardAttribution(item, status);
+              const fileName = getAtlasFilename(item.src);
+
+              return (
+                <figure
+                  key={item.id}
+                  data-testid={`atlas-card-${item.id}`}
+                  data-media-status={item.isDiagramOnly ? 'diagram-only' : status}
+                  className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 flex flex-col gap-2.5"
+                >
+                  {/* Card Title & Honest Source Status Pill */}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <span className="text-[14px] font-extrabold text-slate-900 leading-snug">
+                      {renderCytoText(item.title[lang], isAr)}
+                    </span>
+                    {item.isDiagramOnly ? (
+                      <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
+                        {isAr ? 'مخطط توضيحي مرجعي' : 'Reference Schematic'}
+                      </span>
+                    ) : isLoaded ? (
+                      <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                        {isAr ? 'أطلس حقيقي' : 'Real Micrograph'}
+                      </span>
+                    ) : (
+                      <span className="text-[12px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-900 border border-amber-200 whitespace-nowrap">
+                        {isAr ? 'بانتظار الصورة الحقيقية (أضف ملف WebP)' : 'Awaiting real WebP micrograph'}
+                      </span>
+                    )}
                   </div>
-                  <p className="text-[10px] leading-snug text-slate-600">
-                    {renderChemBidi(item.caption[lang], isAr)}
-                  </p>
-                  <p className="text-[9px] text-slate-400" dir="ltr">
-                    {item.credit}
-                  </p>
-                </figcaption>
-              </figure>
-            ))}
+
+                  {/* Card 5: Schematic-Only Guide (with optional future WebP slot silently hidden if missing) */}
+                  {item.isDiagramOnly ? (
+                    <div className="space-y-1.5">
+                      {!isMissing && status === 'loaded' ? (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <img
+                            src={activeSrc}
+                            alt={item.title[lang]}
+                            loading="lazy"
+                            decoding="async"
+                            onLoad={() => handleImgLoad(item)}
+                            onError={() => handleImgError(item)}
+                            className="w-full h-36 object-contain bg-white rounded-lg border border-slate-200"
+                          />
+                          <AtlasSvgFallback kind={item.fallbackKind} className="w-full h-36" />
+                        </div>
+                      ) : (
+                        <AtlasSvgFallback kind={item.fallbackKind} className="w-full h-32" />
+                      )}
+                    </div>
+                  ) : (
+                    /* Cards 1–4: Side-by-Side (default) OR Full-Photo Expand Mode */
+                    <div
+                      className={
+                        viewMode === 'full-photo'
+                          ? 'grid grid-cols-1 gap-2'
+                          : 'grid grid-cols-2 gap-2'
+                      }
+                    >
+                      {/* Real Stained Micrograph Slot */}
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <span className="text-[12px] font-bold text-slate-600 text-center">
+                          {isAr ? 'صورة حقيقية مصبوغة' : 'Real Stained Micrograph'}
+                        </span>
+                        <div
+                          className={`relative rounded-lg border bg-white overflow-hidden flex items-center justify-center ${
+                            viewMode === 'full-photo' ? 'min-h-[210px]' : 'h-32'
+                          } ${isLoaded ? 'border-emerald-200' : 'border-dashed border-amber-300 bg-amber-50/40'}`}
+                        >
+                          {!isMissing && (
+                            <img
+                              src={activeSrc}
+                              alt={item.title[lang]}
+                              loading="lazy"
+                              decoding="async"
+                              onLoad={() => handleImgLoad(item)}
+                              onError={() => handleImgError(item)}
+                              className={`w-full h-full object-contain bg-white transition-opacity ${
+                                isLoaded ? 'opacity-100' : 'opacity-0 absolute inset-0 pointer-events-none'
+                              }`}
+                            />
+                          )}
+
+                          {isLoaded ? (
+                            <button
+                              type="button"
+                              data-testid={`atlas-zoom-btn-${item.id}`}
+                              onClick={() => openLightbox(item)}
+                              aria-label={isAr ? 'تكبير الصورة الحقيقية' : 'Zoom real micrograph'}
+                              className="absolute inset-0 flex items-end justify-end p-1.5 bg-transparent hover:bg-slate-900/10 cursor-zoom-in transition-colors"
+                            >
+                              <span className="inline-flex items-center gap-1 rounded-full bg-slate-900/80 text-white px-2 py-0.5 text-[12px] font-bold shadow-xs">
+                                <ZoomIn className="w-3 h-3 shrink-0" />
+                                <span>{isAr ? 'تكبير' : 'Zoom'}</span>
+                              </span>
+                            </button>
+                          ) : (
+                            <div className="p-2 text-center space-y-1">
+                              <ImageOff className="w-5 h-5 text-amber-600 mx-auto" aria-hidden="true" />
+                              <p className="text-[12px] font-bold text-amber-950 leading-snug">
+                                {isAr ? 'أضف الصورة الحقيقية هنا' : 'Drop real image here'}
+                              </p>
+                              {mode === 'training' && (
+                                <p className="text-[12px] text-slate-600 font-mono break-all">
+                                  <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                                    {fileName}
+                                  </span>
+                                </p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Simplified Schematic G-Band SVG Side */}
+                      <div className="flex flex-col gap-1 min-w-0">
+                        <span className="text-[12px] font-bold text-slate-600 text-center">
+                          {renderCytoText(isAr ? 'مخطط G-Band مبسّط' : 'Simplified G-Band SVG', isAr)}
+                        </span>
+                        <AtlasSvgFallback
+                          kind={item.fallbackKind}
+                          className={viewMode === 'full-photo' ? 'w-full h-32' : 'w-full h-32'}
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Caption + Honest Verified Attribution ONLY when image is actually loaded */}
+                  <figcaption className="space-y-1">
+                    <p className="text-[13px] leading-relaxed text-slate-700 font-medium">
+                      {renderCytoText(item.caption[lang], isAr)}
+                    </p>
+                    {attribution.showAttribution && (
+                      <p
+                        data-testid={`atlas-credit-${item.id}`}
+                        className="text-[12px] font-semibold text-slate-500"
+                        dir="ltr"
+                      >
+                        {attribution.text}
+                      </p>
+                    )}
+                  </figcaption>
+                </figure>
+              );
+            })}
           </div>
 
           {/* 3 Interactive Educational Hotspots */}
-          <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-2.5 space-y-2">
+          <div className="rounded-xl border border-teal-200 bg-teal-50/50 p-3 space-y-2">
             <div className="flex flex-wrap gap-1.5">
               {HOTSPOTS.map((spot) => (
                 <button
                   key={spot.id}
                   type="button"
                   onClick={() => setActiveSpot(spot.id)}
-                  className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold border cursor-pointer transition-colors ${
+                  className={`px-2.5 py-1 rounded-full text-[12px] font-bold border cursor-pointer transition-colors ${
                     activeSpot === spot.id
                       ? 'bg-teal-700 text-white border-teal-700'
                       : 'bg-white text-teal-900 border-teal-200 hover:bg-teal-100'
                   }`}
                 >
-                  {renderChemBidi(spot.label[lang], isAr)}
+                  {renderCytoText(spot.label[lang], isAr)}
                 </button>
               ))}
             </div>
-            <p className="text-[11px] leading-relaxed text-slate-700 font-semibold">
-              {renderChemBidi(spotObj.body[lang], isAr)}
+            <p className="text-[13px] leading-relaxed text-slate-800 font-medium">
+              {renderCytoText(spotObj.body[lang], isAr)}
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* Full-Screen Tap-to-Zoom Lightbox Modal */}
+      {lightboxItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          data-testid="atlas-zoom-lightbox"
+          className="fixed inset-0 z-50 bg-slate-950/90 flex flex-col p-3 sm:p-5"
+          onClick={() => setLightboxItem(null)}
+        >
+          <div
+            className="w-full max-w-4xl mx-auto flex-1 min-h-0 flex flex-col gap-2.5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Top Controls */}
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 text-white">
+              <div className="text-[14px] font-extrabold leading-snug">
+                {renderCytoText(lightboxItem.title[lang], isAr)}
+              </div>
+              <div className="flex items-center gap-1.5">
+                {([1, 2, 3] as const).map((lvl) => (
+                  <button
+                    key={lvl}
+                    type="button"
+                    onClick={() => {
+                      setZoomLevel(lvl);
+                      if (lvl === 1) setPanOffset({ x: 0, y: 0 });
+                    }}
+                    className={`h-8 px-2.5 rounded-lg text-[12px] font-bold border cursor-pointer inline-flex items-center gap-1 ${
+                      zoomLevel === lvl
+                        ? 'bg-teal-500 text-white border-teal-400'
+                        : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+                    }`}
+                  >
+                    {lvl === 1 ? <ZoomOut className="w-3.5 h-3.5" /> : <ZoomIn className="w-3.5 h-3.5" />}
+                    <span dir="ltr" className="font-mono">{`${lvl}×`}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setCompareInModal((v) => !v)}
+                  className={`h-8 px-2.5 rounded-lg text-[12px] font-bold border cursor-pointer ${
+                    compareInModal
+                      ? 'bg-sky-600 text-white border-sky-400'
+                      : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700'
+                  }`}
+                >
+                  {isAr ? 'مقارنة مع المخطط' : 'Compare SVG'}
+                </button>
+                <button
+                  type="button"
+                  data-testid="atlas-lightbox-close"
+                  onClick={() => setLightboxItem(null)}
+                  aria-label={isAr ? 'إغلاق' : 'Close'}
+                  className="h-8 w-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 inline-flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+
+            {/* Image + Optional Schematic Compare Stage */}
+            <div
+              className={`flex-1 min-h-0 rounded-xl bg-white p-2 overflow-hidden grid gap-2 ${
+                compareInModal ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1'
+              }`}
+            >
+              <div
+                className="relative w-full h-full overflow-hidden flex items-center justify-center bg-slate-50 rounded-lg border border-slate-200"
+                style={{ cursor: zoomLevel > 1 ? 'grab' : 'default', touchAction: 'none' }}
+                onPointerDown={(e) => {
+                  if (zoomLevel === 1) return;
+                  e.currentTarget.setPointerCapture?.(e.pointerId);
+                  setPanStart({ x: e.clientX - panOffset.x, y: e.clientY - panOffset.y });
+                }}
+                onPointerMove={(e) => {
+                  if (!panStart || zoomLevel === 1) return;
+                  setPanOffset({ x: e.clientX - panStart.x, y: e.clientY - panStart.y });
+                }}
+                onPointerUp={(e) => {
+                  if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                  setPanStart(null);
+                }}
+                onPointerCancel={() => setPanStart(null)}
+              >
+                <img
+                  src={activeLightboxSrc}
+                  alt={lightboxItem.title[lang]}
+                  draggable={false}
+                  style={{
+                    transform: `translate(${panOffset.x}px, ${panOffset.y}px) scale(${zoomLevel})`,
+                    transition: panStart ? 'none' : 'transform 160ms ease',
+                  }}
+                  className="max-w-full max-h-full object-contain select-none"
+                />
+              </div>
+
+              {compareInModal && (
+                <div className="w-full h-full flex flex-col items-center justify-center bg-slate-50 rounded-lg border border-slate-200 p-2 gap-1">
+                  <span className="text-[12px] font-bold text-slate-600">
+                    {renderCytoText(isAr ? 'مخطط G-Band مبسّط' : 'Simplified G-Band SVG', isAr)}
+                  </span>
+                  <AtlasSvgFallback kind={lightboxItem.fallbackKind} className="w-full flex-1 min-h-0 max-h-[260px]" />
+                </div>
+              )}
+            </div>
+
+            {/* Caption + Verified License */}
+            <div className="shrink-0 rounded-xl bg-slate-900 border border-slate-800 px-3 py-2 text-slate-200 space-y-0.5">
+              <p className="text-[13px] leading-relaxed">
+                {renderCytoText(lightboxItem.caption[lang], isAr)}
+              </p>
+              {resolveAtlasCardAttribution(lightboxItem, 'loaded').showAttribution && (
+                <p className="text-[12px] text-slate-400 font-semibold" dir="ltr">
+                  {resolveAtlasCardAttribution(lightboxItem, 'loaded').text}
+                </p>
+              )}
+            </div>
           </div>
         </div>
       )}
