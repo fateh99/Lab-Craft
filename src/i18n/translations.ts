@@ -508,6 +508,7 @@ export const translations = {
       filterDisciplineAria: 'تصفية حسب التخصص العلمي',
       filterLevelAria: 'تصفية حسب المستوى',
       launchLabBtn: 'ابدأ المختبر',
+      reviewLabBtn: 'مراجعة المختبر',
       previewInstrumentBtn: 'معاينة الجهاز',
       comingSoonBadge: 'قريباً · مجاني',
       infoBtnAria: 'عرض تفاصيل التجربة',
@@ -2161,6 +2162,7 @@ export const translations = {
       filterDisciplineAria: 'Filter by scientific discipline',
       filterLevelAria: 'Filter by level',
       launchLabBtn: 'Launch Lab',
+      reviewLabBtn: 'Review Lab',
       previewInstrumentBtn: 'Preview Instrument',
       comingSoonBadge: 'Ready · Soon',
       infoBtnAria: 'View simulation details',
@@ -3390,4 +3392,23 @@ export function getLevelLabel(
   lang: Language
 ): string {
   return translations[lang].levels[level];
+}
+
+/**
+ * Formats estimated lab duration with grammatically correct Arabic pluralization:
+ *  - 1 -> 'دقيقة واحدة'
+ *  - 2 -> 'دقيقتان'
+ *  - 3–10 -> '{n} دقائق'
+ *  - 11–99 -> '{n} دقيقة' (and standard mod-100 rules for >=100)
+ */
+export function formatLabDuration(minutes: number, lang: Language): string {
+  const n = Math.max(0, Math.round(minutes));
+  if (lang === 'en') {
+    return `${n} min`;
+  }
+  if (n === 1) return 'دقيقة واحدة';
+  if (n === 2) return 'دقيقتان';
+  const mod100 = n % 100;
+  if (mod100 >= 3 && mod100 <= 10) return `${n} دقائق`;
+  return `${n} دقيقة`;
 }

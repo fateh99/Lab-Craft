@@ -604,8 +604,8 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     id: 'clinical-pcr-electrophoresis',
     slug: 'clinical-pcr-electrophoresis',
     title: {
-      ar: 'استخلاص DNA وتضخيم PCR والرحلان الكهربائي (BCR-ABL1 / D21S11)',
-      en: 'DNA Extraction, PCR & Agarose Gel Electrophoresis (BCR-ABL1 / D21S11)',
+      ar: 'استخلاص DNA وتضخيم PCR والرحلان الكهربائي (D21S11 / BCR-ABL1)',
+      en: 'DNA Extraction, PCR & Agarose Gel Electrophoresis (D21S11 / BCR-ABL1)',
     },
     domain: 'clinical-diagnostics',
     standards: ['CLSI MM03', 'MIQE', 'ISO 15189'],
@@ -618,8 +618,8 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     id: 'clinical-karyotyping-cytogenetics',
     slug: 'clinical-karyotyping-cytogenetics',
     title: {
-      ar: 'الوراثة الخلوية والتنميط النووي الكامل لـ 46 صبغياً (G-Banding)',
-      en: 'Cytogenetics, G-Banding & Full 46-Chromosome Karyotyping',
+      ar: 'الوراثة الخلوية والتنميط النووي الكامل (G-Banding)',
+      en: 'Cytogenetics & Full Karyotyping (G-Banding)',
     },
     domain: 'clinical-diagnostics',
     standards: ['ISCN', 'CAP Cytogenetics', 'ISO 15189'],
@@ -632,8 +632,8 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     id: 'full-patient-diagnostic-journey',
     slug: 'full-patient-diagnostic-journey',
     title: {
-      ar: 'رحلة التشخيص الطبي المتكاملة (CLSI 3-Tube → ELISA → PCR → Karyotype)',
-      en: 'Full Patient Diagnostic Journey (CLSI 3-Tube → ELISA → PCR → Karyotype)',
+      ar: 'رحلة التشخيص الطبي المتكاملة',
+      en: 'Integrated Clinical Diagnostic Journey',
     },
     domain: 'clinical-diagnostics',
     standards: ['CLSI GP41', 'ISO 15189', 'MIQE', 'ISCN'],

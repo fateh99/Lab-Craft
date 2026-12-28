@@ -60,6 +60,7 @@ import { PinnedStepBanner } from '../common/PinnedStepBanner';
 import { InlineCalcCoach } from '../chem/InlineCalcCoach';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
+  ElisaIncubatorSVG,
   ElisaReaderSVG,
   ElisaRealityBridgeCard,
   ElisaStripPlateSVG,
@@ -130,6 +131,7 @@ export interface ReagentBottleSpec {
   x: number;
   y: number;
   label: string;
+  roleLabel: LocalizedText;
   capColor: string;
   glassColor: string;
   liquidColor: string;
@@ -138,7 +140,7 @@ export interface ReagentBottleSpec {
   acidRing?: boolean;
 }
 
-/** Single shared coordinate map for ELISA Scene 3 (viewBox="0 0 420 500"). */
+/** Single shared coordinate map for ELISA Scene 3 (viewBox="0 0 420 600"). */
 export const S3_ANCHORS = {
   stripOrigin: { x: 40, y: 74 },
   stripCenter: { x: 210, y: 121 },
@@ -151,17 +153,23 @@ export const S3_ANCHORS = {
     pt1: { x: 274, y: 120 },
     pt2: { x: 338, y: 120 },
   } as Record<ElisaWellId, { x: number; y: number }>,
-  tipBoxOrigin: { x: 22, y: 304 },
-  tipBoxCenter: { x: 59, y: 329 },
-  wasteBinOrigin: { x: 126, y: 304 },
-  wasteBinCenter: { x: 158, y: 329 },
-  tipStatusCard: { x: 214, y: 304, w: 108, h: 52 },
-  /** Dedicated right-side stand strictly clear of reagent bottles (y<=268) and strip (y<=168). */
-  pipetteStand: { x: 368, y: 342 },
-  readerOrigin: { x: 20, y: 406 },
-  readerCenter: { x: 107, y: 444 },
-  incubatorOrigin: { x: 212, y: 406 },
-  incubatorCenter: { x: 306, y: 444 },
+  tipBoxOrigin: { x: 22, y: 298 },
+  tipBoxCenter: { x: 59, y: 323 },
+  wasteBinOrigin: { x: 126, y: 298 },
+  wasteBinCenter: { x: 158, y: 323 },
+  tipStatusCard: { x: 214, y: 298, w: 108, h: 52 },
+  /** Dedicated right-side stand strictly clear of reagent bottles (y<=274) and strip (y<=168). */
+  pipetteStand: { x: 368, y: 336 },
+  readerOrigin: { x: 20, y: 416 },
+  /** Dead-center inside the protruding motorized 5-well carrier tray opening. */
+  readerSlot: { x: 108, y: 522 },
+  /** Generous drop target center covering full reader chassis front face. */
+  readerCenter: { x: 108, y: 492 },
+  incubatorOrigin: { x: 216, y: 416 },
+  /** Dead-center inside the recessed thermal chamber strip bay. */
+  incubatorSlot: { x: 304, y: 520 },
+  /** Generous drop target center covering full incubator chassis front face. */
+  incubatorCenter: { x: 308, y: 492 },
 } as const;
 
 export const REAGENT_BOTTLES: readonly ReagentBottleSpec[] = [
@@ -170,6 +178,7 @@ export const REAGENT_BOTTLES: readonly ReagentBottleSpec[] = [
     x: 20,
     y: 198,
     label: 'NC',
+    roleLabel: { ar: 'سالب', en: 'Neg Ctrl' },
     capColor: '#64748B',
     glassColor: '#F8FAFC',
     liquidColor: '#CBD5E1',
@@ -180,6 +189,7 @@ export const REAGENT_BOTTLES: readonly ReagentBottleSpec[] = [
     x: 84,
     y: 198,
     label: 'PC',
+    roleLabel: { ar: 'موجب', en: 'Pos Ctrl' },
     capColor: '#D97706',
     glassColor: '#FFFBEB',
     liquidColor: '#FDE68A',
@@ -190,6 +200,7 @@ export const REAGENT_BOTTLES: readonly ReagentBottleSpec[] = [
     x: 148,
     y: 198,
     label: 'PT',
+    roleLabel: { ar: 'المريض', en: 'Patient' },
     capColor: '#EAB308',
     glassColor: '#FEFCE8',
     liquidColor: '#FACC15',
@@ -200,6 +211,7 @@ export const REAGENT_BOTTLES: readonly ReagentBottleSpec[] = [
     x: 212,
     y: 198,
     label: 'HRP',
+    roleLabel: { ar: 'مقترن', en: 'Conjugate' },
     capColor: '#EA580C',
     glassColor: '#FFF7ED',
     liquidColor: '#FB923C',
@@ -210,6 +222,7 @@ export const REAGENT_BOTTLES: readonly ReagentBottleSpec[] = [
     x: 276,
     y: 198,
     label: 'TMB',
+    roleLabel: { ar: 'ركيزة', en: 'Substrate' },
     capColor: '#2563EB',
     glassColor: '#78350F',
     liquidColor: '#451A03',
@@ -221,6 +234,7 @@ export const REAGENT_BOTTLES: readonly ReagentBottleSpec[] = [
     x: 340,
     y: 198,
     label: 'H₂SO₄',
+    roleLabel: { ar: 'موقّف', en: 'Stop Acid' },
     capColor: '#0F172A',
     glassColor: '#334155',
     liquidColor: '#475569',
@@ -329,6 +343,8 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
   const [washStreaming, setWashStreaming] = useState(false);
   const [hoverTarget, setHoverTarget] = useState<string | null>(null);
   const [dropletFx, setDropletFx] = useState<{ x: number; y: number; color: string; id: number } | null>(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scanPct, setScanPct] = useState(0);
   const [toast, setToast] = useState<string | null>(null);
   const [showMeTrigger, setShowMeTrigger] = useState(0);
   const [labPadOpen, setLabPadOpen] = useState(false);
@@ -338,6 +354,7 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
   // Initial grab offset so objects never jump sideways on touch-down
   const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const dropletTimerRef = useRef<number | null>(null);
+  const autoAdvanceTimerRef = useRef<number | null>(null);
 
   // Shake / inversion velocity tracking (smooth vertical 0°↔180° flip)
   const mixLastYRef = useRef<number | null>(null);
@@ -351,6 +368,7 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
   useEffect(() => {
     return () => {
       if (dropletTimerRef.current !== null) window.clearTimeout(dropletTimerRef.current);
+      if (autoAdvanceTimerRef.current !== null) window.clearTimeout(autoAdvanceTimerRef.current);
     };
   }, []);
 
@@ -532,6 +550,52 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
     return () => window.cancelAnimationFrame(rafId);
   }, [state.plateInIncubator, state.incubation1Done, state.incubation2Done]);
 
+  // rAF: Scene 3 Microplate Reader 450 nm optical scan sweep (~1.45s) before revealing OD values
+  useEffect(() => {
+    if (!isScanning) return;
+    let rafId = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      let done = false;
+      setScanPct((prevPct) => {
+        const next = Math.min(100, prevPct + dt * 68);
+        if (next >= 100) {
+          done = true;
+          return 100;
+        }
+        return next;
+      });
+      if (done) {
+        setIsScanning(false);
+        setState((prev) => {
+          const stopDone = isStopComplete(prev);
+          const od = computeElisaOdReadings({
+            ...prev,
+            skippedStopSolution: !stopDone,
+          });
+          labAudio.playSuccess();
+          return {
+            ...prev,
+            plateInReader: true,
+            readComplete: true,
+            skippedStopSolution: !stopDone,
+            measuredOd: od,
+          };
+        });
+        if (autoAdvanceTimerRef.current !== null) window.clearTimeout(autoAdvanceTimerRef.current);
+        autoAdvanceTimerRef.current = window.setTimeout(() => {
+          setState((prev) => (prev.scene === 'scene3' ? { ...prev, scene: 'scene4' } : prev));
+        }, 900);
+        return;
+      }
+      rafId = window.requestAnimationFrame(tick);
+    };
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [isScanning]);
+
   const handleModeChange = useCallback(
     (nextMode: LabMode) => {
       setLocalMode(nextMode);
@@ -539,6 +603,9 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
       const nextCase: MolecularCaseId =
         nextMode === 'exam' ? selectExamCaseId() : TRAINING_CASE_IDS[0];
       completionFiredRef.current = false;
+      if (autoAdvanceTimerRef.current !== null) window.clearTimeout(autoAdvanceTimerRef.current);
+      setIsScanning(false);
+      setScanPct(0);
       setState(createInitialClinicalElisaState(nextMode, nextCase));
       setNeedleOffset({ x: 0, y: 0 });
       setFlipAngle(0);
@@ -551,6 +618,9 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
   const handleReset = useCallback(() => {
     labAudio.playClick();
     completionFiredRef.current = false;
+    if (autoAdvanceTimerRef.current !== null) window.clearTimeout(autoAdvanceTimerRef.current);
+    setIsScanning(false);
+    setScanPct(0);
     const nextCase: MolecularCaseId =
       mode === 'exam' ? selectExamCaseId() : state.caseId;
     setState(createInitialClinicalElisaState(mode, nextCase));
@@ -565,6 +635,9 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
       if (mode === 'exam') return;
       labAudio.playClick();
       completionFiredRef.current = false;
+      if (autoAdvanceTimerRef.current !== null) window.clearTimeout(autoAdvanceTimerRef.current);
+      setIsScanning(false);
+      setScanPct(0);
       setState(createInitialClinicalElisaState('training', nextId));
       setNeedleOffset({ x: 0, y: 0 });
       setFlipAngle(0);
@@ -574,25 +647,14 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
     [mode]
   );
 
-  // Trigger final Plate Reading when dropped into Reader
+  // Trigger optical 450 nm Plate Scan when dropped into Reader (OD revealed strictly AFTER completion)
   const performPlateRead = useCallback(() => {
-    setState((prev) => {
-      const stopDone = isStopComplete(prev);
-      const od = computeElisaOdReadings({
-        ...prev,
-        skippedStopSolution: !stopDone,
-      });
-      labAudio.playSuccess();
-      return {
-        ...prev,
-        plateInReader: true,
-        readComplete: true,
-        skippedStopSolution: !stopDone,
-        measuredOd: od,
-        scene: 'scene4',
-      };
-    });
-  }, []);
+    if (isScanning || state.readComplete) return;
+    labAudio.playClick();
+    setState((prev) => ({ ...prev, plateInReader: true }));
+    setScanPct(0);
+    setIsScanning(true);
+  }, [isScanning, state.readComplete]);
 
   // Compute current step instruction & Training-only GhostDragCue
   const stepGuidance = useMemo<{
@@ -849,11 +911,11 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
       if (assayPhase === 'incubate-1' || assayPhase === 'incubate-2') {
         return {
           stepKey: `s3-${assayPhase}`,
-          instruction: isAr ? 'اسحب شريحة ELISA إلى الحاضنة عند 37 °C' : 'Drag ELISA strip into 37 °C incubator',
+          instruction: isAr ? 'اسحب شريحة ELISA إلى الحاضنة عند 37.0 °C' : 'Drag ELISA strip into 37.0 °C incubator',
           from: S3_ANCHORS.stripCenter,
-          to: S3_ANCHORS.incubatorCenter,
+          to: S3_ANCHORS.incubatorSlot,
           actionType: 'drag',
-          label: '37 °C',
+          label: '37.0 °C',
         };
       }
 
@@ -929,18 +991,42 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
         };
       }
 
+      if (isScanning) {
+        return {
+          stepKey: 's3-scanning',
+          instruction: isAr ? 'جاري قراءة الشريحة ضوئياً عند 450 nm…' : 'Scanning strip optically at 450 nm…',
+          from: S3_ANCHORS.readerSlot,
+          to: S3_ANCHORS.readerSlot,
+          actionType: 'tap',
+          label: '450 nm',
+        };
+      }
+
+      if (state.readComplete) {
+        return {
+          stepKey: 's3-read-complete',
+          instruction: isAr
+            ? 'اكتملت القراءة ✓ — افتح تبويب القرار لإدخال نسبة S/CO'
+            : 'Read complete ✓ — open Report tab to enter S/CO',
+          from: S3_ANCHORS.readerSlot,
+          to: S3_ANCHORS.readerSlot,
+          actionType: 'tap',
+          label: '✓',
+        };
+      }
+
       return {
         stepKey: 's3-read',
-        instruction: isAr ? 'اسحب شريحة ELISA إلى قارئ OD • 450 nm' : 'Drag ELISA strip into 450 nm reader',
+        instruction: isAr ? 'اسحب شريحة ELISA إلى قارئ OD • 450 nm' : 'Drag ELISA strip into OD • 450 nm reader',
         from: S3_ANCHORS.stripCenter,
-        to: S3_ANCHORS.readerCenter,
+        to: S3_ANCHORS.readerSlot,
         actionType: 'drag',
         label: '450 nm',
       };
     }
 
     return null;
-  }, [assayPhase, isAr, mode, state]);
+  }, [assayPhase, isAr, isScanning, mode, state]);
 
   // Unified SVG pointer handlers
   const handlePointerMove = useCallback(
@@ -999,9 +1085,13 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
           });
         }
       } else if (activeDrag === 'elisa-plate') {
-        if (dist(pt, S3_ANCHORS.incubatorCenter) < 84) setHoverTarget('incubator');
-        else if (dist(pt, S3_ANCHORS.readerCenter) < 88) setHoverTarget('reader');
-        else setHoverTarget(null);
+        if (dist(pt, S3_ANCHORS.incubatorCenter) < 96 || dist(pt, S3_ANCHORS.incubatorSlot) < 96) {
+          setHoverTarget('incubator');
+        } else if (dist(pt, S3_ANCHORS.readerCenter) < 96 || dist(pt, S3_ANCHORS.readerSlot) < 96) {
+          setHoverTarget('reader');
+        } else {
+          setHoverTarget(null);
+        }
       } else if (activeDrag === 'filled-tube-mix' && state.inversionCount < REQUIRED_INVERSIONS) {
         const startPt = mixDragStartRef.current;
         if (startPt && Math.hypot(pt.x - startPt.x, pt.y - startPt.y) > 12) {
@@ -1236,8 +1326,8 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
         setWashStreaming(false);
         setWashPos(S3_ANCHORS.washCombDock);
       } else if (activeDrag === 'elisa-plate') {
-        // Incubator drop
-        if (dist(pt, S3_ANCHORS.incubatorCenter) < 86) {
+        // Incubator drop (generous full-chassis hit-box)
+        if (dist(pt, S3_ANCHORS.incubatorCenter) < 96 || dist(pt, S3_ANCHORS.incubatorSlot) < 96) {
           if (areSamplesLoaded(state) && !state.incubation1Done) {
             labAudio.playClick();
             setState((prev) => ({ ...prev, plateInIncubator: true }));
@@ -1246,8 +1336,8 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
             setState((prev) => ({ ...prev, plateInIncubator: true }));
           }
         }
-        // Reader drop
-        else if (dist(pt, S3_ANCHORS.readerCenter) < 90) {
+        // Reader drop (generous full-chassis hit-box)
+        else if (dist(pt, S3_ANCHORS.readerCenter) < 96 || dist(pt, S3_ANCHORS.readerSlot) < 96) {
           if (isTmbComplete(state)) {
             if (mode === 'training' && !isStopComplete(state)) {
               showToast(
@@ -1501,6 +1591,7 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
                 disabled={disabled}
                 onClick={() => {
                   labAudio.playClick();
+                  if (autoAdvanceTimerRef.current !== null) window.clearTimeout(autoAdvanceTimerRef.current);
                   setState((prev) => ({ ...prev, scene: tab.id }));
                 }}
                 className={`min-w-0 flex-1 sm:flex-initial px-1.5 sm:px-2.5 py-1 rounded-lg text-[10.5px] sm:text-[11px] font-bold whitespace-nowrap truncate cursor-pointer transition-colors ${
@@ -1641,7 +1732,7 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
           ) : (
           <svg
             ref={svgRef}
-            viewBox="0 0 420 500"
+            viewBox={state.scene === 'scene3' ? '0 0 420 600' : '0 0 420 500'}
             preserveAspectRatio="xMidYMin meet"
             direction="ltr"
             className="w-full flex-1 min-h-0 max-w-[460px] rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 via-white to-slate-100 shadow-sm"
@@ -1814,7 +1905,8 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
 
             {/* ================= SCENE 3: 96-WELL ELISA EXECUTION (STRICT 5-LAYER Z-ORDER) ================= */}
             {state.scene === 'scene3' && (() => {
-              const stripDragAllowed = isElisaStripDragAllowed(assayPhase);
+              const stripDragAllowed =
+                isElisaStripDragAllowed(assayPhase) && !isScanning && !state.readComplete;
               const requiredReagentId: Exclude<PipetteTipState, 'none' | 'clean'> | null =
                 mode !== 'training'
                   ? null
@@ -1834,8 +1926,6 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
               const incPct = Math.round(
                 !state.incubation1Done ? state.incubation1Pct : state.incubation2Pct
               );
-              const ringR = 16;
-              const ringC = 2 * Math.PI * ringR;
               const tipStatusLabel = isAr
                 ? state.tipState === 'none'
                   ? 'بلا طرف'
@@ -1949,19 +2039,18 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
                         >
                           {b.label}
                         </text>
-                        {/* Readable label below bottle */}
+                        {/* Informative Arabic/English role caption below bottle (de-duplicated from glass print) */}
                         <text
                           x="27"
                           y="70"
                           textAnchor="middle"
-                          fontSize="9"
+                          fontSize="8.8"
                           fontWeight="800"
-                          fontFamily="ui-monospace, monospace"
                           fill={isReq ? '#0369A1' : '#334155'}
-                          direction="ltr"
-                          unicodeBidi="isolate"
+                          direction={isAr ? 'rtl' : 'ltr'}
+                          unicodeBidi="plaintext"
                         >
-                          {b.label}
+                          {b.roleLabel[lang]}
                         </text>
                       </g>
                     );
@@ -2025,11 +2114,11 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
 
                   {/* Dedicated Micropipette Stand Base (strictly separated from strip & tip card) */}
                   <g data-testid="elisa-pipette-stand" pointerEvents="none">
-                    <rect x="342" y="366" width="52" height="10" rx="4" fill="#334155" />
-                    <rect x="354" y="358" width="28" height="10" rx="3" fill="#475569" />
+                    <rect x="342" y="360" width="52" height="10" rx="4" fill="#334155" />
+                    <rect x="354" y="352" width="28" height="10" rx="3" fill="#475569" />
                     <text
                       x="368"
-                      y="389"
+                      y="383"
                       textAnchor="middle"
                       fontSize="8"
                       fontWeight="800"
@@ -2041,127 +2130,52 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
                     </text>
                   </g>
 
-                  {/* Bottom Row: 450 nm Microplate Reader & 37.0 °C Incubator */}
+                  {/* Grounded Laboratory Countertop Plane & Back Edge beneath bottom instruments */}
+                  <g data-testid="elisa-bench-countertop" pointerEvents="none">
+                    <defs>
+                      <linearGradient id="elisa-counter-top" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#E2E8F0" stopOpacity="0.65" />
+                        <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0.45" />
+                      </linearGradient>
+                    </defs>
+                    {/* Back wall-to-bench edge seam */}
+                    <line x1="0" y1="406" x2="420" y2="406" stroke="#CBD5E1" strokeWidth="1.2" />
+                    {/* Subtle perspective tabletop surface */}
+                    <polygon points="0,406 420,406 420,578 0,578" fill="url(#elisa-counter-top)" />
+                    {/* Subtle front countertop chamfer lip */}
+                    <rect x="0" y="578" width="420" height="8" fill="#CBD5E1" opacity="0.7" />
+                    <rect x="0" y="586" width="420" height="14" fill="#94A3B8" opacity="0.22" />
+                    <line x1="0" y1="578" x2="420" y2="578" stroke="#94A3B8" strokeWidth="1" opacity="0.6" />
+                  </g>
+
+                  {/* Bottom Row: Realistic Brand-Neutral 450 nm Microplate Reader & 37.0 °C Incubator */}
                   <ElisaReaderSVG
                     x={S3_ANCHORS.readerOrigin.x}
                     y={S3_ANCHORS.readerOrigin.y}
                     plateInserted={state.plateInReader}
                     ready={assayPhase === 'read' || hoverTarget === 'reader'}
                     isAr={isAr}
-                    measuredOd={state.measuredOd}
+                    measuredOd={state.readComplete ? state.measuredOd : null}
+                    readComplete={state.readComplete}
+                    isScanning={isScanning}
+                    scanPct={scanPct}
+                    showTrainingGlow={mode === 'training'}
                   />
 
-                  <g
-                    transform={`translate(${S3_ANCHORS.incubatorOrigin.x}, ${S3_ANCHORS.incubatorOrigin.y})`}
-                    data-testid="elisa-incubator-unit"
-                  >
-                    <rect
-                      x="0"
-                      y="0"
-                      width="186"
-                      height="76"
-                      rx="12"
-                      fill={state.plateInIncubator ? '#FFFBEB' : '#F8FAFC'}
-                      stroke={
-                        assayPhase === 'incubate-1' ||
-                        assayPhase === 'incubate-2' ||
-                        hoverTarget === 'incubator'
-                          ? '#D97706'
-                          : '#64748B'
-                      }
-                      strokeWidth={
-                        assayPhase === 'incubate-1' || assayPhase === 'incubate-2' ? 2.4 : 1.6
-                      }
-                    />
-                    <rect x="0" y="0" width="186" height="10" rx="5" fill="#E2E8F0" opacity="0.65" />
-                    {/* Dark LED Display */}
-                    <rect x="10" y="10" width="166" height="23" rx="6" fill="#0F172A" />
-                    <text
-                      x="93"
-                      y="25"
-                      textAnchor="middle"
-                      fontSize="9.2"
-                      fontWeight="900"
-                      fill="#FCD34D"
-                      direction={isAr ? 'rtl' : 'ltr'}
-                      unicodeBidi="plaintext"
-                    >
-                      {state.plateInIncubator ? (
-                        <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
-                          {`37.0 °C • ${incPct}%`}
-                        </tspan>
-                      ) : isAr ? (
-                        <>
-                          {'الحاضنة • '}
-                          <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
-                            {'37.0 °C'}
-                          </tspan>
-                        </>
-                      ) : (
-                        <tspan direction="ltr" unicodeBidi="isolate" fontFamily="ui-monospace, monospace">
-                          {'INCUBATOR • 37.0 °C'}
-                        </tspan>
-                      )}
-                    </text>
-
-                    {/* Recessed amber bay + live radial countdown ring during incubation */}
-                    <rect
-                      x="16"
-                      y="40"
-                      width={state.plateInIncubator ? 114 : 154}
-                      height="20"
-                      rx="4"
-                      fill={state.plateInIncubator ? '#FEF3C7' : '#FFFBEB'}
-                      stroke="#D97706"
-                      strokeWidth="1.2"
-                      strokeDasharray={state.plateInIncubator ? undefined : '4 2'}
-                    />
-                    {state.plateInIncubator && (
-                      <g transform="translate(154, 50)">
-                        <circle r={ringR} fill="#0F172A" opacity="0.06" />
-                        <circle r={ringR} fill="none" stroke="#FDE68A" strokeWidth="3.5" />
-                        <circle
-                          r={ringR}
-                          fill="none"
-                          stroke="#D97706"
-                          strokeWidth="3.5"
-                          strokeLinecap="round"
-                          strokeDasharray={ringC}
-                          strokeDashoffset={ringC * (1 - incPct / 100)}
-                          transform="rotate(-90)"
-                        />
-                        <text
-                          y="3"
-                          textAnchor="middle"
-                          fontSize="7.5"
-                          fontWeight="900"
-                          fontFamily="ui-monospace, monospace"
-                          fill="#92400E"
-                          direction="ltr"
-                        >
-                          {`${incPct}%`}
-                        </text>
-                      </g>
-                    )}
-                    <text
-                      x={state.plateInIncubator ? 73 : 93}
-                      y="53"
-                      textAnchor="middle"
-                      fontSize="8.2"
-                      fontWeight="800"
-                      fill="#92400E"
-                      direction={isAr ? 'rtl' : 'ltr'}
-                      unicodeBidi="plaintext"
-                    >
-                      {state.plateInIncubator
-                        ? isAr
-                          ? 'جاري التحضين…'
-                          : 'Incubating…'
-                        : isAr
-                          ? 'اسحب الشريحة للتحضين'
-                          : 'Drop Strip to Incubate'}
-                    </text>
-                  </g>
+                  <ElisaIncubatorSVG
+                    x={S3_ANCHORS.incubatorOrigin.x}
+                    y={S3_ANCHORS.incubatorOrigin.y}
+                    plateInserted={state.plateInIncubator}
+                    ready={
+                      assayPhase === 'incubate-1' ||
+                      assayPhase === 'incubate-2' ||
+                      hoverTarget === 'incubator'
+                    }
+                    isAr={isAr}
+                    progressPct={incPct}
+                    bothRoundsDone={state.incubation1Done && state.incubation2Done}
+                    showTrainingGlow={mode === 'training'}
+                  />
 
                   {/* Recessed strip cradle backdrop */}
                   <rect
@@ -2211,7 +2225,8 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
                             ? (hoverTarget.replace('well-', '') as ElisaWellId)
                             : null
                       }
-                      measuredOd={state.measuredOd}
+                      measuredOd={state.readComplete ? state.measuredOd : null}
+                      readComplete={state.readComplete}
                       isAr={isAr}
                       dragReady={stripDragAllowed}
                       showDragGripHint={stripDragAllowed && mode === 'training'}
@@ -2303,8 +2318,11 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
               </g>
             )}
 
-            {/* Training-only GhostDragCue (strictly null in Exam Mode!) */}
-            {mode === 'training' && stepGuidance && !activeDrag && (
+            {/* Training-only GhostDragCue (strictly null in Exam Mode & hidden during scan/after read!) */}
+            {mode === 'training' &&
+              stepGuidance &&
+              !activeDrag &&
+              !(state.scene === 'scene3' && (isScanning || state.readComplete)) && (
               <GhostDragCue
                 active
                 from={stepGuidance.from}

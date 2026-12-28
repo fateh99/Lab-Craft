@@ -2101,8 +2101,8 @@ export const MISSIONS: MissionDefinition[] = [
     ],
     order: 44,
     title: {
-      ar: 'استخلاص DNA وتضخيم PCR والرحلان الكهربائي (BCR-ABL1 / D21S11)',
-      en: 'DNA Extraction, PCR & Agarose Gel Electrophoresis (BCR-ABL1 / D21S11)',
+      ar: 'استخلاص DNA وتضخيم PCR والرحلان الكهربائي (D21S11 / BCR-ABL1)',
+      en: 'DNA Extraction, PCR & Agarose Gel Electrophoresis (D21S11 / BCR-ABL1)',
     },
     subtitle: {
       ar: 'من أنبوب EDTA البنفسجي وقياس A₂₆₀/A₂₈₀ إلى 35 دورة PCR وقراءة الحزم تحت UV',
@@ -2151,8 +2151,8 @@ export const MISSIONS: MissionDefinition[] = [
     ],
     order: 45,
     title: {
-      ar: 'الوراثة الخلوية والتنميط النووي الكامل (G-Banding & 46-Chromosome Karyotyping)',
-      en: 'Cytogenetics, G-Banding & Full 46-Chromosome Karyotyping',
+      ar: 'الوراثة الخلوية والتنميط النووي الكامل (G-Banding)',
+      en: 'Cytogenetics & Full Karyotyping (G-Banding)',
     },
     subtitle: {
       ar: 'من أنبوب Heparin الأخضر وزراعة 72 ساعة إلى ترتيب 46/47 صبغياً وقراءة صيغة ISCN',
@@ -2193,7 +2193,7 @@ export const MISSIONS: MissionDefinition[] = [
     subCategories: ['clinical-medical', 'molecular-biology'],
     level: 'university',
     secondaryLevels: ['professional'],
-    thumbnailKey: 'bio-physics',
+    thumbnailKey: 'patient-diagnostic-journey',
     techniques: [
       { ar: 'سحب CLSI ثلاثي الأنابيب', en: 'CLSI 3-Tube Order of Draw' },
       { ar: 'ELISA + PCR / Gel + Karyotyping', en: 'ELISA + PCR / Gel + Karyotyping' },
@@ -2201,8 +2201,8 @@ export const MISSIONS: MissionDefinition[] = [
     ],
     order: 46,
     title: {
-      ar: 'رحلة التشخيص الطبي المتكاملة (سحب الدم → ELISA → PCR → Karyotype)',
-      en: 'Full Patient Diagnostic Journey (CLSI Draw → ELISA → PCR → Karyotype)',
+      ar: 'رحلة التشخيص الطبي المتكاملة',
+      en: 'Integrated Clinical Diagnostic Journey',
     },
     subtitle: {
       ar: 'حالة مستشفى واحدة تبدأ بسحب CLSI وتصل إلى التقرير التشخيصي الموحّد عبر الغرف الثلاث',

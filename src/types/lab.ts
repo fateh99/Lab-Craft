@@ -77,7 +77,8 @@ export type ThumbnailKey =
   | 'iodine-clock-kinetics'
   | 'equilibrium-ksp-qualitative'
   | 'redox-titration'
-  | 'uv-vis-beer-lambert';
+  | 'uv-vis-beer-lambert'
+  | 'patient-diagnostic-journey';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';
 

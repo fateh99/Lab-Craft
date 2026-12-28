@@ -14,11 +14,13 @@ import {
 import { MissionDefinition, MissionMode } from '../types/lab';
 import { resolveMissionAccess } from '../engine/adminAccess';
 import {
+  formatLabDuration,
   getDisciplineLabel,
   getLevelLabel,
 } from '../i18n/translations';
 import { useI18n } from '../i18n/I18nContext';
 import { SIMULATION_THUMBNAILS } from '../utils/thumbnails';
+import { renderCatalogTitle } from '../utils/catalogFormat';
 import { labAudio } from '../utils/audio';
 
 interface SimulationDetailModalProps {
@@ -128,17 +130,15 @@ export function SimulationDetailModal({
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1">
                     <Clock className="w-3 h-3" aria-hidden="true" />
-                    <span className="font-lab-mono">
-                      {mission.estimatedMinutes}
-                    </span>
-                    <span>{t('dashboard.minutesShort')}</span>
+                    <span>{formatLabDuration(mission.estimatedMinutes, lang)}</span>
                   </span>
                 </div>
                 <h2
                   id="sim-detail-title"
+                  dir={lang === 'ar' ? 'rtl' : 'ltr'}
                   className="text-lg sm:text-xl font-extrabold leading-snug mt-0.5 line-clamp-1"
                 >
-                  {loc(mission.title)}
+                  {renderCatalogTitle(loc(mission.title), lang === 'ar')}
                 </h2>
               </div>
             </div>

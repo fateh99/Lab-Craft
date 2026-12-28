@@ -29,6 +29,7 @@ import {
 } from '../engine/labPadEngine';
 import { resolveMissionAccess } from '../engine/adminAccess';
 import {
+  formatLabDuration,
   getDisciplineLabel,
   getLevelLabel,
 } from '../i18n/translations';
@@ -38,6 +39,13 @@ import { labAudio } from '../utils/audio';
 import { computeEaseOutCount } from '../engine/catalogMotion';
 import { useSlidingIndicator } from '../hooks/useSlidingIndicator';
 import { SimulationDetailModal } from './SimulationDetailModal';
+import {
+  DISPLAY_CATEGORY_LABELS,
+  JOURNEY_WORKFLOW_STEPS,
+  renderCatalogTitle,
+} from '../utils/catalogFormat';
+
+export { renderCatalogTitle };
 
 interface MissionDashboardProps {
   activeCategory: MissionCategory;
@@ -508,25 +516,71 @@ export function MissionDashboard({
                   <div className="p-4 pb-3">
                     <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
                       <span className="text-sky-700 font-bold truncate">
-                        {getDisciplineLabel(mission.discipline, lang)}
+                        {DISPLAY_CATEGORY_LABELS[mission.id]?.[lang] ??
+                          getDisciplineLabel(mission.discipline, lang)}
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="whitespace-nowrap">
                         {getLevelLabel(mission.level, lang)}
                       </span>
                       <span aria-hidden="true">·</span>
-                      <span className="inline-flex items-center gap-1 whitespace-nowrap shrink-0">
+                      <span
+                        className="inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                        data-testid={`duration-${mission.id}`}
+                      >
                         <Clock className="w-3 h-3" aria-hidden="true" />
-                        <span className="font-lab-mono">
-                          {mission.estimatedMinutes}
+                        <span>
+                          {formatLabDuration(mission.estimatedMinutes, lang)}
                         </span>
-                        <span>{t('dashboard.minutesShort')}</span>
                       </span>
                     </div>
 
-                    <h2 className="text-[15px] font-extrabold text-slate-900 leading-snug mt-1.5 line-clamp-2">
-                      {loc(cardTitle)}
+                    {mission.id === 'full-patient-diagnostic-journey' && (
+                      <div className="mt-2">
+                        <span
+                          data-testid="journey-integrated-badge"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 border border-teal-200 text-teal-800 text-[10.5px] font-extrabold whitespace-nowrap"
+                        >
+                          {lang === 'ar'
+                            ? 'مسار متكامل • 3 مختبرات'
+                            : 'Integrated Path • 3 Labs'}
+                        </span>
+                      </div>
+                    )}
+
+                    <h2
+                      dir={lang === 'ar' ? 'rtl' : 'ltr'}
+                      className="text-[15px] font-extrabold text-slate-900 leading-snug mt-1.5 line-clamp-2"
+                    >
+                      {renderCatalogTitle(loc(cardTitle), lang === 'ar')}
                     </h2>
+
+                    {mission.id === 'full-patient-diagnostic-journey' && (
+                      <div
+                        dir="ltr"
+                        data-testid="journey-workflow-subtitle"
+                        className="mt-1.5 text-xs font-semibold text-slate-600 [unicode-bidi:isolate] flex flex-wrap items-center gap-1"
+                      >
+                        {JOURNEY_WORKFLOW_STEPS.map((step, sIdx) => (
+                          <span
+                            key={step}
+                            className="inline-flex items-center gap-1 whitespace-nowrap"
+                          >
+                            {sIdx > 0 && (
+                              <span
+                                aria-hidden="true"
+                                className="text-slate-400 font-bold"
+                              >
+                                →
+                              </span>
+                            )}
+                            <span className="font-lab-mono text-[11px] font-bold text-slate-700">
+                              {step}
+                            </span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -572,7 +626,11 @@ export function MissionDashboard({
                       }`}
                     >
                       <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-                      <span>{t('catalog.launchLabBtn')}</span>
+                      <span>
+                        {isCompleted
+                          ? t('catalog.reviewLabBtn')
+                          : t('catalog.launchLabBtn')}
+                      </span>
                     </button>
                   )}
 
