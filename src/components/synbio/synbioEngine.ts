@@ -375,7 +375,8 @@ export interface SynbioMissionDef {
   specHeader: string;
   truthTable: TruthTableRowSpec[];
   targetSummary: string;
-  logicGate: 'BUFFER-INDUCIBLE' | 'NOT' | 'AND';
+  logicGate: 'IPTG-Inducible' | 'NOT' | 'AND';
+  subtitle: BilingualText;
 }
 
 export const SYNBIO_MISSIONS: Readonly<Record<SynbioMissionId, SynbioMissionDef>> = {
@@ -469,7 +470,8 @@ export const SYNBIO_MISSIONS: Readonly<Record<SynbioMissionId, SynbioMissionDef>
       },
     ],
     targetSummary: 'IPTG → GFP ON',
-    logicGate: 'BUFFER-INDUCIBLE',
+    logicGate: 'IPTG-Inducible',
+    subtitle: { ar: 'محفّز بـ IPTG', en: 'IPTG-Inducible' },
   },
   'not-inverter': {
     id: 'not-inverter',
@@ -598,6 +600,7 @@ export const SYNBIO_MISSIONS: Readonly<Record<SynbioMissionId, SynbioMissionDef>
     ],
     targetSummary: 'NOT(IPTG) → GFP',
     logicGate: 'NOT',
+    subtitle: { ar: 'عاكس منطقي NOT', en: 'NOT Inverter' },
   },
   'and-split-gfp': {
     id: 'and-split-gfp',
@@ -744,6 +747,7 @@ export const SYNBIO_MISSIONS: Readonly<Record<SynbioMissionId, SynbioMissionDef>
     ],
     targetSummary: 'IPTG ∧ Ara → GFP',
     logicGate: 'AND',
+    subtitle: { ar: 'بوابة AND • Split-GFP', en: 'AND • Split-GFP' },
   },
 };
 
@@ -2506,8 +2510,8 @@ export function getInspectableCardContent(
     polarity,
     polarityLabel: isDnaPart && polarity
       ? polarity === 'forward'
-        ? { ar: "اتجاه صحيح: 5'→3'", en: "Forward: 5'→3'" }
-        : { ar: "مقلوب: 3'←5'", en: "Flipped: 3'←5'" }
+        ? { ar: 'اتجاه صحيح: 5′→3′', en: 'Forward: 5′→3′' }
+        : { ar: 'مقلوب: 3′←5′', en: 'Flipped: 3′←5′' }
       : null,
   };
 }

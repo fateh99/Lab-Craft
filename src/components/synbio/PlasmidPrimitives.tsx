@@ -173,7 +173,7 @@ export const DnaPartTileSVG: React.FC<DnaPartBadgeSVGProps> = ({
   partId,
   polarity = 'forward',
   width = 80,
-  height = 46,
+  height = 56,
   showOverhangs = true,
   selected = false,
   compact = false,
@@ -184,6 +184,28 @@ export const DnaPartTileSVG: React.FC<DnaPartBadgeSVGProps> = ({
   const isRev = polarity === 'reverse';
   const leftCol = OVERHANG_COLORS[part.leftOverhang];
   const rightCol = OVERHANG_COLORS[part.rightOverhang];
+  const hasInsetBadge = Boolean(showFlipBadge && onFlipClick && !compact);
+
+  // 3 strictly non-overlapping vertical bands across tile heights (48..64+)
+  const stripY = -height / 2 + 2.5;
+  const stripH = height >= 54 ? 12 : 10.5;
+  const stripX = -width / 2 + 5;
+  const stripW = hasInsetBadge ? width - 25 : width - 10;
+  const stripCenterX = stripX + stripW / 2;
+  const stripFontSize = height >= 54 ? 8.2 : 7.4;
+  const stripTextY = stripY + stripH - (height >= 54 ? 2.6 : 2.1);
+
+  const glyphScale = height >= 58 ? 0.6 : height >= 52 ? 0.5 : 0.42;
+  const glyphCy = height >= 54 ? 0.5 : 1.5;
+
+  const codeFontSize = compact
+    ? 11
+    : width >= 96
+      ? 12
+      : width >= 74
+        ? 11.2
+        : 10.2;
+  const codeY = compact ? 4 : height / 2 - (height >= 54 ? 5.5 : 5);
 
   return (
     <g>
@@ -195,65 +217,87 @@ export const DnaPartTileSVG: React.FC<DnaPartBadgeSVGProps> = ({
         rx={10}
         fill={isRev ? '#fff7ed' : '#ffffff'}
         stroke={selected ? '#0f172a' : isRev ? '#ea580c' : part.stroke}
-        strokeWidth={selected ? 2.6 : 1.9}
+        strokeWidth={selected ? 2.4 : 1.8}
       />
       {/* Complementary sticky-end color tabs (training mode only) */}
       {showOverhangs && (
         <>
           <rect
             x={-width / 2}
-            y={-8}
-            width={5}
-            height={16}
+            y={-7}
+            width={4.5}
+            height={14}
             rx={2}
             fill={isRev ? rightCol : leftCol}
           />
           <rect
-            x={width / 2 - 5}
-            y={-8}
-            width={5}
-            height={16}
+            x={width / 2 - 4.5}
+            y={-7}
+            width={4.5}
+            height={14}
             rx={2}
             fill={isRev ? leftCol : rightCol}
           />
         </>
       )}
-      <g transform={`translate(${compact ? -width * 0.24 : 0}, ${compact ? 0 : -8})`}>
+
+      {/* Band 1: Top polarity strip (isolated LTR, generous gap above glyph) */}
+      {!compact && (
+        <>
+          <rect
+            x={stripX}
+            y={stripY}
+            width={stripW}
+            height={stripH}
+            rx={3.5}
+            fill={isRev ? '#ffedd5' : '#f1f5f9'}
+          />
+          <text
+            x={stripCenterX}
+            y={stripTextY}
+            textAnchor="middle"
+            direction="ltr"
+            unicodeBidi="isolate"
+            fontSize={stripFontSize}
+            fontWeight={800}
+            fill={isRev ? '#c2410c' : '#334155'}
+            fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+          >
+            {isRev ? '3′←5′' : '5′→3′'}
+          </text>
+        </>
+      )}
+
+      {/* Band 2: Middle SBOL glyph (strictly clear of Band 1 & Band 3) */}
+      <g transform={`translate(${compact ? -width * 0.24 : 0}, ${compact ? 0 : glyphCy})`}>
         <SbolGlyphSVG
           role={part.role}
           color={isRev ? '#ea580c' : part.color}
           stroke={isRev ? '#9a3412' : '#0f172a'}
           polarity={polarity}
-          scale={compact ? 0.68 : 0.72}
+          scale={compact ? 0.64 : glyphScale}
         />
       </g>
+
+      {/* Band 3: Bottom part code symbol (>= 5 SVG units bottom padding) */}
       <text
         x={compact ? 8 : 0}
-        y={compact ? 4 : 11}
+        y={codeY}
         textAnchor="middle"
-        fontSize={compact ? 11 : 12}
+        direction="ltr"
+        unicodeBidi="isolate"
+        fontSize={codeFontSize}
         fontWeight={800}
         fill={isRev ? '#9a3412' : '#0f172a'}
         fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
       >
         {part.code}
       </text>
-      {!compact && (
-        <text
-          x={width / 2 - 8}
-          y={-height / 2 + 12}
-          textAnchor="end"
-          fontSize={9.5}
-          fontWeight={800}
-          fill={isRev ? '#c2410c' : '#475569'}
-          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-        >
-          {isRev ? '3′←5′' : '5′→3′'}
-        </text>
-      )}
-      {showFlipBadge && onFlipClick && (
+
+      {/* Inset circular ↻ flip badge anchored strictly INSIDE top-right corner */}
+      {hasInsetBadge && onFlipClick && (
         <g
-          transform={`translate(${-width / 2 + 4}, ${-height / 2 + 2})`}
+          transform={`translate(${width / 2 - 10.5}, ${-height / 2 + 9.5})`}
           data-testid={`flip-badge-${partId}`}
           style={{ cursor: 'pointer' }}
           onPointerDown={(e) => {
@@ -264,12 +308,12 @@ export const DnaPartTileSVG: React.FC<DnaPartBadgeSVGProps> = ({
             onFlipClick();
           }}
         >
-          <circle cx={0} cy={0} r={9.5} fill="#0f172a" stroke="#ffffff" strokeWidth={1.6} />
+          <circle cx={0} cy={0} r={7.2} fill="#0f172a" stroke="#ffffff" strokeWidth={1.3} />
           <text
             x={0}
-            y={3.5}
+            y={3}
             textAnchor="middle"
-            fontSize={11}
+            fontSize={9.5}
             fontWeight={900}
             fill="#34d399"
           >
@@ -311,6 +355,8 @@ export const T4LigaseVialSVG: React.FC<T4LigaseVialSVGProps> = ({
           x={0}
           y={26}
           textAnchor="middle"
+          direction="ltr"
+          unicodeBidi="isolate"
           fontSize={10}
           fontWeight={800}
           fill="#0c4a6e"
@@ -323,35 +369,37 @@ export const T4LigaseVialSVG: React.FC<T4LigaseVialSVGProps> = ({
     {/* Microtube body */}
     <g transform="translate(0, -14)">
       <path
-        d="M -14,-18 L 14,-18 L 13,12 Q 0,30 -13,12 Z"
+        d="M -15,-18 L 15,-18 L 14,12 Q 0,30 -14,12 Z"
         fill={ligated ? '#d1fae5' : '#e0f2fe'}
         stroke={ligated ? '#059669' : '#0369a1'}
         strokeWidth={2}
       />
       {/* Enzyme liquid */}
       <path
-        d="M -11,0 L 11,0 L 10,11 Q 0,24 -10,11 Z"
+        d="M -12,0 L 12,0 L 11,11 Q 0,24 -11,11 Z"
         fill={ligated ? '#10b981' : '#38bdf8'}
         opacity={0.85}
       />
       {/* Hinged cap */}
       <rect
-        x={-16}
+        x={-17}
         y={-25}
-        width={32}
+        width={34}
         height={8}
         rx={3}
         fill={ligated ? '#047857' : '#0284c7'}
         stroke="#0f172a"
         strokeWidth={1.2}
       />
-      {/* Label */}
-      <rect x={-16} y={-14} width={32} height={15} rx={3} fill="#ffffff" stroke="#cbd5e1" strokeWidth={0.9} />
+      {/* Widened white label pill with generous side padding */}
+      <rect x={-26} y={-14} width={52} height={17} rx={5} fill="#ffffff" stroke="#64748b" strokeWidth={1.1} />
       <text
         x={0}
-        y={-3}
+        y={-2.5}
         textAnchor="middle"
-        fontSize={9}
+        direction="ltr"
+        unicodeBidi="isolate"
+        fontSize={8.5}
         fontWeight={900}
         fill="#0f172a"
         fontFamily="ui-monospace, monospace"

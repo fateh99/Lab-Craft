@@ -75,36 +75,101 @@ export interface PlasmidGeneticCircuitsLabProps {
 const TOUCH_LIFT_Y = 24;
 const TAP_THRESHOLD_PX = 12;
 
-const SCENES: ReadonlyArray<{ id: SynbioSceneId; ar: string; en: string }> = [
-  { id: 'scene1', ar: '1. تجميع البلازميد', en: '1. Assemble' },
-  { id: 'scene2', ar: '2. اختبار الدارة الحيّة', en: '2. Live Cell' },
-  { id: 'scene3', ar: '3. التحقق بالطبق والأشعة', en: '3. Agar & UV' },
-  { id: 'scene4', ar: '4. التشخيص وجسر الواقع', en: '4. Autopsy' },
+const SCENES: ReadonlyArray<{ id: SynbioSceneId; ar: string; en: string; arShort: string; arHasUv?: boolean }> = [
+  { id: 'scene1', ar: '1. التجميع', arShort: '1. التجميع', en: '1. Assemble' },
+  { id: 'scene2', ar: '2. التشغيل الحي', arShort: '2. التشغيل الحي', en: '2. Live Cell' },
+  { id: 'scene3', ar: '3. الطبق و UV', arShort: '3. الطبق و', arHasUv: true, en: '3. Agar & UV' },
+  { id: 'scene4', ar: '4. التقرير', arShort: '4. التقرير', en: '4. Report' },
 ];
+
+// Isolate every LTR token (polarity arrows, wavelengths, units, formulas, Latin symbols) inside Arabic text
+const BIDI_LTR_PATTERN =
+  /(5[′']\s*[→←]\s*3[′'](?:\s*↔\s*3[′']\s*[→←]\s*5[′'])?|3[′']\s*[→←]\s*5[′']|5[′']-P\s*\/\s*3[′']-OH|if\s*\([^)]+\)|LB\s*\+\s*(?:Amp|Kan)|~?\d+(?:[.,–-]\d+)?%\s*RFU|~?\d+(?:[.,–-]\d+)?\s*(?:nm\s*UV|nm|bp|kb|°C|µL|RFU|CFU|h|aa)\b|~?\d+(?:[.,–-]\d+)?%|\(\+IPTG\)|\(\+Both\)|OFF\s*\/\s*−|Split-GFP|GFP1-10\+11|GFP1-10|GFP11|GFP|rrnB\s+T1|T4\s+(?:DNA\s+)?Ligase|Shine-Dalgarno|Read-through|β-lactamase|pMB1|pLac|pBAD|pTet|pConst|RBS|TetR|AmpR|KanR|LacI|AraC|RNAP|mRNA|IPTG|Arabinose|Kanamycin|Ampicillin|E\.\s*coli|SBOL|RFU|CFU|UV|ON|OFF|NOT|AND|LB|Amp|Kan|ori|return)/g;
+
+function renderBidiText(text: string): React.ReactNode {
+  const parts = text.split(BIDI_LTR_PATTERN);
+  return parts.map((part, idx) =>
+    idx % 2 === 1 ? (
+      <span key={idx} dir="ltr" className="inline-block [unicode-bidi:isolate] font-semibold">
+        {part}
+      </span>
+    ) : (
+      <React.Fragment key={idx}>{part}</React.Fragment>
+    )
+  );
+}
 
 const MISSION_ORDER: SynbioMissionId[] = ['hello-gfp', 'not-inverter', 'and-split-gfp'];
 
-// Single-source-of-truth SVG anchor coordinates per scene
-const S1_ANCHORS = {
+// Single-source-of-truth orientation-aware SVG anchor coordinates per scene
+const S1_PORTRAIT = {
+  vw: 380,
+  vh: 438,
   ringCx: 190,
-  ringCy: 136,
-  ringR: 92,
-  ligaseX: 332,
-  ligaseY: 132,
-  trayY0: 274,
-  trayRowH: 52,
+  ringCy: 118,
+  ringR: 80,
+  ligaseX: 338,
+  ligaseY: 118,
+  trayBox: { x: 10, y: 252, w: 360, h: 174 },
+  trayTitleX: 190,
+  trayTitleY: 276,
+  trayTileH: 56,
+  trayY0: 320,
+  trayRowH: 66,
 } as const;
 
-const S2_ANCHORS = {
+const S1_LANDSCAPE = {
+  vw: 820,
+  vh: 390,
+  ringCx: 204,
+  ringCy: 195,
+  ringR: 124,
+  ligaseX: 446,
+  ligaseY: 195,
+  trayBox: { x: 500, y: 18, w: 306, h: 354 },
+  trayTitleX: 653,
+  trayTitleY: 42,
+  trayTileH: 64,
+  trayY0: 88,
+  trayRowH: 74,
+} as const;
+
+const S2_PORTRAIT = {
+  vw: 380,
+  vh: 372,
+  wellsBox: { x: 16, y: 16, w: 348, h: 86 },
+  wellY: 58,
   cellCx: 190,
   cellCy: 204,
+  cellW: 334,
+  cellH: 148,
+  dropperBox: { x: 16, y: 286, w: 348, h: 74 },
   dropperIptgX: 74,
   dropperAraX: 190,
   dropperWashX: 306,
-  dropperY: 320,
+  dropperY: 324,
 } as const;
 
-const S3_ANCHORS = {
+const S2_LANDSCAPE = {
+  vw: 820,
+  vh: 360,
+  wellsBox: { x: 18, y: 24, w: 302, h: 132 },
+  wellY: 90,
+  cellCx: 572,
+  cellCy: 180,
+  cellW: 410,
+  cellH: 192,
+  dropperBox: { x: 18, y: 184, w: 302, h: 152 },
+  dropperIptgX: 78,
+  dropperAraX: 169,
+  dropperWashX: 260,
+  dropperY: 266,
+} as const;
+
+const S3_PORTRAIT = {
+  vw: 380,
+  vh: 368,
+  prepBox: { x: 12, y: 14, w: 356, h: 106 },
   pipetteX: 46,
   pipetteY: 84,
   tipBoxX: 134,
@@ -125,6 +190,30 @@ const S3_ANCHORS = {
   uvY: 300,
 } as const;
 
+const S3_LANDSCAPE = {
+  vw: 820,
+  vh: 360,
+  prepBox: { x: 18, y: 18, w: 468, h: 118 },
+  pipetteX: 76,
+  pipetteY: 82,
+  tipBoxX: 196,
+  tipBoxY: 74,
+  cultureTubeX: 314,
+  cultureTubeY: 78,
+  wasteBinX: 422,
+  wasteBinY: 78,
+  spreaderX: 444,
+  spreaderY: 238,
+  plateLbX: 84,
+  plateAmpX: 204,
+  plateKanX: 324,
+  plateY: 236,
+  incubatorX: 652,
+  incubatorY: 100,
+  uvX: 652,
+  uvY: 256,
+} as const;
+
 function slotPositionOnRing(
   slotIndex: number,
   total: number,
@@ -139,7 +228,29 @@ function slotPositionOnRing(
   };
 }
 
-function getTrayPartPosition(idx: number, total: number): { x: number; y: number } {
+function getTrayPartPosition(
+  idx: number,
+  total: number,
+  isLandscape: boolean
+): { x: number; y: number; tileW: number; tileH: number } {
+  if (isLandscape) {
+    const cols = 2;
+    const rows = Math.ceil(total / cols);
+    const col = idx % cols;
+    const row = Math.floor(idx / cols);
+    const tileW = 132;
+    const tileH = rows <= 4 ? 62 : 52;
+    const gapX = 148;
+    const rowH = rows <= 4 ? 76 : 62;
+    const startX = 653 - ((cols - 1) * gapX) / 2;
+    const startY = rows <= 4 ? 92 : 82;
+    return {
+      x: startX + col * gapX,
+      y: startY + row * rowH,
+      tileW,
+      tileH,
+    };
+  }
   const cols = total <= 8 ? 4 : 5;
   const col = idx % cols;
   const row = Math.floor(idx / cols);
@@ -147,7 +258,9 @@ function getTrayPartPosition(idx: number, total: number): { x: number; y: number
   const startX = 190 - ((cols - 1) * gapX) / 2;
   return {
     x: startX + col * gapX,
-    y: S1_ANCHORS.trayY0 + row * S1_ANCHORS.trayRowH,
+    y: S1_PORTRAIT.trayY0 + row * S1_PORTRAIT.trayRowH,
+    tileW: cols === 4 ? 78 : 65,
+    tileH: S1_PORTRAIT.trayTileH,
   };
 }
 
@@ -521,13 +634,27 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
     );
   }, [mission.slots, state.activeCassetteView]);
 
-  // Well positions for Scene 2
+  const s1 = vp.isLandscape ? S1_LANDSCAPE : S1_PORTRAIT;
+  const s2 = vp.isLandscape ? S2_LANDSCAPE : S2_PORTRAIT;
+  const s3 = vp.isLandscape ? S3_LANDSCAPE : S3_PORTRAIT;
+
+  // Well positions for Scene 2 (orientation-aware)
   const wellLayout = useMemo(() => {
     const keys = Object.keys(state.wells);
+    if (vp.isLandscape) {
+      if (keys.length === 2) {
+        return keys.map((id, i) => ({ id, x: 108 + i * 122, y: S2_LANDSCAPE.wellY }));
+      }
+      return keys.map((id, i) => ({
+        id,
+        x: 68 + i * 68,
+        y: S2_LANDSCAPE.wellY,
+      }));
+    }
     const gap = keys.length === 2 ? 120 : 86;
     const startX = 190 - ((keys.length - 1) * gap) / 2;
-    return keys.map((id, i) => ({ id, x: startX + i * gap, y: 58 }));
-  }, [state.wells]);
+    return keys.map((id, i) => ({ id, x: startX + i * gap, y: S2_PORTRAIT.wellY }));
+  }, [state.wells, vp.isLandscape]);
 
   const activeWell = state.wells[state.selectedWellId] ?? Object.values(state.wells)[0];
   const liveCellEval = useMemo(
@@ -596,13 +723,13 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
 
     setDrag((prev) => (prev ? { ...prev, curX, curY, moved } : null));
 
-    // Scene 1 hit-testing
+    // Scene 1 hit-testing (orientation-aware anchors)
     if (state.scene === 'scene1') {
       if (drag.kind === 'tray-part' || drag.kind === 'slot-part') {
         let nearest: string | null = null;
-        let best = 44;
+        let best = vp.isLandscape ? 54 : 44;
         ringSlots.forEach((s, idx) => {
-          const pos = slotPositionOnRing(idx, ringSlots.length, S1_ANCHORS.ringCx, S1_ANCHORS.ringCy, S1_ANCHORS.ringR);
+          const pos = slotPositionOnRing(idx, ringSlots.length, s1.ringCx, s1.ringCy, s1.ringR);
           const d = Math.hypot(curX - pos.x, curY - pos.y);
           if (d < best) {
             best = d;
@@ -611,8 +738,8 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
         });
         setHoverSlotId(nearest);
       } else if (drag.kind === 'ligase') {
-        const d = Math.hypot(curX - S1_ANCHORS.ringCx, curY - S1_ANCHORS.ringCy);
-        setHoverLigaseRing(d < S1_ANCHORS.ringR + 30);
+        const d = Math.hypot(curX - s1.ringCx, curY - s1.ringCy);
+        setHoverLigaseRing(d < s1.ringR + 34);
       }
       return;
     }
@@ -641,13 +768,13 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
     // Scene 3 hit-testing & authentic back-and-forth spreader drags
     if (state.scene === 'scene3') {
       const plates: ReadonlyArray<{ id: AgarPlateId; x: number; y: number }> = [
-        { id: 'lb', x: S3_ANCHORS.plateLbX, y: S3_ANCHORS.plateY },
-        { id: 'lb-amp', x: S3_ANCHORS.plateAmpX, y: S3_ANCHORS.plateY },
-        { id: 'lb-kan', x: S3_ANCHORS.plateKanX, y: S3_ANCHORS.plateY },
+        { id: 'lb', x: s3.plateLbX, y: s3.plateY },
+        { id: 'lb-amp', x: s3.plateAmpX, y: s3.plateY },
+        { id: 'lb-kan', x: s3.plateKanX, y: s3.plateY },
       ];
       let nearPlate: AgarPlateId | null = null;
       for (const p of plates) {
-        if (Math.hypot(curX - p.x, curY - p.y) < 46) {
+        if (Math.hypot(curX - p.x, curY - p.y) < 48) {
           nearPlate = p.id;
           break;
         }
@@ -658,8 +785,8 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
         spreaderMix.moveMix(curX, curY);
       }
       if (drag.kind === 'plate') {
-        setHoverIncubator(Math.hypot(curX - S3_ANCHORS.incubatorX, curY - S3_ANCHORS.incubatorY) < 62);
-        setHoverUvStage(Math.hypot(curX - S3_ANCHORS.uvX, curY - S3_ANCHORS.uvY) < 66);
+        setHoverIncubator(Math.hypot(curX - s3.incubatorX, curY - s3.incubatorY) < 68);
+        setHoverUvStage(Math.hypot(curX - s3.uvX, curY - s3.uvY) < 72);
       }
     }
   };
@@ -762,11 +889,11 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
     // Scene 3 drop actions
     if (state.scene === 'scene3' && moved) {
       if (kind === 'pipette') {
-        if (Math.hypot(curX - S3_ANCHORS.tipBoxX, curY - S3_ANCHORS.tipBoxY) < 46) {
+        if (Math.hypot(curX - s3.tipBoxX, curY - s3.tipBoxY) < 48) {
           setState((prev) => ({ ...prev, tipLoaded: true }));
-        } else if (state.tipLoaded && Math.hypot(curX - S3_ANCHORS.cultureTubeX, curY - S3_ANCHORS.cultureTubeY) < 44) {
+        } else if (state.tipLoaded && Math.hypot(curX - s3.cultureTubeX, curY - s3.cultureTubeY) < 46) {
           setState((prev) => ({ ...prev, tipHasCulture: true }));
-        } else if (state.tipLoaded && Math.hypot(curX - S3_ANCHORS.wasteBinX, curY - S3_ANCHORS.wasteBinY) < 42) {
+        } else if (state.tipLoaded && Math.hypot(curX - s3.wasteBinX, curY - s3.wasteBinY) < 44) {
           setState((prev) => ({
             ...prev,
             tipLoaded: false,
@@ -924,6 +1051,8 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
     window.setTimeout(() => setCopiedSpec(false), 1600);
   };
 
+  const missionSubtitleText = isAr ? mission.subtitle.ar : mission.subtitle.en;
+
   const headerNode = (
     <header className="shrink-0 bg-slate-900 text-white px-2.5 py-1.5 flex items-center justify-between gap-2 border-b border-slate-700 z-40">
       <div className="flex items-center gap-2 min-w-0">
@@ -936,11 +1065,20 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
           {isAr ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
         </button>
         <div className="min-w-0">
-          <h1 className="text-xs sm:text-sm font-extrabold truncate">
-            {isAr ? 'الدارات الجينية وتصميم البلازميد' : 'Genetic Circuits & Plasmid Design'}
+          <h1 className="text-[13px] sm:text-sm font-extrabold leading-tight whitespace-nowrap">
+            {isAr ? 'الدارات الجينية' : 'Genetic Circuits'}
           </h1>
-          <p className="text-[11px] font-semibold text-emerald-300 truncate">
-            <LtrToken>{`${compiled.totalBp.toLocaleString()} bp • ${mission.logicGate}`}</LtrToken>
+          <p
+            dir="ltr"
+            className={`text-[10.5px] font-semibold text-emerald-300 truncate leading-tight ${
+              isAr ? 'text-right' : 'text-left'
+            }`}
+          >
+            <LtrToken>{`${compiled.totalBp.toLocaleString()} bp`}</LtrToken>
+            {' • '}
+            <span dir={isAr ? 'rtl' : 'ltr'} className="inline-block [unicode-bidi:isolate]">
+              {isAr ? renderBidiText(missionSubtitleText) : missionSubtitleText}
+            </span>
           </p>
         </div>
       </div>
@@ -951,7 +1089,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
           type="button"
           onClick={() => setShowLabPad(true)}
           aria-label={isAr ? 'دليل المختبر' : 'LabPad'}
-          className="w-8 h-8 rounded-lg bg-teal-700 hover:bg-teal-600 flex items-center justify-center cursor-pointer"
+          className="w-8 h-8 rounded-lg bg-teal-700 hover:bg-teal-600 flex items-center justify-center shrink-0 cursor-pointer"
         >
           <BookOpen className="w-4 h-4" />
         </button>
@@ -959,7 +1097,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
           type="button"
           onClick={onToggleMute}
           aria-label={muted ? 'Unmute' : 'Mute'}
-          className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center cursor-pointer"
+          className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
         >
           {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
         </button>
@@ -967,7 +1105,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
           type="button"
           onClick={handleReset}
           aria-label={isAr ? 'إعادة ضبط' : 'Reset'}
-          className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center cursor-pointer"
+          className="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
         </button>
@@ -975,8 +1113,103 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
     </header>
   );
 
+  // Ultra-slim single merged bar (h-11 max-h-[46px]) used ONLY in phone-landscape (844×390)
+  const landscapeHeaderNode = (
+    <header className="shrink-0 h-11 min-h-[44px] max-h-[46px] bg-slate-900 text-white px-2 flex items-center justify-between gap-2 border-b border-slate-700 z-40">
+      <div className="flex items-center gap-1.5 min-w-0 shrink">
+        <button
+          type="button"
+          onClick={onExit}
+          aria-label={isAr ? 'عودة' : 'Back'}
+          className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
+        >
+          {isAr ? <ArrowRight className="w-3.5 h-3.5" /> : <ArrowLeft className="w-3.5 h-3.5" />}
+        </button>
+        <div className="min-w-0 leading-tight">
+          <h1 className="text-[11.5px] font-extrabold truncate max-w-[140px]">
+            {isAr ? 'الدارات الجينية' : 'Genetic Circuits'}
+          </h1>
+          <p
+            dir="ltr"
+            className="text-[10px] font-semibold text-emerald-300 truncate max-w-[168px]"
+          >
+            <LtrToken>{`${compiled.totalBp.toLocaleString()} bp`}</LtrToken>
+            {' • '}
+            <span dir={isAr ? 'rtl' : 'ltr'} className="inline-block [unicode-bidi:isolate]">
+              {isAr ? renderBidiText(missionSubtitleText) : missionSubtitleText}
+            </span>
+          </p>
+        </div>
+      </div>
+
+      {/* Inline single-line scrollable scene chips */}
+      <nav className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 shrink">
+        {SCENES.map((sc) => {
+          const active = state.scene === sc.id;
+          return (
+            <button
+              key={sc.id}
+              type="button"
+              onClick={() => {
+                stopPouring();
+                setInspectedItem(null);
+                setState((prev) => ({ ...prev, scene: sc.id }));
+              }}
+              className={`h-7 px-2 rounded-lg text-[11px] font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                active
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'bg-slate-800 text-slate-200 hover:bg-slate-700'
+              }`}
+            >
+              {isAr ? (
+                sc.arHasUv ? (
+                  <>
+                    {sc.arShort}{' '}
+                    <LtrToken>UV</LtrToken>
+                  </>
+                ) : (
+                  sc.arShort
+                )
+              ) : (
+                sc.en
+              )}
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="flex items-center gap-1 shrink-0">
+        <LabModeToggle labMode={state.mode} onLabModeChange={handleModeChange} compact hideCalculatorButton />
+        <button
+          type="button"
+          onClick={() => setShowLabPad(true)}
+          aria-label={isAr ? 'دليل المختبر' : 'LabPad'}
+          className="w-7 h-7 rounded-lg bg-teal-700 hover:bg-teal-600 flex items-center justify-center shrink-0 cursor-pointer"
+        >
+          <BookOpen className="w-3.5 h-3.5" />
+        </button>
+        <button
+          type="button"
+          onClick={onToggleMute}
+          aria-label={muted ? 'Unmute' : 'Mute'}
+          className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
+        >
+          {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+        </button>
+        <button
+          type="button"
+          onClick={handleReset}
+          aria-label={isAr ? 'إعادة ضبط' : 'Reset'}
+          className="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 flex items-center justify-center shrink-0 cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </header>
+  );
+
   const sceneTabsNode = (
-    <nav className="shrink-0 bg-white border-b border-slate-200 px-2 py-1 flex items-center gap-1 overflow-x-auto no-scrollbar z-30">
+    <nav className="shrink-0 bg-white border-b border-slate-200 px-1.5 py-1 grid grid-cols-4 gap-1 z-30">
       {SCENES.map((sc) => {
         const active = state.scene === sc.id;
         return (
@@ -988,13 +1221,24 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
               setInspectedItem(null);
               setState((prev) => ({ ...prev, scene: sc.id }));
             }}
-            className={`px-2.5 py-1 rounded-lg text-[12px] font-extrabold whitespace-nowrap transition-colors cursor-pointer ${
+            className={`px-1 py-1.5 rounded-lg text-[11px] font-extrabold whitespace-nowrap text-center transition-colors cursor-pointer ${
               active
                 ? 'bg-slate-900 text-emerald-300 shadow-2xs'
                 : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
             }`}
           >
-            {isAr ? sc.ar : sc.en}
+            {isAr ? (
+              sc.arHasUv ? (
+                <>
+                  {sc.arShort}{' '}
+                  <LtrToken>UV</LtrToken>
+                </>
+              ) : (
+                sc.arShort
+              )
+            ) : (
+              sc.en
+            )}
           </button>
         );
       })}
@@ -1005,7 +1249,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
     state.scene !== 'scene4' && inspectorCard ? (
       <div
         data-testid="synbio-inspector-card"
-        className="mx-2 mt-1.5 mb-1 rounded-xl border border-slate-300 bg-white p-2.5 shadow-xs space-y-1.5"
+        className="shrink-0 flex-none h-auto mx-2 rounded-xl border border-slate-300 bg-white p-2 shadow-xs space-y-1.5"
       >
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
@@ -1029,7 +1273,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 flex-wrap">
                 <span className="text-[13px] font-black text-slate-900">
-                  {isAr ? inspectorCard.name.ar : inspectorCard.name.en}
+                  {isAr ? renderBidiText(inspectorCard.name.ar) : inspectorCard.name.en}
                 </span>
                 <span className="rounded bg-slate-100 border border-slate-200 px-1.5 py-0.5 text-[10.5px] font-lab-mono font-bold text-slate-700">
                   <LtrToken>{inspectorCard.code}</LtrToken>
@@ -1040,15 +1284,23 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                   </span>
                 )}
               </div>
-              {inspectorCard.polarityLabel && (
+              {inspectorCard.polarityLabel && inspectorCard.polarity && (
                 <p
-                  className={`text-[11px] font-extrabold mt-0.5 ${
+                  className={`text-[11.5px] font-extrabold mt-0.5 ${
                     inspectorCard.polarity === 'reverse' ? 'text-orange-700' : 'text-emerald-700'
                   }`}
                 >
-                  <LtrToken>
-                    {isAr ? inspectorCard.polarityLabel.ar : inspectorCard.polarityLabel.en}
-                  </LtrToken>
+                  {inspectorCard.polarity === 'forward' ? (
+                    <>
+                      {isAr ? 'اتجاه صحيح: ' : 'Forward: '}
+                      <LtrToken>5′→3′</LtrToken>
+                    </>
+                  ) : (
+                    <>
+                      {isAr ? 'مقلوب: ' : 'Flipped: '}
+                      <LtrToken>3′←5′</LtrToken>
+                    </>
+                  )}
                 </p>
               )}
             </div>
@@ -1065,19 +1317,19 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
 
         {/* Educational explanation (STRICTLY null / hidden in Exam Mode!) */}
         {inspectorCard.whyWeUse && (
-          <div className="rounded-lg bg-sky-50/80 border border-sky-200/80 px-2 py-1.5 text-[11.5px] leading-snug text-slate-800">
+          <div className="rounded-lg bg-sky-50/80 border border-sky-200/80 px-2.5 py-1.5 text-[12.5px] leading-snug text-slate-800">
             <span className="font-black text-sky-900 block">
               {isAr ? 'ليش منستخدما؟' : 'Why do we use it?'}
             </span>
-            {isAr ? inspectorCard.whyWeUse.ar : inspectorCard.whyWeUse.en}
+            {isAr ? renderBidiText(inspectorCard.whyWeUse.ar) : inspectorCard.whyWeUse.en}
           </div>
         )}
         {inspectorCard.whatBreaks && (
-          <div className="rounded-lg bg-amber-50/80 border border-amber-200/80 px-2 py-1.5 text-[11.5px] leading-snug text-amber-950">
+          <div className="rounded-lg bg-amber-50/80 border border-amber-200/80 px-2.5 py-1.5 text-[12.5px] leading-snug text-amber-950">
             <span className="font-black text-amber-900 block">
               {isAr ? 'شو بيصير لو نسيناها أو ركبناها غلط؟' : 'What breaks if omitted or reversed?'}
             </span>
-            {isAr ? inspectorCard.whatBreaks.ar : inspectorCard.whatBreaks.en}
+            {isAr ? renderBidiText(inspectorCard.whatBreaks.ar) : inspectorCard.whatBreaks.en}
           </div>
         )}
 
@@ -1092,12 +1344,11 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                 inspectedItem.fromSlotId
               )
             }
-            className="w-full rounded-lg bg-slate-900 hover:bg-slate-800 text-emerald-300 py-1.5 px-2.5 text-[11.5px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full h-9 rounded-lg bg-slate-900 hover:bg-slate-800 text-emerald-300 px-2.5 text-[12px] font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            <RotateCw className="w-3.5 h-3.5" />
-            <span>
-              {isAr ? "قلب 180° (5′→3′ ↔ 3′←5′)" : "Flip 180° (5′→3′ ↔ 3′←5′)"}
-            </span>
+            <RotateCw className="w-3.5 h-3.5 shrink-0" />
+            <span>{isAr ? 'قلب 180°' : 'Flip 180°'}</span>
+            <LtrToken className="font-lab-mono text-[11px] opacity-90">(5′→3′ ↔ 3′←5′)</LtrToken>
           </button>
         )}
       </div>
@@ -1105,10 +1356,11 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
 
   const sideRailNode = (
     <>
-      {/* Top-Pinned LabInstructionBanner (strictly hides ؟ أرني in Exam Mode) */}
+      {/* Top-Pinned LabInstructionBanner (auto-switches to stacked full-width inside landscape side rail) */}
       <LabInstructionBanner
         mode={state.mode}
         isAr={isAr}
+        layout={vp.isLandscape ? 'stacked' : 'inline'}
         instruction={bannerInstruction}
         statusPill={
           state.scene === 'scene1'
@@ -1125,11 +1377,11 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
         onShowMe={state.mode === 'training' ? () => setForceCueTick((n) => n + 1) : undefined}
       />
 
-      {/* Mission Switcher (Training) OR Blind Brief Chip (Exam) */}
-      <div className="shrink-0 bg-slate-50 border-b border-slate-200 px-2.5 py-1 flex items-center justify-between gap-2 flex-wrap">
+      {/* Mission Switcher (Training) OR Blind Brief Chip (Exam) — strictly shrink-0 h-auto */}
+      <div className="shrink-0 flex-none h-auto bg-slate-50 border-b border-slate-200 px-2 py-1.5 flex flex-col gap-1.5">
         {state.mode === 'training' ? (
           <>
-            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+            <div className="flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0">
               {MISSION_ORDER.map((mId) => {
                 const m = SYNBIO_MISSIONS[mId];
                 const active = state.missionId === mId;
@@ -1138,7 +1390,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                     key={mId}
                     type="button"
                     onClick={() => handleSelectMission(mId)}
-                    className={`px-2 py-0.5 rounded-md text-[11.5px] font-bold whitespace-nowrap cursor-pointer border ${
+                    className={`h-8 px-2 rounded-lg text-[11px] font-bold whitespace-nowrap shrink-0 flex-none cursor-pointer border inline-flex items-center ${
                       active
                         ? 'bg-emerald-600 text-white border-emerald-700'
                         : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -1155,13 +1407,13 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                 onClick={() =>
                   setState((prev) => ({ ...prev, hideSilhouettes: !prev.hideSilhouettes }))
                 }
-                className={`px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap inline-flex items-center gap-1 cursor-pointer border ${
+                className={`h-9 px-3 rounded-xl text-[12px] font-bold whitespace-nowrap shrink-0 flex-none self-start inline-flex items-center gap-1.5 cursor-pointer border ${
                   state.hideSilhouettes
                     ? 'bg-amber-100 text-amber-900 border-amber-300'
-                    : 'bg-white text-slate-600 border-slate-200'
+                    : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                 }`}
               >
-                <EyeOff className="w-3 h-3" />
+                <EyeOff className="w-3.5 h-3.5 shrink-0" />
                 <span>{isAr ? 'تحدّي ذاتي' : 'Self-Challenge'}</span>
               </button>
             )}
@@ -1176,9 +1428,9 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
       {/* Non-blocking "ليش منستخدما؟" Click-to-Learn Inspector */}
       {inspectorPanelNode}
 
-      {/* Initial 1-line discovery cue (Training Mode ONLY) when no item is currently inspected */}
+      {/* Initial discovery cue (Training Mode ONLY) — wraps cleanly with zero cutoff */}
       {state.scene !== 'scene4' && !inspectorCard && state.mode === 'training' && (
-        <div className="shrink-0 mx-2 mt-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 shadow-2xs space-y-1">
+        <div className="shrink-0 flex-none h-auto mx-2 rounded-xl border border-slate-200 bg-white px-2.5 py-2 shadow-2xs space-y-1.5">
           {coachFeedback ? (
             <div
               className={`flex items-start justify-between gap-2 text-[12px] font-bold leading-snug ${
@@ -1189,23 +1441,23 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
               <button
                 type="button"
                 onClick={() => setCoachFeedback(null)}
-                className="text-slate-400 hover:text-slate-700 text-xs font-black cursor-pointer"
+                className="text-slate-400 hover:text-slate-700 text-xs font-black shrink-0 cursor-pointer"
               >
                 ×
               </button>
             </div>
           ) : (
-            <div className="flex items-center justify-between gap-2 text-[11.5px] font-bold text-slate-700">
-              <span className="inline-flex items-center gap-1 min-w-0 truncate">
-                <Info className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                <span className="truncate">
+            <div className="flex flex-col gap-1.5 text-[11.5px] font-bold text-slate-700 leading-snug">
+              <div className="flex items-start gap-1.5">
+                <Info className="w-3.5 h-3.5 mt-0.5 text-sky-600 shrink-0" />
+                <span>
                   {isAr
                     ? 'اضغط على أي قطعة أو أداة لتعرف ليش منستخدمها • اسحبها للتركيب'
                     : 'Tap any part or tool to learn why we use it • Drag to install'}
                 </span>
-              </span>
+              </div>
               {state.scene === 'scene1' && (
-                <span className="shrink-0 rounded-md bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 text-emerald-800">
+                <span className="self-start rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[11px] font-extrabold text-emerald-800 shrink-0">
                   <LtrToken>{mission.targetSummary}</LtrToken>
                 </span>
               )}
@@ -1216,7 +1468,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
 
       {/* Scene 1 Cassette Switcher for Missions 2 & 3 (keeps slots >= 44×44 px!) */}
       {state.scene === 'scene1' && hasSecondCassette && (
-        <div className="shrink-0 px-2 pt-1.5 pb-1 flex items-center justify-center gap-1.5">
+        <div className="shrink-0 flex-none h-auto px-2 py-1 flex items-center justify-center gap-1.5">
           {[1, 2].map((cNum) => {
             const active = state.activeCassetteView === cNum;
             return (
@@ -1229,7 +1481,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                     activeCassetteView: cNum as 1 | 2,
                   }))
                 }
-                className={`px-3 py-0.5 rounded-lg text-[11.5px] font-extrabold border cursor-pointer ${
+                className={`h-8 px-3 rounded-lg text-[11.5px] font-extrabold border shrink-0 cursor-pointer ${
                   active
                     ? 'bg-sky-600 text-white border-sky-700'
                     : 'bg-white text-slate-700 border-slate-300'
@@ -1244,21 +1496,22 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
     </>
   );
 
+  const activeVb =
+    state.scene === 'scene1'
+      ? { w: s1.vw, h: s1.vh }
+      : state.scene === 'scene2'
+        ? { w: s2.vw, h: s2.vh }
+        : { w: s3.vw, h: s3.vh };
+
   const benchSvgNode =
     state.scene !== 'scene4' ? (
-      <div className="flex-1 w-full h-full min-h-0 flex items-center justify-center p-1 overflow-hidden">
+      <div className="w-full h-full min-h-0 min-w-0 flex items-center justify-center overflow-hidden">
         <svg
           ref={svgRef}
-          viewBox={
-            state.scene === 'scene1'
-              ? '0 0 380 378'
-              : state.scene === 'scene2'
-                ? '0 0 380 372'
-                : '0 0 380 368'
-          }
+          viewBox={`0 0 ${activeVb.w} ${activeVb.h}`}
           preserveAspectRatio="xMidYMid meet"
           direction="ltr"
-          className="w-full h-full max-h-full touch-none select-none"
+          className="w-full h-full max-w-full max-h-full touch-none select-none"
           style={{ touchAction: 'none', userSelect: 'none' }}
           onPointerMove={handleSvgPointerMove}
           onPointerUp={handleSvgPointerUp}
@@ -1267,7 +1520,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
               <SynbioSvgDefs />
 
               {/* Layer 1: Bench Plane */}
-              <rect x="0" y="0" width="380" height="380" rx="16" fill="url(#synbio-bench-grad)" stroke="#cbd5e1" strokeWidth="1.5" />
+              <rect x="0" y="0" width={activeVb.w} height={activeVb.h} rx="16" fill="url(#synbio-bench-grad)" stroke="#cbd5e1" strokeWidth="1.5" />
 
               {/* ===================== SCENE 1: PLASMID ASSEMBLY ===================== */}
               {state.scene === 'scene1' && (
@@ -1275,9 +1528,9 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                   {/* Layer 2: Circular Plasmid Ring */}
                   <g data-anchor="plasmid-ring-center">
                     <circle
-                      cx={S1_ANCHORS.ringCx}
-                      cy={S1_ANCHORS.ringCy}
-                      r={S1_ANCHORS.ringR}
+                      cx={s1.ringCx}
+                      cy={s1.ringCy}
+                      r={s1.ringR}
                       fill="none"
                       stroke={
                         hoverLigaseRing
@@ -1290,19 +1543,19 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                       strokeDasharray={state.ligated ? 'none' : '24 6'}
                     />
                     <circle
-                      cx={S1_ANCHORS.ringCx}
-                      cy={S1_ANCHORS.ringCy}
-                      r={S1_ANCHORS.ringR - 9}
+                      cx={s1.ringCx}
+                      cy={s1.ringCy}
+                      r={s1.ringR - 9}
                       fill="#ffffff"
                       fillOpacity={0.75}
                       stroke="#cbd5e1"
                       strokeWidth={1.2}
                     />
                     <text
-                      x={S1_ANCHORS.ringCx}
-                      y={S1_ANCHORS.ringCy - 10}
+                      x={s1.ringCx}
+                      y={s1.ringCy - 10}
                       textAnchor="middle"
-                      fontSize="13"
+                      fontSize={vp.isLandscape ? '15' : '13'}
                       fontWeight="900"
                       fill="#0f172a"
                       fontFamily="ui-monospace, monospace"
@@ -1310,10 +1563,10 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                       {mission.specHeader}
                     </text>
                     <text
-                      x={S1_ANCHORS.ringCx}
-                      y={S1_ANCHORS.ringCy + 8}
+                      x={s1.ringCx}
+                      y={s1.ringCy + 10}
                       textAnchor="middle"
-                      fontSize="12"
+                      fontSize={vp.isLandscape ? '14' : '12'}
                       fontWeight="800"
                       fill="#0369a1"
                       fontFamily="ui-monospace, monospace"
@@ -1321,10 +1574,10 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                       {`${compiled.totalBp.toLocaleString()} bp`}
                     </text>
                     <text
-                      x={S1_ANCHORS.ringCx}
-                      y={S1_ANCHORS.ringCy + 24}
+                      x={s1.ringCx}
+                      y={s1.ringCy + 28}
                       textAnchor="middle"
-                      fontSize="10.5"
+                      fontSize={vp.isLandscape ? '12' : '10.5'}
                       fontWeight="800"
                       fill={state.ligated ? '#059669' : '#b45309'}
                       data-anchor="nick-junction-label"
@@ -1342,11 +1595,13 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
 
                   {/* Layer 3 & 4: Plasmid Slots (passive drop zones + placed parts) */}
                   {ringSlots.map((slot, idx) => {
-                    const pos = slotPositionOnRing(idx, ringSlots.length, S1_ANCHORS.ringCx, S1_ANCHORS.ringCy, S1_ANCHORS.ringR);
+                    const pos = slotPositionOnRing(idx, ringSlots.length, s1.ringCx, s1.ringCy, s1.ringR);
                     const placed = state.slots[slot.id];
                     const isHover = hoverSlotId === slot.id;
                     const showGhost = state.mode === 'training' && !state.hideSilhouettes && !placed;
                     const showOverhangs = state.mode === 'training';
+                    const slotW = vp.isLandscape ? 86 : 66;
+                    const slotH = vp.isLandscape ? 54 : 48;
 
                     return (
                       <g
@@ -1357,10 +1612,10 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                       >
                         {/* Generous >= 48x44 hit target */}
                         <rect
-                          x={-33}
-                          y={-22}
-                          width={66}
-                          height={44}
+                          x={-slotW / 2}
+                          y={-slotH / 2}
+                          width={slotW}
+                          height={slotH}
                           rx={10}
                           fill={isHover ? '#e0f2fe' : placed ? 'transparent' : '#ffffff'}
                           stroke={isHover ? '#0284c7' : placed ? 'none' : '#64748b'}
@@ -1375,8 +1630,8 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                         />
                         {showOverhangs && !placed && (
                           <>
-                            <rect x={-33} y={-7} width={5} height={14} rx={2} fill={OVERHANG_COLORS[slot.leftOverhang]} />
-                            <rect x={28} y={-7} width={5} height={14} rx={2} fill={OVERHANG_COLORS[slot.rightOverhang]} />
+                            <rect x={-slotW / 2} y={-7} width={5} height={14} rx={2} fill={OVERHANG_COLORS[slot.leftOverhang]} />
+                            <rect x={slotW / 2 - 5} y={-7} width={5} height={14} rx={2} fill={OVERHANG_COLORS[slot.rightOverhang]} />
                           </>
                         )}
                         {showGhost && (
@@ -1385,16 +1640,16 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                               role={slot.role}
                               color={DNA_PARTS[slot.expectedPart].color}
                               ghost
-                              scale={0.68}
+                              scale={vp.isLandscape ? 0.74 : 0.66}
                             />
                           </g>
                         )}
                         {!placed && (
                           <text
                             x={0}
-                            y={showGhost ? 14 : 4}
+                            y={showGhost ? 15 : 4}
                             textAnchor="middle"
-                            fontSize={10}
+                            fontSize={vp.isLandscape ? 11 : 10}
                             fontWeight={800}
                             fill="#475569"
                           >
@@ -1411,8 +1666,8 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                             <DnaPartTileSVG
                               partId={placed.partId}
                               polarity={placed.polarity}
-                              width={66}
-                              height={42}
+                              width={slotW}
+                              height={slotH}
                               showOverhangs={showOverhangs}
                               selected={state.selectedPartId === placed.partId}
                               showFlipBadge={
@@ -1427,29 +1682,44 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                     );
                   })}
 
-                  {/* T4 DNA Ligase Ice-Block Vial (right side of bench) */}
+                  {/* T4 DNA Ligase Ice-Block Vial */}
                   <g
                     data-anchor="t4-ligase-vial"
-                    transform={`translate(${S1_ANCHORS.ligaseX}, ${S1_ANCHORS.ligaseY})`}
+                    transform={`translate(${s1.ligaseX}, ${s1.ligaseY})`}
                     onPointerDown={(e) =>
-                      beginDrag(e, { kind: 'ligase' }, S1_ANCHORS.ligaseX, S1_ANCHORS.ligaseY)
+                      beginDrag(e, { kind: 'ligase' }, s1.ligaseX, s1.ligaseY)
                     }
                     style={{ cursor: 'grab', opacity: drag?.kind === 'ligase' ? 0.3 : 1 }}
                   >
                     <T4LigaseVialSVG ligated={state.ligated} />
                   </g>
 
-                  {/* Bottom DNA Parts Tray Backdrop */}
-                  <rect x="10" y="242" width="360" height="126" rx="14" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.5" />
-                  <text x="190" y="255" textAnchor="middle" fontSize="10.5" fontWeight="800" fill="#475569">
+                  {/* DNA Parts Tray Backdrop */}
+                  <rect
+                    x={s1.trayBox.x}
+                    y={s1.trayBox.y}
+                    width={s1.trayBox.w}
+                    height={s1.trayBox.h}
+                    rx="14"
+                    fill="#f8fafc"
+                    stroke="#cbd5e1"
+                    strokeWidth="1.5"
+                  />
+                  <text
+                    x={s1.trayTitleX}
+                    y={s1.trayTitleY}
+                    textAnchor="middle"
+                    fontSize={vp.isLandscape ? '12.5' : '10.5'}
+                    fontWeight="800"
+                    fill="#475569"
+                  >
                     {isAr ? 'اسحب للتركيب • اضغط للشرح' : 'Drag to install • Tap to learn'}
                   </text>
 
                   {mission.trayParts.map((pId, idx) => {
-                    const pos = getTrayPartPosition(idx, mission.trayParts.length);
+                    const pos = getTrayPartPosition(idx, mission.trayParts.length, vp.isLandscape);
                     const pol = trayPolarities[pId] ?? 'forward';
                     const isDragged = drag?.kind === 'tray-part' && drag.partId === pId;
-                    const tileW = mission.trayParts.length <= 8 ? 78 : 65;
 
                     return (
                       <g
@@ -1464,8 +1734,8 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                         <DnaPartTileSVG
                           partId={pId}
                           polarity={pol}
-                          width={tileW}
-                          height={44}
+                          width={pos.tileW}
+                          height={pos.tileH}
                           showOverhangs={state.mode === 'training'}
                           selected={state.selectedPartId === pId}
                           showFlipBadge={
@@ -1484,7 +1754,16 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
               {state.scene === 'scene2' && (
                 <>
                   {/* Microfluidic Assay Wells Strip */}
-                  <rect x="16" y="16" width="348" height="86" rx="14" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.5" />
+                  <rect
+                    x={s2.wellsBox.x}
+                    y={s2.wellsBox.y}
+                    width={s2.wellsBox.w}
+                    height={s2.wellsBox.h}
+                    rx="14"
+                    fill="#f8fafc"
+                    stroke="#cbd5e1"
+                    strokeWidth="1.5"
+                  />
                   {wellLayout.map((w) => {
                     const well = state.wells[w.id];
                     const ev = evaluateCircuitAtCondition(state, well.iptg, well.ara);
@@ -1504,7 +1783,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                         style={{ cursor: 'pointer' }}
                       >
                         <circle
-                          r={27}
+                          r={vp.isLandscape ? 29 : 27}
                           fill={ev.rfu >= 50 ? '#10b981' : '#e2e8f0'}
                           fillOpacity={ev.rfu >= 50 ? 0.25 + ev.gfpLevel * 0.5 : 0.85}
                           stroke={isHover ? '#0284c7' : selected ? '#0f172a' : '#94a3b8'}
@@ -1525,24 +1804,35 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                     missionId={state.missionId}
                     evalResult={liveCellEval}
                     isAr={isAr}
-                    cx={S2_ANCHORS.cellCx}
-                    cy={S2_ANCHORS.cellCy}
+                    cx={s2.cellCx}
+                    cy={s2.cellCy}
+                    width={s2.cellW}
+                    height={s2.cellH}
                     onInspectItem={(key) => setInspectedItem({ key })}
                   />
 
-                  {/* Bottom Chemical Inducer Droppers (NO HTML toggle buttons!) */}
-                  <rect x="16" y="286" width="348" height="74" rx="14" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.5" />
+                  {/* Chemical Inducer Droppers (NO HTML toggle buttons!) */}
+                  <rect
+                    x={s2.dropperBox.x}
+                    y={s2.dropperBox.y}
+                    width={s2.dropperBox.w}
+                    height={s2.dropperBox.h}
+                    rx="14"
+                    fill="#f8fafc"
+                    stroke="#cbd5e1"
+                    strokeWidth="1.5"
+                  />
                   {[
-                    { kind: 'iptg' as const, x: S2_ANCHORS.dropperIptgX, label: 'IPTG' },
-                    { kind: 'ara' as const, x: S2_ANCHORS.dropperAraX, label: 'Arabinose' },
-                    { kind: 'wash' as const, x: S2_ANCHORS.dropperWashX, label: isAr ? 'غسيل' : 'Wash' },
+                    { kind: 'iptg' as const, x: s2.dropperIptgX, label: 'IPTG' },
+                    { kind: 'ara' as const, x: s2.dropperAraX, label: 'Arabinose' },
+                    { kind: 'wash' as const, x: s2.dropperWashX, label: isAr ? 'غسيل' : 'Wash' },
                   ].map((d) => (
                     <g
                       key={d.kind}
                       data-anchor={`dropper-${d.kind}`}
-                      transform={`translate(${d.x}, ${S2_ANCHORS.dropperY + 4})`}
+                      transform={`translate(${d.x}, ${s2.dropperY + 4})`}
                       onPointerDown={(e) =>
-                        beginDrag(e, { kind: `dropper-${d.kind}` }, d.x, S2_ANCHORS.dropperY + 4)
+                        beginDrag(e, { kind: `dropper-${d.kind}` }, d.x, s2.dropperY + 4)
                       }
                       style={{ cursor: 'grab', opacity: drag?.kind === `dropper-${d.kind}` ? 0.3 : 1 }}
                     >
@@ -1556,11 +1846,20 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
               {state.scene === 'scene3' && (
                 <>
                   {/* Top Prep Rack: Pipette, Tip Box, Culture Tube, Waste Bin */}
-                  <rect x="12" y="14" width="356" height="106" rx="14" fill="#f8fafc" stroke="#cbd5e1" strokeWidth="1.5" />
+                  <rect
+                    x={s3.prepBox.x}
+                    y={s3.prepBox.y}
+                    width={s3.prepBox.w}
+                    height={s3.prepBox.h}
+                    rx="14"
+                    fill="#f8fafc"
+                    stroke="#cbd5e1"
+                    strokeWidth="1.5"
+                  />
                   {/* Tip Box */}
                   <g
                     data-anchor="tip-box"
-                    transform={`translate(${S3_ANCHORS.tipBoxX}, ${S3_ANCHORS.tipBoxY})`}
+                    transform={`translate(${s3.tipBoxX}, ${s3.tipBoxY})`}
                     style={{ cursor: 'pointer' }}
                     onClick={() => setInspectedItem({ key: 'tip-box' })}
                   >
@@ -1589,7 +1888,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                   {/* Transformed Culture Tube */}
                   <g
                     data-anchor="culture-tube"
-                    transform={`translate(${S3_ANCHORS.cultureTubeX}, ${S3_ANCHORS.cultureTubeY})`}
+                    transform={`translate(${s3.cultureTubeX}, ${s3.cultureTubeY})`}
                     style={{ cursor: 'pointer' }}
                     onClick={() => setInspectedItem({ key: 'culture-tube' })}
                   >
@@ -1603,7 +1902,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                   {/* Waste Bin */}
                   <g
                     data-anchor="waste-bin"
-                    transform={`translate(${S3_ANCHORS.wasteBinX}, ${S3_ANCHORS.wasteBinY})`}
+                    transform={`translate(${s3.wasteBinX}, ${s3.wasteBinY})`}
                     style={{ cursor: 'pointer' }}
                     onClick={() => setInspectedItem({ key: 'waste-bin' })}
                   >
@@ -1616,9 +1915,9 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                   {/* Draggable Micropipette */}
                   <g
                     data-anchor="pipette-handle"
-                    transform={`translate(${S3_ANCHORS.pipetteX}, ${S3_ANCHORS.pipetteY})`}
+                    transform={`translate(${s3.pipetteX}, ${s3.pipetteY})`}
                     onPointerDown={(e) =>
-                      beginDrag(e, { kind: 'pipette' }, S3_ANCHORS.pipetteX, S3_ANCHORS.pipetteY)
+                      beginDrag(e, { kind: 'pipette' }, s3.pipetteX, s3.pipetteY)
                     }
                     style={{ cursor: 'grab', opacity: drag?.kind === 'pipette' ? 0.3 : 1 }}
                   >
@@ -1628,9 +1927,9 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                   {/* 3 Selective Agar Plates */}
                   {(
                     [
-                      { id: 'lb' as AgarPlateId, x: S3_ANCHORS.plateLbX },
-                      { id: 'lb-amp' as AgarPlateId, x: S3_ANCHORS.plateAmpX },
-                      { id: 'lb-kan' as AgarPlateId, x: S3_ANCHORS.plateKanX },
+                      { id: 'lb' as AgarPlateId, x: s3.plateLbX },
+                      { id: 'lb-amp' as AgarPlateId, x: s3.plateAmpX },
+                      { id: 'lb-kan' as AgarPlateId, x: s3.plateKanX },
                     ] as const
                   ).map((p) => {
                     const pState = state.plates[p.id];
@@ -1639,9 +1938,9 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                       <g
                         key={p.id}
                         data-anchor={`plate-${p.id}`}
-                        transform={`translate(${p.x}, ${S3_ANCHORS.plateY})`}
+                        transform={`translate(${p.x}, ${s3.plateY})`}
                         onPointerDown={(e) =>
-                          beginDrag(e, { kind: 'plate', plateId: p.id }, p.x, S3_ANCHORS.plateY)
+                          beginDrag(e, { kind: 'plate', plateId: p.id }, p.x, s3.plateY)
                         }
                         style={{ cursor: 'grab', opacity: drag?.kind === 'plate' && drag.plateId === p.id ? 0.35 : 1 }}
                       >
@@ -1662,9 +1961,9 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                   {/* Sterile L-Spreader */}
                   <g
                     data-anchor="l-spreader"
-                    transform={`translate(${S3_ANCHORS.spreaderX}, ${S3_ANCHORS.spreaderY})`}
+                    transform={`translate(${s3.spreaderX}, ${s3.spreaderY})`}
                     onPointerDown={(e) =>
-                      beginDrag(e, { kind: 'spreader' }, S3_ANCHORS.spreaderX, S3_ANCHORS.spreaderY)
+                      beginDrag(e, { kind: 'spreader' }, s3.spreaderX, s3.spreaderY)
                     }
                     style={{ cursor: 'grab', opacity: drag?.kind === 'spreader' ? 0.3 : 1 }}
                   >
@@ -1674,7 +1973,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                   {/* 37.0 °C Incubator */}
                   <g
                     data-anchor="incubator-slot"
-                    transform={`translate(${S3_ANCHORS.incubatorX}, ${S3_ANCHORS.incubatorY})`}
+                    transform={`translate(${s3.incubatorX}, ${s3.incubatorY})`}
                     style={{ cursor: 'pointer' }}
                     onClick={() => setInspectedItem({ key: 'incubator' })}
                   >
@@ -1688,7 +1987,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                   {/* 365 nm UV Transilluminator */}
                   <g
                     data-anchor="uv-stage"
-                    transform={`translate(${S3_ANCHORS.uvX}, ${S3_ANCHORS.uvY})`}
+                    transform={`translate(${s3.uvX}, ${s3.uvY})`}
                     style={{ cursor: 'pointer' }}
                     onClick={() => setInspectedItem({ key: 'uv-transilluminator' })}
                   >
@@ -1728,8 +2027,8 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
                           ? state.slots[drag.fromSlotId]?.polarity ?? 'forward'
                           : trayPolarities[drag.partId] ?? 'forward'
                       }
-                      width={76}
-                      height={44}
+                      width={82}
+                      height={54}
                       showOverhangs={state.mode === 'training'}
                       selected
                     />
@@ -2017,6 +2316,7 @@ export const PlasmidGeneticCircuitsLab: React.FC<PlasmidGeneticCircuitsLabProps>
       <ResponsiveLabShell
         dir={isAr ? 'rtl' : 'ltr'}
         header={headerNode}
+        landscapeHeader={landscapeHeaderNode}
         sceneTabs={sceneTabsNode}
         sideRail={sideRailNode}
         bench={state.scene === 'scene4' ? scene4Node : benchSvgNode}
