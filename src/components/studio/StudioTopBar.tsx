@@ -6,11 +6,13 @@ import {
   Eye,
   HelpCircle,
   RotateCcw,
+  Tablet,
   Volume2,
   VolumeX,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
+import { useViewportLayout } from '../../hooks/useViewportLayout';
 import { labAudio } from '../../utils/audio';
 import { LabModeToggle } from '../LabModeToggle';
 import { useTestGuide } from './TestGuideContext';
@@ -33,6 +35,13 @@ export interface StudioTopBarProps {
   extraRightSlot?: React.ReactNode;
   /** Optional Media Guide trigger shown strictly for microbiology/culture-media labs per LAB_REGISTRY */
   onOpenMediaGuide?: () => void;
+  /** Optional LabPad trigger rendered directly inside the slim top header (replaces floating corner FAB) */
+  onOpenLabPad?: () => void;
+  labPadUnread?: boolean;
+  labPadLabel?: string;
+  labPadTestId?: string;
+  /** Optional inline stage tabs rendered in normal flex flow at the top (never fixed bottom) */
+  stageTabsSlot?: React.ReactNode;
   backTestId?: string;
   resetTestId?: string;
   goalTestId?: string;
@@ -43,8 +52,10 @@ export interface StudioTopBarProps {
 /**
  * Unified Single-Hero Tactile Studio top bar shared across Mobile Phase,
  * HPLC Assay, and Microbiology Streak Plate simulations.
- * Desktop: Back + Reset | Centered sleek dark Objective Pill | Mute + AR/EN.
- * Mobile (<640px): Objective Pill drops cleanly beneath header with zero overlap.
+ * - Desktop / Tablet: Back + Reset | Centered sleek dark Objective Pill | Tools (+ LabPad).
+ * - Phone Landscape (height <= 560px): Ultra-slim Row 1 (nav + optional stageTabs + tools)
+ *   + dedicated Row 2 (unclipped Objective Pill + compact Show Me button). ZERO overlap!
+ * - Mobile Portrait (<640px): Objective Pill drops cleanly beneath header with zero overlap.
  */
 export function StudioTopBar({
   backLabel,
@@ -58,6 +69,11 @@ export function StudioTopBar({
   badgeSlot,
   extraRightSlot,
   onOpenMediaGuide,
+  onOpenLabPad,
+  labPadUnread = false,
+  labPadLabel,
+  labPadTestId = 'labpad-open-btn',
+  stageTabsSlot,
   backTestId = 'studio-back-btn',
   resetTestId = 'studio-reset-btn',
   goalTestId = 'studio-goal-pill',
@@ -65,12 +81,15 @@ export function StudioTopBar({
   langTestId = 'studio-lang-toggle',
 }: StudioTopBarProps) {
   const { lang, setLang, t } = useI18n();
+  const vp = useViewportLayout();
+  const isShortLandscape = vp.isShortLandscape;
   const { canOpenGuide, openGuide } = useTestGuide();
   const diagCtx = useLabDiagnosticsOptional();
   const { triggerShowMe } = useGhostGuideTrigger();
   const isTrainingMode = (diagCtx?.labMode ?? 'training') === 'training';
   const BackIcon = lang === 'ar' ? ArrowRight : ArrowLeft;
   const resolvedResetLabel = resetLabel ?? t('mobilePhase.resetBtn');
+  const resolvedLabPadLabel = labPadLabel ?? t('studio.labPadBtn');
   const guideLabel = lang === 'ar' ? 'دليل' : 'Guide';
   const guideAriaLabel =
     lang === 'ar'
@@ -89,10 +108,15 @@ export function StudioTopBar({
         data-lab-domain={diagCtx?.labEntry?.domain}
         data-has-media-guide={diagCtx?.mediaGuideAvailable ? 'true' : 'false'}
         data-has-full-exam-physics={diagCtx?.hasFullExamPhysics ? 'true' : 'false'}
-        className="shrink-0 h-13 sm:h-14 px-2 sm:px-5 bg-white/85 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between gap-1 sm:gap-2 z-30"
+        data-short-landscape={isShortLandscape ? 'true' : 'false'}
+        className={`shrink-0 ${
+          isShortLandscape
+            ? 'h-11 px-2 gap-1.5'
+            : 'h-13 sm:h-14 px-2 sm:px-5 gap-1 sm:gap-2'
+        } bg-white/90 backdrop-blur-md border-b border-slate-200/80 flex items-center justify-between z-30`}
       >
         {/* Start: Back + Reset + optional badge */}
-        <div className="flex items-center gap-1 sm:gap-2 min-w-0">
+        <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
             type="button"
             data-testid={backTestId}
@@ -102,10 +126,14 @@ export function StudioTopBar({
             }}
             aria-label={backLabel}
             title={backLabel}
-            className="h-8 sm:h-9 px-2 sm:px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs sm:text-sm inline-flex items-center gap-1 sm:gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer max-w-[116px] sm:max-w-none"
+            className={`${
+              isShortLandscape ? 'h-8 px-2 text-xs' : 'h-8 sm:h-9 px-2 sm:px-3 text-xs sm:text-sm'
+            } rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer max-w-[116px] sm:max-w-none`}
           >
             <BackIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">{backLabel}</span>
+            <span className={isShortLandscape ? 'hidden sm:inline truncate' : 'truncate'}>
+              {backLabel}
+            </span>
           </button>
 
           <button
@@ -117,30 +145,42 @@ export function StudioTopBar({
             }}
             aria-label={resolvedResetLabel}
             title={resolvedResetLabel}
-            className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-600 hover:text-slate-900 font-bold text-xs inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className={`${
+              isShortLandscape ? 'h-8 px-2' : 'h-8 sm:h-9 px-2 sm:px-2.5'
+            } rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-600 hover:text-slate-900 font-bold text-xs inline-flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer`}
           >
             <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden md:inline">{resolvedResetLabel}</span>
+            {!isShortLandscape && (
+              <span className="hidden lg:inline">{resolvedResetLabel}</span>
+            )}
           </button>
 
           {badgeSlot}
         </div>
 
-        {/* Center: Sleek Dark Objective Pill (Desktop/Tablet) */}
-        <div
-          data-testid={goalTestId}
-          title={goalText}
-          className="hidden sm:flex px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold tracking-tight shadow-xs items-center gap-2 max-w-[48vw] lg:max-w-xl min-w-0"
-        >
-          <span className="shrink-0 inline-flex items-center">{goalIcon}</span>
-          <span className="truncate min-w-0">
-            {renderChemBidi(goalText, lang === 'ar', 'font-lab-mono')}
-          </span>
-        </div>
+        {/* Center: inline stageTabs in phone-landscape OR dark Objective Pill on tall tablet/desktop */}
+        {isShortLandscape && stageTabsSlot ? (
+          <div className="flex-1 min-w-0 flex items-center justify-center overflow-x-auto no-scrollbar">
+            {stageTabsSlot}
+          </div>
+        ) : !isShortLandscape ? (
+          <div
+            data-testid={goalTestId}
+            title={goalText}
+            className="hidden sm:flex flex-1 min-w-0 max-w-xl mx-1 justify-center"
+          >
+            <div className="px-3.5 py-1.5 rounded-full bg-slate-900 text-white text-xs font-bold tracking-tight shadow-xs inline-flex items-center gap-2 max-w-full min-w-0">
+              <span className="shrink-0 inline-flex items-center">{goalIcon}</span>
+              <span className="truncate min-w-0">
+                {renderChemBidi(goalText, lang === 'ar', 'font-lab-mono')}
+              </span>
+            </div>
+          </div>
+        ) : null}
 
-        {/* End: Mode Toggle + Optional Extra + Quick Start Guide + Mute + AR/EN */}
+        {/* End: Mode Toggle + Optional Extra + LabPad + Show Me (non-landscape) + Quick Start Guide + Mute + AR/EN */}
         <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-          <div className="hidden sm:inline-flex">
+          <div className="hidden sm:inline-flex shrink-0">
             <LabModeToggle compact hideCalculatorButton />
           </div>
           {diagCtx?.calculatorAvailable && (
@@ -154,14 +194,45 @@ export function StudioTopBar({
                 labAudio.playClick();
                 diagCtx.toggleCalculator();
               }}
-              className={`h-8 sm:h-9 px-1.5 sm:px-2.5 rounded-xl border font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
+              className={`${
+                isShortLandscape ? 'h-8 px-1.5' : 'h-8 sm:h-9 px-1.5 sm:px-2.5'
+              } rounded-xl border font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                 diagCtx.calculatorOpen
                   ? 'bg-slate-900 border-slate-900 text-sky-300'
                   : 'bg-white border-slate-200 hover:border-sky-300 text-slate-700 hover:text-sky-700'
               }`}
             >
               <Calculator className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">{calcAriaLabel}</span>
+              {!isShortLandscape && (
+                <span className="hidden xl:inline">{calcAriaLabel}</span>
+              )}
+            </button>
+          )}
+          {onOpenLabPad && (
+            <button
+              type="button"
+              data-testid={labPadTestId}
+              data-tour="labpad-trigger"
+              onClick={() => {
+                labAudio.playClick();
+                onOpenLabPad();
+              }}
+              aria-label={resolvedLabPadLabel}
+              title={resolvedLabPadLabel}
+              className={`relative ${
+                isShortLandscape ? 'h-8 px-2' : 'h-8 sm:h-9 px-2 sm:px-2.5'
+              } rounded-xl bg-slate-900 hover:bg-slate-800 border border-sky-400/80 text-white font-extrabold text-[11px] sm:text-xs inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0`}
+            >
+              <Tablet className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
+              <span className={isShortLandscape ? 'hidden lg:inline' : 'hidden md:inline'}>
+                LabPad
+              </span>
+              {labPadUnread && (
+                <span
+                  data-testid="labpad-unread-dot"
+                  className="absolute -top-1 -end-1 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-slate-900"
+                />
+              )}
             </button>
           )}
           {onOpenMediaGuide && diagCtx?.mediaGuideAvailable && (
@@ -172,14 +243,17 @@ export function StudioTopBar({
                 labAudio.playClick();
                 onOpenMediaGuide();
               }}
-              className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl bg-white border border-slate-200 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 font-bold text-[11px] sm:text-xs inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              className={`${
+                isShortLandscape ? 'h-8 px-2 text-[11px]' : 'h-8 sm:h-9 px-2 sm:px-2.5 text-[11px] sm:text-xs'
+              } rounded-xl bg-white border border-slate-200 hover:border-emerald-300 text-slate-700 hover:text-emerald-700 font-bold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0`}
             >
               <span>{t('header.mediaGuide')}</span>
             </button>
           )}
           {extraRightSlot}
 
-          {isTrainingMode && (
+          {/* Show Me sits in Row 2 in short landscape so Row 1 stays collision-free */}
+          {!isShortLandscape && isTrainingMode && (
             <button
               type="button"
               data-testid="studio-show-me-btn"
@@ -206,10 +280,14 @@ export function StudioTopBar({
               }}
               aria-label={guideAriaLabel}
               title={guideAriaLabel}
-              className="h-8 sm:h-9 px-1.5 sm:px-2.5 rounded-xl bg-white border border-slate-200 hover:border-sky-300 text-slate-700 hover:text-sky-700 font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
+              className={`${
+                isShortLandscape ? 'h-8 px-1.5' : 'h-8 sm:h-9 px-1.5 sm:px-2.5'
+              } rounded-xl bg-white border border-slate-200 hover:border-sky-300 text-slate-700 hover:text-sky-700 font-bold text-xs inline-flex items-center justify-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0`}
             >
               <HelpCircle className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
-              <span className="hidden md:inline">{guideLabel}</span>
+              {!isShortLandscape && (
+                <span className="hidden lg:inline">{guideLabel}</span>
+              )}
             </button>
           )}
 
@@ -223,7 +301,9 @@ export function StudioTopBar({
               onToggleMute();
             }}
             aria-label={muted ? t('header.unmuteAudio') : t('header.muteAudio')}
-            className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+            className={`${
+              isShortLandscape ? 'w-8 h-8' : 'w-8 h-8 sm:w-9 sm:h-9'
+            } rounded-xl bg-white border border-slate-200 hover:border-slate-300 text-slate-700 flex items-center justify-center cursor-pointer transition-colors shrink-0`}
           >
             {muted ? (
               <VolumeX className="w-4 h-4 text-slate-400" aria-hidden="true" />
@@ -239,28 +319,77 @@ export function StudioTopBar({
               labAudio.playClick();
               setLang(lang === 'ar' ? 'en' : 'ar');
             }}
-            className="h-8 sm:h-9 px-2 sm:px-2.5 rounded-xl bg-white border border-slate-200 hover:border-sky-300 text-[11px] sm:text-xs font-extrabold text-slate-700 cursor-pointer whitespace-nowrap transition-colors shrink-0"
+            className={`${
+              isShortLandscape ? 'h-8 px-2 text-[11px]' : 'h-8 sm:h-9 px-2 sm:px-2.5 text-[11px] sm:text-xs'
+            } rounded-xl bg-white border border-slate-200 hover:border-sky-300 font-extrabold text-slate-700 cursor-pointer whitespace-nowrap transition-colors shrink-0`}
           >
             {lang === 'ar' ? 'EN' : 'عربي'}
           </button>
         </div>
       </header>
 
-      {/* Mobile Compact Objective Banner & Mode Toggle (2-line wrap + Bidi-safe on 390px viewports) */}
-      <div className="sm:hidden shrink-0 px-2 pt-1.5 flex items-center justify-center gap-1.5 flex-wrap z-20">
+      {/* Dedicated Phone-Landscape Row 2: Full Unclipped Objective Pill + Compact Show Me CTA */}
+      {isShortLandscape && (
         <div
-          title={goalText}
-          className="px-3 py-1 rounded-2xl bg-slate-900 text-white text-[11px] font-bold tracking-tight leading-snug shadow-xs inline-flex items-center justify-center gap-1.5 max-w-full min-w-0"
+          data-testid="studio-landscape-goal-row"
+          className="shrink-0 w-full px-2.5 py-1 bg-slate-50/95 border-b border-slate-200 flex items-center justify-between gap-2 z-20"
         >
-          {goalIcon && (
-            <span className="shrink-0 inline-flex items-center">{goalIcon}</span>
+          <div
+            data-testid={goalTestId}
+            title={goalText}
+            className="flex-1 min-w-0 px-3 py-1 rounded-full bg-slate-900 text-white text-[11.5px] font-bold tracking-tight shadow-xs flex items-center gap-1.5"
+          >
+            {goalIcon && (
+              <span className="shrink-0 inline-flex items-center">{goalIcon}</span>
+            )}
+            <span className="truncate min-w-0">
+              {renderChemBidi(goalText, lang === 'ar', 'font-lab-mono')}
+            </span>
+          </div>
+
+          {isTrainingMode && (
+            <button
+              type="button"
+              data-testid="studio-show-me-btn"
+              onClick={() => {
+                labAudio.playClick();
+                triggerShowMe();
+              }}
+              aria-label={showMeAriaLabel}
+              title={showMeAriaLabel}
+              className="h-8 px-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-95 text-white font-extrabold text-[11px] inline-flex items-center justify-center gap-1 cursor-pointer transition-all shadow-xs whitespace-nowrap shrink-0 flex-none"
+            >
+              <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{showMeLabel}</span>
+            </button>
           )}
-          <span className="line-clamp-2 text-center break-words min-w-0">
-            {renderChemBidi(goalText, lang === 'ar', 'font-lab-mono')}
-          </span>
         </div>
-        <LabModeToggle compact testIdPrefix="mobile-lab-mode-toggle" hideCalculatorButton />
-      </div>
+      )}
+
+      {/* Normal-flow Stage Tabs bar on Portrait & Desktop/Tablet (replaces floating fixed bottom dock!) */}
+      {!isShortLandscape && stageTabsSlot && (
+        <div className="shrink-0 w-full px-2 sm:px-5 py-1 bg-white/90 border-b border-slate-200 flex items-center justify-center overflow-x-auto no-scrollbar z-20">
+          {stageTabsSlot}
+        </div>
+      )}
+
+      {/* Mobile Portrait Compact Objective Banner & Mode Toggle (2-line wrap + Bidi-safe on 390px viewports) */}
+      {!isShortLandscape && (
+        <div className="sm:hidden shrink-0 px-2 pt-1.5 flex items-center justify-center gap-1.5 flex-wrap z-20">
+          <div
+            title={goalText}
+            className="px-3 py-1 rounded-2xl bg-slate-900 text-white text-[11px] font-bold tracking-tight leading-snug shadow-xs inline-flex items-center justify-center gap-1.5 max-w-full min-w-0"
+          >
+            {goalIcon && (
+              <span className="shrink-0 inline-flex items-center">{goalIcon}</span>
+            )}
+            <span className="line-clamp-2 text-center break-words min-w-0">
+              {renderChemBidi(goalText, lang === 'ar', 'font-lab-mono')}
+            </span>
+          </div>
+          <LabModeToggle compact testIdPrefix="mobile-lab-mode-toggle" hideCalculatorButton />
+        </div>
+      )}
     </>
   );
 }

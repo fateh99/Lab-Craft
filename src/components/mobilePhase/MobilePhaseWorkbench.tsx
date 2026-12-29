@@ -11,6 +11,7 @@ import { useI18n } from '../../i18n/I18nContext';
 import { labAudio } from '../../utils/audio';
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
+import { useViewportLayout } from '../../hooks/useViewportLayout';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import {
   DiagnosisIssue,
@@ -38,7 +39,6 @@ import {
   useGhostGuideTrigger,
   useRegisterCustomGhostCue,
 } from '../common/GhostGuideContext';
-import { StudioLabPadFab } from '../studio/StudioLabPadFab';
 import {
   StudioComparisonRow,
   StudioDiagnosisItem,
@@ -124,6 +124,8 @@ export function MobilePhaseWorkbench({
   onCompleted,
 }: MobilePhaseWorkbenchProps) {
   const { t, dir } = useI18n();
+  const vp = useViewportLayout();
+  const isShortLandscape = vp.isShortLandscape;
   const isAr = dir === 'rtl';
   const diagnostics = useLabDiagnosticsOptional();
   const isExamMode = diagnostics?.mode === 'realistic';
@@ -705,6 +707,8 @@ export function MobilePhaseWorkbench({
         goalIcon={
           <Droplets className="w-3.5 h-3.5 text-sky-400 shrink-0" aria-hidden="true" />
         }
+        onOpenLabPad={() => setLabPadOpen(true)}
+        labPadTestId="mp-labpad-btn"
         muted={muted}
         onToggleMute={onToggleMute}
         backTestId="mp-back-btn"
@@ -715,6 +719,319 @@ export function MobilePhaseWorkbench({
       />
 
       {/* ==================== SINGLE-HERO TACTILE STUDIO STAGE ==================== */}
+      {isShortLandscape ? (
+        <main className="flex-1 min-h-0 w-full relative grid grid-cols-[minmax(196px,26%)_minmax(0,1fr)_minmax(184px,25%)] gap-2.5 px-3 py-1.5 overflow-hidden items-stretch">
+          {/* COLUMN 1: 2x2 REAGENT NOZZLE GRID + CHECK RESULT CTA */}
+          <section
+            aria-label={t('mobilePhase.holdToPour')}
+            data-testid="mp-nozzle-rack"
+            data-tour="mp-nozzle-rack"
+            className="flex flex-col justify-between gap-1.5 min-w-0 min-h-0 z-10"
+          >
+            <div className="space-y-1.5 min-h-0">
+              <div className="grid grid-cols-2 gap-1.5 w-full">
+                {REAGENT_CONFIG.map((cfg) => {
+                  const pouring = activePour === cfg.id;
+                  const amount = getReagentAmount(cfg.id);
+                  return (
+                    <button
+                      key={cfg.id}
+                      type="button"
+                      data-testid={`nozzle-${cfg.id}`}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        startPouring(cfg.id);
+                      }}
+                      onPointerUp={stopPouring}
+                      onPointerLeave={() => {
+                        if (pouring) stopPouring();
+                      }}
+                      onPointerCancel={stopPouring}
+                      onKeyDown={(e) => {
+                        if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
+                          e.preventDefault();
+                          startPouring(cfg.id);
+                        }
+                      }}
+                      onKeyUp={(e) => {
+                        if (e.key === ' ' || e.key === 'Enter') {
+                          e.preventDefault();
+                          stopPouring();
+                        }
+                      }}
+                      className={`w-full rounded-xl border-2 border-b-[3px] px-1.5 py-2 flex flex-col items-center gap-0.5 transition-all duration-100 cursor-pointer touch-none ${
+                        pouring
+                          ? `${cfg.activeBg} translate-y-0.5 border-b-2 shadow-inner`
+                          : `${cfg.accentBg} hover:brightness-[0.98] shadow-xs`
+                      }`}
+                    >
+                      <div className="flex items-center gap-1 max-w-full">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                            pouring ? 'bg-white' : cfg.dotColor
+                          }`}
+                          aria-hidden="true"
+                        />
+                        <span className="text-[10.5px] font-extrabold leading-tight truncate">
+                          {t(cfg.labelKey)}
+                        </span>
+                      </div>
+                      <div
+                        dir="ltr"
+                        data-testid={`nozzle-vol-${cfg.id}`}
+                        className={`font-lab-mono text-[11.5px] font-extrabold tabular-nums whitespace-nowrap ${
+                          pouring ? 'text-white' : 'text-slate-800'
+                        }`}
+                      >
+                        {amount.toFixed(1)} mL
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[10.5px] text-slate-600 font-bold text-center leading-tight">
+                {t('mobilePhase.holdToPour')}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              data-testid="mp-check-result-btn"
+              onClick={handleCheckResult}
+              className="tactile-btn h-10 w-full px-3 rounded-xl bg-sky-500 hover:bg-sky-600 border-sky-600 text-white font-extrabold text-xs inline-flex items-center justify-center gap-1.5 shadow-md cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{t('mobilePhase.checkResultBtn')}</span>
+            </button>
+          </section>
+
+          {/* COLUMN 2: HERO 100 mL BEAKER SEATED ON MAGNETIC STIRRER */}
+          <div
+            data-tour="mp-stirrer-hero"
+            className="relative flex flex-col items-center justify-end min-w-0 min-h-0 h-full"
+          >
+            {/* OVER-RPM Warning Toast */}
+            <AnimatePresence>
+              {isOverRpm && shouldShowAlert && (
+                <motion.div
+                  data-testid="mp-high-rpm-warning"
+                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                  transition={{ duration: 0.16 }}
+                  className="absolute top-1 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-xl bg-rose-600 text-white shadow-lg border border-rose-400 flex items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-200" />
+                  <span>{t('mobilePhase.highRpmWarning')}</span>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Beaker Canvas — flex-1 min-h-0 ensures ZERO overlap with top strip or stirrer */}
+            <div
+              ref={beakerZoneRef}
+              data-testid="mp-beaker-dropzone"
+              className="relative flex-1 min-h-0 w-full max-w-[270px] -mb-2 z-10"
+            >
+              <BeakerVortexCanvas
+                state={lab}
+                activePour={activePour}
+                dropHighlight={
+                  floatingDrag?.overBeaker ? floatingDrag.kind : null
+                }
+                stirBarDropTrigger={stirBarDropTrigger}
+              />
+            </div>
+
+            {/* White Ceramic Stirrer Top Plate */}
+            <div
+              className="w-[184px] h-3.5 rounded-xl bg-gradient-to-b from-white via-slate-50 to-slate-200 border border-slate-300/80 shadow-xs relative z-[5] flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <div className="w-24 h-1 rounded-full bg-slate-200/80" />
+            </div>
+
+            {/* Compact Digital Magnetic Stirrer Chassis */}
+            <div
+              data-testid="mp-stirrer-chassis"
+              className="w-full max-w-[296px] -mt-1 rounded-2xl bg-gradient-to-b from-slate-700 via-slate-800 to-slate-900 border border-slate-600/80 px-2.5 py-2 shadow-xl relative z-[6] shrink-0"
+            >
+              <div className="flex items-center justify-between text-[9px] font-bold text-slate-400 mb-1 px-0.5">
+                <span className="truncate">{t('mobilePhase.stirrerTitle')}</span>
+                <span dir="ltr" className="font-lab-mono text-sky-400 shrink-0 ms-1">
+                  MAGNETIC STIRRER
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex-1 min-w-0 rounded-xl bg-slate-950 border border-slate-700/90 px-2 py-1.5 shadow-inner space-y-1">
+                  <div className="flex items-baseline justify-between gap-1">
+                    <span className="text-[9px] font-bold text-slate-400 shrink-0">
+                      {t('mobilePhase.rpmLabel')}
+                    </span>
+                    <div
+                      dir="ltr"
+                      data-testid="mp-rpm-readout"
+                      className={`font-lab-mono text-sm font-extrabold tabular-nums leading-none whitespace-nowrap ${
+                        isOverRpm
+                          ? 'text-rose-400'
+                          : lab.rpm > 0
+                            ? 'text-sky-400'
+                            : 'text-slate-300'
+                      }`}
+                    >
+                      {lab.rpm}{' '}
+                      <span className="text-[8.5px] font-bold text-slate-400">
+                        RPM
+                      </span>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-800">
+                    <div className="min-w-0">
+                      <div className="text-[8px] font-bold text-slate-500 truncate">
+                        {t('mobilePhase.volLabel')}
+                      </div>
+                      <div
+                        dir="ltr"
+                        data-testid="mp-total-vol-readout"
+                        className="font-lab-mono text-[10.5px] font-extrabold text-emerald-400 tabular-nums whitespace-nowrap"
+                      >
+                        {totalMl.toFixed(1)} mL
+                      </div>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[8px] font-bold text-slate-500 truncate">
+                        {t('mobilePhase.mixLabel')}
+                      </div>
+                      <div
+                        dir="ltr"
+                        data-testid="mp-mix-readout"
+                        className={`font-lab-mono text-[10.5px] font-extrabold tabular-nums whitespace-nowrap ${
+                          isMixed ? 'text-emerald-400' : 'text-amber-300'
+                        }`}
+                      >
+                        {mixPct}%
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-col items-center shrink-0 scale-[0.82] -my-2">
+                  <RotaryRpmDial
+                    rpm={lab.rpm}
+                    onChangeRpm={(nextRpm) =>
+                      setLab((prev) => setStirrerRpm(prev, nextRpm))
+                    }
+                    ariaLabel={t('mobilePhase.rpmLabel')}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* COLUMN 3: FULL pH METER + GLASS ELECTRODE + PTFE STIR BAR */}
+          <div className="flex flex-col justify-between gap-2 min-w-0 min-h-0">
+            <div
+              data-testid="mp-ph-meter"
+              data-tour="mp-ph-meter"
+              className="w-full rounded-2xl bg-white/92 border border-slate-200/90 shadow-xs p-2 space-y-1.5"
+            >
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-extrabold text-slate-800 leading-tight">
+                  {t('mobilePhase.phMeterLabel')}
+                </span>
+                <Gauge className="w-3.5 h-3.5 text-sky-600 shrink-0" aria-hidden="true" />
+              </div>
+
+              <div className="rounded-xl bg-slate-950 border border-slate-800 px-2 py-1.5 text-center">
+                <div
+                  dir="ltr"
+                  data-testid="mp-ph-readout"
+                  className={`font-lab-mono text-base font-extrabold tabular-nums ${
+                    livePh === null
+                      ? 'text-slate-500'
+                      : Math.abs(livePh - MOBILE_PHASE_TARGETS.phTarget) <=
+                          MOBILE_PHASE_TARGETS.phTolerance && isMixed
+                        ? 'text-emerald-400'
+                        : 'text-sky-300'
+                  }`}
+                >
+                  {livePh !== null ? `pH ${livePh.toFixed(2)}` : 'pH --.--'}
+                </div>
+                <div
+                  data-testid="mp-ph-status"
+                  className={`text-[9.5px] font-bold ${
+                    !lab.phProbeDipped
+                      ? 'text-slate-400'
+                      : isMixed
+                        ? 'text-emerald-400'
+                        : 'text-amber-300'
+                  }`}
+                >
+                  {!lab.phProbeDipped
+                    ? t('mobilePhase.phStatusDry')
+                    : isMixed
+                      ? t('mobilePhase.phStatusStable')
+                      : t('mobilePhase.phStatusUnmixed')}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                data-testid="mp-ph-probe-tool"
+                onPointerDown={(e) => beginToolDrag('phprobe', e)}
+                className={`w-full rounded-xl border px-2 py-1.5 flex items-center justify-center gap-2 transition-colors cursor-grab active:cursor-grabbing touch-none ${
+                  lab.phProbeDipped
+                    ? 'bg-sky-50 border-sky-300 text-sky-900'
+                    : 'bg-slate-50 border-dashed border-slate-300 hover:border-sky-400 text-slate-700'
+                }`}
+              >
+                <div className="w-2.5 h-6 rounded-full bg-gradient-to-b from-sky-600 via-sky-500 to-emerald-400 border border-slate-400/50 shrink-0" aria-hidden="true" />
+                <div className="text-start min-w-0">
+                  <span className="text-[11px] font-extrabold leading-tight block">
+                    {t('mobilePhase.phProbeLabel')}
+                  </span>
+                  <span className="text-[9.5px] font-semibold text-slate-500 leading-tight block">
+                    {lab.phProbeDipped
+                      ? t('mobilePhase.phProbeDippedHint')
+                      : t('mobilePhase.phProbeDragHint')}
+                  </span>
+                </div>
+              </button>
+            </div>
+
+            <div
+              data-testid="mp-stirbar-tray"
+              className="w-full rounded-2xl bg-white/92 border border-slate-200/90 shadow-xs px-2 py-2 flex flex-col items-center gap-1.5"
+            >
+              <span className="text-[10.5px] font-extrabold text-slate-700 text-center leading-tight">
+                {t('mobilePhase.stirBarLabel')}
+              </span>
+
+              {!lab.stirBarInBeaker ? (
+                <button
+                  type="button"
+                  data-testid="mp-stirbar-tool"
+                  onPointerDown={(e) => beginToolDrag('stirbar', e)}
+                  aria-label={t('mobilePhase.stirBarDragHint')}
+                  className="group relative w-full h-10 rounded-xl bg-slate-50 border border-dashed border-slate-300 hover:border-sky-400 hover:bg-sky-50/40 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none transition-colors"
+                >
+                  <div className="w-14 h-3.5 rounded-full bg-gradient-to-b from-white via-slate-100 to-slate-300 border border-slate-300 shadow-xs flex items-center justify-center group-hover:scale-105 transition-transform">
+                    <span className="w-1 h-full bg-slate-300/80" />
+                  </div>
+                </button>
+              ) : (
+                <div
+                  data-testid="mp-stirbar-placed"
+                  className="w-full h-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-[10.5px] font-extrabold text-emerald-700 text-center px-1"
+                >
+                  {t('mobilePhase.stirBarInBeaker')}
+                </div>
+              )}
+            </div>
+          </div>
+        </main>
+      ) : (
       <main className="flex-1 min-h-0 relative flex flex-col items-center justify-between px-2 sm:px-6 pt-2 sm:pt-2.5 pb-3 sm:pb-4 overflow-hidden">
         {/* 1) OVERHEAD 4 HOLD-TO-DISPENSE REAGENT NOZZLES */}
         <section
@@ -989,7 +1306,7 @@ export function MobilePhaseWorkbench({
               className="w-full rounded-2xl bg-white/90 border border-slate-200/90 shadow-xs p-1.5 sm:p-3 space-y-1.5 sm:space-y-2"
             >
               <div className="flex items-center justify-between gap-1">
-                <span className="text-[9px] sm:text-xs font-extrabold text-slate-700 truncate">
+                <span className="text-[9.5px] sm:text-xs font-extrabold text-slate-700 leading-tight">
                   {t('mobilePhase.phMeterLabel')}
                 </span>
                 <Gauge className="w-3.5 h-3.5 text-sky-600 shrink-0 hidden sm:block" aria-hidden="true" />
@@ -1069,6 +1386,7 @@ export function MobilePhaseWorkbench({
           </button>
         </div>
       </main>
+      )}
 
       {/* ==================== FLOATING DRAGGED TOOL GHOST (POINTER TRACKED) ==================== */}
       {floatingDrag && (
@@ -1103,12 +1421,7 @@ export function MobilePhaseWorkbench({
         </div>
       )}
 
-      {/* ==================== CORNER LABPAD FAB & THEORY OVERLAY ==================== */}
-      <StudioLabPadFab
-        onClick={() => setLabPadOpen(true)}
-        testId="mp-labpad-btn"
-      />
-
+      {/* ==================== LABPAD THEORY OVERLAY (Trigger moved to StudioTopBar) ==================== */}
       <UnifiedLabPadModal
         open={labPadOpen}
         labId="chem-mobile-phase-prep"

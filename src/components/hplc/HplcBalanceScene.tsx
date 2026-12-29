@@ -7,6 +7,7 @@ import {
   getFirstPersonBalanceGrams,
 } from '../../engine/hplcBenchEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useViewportLayout } from '../../hooks/useViewportLayout';
 import { labAudio } from '../../utils/audio';
 
 interface HplcBalanceSceneProps {
@@ -60,6 +61,7 @@ export function HplcBalanceScene({
   onTransferFoilToFlask,
 }: HplcBalanceSceneProps) {
   const { t } = useI18n();
+  const { isShortLandscape } = useViewportLayout();
   const [drag, setDrag] = useState<ActiveDrag | null>(null);
   const [isPouring, setIsPouring] = useState(false);
   const [flyingFoil, setFlyingFoil] = useState<FlyingFoilArc | null>(null);
@@ -362,17 +364,27 @@ export function HplcBalanceScene({
   return (
     <div
       data-testid="hplc-scene-balance"
-      className="w-full h-full flex flex-col items-center justify-between px-3 sm:px-6 pt-2 pb-16 sm:pb-18 relative overflow-hidden"
+      className={`w-full h-full flex flex-col items-center justify-between px-3 sm:px-6 pb-2 relative overflow-hidden ${
+        isShortLandscape ? 'pt-1' : 'pt-2'
+      }`}
     >
       {/* Main Open Studio Stage: Hero Analytical Balance centered; flanks stack cleanly into a compact row below on mobile */}
-      <div className="flex-1 min-h-0 w-full max-w-5xl flex flex-col md:flex-row items-center justify-center gap-3 sm:gap-6 md:gap-8 lg:gap-12 relative">
+      <div
+        className={`flex-1 min-h-0 w-full max-w-5xl flex flex-col md:flex-row items-center justify-center relative ${
+          isShortLandscape ? 'gap-4' : 'gap-3 sm:gap-6 md:gap-8 lg:gap-12'
+        }`}
+      >
         {/* CENTER HERO: High-Craft Studio Analytical Balance */}
         <div className="order-1 md:order-2 flex flex-col items-center relative shrink-0">
           {/* Glass Draft Shield Chamber */}
           <div
             ref={foilZoneRef}
             data-testid="hplc-balance-pan"
-            className={`relative w-56 sm:w-72 h-36 sm:h-52 rounded-t-3xl border-2 border-b-0 bg-gradient-to-b from-white/75 via-sky-50/30 to-slate-100/60 backdrop-blur-[2px] flex flex-col items-center justify-end pb-3.5 sm:pb-4 px-4 transition-all ${
+            className={`relative rounded-t-3xl border-2 border-b-0 bg-gradient-to-b from-white/75 via-sky-50/30 to-slate-100/60 backdrop-blur-[2px] flex flex-col items-center justify-end transition-all ${
+              isShortLandscape
+                ? 'w-56 h-32 pb-2.5 px-3'
+                : 'w-56 sm:w-72 h-36 sm:h-52 pb-3.5 sm:pb-4 px-4'
+            } ${
               drag?.overFoil
                 ? 'border-sky-400 ring-4 ring-sky-200/70'
                 : 'border-slate-300/90'
@@ -452,7 +464,13 @@ export function HplcBalanceScene({
           </div>
 
           {/* Sleek Analytical Balance Chassis + Digital LCD + TARE Key */}
-          <div className="w-64 sm:w-84 rounded-2xl bg-gradient-to-b from-white via-slate-50 to-slate-200 border-2 border-slate-300 shadow-xl px-3.5 sm:px-5 py-2.5 sm:py-3 flex flex-col gap-2 relative z-10">
+          <div
+            className={`rounded-2xl bg-gradient-to-b from-white via-slate-50 to-slate-200 border-2 border-slate-300 shadow-xl flex flex-col relative z-10 ${
+              isShortLandscape
+                ? 'w-64 px-3 py-2 gap-1.5'
+                : 'w-64 sm:w-84 px-3.5 sm:px-5 py-2.5 sm:py-3 gap-2'
+            }`}
+          >
             <div className="flex items-center justify-between gap-2">
               <span
                 dir="ltr"
@@ -478,7 +496,11 @@ export function HplcBalanceScene({
             </div>
 
             {/* High-Contrast Monospace LCD + Physical TARE Key */}
-            <div className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 sm:py-2.5 flex items-center justify-between gap-2.5 shadow-inner">
+            <div
+              className={`rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2.5 shadow-inner ${
+                isShortLandscape ? 'px-2.5 py-1.5' : 'px-3 py-2 sm:py-2.5'
+              }`}
+            >
               <div className="flex flex-col leading-none">
                 <span
                   dir="ltr"
@@ -523,7 +545,11 @@ export function HplcBalanceScene({
           </div>
 
           {/* Soft Studio Contact Shadow under Balance */}
-          <div className="w-64 sm:w-88 h-4 sm:h-5 rounded-full studio-contact-shadow mt-1" />
+          <div
+            className={`rounded-full studio-contact-shadow ${
+              isShortLandscape ? 'w-60 h-2.5 mt-0.5' : 'w-64 sm:w-88 h-4 sm:h-5 mt-1'
+            }`}
+          />
         </div>
 
         {/* MOBILE TOOL ROW (<md) / UNWRAPPED FLANKS (md+) */}
@@ -579,7 +605,9 @@ export function HplcBalanceScene({
 
               {/* Amber Glass API Bottle Body */}
               <div
-                className={`w-20 sm:w-28 h-24 sm:h-36 rounded-2xl bg-gradient-to-br from-amber-600 via-amber-800 to-amber-950 border-2 shadow-xl relative overflow-hidden flex items-center justify-center transition-all ${
+                className={`rounded-2xl bg-gradient-to-br from-amber-600 via-amber-800 to-amber-950 border-2 shadow-xl relative overflow-hidden flex items-center justify-center transition-all ${
+                  isShortLandscape ? 'w-20 h-24' : 'w-20 sm:w-28 h-24 sm:h-36'
+                } ${
                   drag?.overBottle && bench.bottleCapOpen
                     ? 'border-sky-400 ring-4 ring-sky-300/60'
                     : 'border-amber-950/70'
@@ -620,7 +648,11 @@ export function HplcBalanceScene({
           </div>
 
           {/* END FLANK: Draggable Stainless Spatula + Drag-to-Flask Transfer Target */}
-          <div className="md:order-3 flex flex-row md:flex-col items-stretch md:items-center gap-2.5 sm:gap-4 shrink-0">
+          <div
+            className={`md:order-3 flex flex-row md:flex-col items-stretch md:items-center shrink-0 ${
+              isShortLandscape ? 'gap-2' : 'gap-2.5 sm:gap-4'
+            }`}
+          >
             {/* Draggable Stainless Micro-Spatula */}
             <div
               data-testid="hplc-spatula-tool"
@@ -629,7 +661,11 @@ export function HplcBalanceScene({
               onPointerMove={handleCapturedPointerMove}
               onPointerUp={handleCapturedPointerUp}
               onPointerCancel={handleCapturedPointerUp}
-              className={`w-28 sm:w-32 rounded-2xl bg-white/90 border-2 p-2.5 sm:p-3 shadow-sm flex flex-col items-center justify-center gap-1.5 sm:gap-2 cursor-grab active:cursor-grabbing touch-none select-none transition-all ${
+              className={`rounded-2xl bg-white/90 border-2 shadow-sm flex flex-col items-center justify-center cursor-grab active:cursor-grabbing touch-none select-none transition-all ${
+                isShortLandscape
+                  ? 'w-28 p-2 gap-1'
+                  : 'w-28 sm:w-32 p-2.5 sm:p-3 gap-1.5 sm:gap-2'
+              } ${
                 drag?.kind === 'spatula'
                   ? 'opacity-40 border-sky-400'
                   : bench.spatulaPowderMg > 0
@@ -638,7 +674,11 @@ export function HplcBalanceScene({
               }`}
             >
               {/* Visual Stainless Steel Spatula */}
-              <div className="relative h-9 sm:h-14 w-full flex items-center justify-center pointer-events-none">
+              <div
+                className={`relative w-full flex items-center justify-center pointer-events-none ${
+                  isShortLandscape ? 'h-8' : 'h-9 sm:h-14'
+                }`}
+              >
                 <div className="w-18 sm:w-24 h-2.5 rounded-full bg-gradient-to-r from-slate-500 via-slate-200 to-slate-400 border border-slate-400 shadow-xs relative flex items-center">
                   {/* Scoop Spoon Tip */}
                   <div className="absolute -end-1 w-6 h-3.5 rounded-full bg-gradient-to-b from-slate-200 to-slate-400 border border-slate-500" />
@@ -666,7 +706,11 @@ export function HplcBalanceScene({
               data-testid="hplc-transfer-flask-target"
               disabled={!canTransfer}
               onClick={handleTapTransferToFlask}
-              className={`w-28 sm:w-34 rounded-2xl border-2 border-dashed p-2.5 sm:p-3 flex flex-col items-center justify-center gap-1.5 text-center transition-all select-none ${
+              className={`rounded-2xl border-2 border-dashed flex flex-col items-center justify-center text-center transition-all select-none ${
+                isShortLandscape
+                  ? 'w-28 p-2 gap-1'
+                  : 'w-28 sm:w-34 p-2.5 sm:p-3 gap-1.5'
+              } ${
                 drag?.kind === 'foil' && drag.overTransfer
                   ? 'bg-emerald-50 border-emerald-500 ring-4 ring-emerald-300/80 text-emerald-950 scale-105 shadow-lg'
                   : canTransfer

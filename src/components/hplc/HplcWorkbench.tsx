@@ -41,7 +41,6 @@ import {
 import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics';
 import { StudioTopBar } from '../studio/StudioTopBar';
-import { StudioLabPadFab } from '../studio/StudioLabPadFab';
 import { DomGhostDragCue } from '../common/DomGhostDragCue';
 import {
   useGhostGuideTrigger,
@@ -941,7 +940,7 @@ export function HplcWorkbench({
       data-testid="hplc-workbench"
       className="h-dvh w-screen overflow-hidden flex flex-col select-none studio-backdrop text-slate-900"
     >
-      {/* Unified Single-Hero Studio Top Bar */}
+      {/* Unified Single-Hero Studio Top Bar (with inline LabPad & top stage tabs) */}
       <StudioTopBar
         backLabel={t('mobilePhase.backToLabs')}
         onBack={triggerUnifiedBack}
@@ -951,6 +950,59 @@ export function HplcWorkbench({
         goalIcon={currentGoalIcon}
         muted={muted}
         onToggleMute={onToggleMute}
+        onOpenLabPad={() => openLabPad()}
+        labPadUnread={hasUnreadLabPadNote}
+        labPadLabel={t('lab3d.labPadTitle')}
+        labPadTestId="labpad-open-btn"
+        stageTabsSlot={
+          <div
+            data-testid="station-camera-dock"
+            data-tour="hplc-station-dock"
+            className="flex items-center gap-1 bg-slate-100/90 border border-slate-200/90 rounded-xl p-0.5 shrink-0"
+          >
+            {(
+              [
+                {
+                  id: 'balance' as const,
+                  label: t('hplcStudio.sceneBalance'),
+                  unlocked: true,
+                },
+                {
+                  id: 'prep' as const,
+                  label: t('hplcStudio.scenePrep'),
+                  unlocked: bench.foilTransferredToFlask || bench.foilPowderMg > 0,
+                },
+                {
+                  id: 'hplc' as const,
+                  label: t('hplcStudio.sceneHplc'),
+                  unlocked: bench.vialVolumePct >= 100 || bench.flaskSolventMl >= 100,
+                },
+              ]
+            ).map((step) => {
+              const active = activeScene === step.id;
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  data-testid={`hplc-step-${step.id}`}
+                  onClick={() => {
+                    labAudio.playClick();
+                    goToScene(step.id);
+                  }}
+                  className={`px-2 sm:px-3 py-1 rounded-lg text-[10px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
+                    active
+                      ? 'bg-sky-500 text-white shadow-xs'
+                      : step.unlocked
+                        ? 'text-slate-700 hover:bg-white'
+                        : 'text-slate-400 hover:bg-white/70'
+                  }`}
+                >
+                  {step.label}
+                </button>
+              );
+            })}
+          </div>
+        }
         backTestId="hplc-back-btn"
         resetTestId="hplc-reset-btn"
         goalTestId="hplc-goal-pill"
@@ -1037,63 +1089,6 @@ export function HplcWorkbench({
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Compact Bottom Scene Stepper Dock */}
-        <div
-          data-testid="station-camera-dock"
-          data-tour="hplc-station-dock"
-          className="fixed bottom-3 sm:bottom-4 start-3 sm:start-auto sm:left-1/2 sm:-translate-x-1/2 z-30 flex items-center gap-1 px-1.5 py-1 rounded-2xl bg-slate-900/92 border border-slate-700/80 shadow-xl max-w-[calc(100vw-78px)] sm:max-w-none"
-        >
-          {(
-            [
-              {
-                id: 'balance' as const,
-                label: t('hplcStudio.sceneBalance'),
-                unlocked: true,
-              },
-              {
-                id: 'prep' as const,
-                label: t('hplcStudio.scenePrep'),
-                unlocked: bench.foilTransferredToFlask || bench.foilPowderMg > 0,
-              },
-              {
-                id: 'hplc' as const,
-                label: t('hplcStudio.sceneHplc'),
-                unlocked: bench.vialVolumePct >= 100 || bench.flaskSolventMl >= 100,
-              },
-            ]
-          ).map((step) => {
-            const active = activeScene === step.id;
-            return (
-              <button
-                key={step.id}
-                type="button"
-                data-testid={`hplc-step-${step.id}`}
-                onClick={() => {
-                  labAudio.playClick();
-                  goToScene(step.id);
-                }}
-                className={`px-2.5 sm:px-3.5 py-1.5 rounded-xl text-[10px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
-                  active
-                    ? 'bg-sky-500 text-white shadow-xs'
-                    : step.unlocked
-                      ? 'text-slate-200 hover:bg-slate-800'
-                      : 'text-slate-400 hover:bg-slate-800/70'
-                }`}
-              >
-                {step.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Corner LabPad Trigger */}
-        <StudioLabPadFab
-          onClick={() => openLabPad()}
-          hasUnread={hasUnreadLabPadNote}
-          label={t('lab3d.labPadTitle')}
-          testId="labpad-open-btn"
-        />
       </main>
 
       {/* Glassmorphic LabPad Modal (Mission Checklist / Theory / Data) */}

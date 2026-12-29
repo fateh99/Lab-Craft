@@ -18,12 +18,13 @@ import {
   getHplcColumnSpec,
 } from '../../engine/hplcEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useViewportLayout } from '../../hooks/useViewportLayout';
 import { labAudio } from '../../utils/audio';
 import {
   safeReleasePointerCapture,
   safeSetPointerCapture,
 } from '../../utils/svgInteraction';
-import { ChemText } from '../common/ChemText';
+import { ChemText, renderChemBidi } from '../common/ChemText';
 import { ChromatogramCanvas } from './ChromatogramCanvas';
 
 interface HplcInstrumentSceneProps {
@@ -74,6 +75,7 @@ export function HplcInstrumentScene({
   onOpenReport,
 }: HplcInstrumentSceneProps) {
   const { t, lang } = useI18n();
+  const { isShortLandscape } = useViewportLayout();
   const isAr = lang === 'ar';
   const columnSpec = getHplcColumnSpec(bench.selectedColumn);
   const isOverLimit = livePressureBar > columnSpec.maxPressureBar;
@@ -174,11 +176,23 @@ export function HplcInstrumentScene({
   return (
     <div
       data-testid="hplc-scene-instrument"
-      className="w-full h-full flex flex-col items-center justify-center px-2.5 sm:px-6 pt-1 pb-15 sm:pb-18 relative overflow-hidden"
+      className={`w-full h-full flex flex-col items-center justify-center pt-1 pb-2 relative overflow-hidden ${
+        isShortLandscape ? 'px-2.5' : 'px-2.5 sm:px-6'
+      }`}
     >
-      <div className="w-full max-w-5xl flex flex-col sm:flex-row items-center justify-center gap-2.5 sm:gap-8">
+      <div
+        className={`w-full max-w-5xl flex items-center justify-center ${
+          isShortLandscape
+            ? 'flex-row gap-3'
+            : 'flex-col sm:flex-row gap-2.5 sm:gap-8'
+        }`}
+      >
         {/* START: Draggable Filled 2 mL HPLC Sample Vial */}
-        <div className="flex sm:flex-col items-center gap-2.5 shrink-0">
+        <div
+          className={`flex items-center shrink-0 ${
+            isShortLandscape ? 'flex-col gap-1.5' : 'sm:flex-col gap-2.5'
+          }`}
+        >
           <div
             data-testid="hplc-vial-draggable"
             onPointerDown={handleVialPointerDown}
@@ -186,7 +200,9 @@ export function HplcInstrumentScene({
             onPointerUp={handleVialPointerUp}
             onPointerCancel={handleVialPointerCancel}
             onLostPointerCapture={handleVialPointerCancel}
-            className={`w-24 sm:w-32 rounded-2xl border-2 p-2 sm:p-3 flex flex-col items-center gap-1 transition-all touch-none ${
+            className={`rounded-2xl border-2 flex flex-col items-center gap-1 transition-all touch-none ${
+              isShortLandscape ? 'w-26 p-2' : 'w-24 sm:w-32 p-2 sm:p-3'
+            } ${
               bench.vialLoadedInHplc
                 ? 'bg-emerald-50/70 border-emerald-300 opacity-65'
                 : vialDrag
@@ -197,23 +213,33 @@ export function HplcInstrumentScene({
             {/* 2 mL Vial Graphic */}
             <div className="flex flex-col items-center">
               <div className="w-6 sm:w-7 h-2.5 sm:h-3 rounded-t-md bg-sky-600 border border-sky-800" />
-              <div className="w-9 sm:w-10 h-11 sm:h-16 rounded-b-lg bg-white border-2 border-slate-300 relative overflow-hidden shadow-xs">
+              <div
+                className={`rounded-b-lg bg-white border-2 border-slate-300 relative overflow-hidden shadow-xs ${
+                  isShortLandscape ? 'w-9 h-12' : 'w-9 sm:w-10 h-11 sm:h-16'
+                }`}
+              >
                 <div className="absolute inset-x-0 bottom-0 h-[78%] bg-gradient-to-t from-sky-300/80 to-emerald-200/60" />
                 <span className="absolute inset-0 flex items-center justify-center font-lab-mono text-[8px] font-extrabold text-slate-800">
                   SMP
                 </span>
               </div>
             </div>
-            <span className="font-lab-mono text-[9px] sm:text-[10px] font-extrabold text-slate-800">
+            <span className="text-[9px] sm:text-[10px] font-extrabold text-slate-800 text-center leading-tight">
               {bench.vialLoadedInHplc
                 ? 'VIAL A1 ✓'
-                : t('hplcStudio.vialReadyBadge')}
+                : renderChemBidi(t('hplcStudio.vialReadyBadge'), isAr, 'font-lab-mono')}
             </span>
           </div>
 
           {!bench.vialLoadedInHplc && (
-            <span className="text-[10px] sm:text-[11px] font-extrabold text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full text-center max-w-[155px]">
-              {t('hplcStudio.dragVialToSlotHint')}
+            <span
+              className={`font-extrabold text-sky-800 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full text-center leading-snug ${
+                isShortLandscape
+                  ? 'text-[9.5px] max-w-[132px]'
+                  : 'text-[10px] sm:text-[11px] max-w-[155px]'
+              }`}
+            >
+              {renderChemBidi(t('hplcStudio.dragVialToSlotHint'), isAr, 'font-lab-mono')}
             </span>
           )}
         </div>
@@ -221,7 +247,11 @@ export function HplcInstrumentScene({
         {/* CENTER HERO: Modern Analytical HPLC Stack + Column Selector + Sample Path */}
         <div className="flex flex-col items-center w-full max-w-2xl min-w-0">
           <div
-            className={`w-full rounded-3xl bg-gradient-to-b from-white via-slate-50 to-slate-200 border-2 p-2.5 sm:p-4 shadow-2xl space-y-2 sm:space-y-2.5 transition-all ${
+            className={`w-full bg-gradient-to-b from-white via-slate-50 to-slate-200 border-2 shadow-2xl transition-all ${
+              isShortLandscape
+                ? 'rounded-2xl p-2 space-y-1.5'
+                : 'rounded-3xl p-2.5 sm:p-4 space-y-2 sm:space-y-2.5'
+            } ${
               runStatus === 'alarm_overpressure'
                 ? 'border-rose-500 ring-4 ring-rose-300/60'
                 : isMismatch && isExamMode
@@ -288,7 +318,11 @@ export function HplcInstrumentScene({
                       labAudio.playClick();
                       onSelectColumn(col.id);
                     }}
-                    className={`shrink-0 px-2 py-1 rounded-xl border text-[10px] sm:text-[11px] font-extrabold inline-flex items-center gap-1 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait ${
+                    className={`shrink-0 px-2 rounded-xl border font-extrabold inline-flex items-center gap-1 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-wait ${
+                      isShortLandscape
+                        ? 'py-0.5 text-[9.5px]'
+                        : 'py-1 text-[10px] sm:text-[11px]'
+                    } ${
                       active
                         ? warnCol
                           ? 'bg-amber-500 border-amber-600 text-white shadow-xs'
@@ -357,7 +391,9 @@ export function HplcInstrumentScene({
             <div
               dir="ltr"
               data-testid="hplc-flow-path"
-              className="rounded-xl bg-slate-900 border border-slate-700 px-2.5 py-2 space-y-1.5"
+              className={`rounded-xl bg-slate-900 border border-slate-700 ${
+                isShortLandscape ? 'px-2 py-1 space-y-1' : 'px-2.5 py-2 space-y-1.5'
+              }`}
             >
               <div className="relative h-2 rounded-full bg-slate-800 overflow-hidden">
                 <div
@@ -417,9 +453,9 @@ export function HplcInstrumentScene({
               onClick={() => {
                 if (evaluation) onOpenReport();
               }}
-              className={`relative h-[142px] sm:h-[215px] w-full rounded-2xl overflow-hidden border-2 border-slate-800 shadow-inner bg-slate-950 ${
-                evaluation ? 'cursor-pointer' : ''
-              }`}
+              className={`relative w-full rounded-2xl overflow-hidden border-2 border-slate-800 shadow-inner bg-slate-950 ${
+                isShortLandscape ? 'h-[118px]' : 'h-[142px] sm:h-[215px]'
+              } ${evaluation ? 'cursor-pointer' : ''}`}
             >
               <ChromatogramCanvas
                 points={liveSeries}
@@ -450,7 +486,9 @@ export function HplcInstrumentScene({
               <div
                 ref={slotRef}
                 data-testid="hplc-autosampler-slot"
-                className={`flex-1 h-11 sm:h-12 rounded-2xl border-2 border-dashed px-2.5 sm:px-3 flex items-center justify-between transition-all min-w-0 ${
+                className={`flex-1 rounded-2xl border-2 border-dashed px-2.5 sm:px-3 flex items-center justify-between transition-all min-w-0 ${
+                  isShortLandscape ? 'h-9' : 'h-11 sm:h-12'
+                } ${
                   vialDrag?.overSlot
                     ? 'border-sky-500 bg-sky-50 ring-4 ring-sky-200'
                     : bench.vialLoadedInHplc
@@ -492,7 +530,9 @@ export function HplcInstrumentScene({
                 data-testid="hplc-run-switch"
                 onClick={onPressRun}
                 disabled={!bench.vialLoadedInHplc || runStatus === 'running'}
-                className={`tactile-btn h-11 sm:h-12 px-4 sm:px-6 rounded-2xl font-lab-mono text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-all shrink-0 ${
+                className={`tactile-btn px-4 sm:px-6 rounded-2xl font-lab-mono text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 transition-all shrink-0 ${
+                  isShortLandscape ? 'h-9' : 'h-11 sm:h-12'
+                } ${
                   runStatus === 'running'
                     ? 'bg-amber-400 border-amber-500 text-slate-950 cursor-wait'
                     : bench.vialLoadedInHplc
@@ -509,7 +549,9 @@ export function HplcInstrumentScene({
                   type="button"
                   data-testid="hplc-open-report-btn"
                   onClick={onOpenReport}
-                  className="tactile-btn h-11 sm:h-12 px-3 sm:px-4 rounded-2xl bg-sky-500 hover:bg-sky-600 border-sky-600 text-white font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+                  className={`tactile-btn px-3 sm:px-4 rounded-2xl bg-sky-500 hover:bg-sky-600 border-sky-600 text-white font-extrabold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 ${
+                    isShortLandscape ? 'h-9' : 'h-11 sm:h-12'
+                  }`}
                 >
                   <FileBarChart2 className="w-4 h-4" aria-hidden="true" />
                   <span className="hidden sm:inline">{t('hplcStudio.viewReportBtn')}</span>
@@ -519,7 +561,9 @@ export function HplcInstrumentScene({
           </div>
 
           {/* Soft Studio Contact Shadow under HPLC Stack */}
-          <div className="w-[88%] h-4 rounded-full studio-contact-shadow mt-1.5 hidden sm:block" />
+          {!isShortLandscape && (
+            <div className="w-[88%] h-4 rounded-full studio-contact-shadow mt-1.5 hidden sm:block" />
+          )}
         </div>
       </div>
 

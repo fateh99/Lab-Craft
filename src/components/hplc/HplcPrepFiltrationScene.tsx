@@ -10,6 +10,7 @@ import {
   getRemainingSyringePct,
 } from '../../engine/hplcBenchEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useViewportLayout } from '../../hooks/useViewportLayout';
 import { labAudio } from '../../utils/audio';
 import {
   safeReleasePointerCapture,
@@ -54,6 +55,7 @@ export function HplcPrepFiltrationScene({
   onCompleteToHplc,
 }: HplcPrepFiltrationSceneProps) {
   const { t } = useI18n();
+  const { isShortLandscape } = useViewportLayout();
   const [pouringDiluent, setPouringDiluent] = useState(false);
   const [pouringFunnel, setPouringFunnel] = useState(false);
   const [dragState, setDragState] = useState<{
@@ -441,10 +443,14 @@ export function HplcPrepFiltrationScene({
   return (
     <div
       data-testid="hplc-scene-prep"
-      className="w-full h-full flex flex-col items-center justify-between px-3 sm:px-6 pt-1 pb-16 sm:pb-18 relative overflow-hidden"
+      className="w-full h-full flex flex-col items-center justify-between px-3 sm:px-6 pt-1 pb-2 relative overflow-hidden"
     >
       {/* Compact Sub-stage Switcher Pill */}
-      <div className="shrink-0 flex items-center gap-1.5 bg-white/85 border border-slate-200 rounded-full p-1 shadow-xs z-10">
+      <div
+        className={`shrink-0 flex items-center gap-1.5 bg-white/85 border border-slate-200 rounded-full p-1 shadow-xs z-10 ${
+          isShortLandscape ? 'mb-1' : 'mb-1.5'
+        }`}
+      >
         <button
           type="button"
           data-testid="prep-sub-dilution"
@@ -452,7 +458,9 @@ export function HplcPrepFiltrationScene({
             labAudio.playClick();
             onChangeSubStage('dilution');
           }}
-          className={`px-3 py-1 rounded-full text-[11px] font-extrabold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+          className={`rounded-full font-extrabold transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+            isShortLandscape ? 'px-2.5 py-0.5 text-[10px]' : 'px-3 py-1 text-[11px]'
+          } ${
             subStage === 'dilution'
               ? 'bg-sky-500 text-white'
               : 'text-slate-600 hover:text-slate-900'
@@ -470,7 +478,9 @@ export function HplcPrepFiltrationScene({
             labAudio.playClick();
             onChangeSubStage('filtration');
           }}
-          className={`px-3 py-1 rounded-full text-[11px] font-extrabold transition-colors inline-flex items-center gap-1.5 ${
+          className={`rounded-full font-extrabold transition-colors inline-flex items-center gap-1.5 ${
+            isShortLandscape ? 'px-2.5 py-0.5 text-[10px]' : 'px-3 py-1 text-[11px]'
+          } ${
             subStage === 'filtration'
               ? 'bg-sky-500 text-white cursor-pointer'
               : bench.flaskSolventMl >= 100
@@ -493,7 +503,11 @@ export function HplcPrepFiltrationScene({
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: 20 }}
               transition={{ duration: 0.22 }}
-              className="w-full flex items-center justify-center gap-5 sm:gap-12 flex-wrap sm:flex-nowrap"
+              className={`w-full flex items-center justify-center flex-nowrap ${
+                isShortLandscape
+                  ? 'gap-6'
+                  : 'gap-5 sm:gap-12 flex-wrap sm:flex-nowrap'
+              }`}
             >
               {/* LEFT: Centered Hero 100 mL Volumetric Flask + Tilted Reagent Bottle Pouring Animation */}
               <div className="flex flex-col items-center relative">
@@ -515,7 +529,11 @@ export function HplcPrepFiltrationScene({
                   onPointerLeave={() => setPouringDiluent(false)}
                   onPointerCancel={() => setPouringDiluent(false)}
                   onLostPointerCapture={() => setPouringDiluent(false)}
-                  className={`mb-1.5 px-3.5 py-2 rounded-2xl border-2 border-b-4 text-xs font-extrabold inline-flex items-center gap-2 transition-all touch-none select-none ${
+                  className={`rounded-2xl border-2 border-b-4 font-extrabold inline-flex items-center gap-2 transition-all touch-none select-none ${
+                    isShortLandscape
+                      ? 'mb-1 px-3 py-1 text-[11px]'
+                      : 'mb-1.5 px-3.5 py-2 text-xs'
+                  } ${
                     bench.flaskSolventMl >= 100
                       ? 'bg-emerald-50 border-emerald-300 text-emerald-700 cursor-default'
                       : pouringDiluent
@@ -535,7 +553,11 @@ export function HplcPrepFiltrationScene({
                 </button>
 
                 {/* Volumetric Flask + Tilted Solvent Bottle + Continuous Liquid Stream Stage */}
-                <div className="relative pt-12 sm:pt-14 px-8 sm:px-10 flex flex-col items-center">
+                <div
+                  className={`relative flex flex-col items-center ${
+                    isShortLandscape ? 'pt-6 px-6' : 'pt-12 sm:pt-14 px-8 sm:px-10'
+                  }`}
+                >
                   {/* Interactive Borosilicate Solvent Bottle (tilts over flask neck when pouring!) */}
                   {!bench.flaskInBath && (
                     <motion.button
@@ -572,7 +594,9 @@ export function HplcPrepFiltrationScene({
                     >
                       <svg
                         viewBox="0 0 74 92"
-                        className="w-14 h-18 sm:w-16 sm:h-20 drop-shadow-md"
+                        className={`drop-shadow-md ${
+                          isShortLandscape ? 'w-12 h-15' : 'w-14 h-18 sm:w-16 sm:h-20'
+                        }`}
                         aria-hidden="true"
                       >
                         <defs>
@@ -675,7 +699,9 @@ export function HplcPrepFiltrationScene({
                         viewBox="0 0 120 225"
                         fill="none"
                         aria-hidden="true"
-                        className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 w-[120px] h-[212px] sm:h-[234px] z-20 overflow-visible"
+                        className={`pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 w-[120px] z-20 overflow-visible ${
+                          isShortLandscape ? 'h-[155px]' : 'h-[212px] sm:h-[234px]'
+                        }`}
                       >
                         <defs>
                           <linearGradient
@@ -744,7 +770,11 @@ export function HplcPrepFiltrationScene({
                     <div className="w-9 h-1.5 rounded-full bg-white/90 border border-slate-300 shadow-xs z-10" />
 
                     {/* Flask Neck + 100 mL Calibration Mark */}
-                    <div className="w-7 h-20 sm:h-24 -mt-0.5 bg-white/75 border-2 border-b-0 border-slate-300 relative overflow-hidden">
+                    <div
+                      className={`w-7 -mt-0.5 bg-white/75 border-2 border-b-0 border-slate-300 relative overflow-hidden ${
+                        isShortLandscape ? 'h-14' : 'h-20 sm:h-24'
+                      }`}
+                    >
                       {/* Etched 100 mL Calibration Ring */}
                       <div
                         className={`absolute inset-x-0 top-5 border-t-2 z-10 transition-colors ${
@@ -779,7 +809,11 @@ export function HplcPrepFiltrationScene({
                     </span>
 
                     {/* Flat-Bottom Pear Bulb */}
-                    <div className="w-32 sm:w-40 h-26 sm:h-32 -mt-1 rounded-t-[46%] rounded-b-3xl bg-white/82 border-2 border-slate-300 shadow-lg relative overflow-hidden">
+                    <div
+                      className={`-mt-1 rounded-t-[46%] rounded-b-3xl bg-white/82 border-2 border-slate-300 shadow-lg relative overflow-hidden ${
+                        isShortLandscape ? 'w-28 h-20' : 'w-32 sm:w-40 h-26 sm:h-32'
+                      }`}
+                    >
                       {/* Rising Liquid Body (0 -> 85 mL fills bulb smoothly to 100%) */}
                       <div
                         data-testid="hplc-flask-liquid-level"
@@ -864,7 +898,11 @@ export function HplcPrepFiltrationScene({
               <div
                 ref={bathRef}
                 data-testid="hplc-ultrasonic-bath"
-                className={`w-60 sm:w-76 rounded-3xl bg-gradient-to-b from-slate-100 via-white to-slate-200 border-2 p-3 sm:p-4 shadow-xl flex flex-col gap-2.5 sm:gap-3 transition-all ${
+                className={`rounded-3xl bg-gradient-to-b from-slate-100 via-white to-slate-200 border-2 shadow-xl flex flex-col transition-all ${
+                  isShortLandscape
+                    ? 'w-56 p-2.5 gap-2'
+                    : 'w-60 sm:w-76 p-3 sm:p-4 gap-2.5 sm:gap-3'
+                } ${
                   dragState?.kind === 'flask' && dragState.overTarget
                     ? 'border-sky-500 ring-4 ring-sky-200 scale-[1.03]'
                     : bench.bathSwitchOn
@@ -873,7 +911,11 @@ export function HplcPrepFiltrationScene({
                 }`}
               >
                 {/* Stainless Water Tank with Live Ripple Canvas */}
-                <div className="relative h-24 sm:h-34 rounded-2xl bg-gradient-to-b from-sky-100/90 to-sky-300/80 border-2 border-slate-300 overflow-hidden flex items-end justify-center pb-2 shadow-inner">
+                <div
+                  className={`relative rounded-2xl bg-gradient-to-b from-sky-100/90 to-sky-300/80 border-2 border-slate-300 overflow-hidden flex items-end justify-center pb-2 shadow-inner ${
+                    isShortLandscape ? 'h-20' : 'h-24 sm:h-34'
+                  }`}
+                >
                   <canvas
                     ref={rippleCanvasRef}
                     width={240}
@@ -908,7 +950,11 @@ export function HplcPrepFiltrationScene({
                 </div>
 
                 {/* Ultrasonic Digital Panel + Physical PWR Switch */}
-                <div className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 flex items-center justify-between gap-2">
+                <div
+                  className={`rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 ${
+                    isShortLandscape ? 'px-2.5 py-1.5' : 'px-3 py-2'
+                  }`}
+                >
                   <div className="flex flex-col leading-none">
                     <span
                       dir="ltr"
@@ -920,7 +966,9 @@ export function HplcPrepFiltrationScene({
                     <span
                       dir="ltr"
                       data-testid="bath-timer-readout"
-                      className="font-lab-mono text-lg font-extrabold text-sky-300 tabular-nums mt-0.5"
+                      className={`font-lab-mono font-extrabold text-sky-300 tabular-nums mt-0.5 ${
+                        isShortLandscape ? 'text-base' : 'text-lg'
+                      }`}
                     >
                       {bathTimerText}
                     </span>
@@ -1002,7 +1050,9 @@ export function HplcPrepFiltrationScene({
                             onAdvanceFilterFold();
                           }
                         }}
-                        className="w-44 h-44 sm:w-52 sm:h-52 rounded-3xl bg-white/90 border-2 border-dashed border-sky-300 shadow-md flex items-center justify-center cursor-pointer touch-none hover:border-sky-500 transition-colors"
+                        className={`rounded-3xl bg-white/90 border-2 border-dashed border-sky-300 shadow-md flex items-center justify-center cursor-pointer touch-none hover:border-sky-500 transition-colors ${
+                          isShortLandscape ? 'w-36 h-36' : 'w-44 h-44 sm:w-52 sm:h-52'
+                        }`}
                       >
                         <motion.div
                           key={bench.filterFoldStage}
@@ -1029,13 +1079,19 @@ export function HplcPrepFiltrationScene({
                         onPointerDown={(e) => {
                           if (!bench.conePlacedInFunnel) startPhysicalDrag('cone', e);
                         }}
-                        className={`w-44 h-44 sm:w-52 sm:h-52 rounded-3xl bg-white/90 border-2 flex flex-col items-center justify-center gap-2 shadow-md touch-none ${
+                        className={`rounded-3xl bg-white/90 border-2 flex flex-col items-center justify-center gap-2 shadow-md touch-none ${
+                          isShortLandscape ? 'w-36 h-36' : 'w-44 h-44 sm:w-52 sm:h-52'
+                        } ${
                           bench.conePlacedInFunnel
                             ? 'border-emerald-300 opacity-50'
                             : 'border-emerald-400 ring-4 ring-emerald-100 cursor-grab active:cursor-grabbing'
                         }`}
                       >
-                        <svg viewBox="0 0 120 120" className="w-28 h-28" aria-hidden="true">
+                        <svg
+                          viewBox="0 0 120 120"
+                          className={isShortLandscape ? 'w-22 h-22' : 'w-28 h-28'}
+                          aria-hidden="true"
+                        >
                           <polygon
                             points="18,22 102,22 60,104"
                             fill="#FFFFFF"
@@ -1104,7 +1160,11 @@ export function HplcPrepFiltrationScene({
                       }`}
                     >
                       {/* Glass Funnel SVG */}
-                      <svg viewBox="0 0 120 90" className="w-28 h-22 -mb-3 z-10" aria-hidden="true">
+                      <svg
+                        viewBox="0 0 120 90"
+                        className={`-mb-3 z-10 ${isShortLandscape ? 'w-24 h-18' : 'w-28 h-22'}`}
+                        aria-hidden="true"
+                      >
                         <polygon
                           points="14,10 106,10 68,54 68,86 52,86 52,54"
                           fill="rgba(255,255,255,0.82)"
@@ -1122,7 +1182,11 @@ export function HplcPrepFiltrationScene({
                       </svg>
 
                       {/* Filtrate Collection Beaker */}
-                      <div className="w-28 sm:w-32 h-24 sm:h-28 rounded-b-2xl rounded-t-xs bg-white/80 border-2 border-slate-300 shadow-lg relative overflow-hidden flex items-center justify-center">
+                      <div
+                        className={`rounded-b-2xl rounded-t-xs bg-white/80 border-2 border-slate-300 shadow-lg relative overflow-hidden flex items-center justify-center ${
+                          isShortLandscape ? 'w-24 h-20' : 'w-28 sm:w-32 h-24 sm:h-28'
+                        }`}
+                      >
                         <div
                           className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-sky-300/75 to-sky-100/50 transition-all duration-100"
                           style={{ height: `${bench.beakerFiltratePct}%` }}
@@ -1219,7 +1283,11 @@ export function HplcPrepFiltrationScene({
                       <div
                         className="w-2.5 bg-slate-300 border-x border-slate-400 transition-[height] duration-75"
                         style={{
-                          height: `${16 + remainingSyringePct * 0.42}px`,
+                          height: `${
+                            isShortLandscape
+                              ? 10 + remainingSyringePct * 0.25
+                              : 16 + remainingSyringePct * 0.42
+                          }px`,
                         }}
                       />
                     </div>
@@ -1227,7 +1295,9 @@ export function HplcPrepFiltrationScene({
                     {/* Transparent Syringe Barrel with 30% Minimum Dispense Mark */}
                     <div
                       data-testid="inline-syringe-barrel"
-                      className="w-14 sm:w-16 h-28 sm:h-32 rounded-b-xl bg-white/85 border-2 border-slate-400 shadow-lg relative overflow-hidden flex items-end justify-center"
+                      className={`w-14 sm:w-16 rounded-b-xl bg-white/85 border-2 border-slate-400 shadow-lg relative overflow-hidden flex items-end justify-center ${
+                        isShortLandscape ? 'h-22' : 'h-28 sm:h-32'
+                      }`}
                     >
                       <div
                         className="w-full bg-gradient-to-t from-sky-400/80 via-sky-300/70 to-sky-100/55 transition-[height] duration-75"
@@ -1308,7 +1378,11 @@ export function HplcPrepFiltrationScene({
                       {/* Septum Screw Cap */}
                       <div className="w-8 h-3.5 rounded-t-md bg-sky-600 border border-sky-800" />
                       {/* Glass Vial Body */}
-                      <div className="w-12 sm:w-14 h-22 sm:h-26 rounded-b-xl bg-white/85 border-2 border-slate-300 shadow-lg relative overflow-hidden flex items-center justify-center">
+                      <div
+                        className={`w-12 sm:w-14 rounded-b-xl bg-white/85 border-2 border-slate-300 shadow-lg relative overflow-hidden flex items-center justify-center ${
+                          isShortLandscape ? 'h-18' : 'h-22 sm:h-26'
+                        }`}
+                      >
                         <div
                           className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-emerald-400/80 to-sky-200/65 transition-[height] duration-75"
                           style={{ height: `${bench.vialVolumePct}%` }}
