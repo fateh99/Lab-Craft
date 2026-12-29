@@ -196,3 +196,21 @@ test('Atlas attribution guard is honest and lists the exact 3 expected filenames
 test('biomolecules-qualitative-tests is strictly excluded from MEDIA_GUIDE_LAB_IDS', () => {
   assert.equal(MEDIA_GUIDE_LAB_IDS.has('biomolecules-qualitative-tests'), false);
 });
+
+test('exam-mode under-fill (< 1.6 mL) and over-fill (> 2.5 mL) flag dilution and log autopsy errors', () => {
+  const st = createInitialBiomoleculesState('exam', 'whole-milk');
+  st.tubes.t1.sampleMl = 1.2; // under-fill
+  st.tubes.t1.addedReagents = ['benedict'];
+  st.tubes.t1.boilSeconds = 180;
+  st.tubes.t2.sampleMl = 3.1; // over-fill
+  st.tubes.t2.addedReagents = ['biuret'];
+  st.tubes.t2.swirlProgress = 100;
+
+  const visOver = resolveTubeVisual(st.tubes.t2, getSpecimenById('whole-milk'));
+  assert.equal(visOver.dilutedSignal, true);
+
+  const evalRes = evaluateBiomoleculesLab(st);
+  assert.ok(evalRes.errorsLog.includes('UNDERFILLED_SAMPLE_VOLUME'));
+  assert.ok(evalRes.errorsLog.includes('OVERFILLED_SAMPLE_VOLUME'));
+});
+

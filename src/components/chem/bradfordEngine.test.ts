@@ -215,3 +215,41 @@ test('Atlas attribution guard stays honest and lists the exact 3 WebP filenames'
   );
   assert.equal(MEDIA_GUIDE_LAB_IDS.has('bradford-protein-assay'), false);
 });
+
+test('Protein foam artifact adds +0.045..+0.085 A scattering bias and logs quantitatively', () => {
+  const s = createInitialBradfordState('exam');
+  s.zeroMode = 'reagent-blank';
+  s.zeroBaselineA = BRADFORD_RAW_REAGENT_BLANK_A;
+  s.wavelengthNm = 595;
+  s.tubes.S3.sampleUl = 100;
+  s.tubes.S3.coomassieMl = 1.5;
+  s.tubes.S3.mixed = true;
+  s.tubes.S3.incubationSec = 300;
+
+  const cleanRead = computeBradfordChamberReading(s.tubes.S3, 595, false, 'reagent-blank', BRADFORD_RAW_REAGENT_BLANK_A);
+  const foamyTube = { ...s.tubes.S3, hasFoamArtifact: true, foamBiasA: 0.068 };
+  const foamyRead = computeBradfordChamberReading(foamyTube, 595, false, 'reagent-blank', BRADFORD_RAW_REAGENT_BLANK_A);
+
+  assert.ok(foamyRead.artifacts.includes('MIXING_FOAM_BUBBLES'));
+  assert.equal(Number((foamyRead.displayedA - cleanRead.displayedA).toFixed(3)), 0.068);
+});
+
+test('BradfordProteinLab removes tap-to-shake, wires reusable pour/mix hooks, and hides Exam Mode spoilers', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync('src/components/labs/BradfordProteinLab.tsx', 'utf8');
+
+  // Zero tap-to-shake remnants
+  assert.doesNotMatch(src, /triggerMixTube/);
+  // Reuses shared tactile standards
+  assert.match(src, /useContinuousPour/);
+  assert.match(src, /useTactileMixShake/);
+  assert.match(src, /<LabInstructionBanner/);
+  // Exam Mode hides 595 nm peak label and bound spectrum curve before sweeping
+  assert.match(src, /highlightPeak=\{state\.mode === 'training'\}/);
+  // Exam Mode hides trap cuvette giveaway labels ('ضيقة' and '+0.110 A')
+  assert.match(src, /state\.mode === 'training'[\s\S]{0,400}\+0\.110 A/);
+  assert.match(src, /state\.mode === 'training'[\s\S]{0,400}ضيقة/);
+  // Clean single PBS label (no PBS / dH₂O dual label on Scene 3 bottle)
+  assert.doesNotMatch(src, /subLabel="dH₂O"/);
+});
+

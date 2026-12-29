@@ -18,9 +18,11 @@ import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { toLabRunMode, type LabMode } from '../../types/labDiagnostics';
 import { LabModeToggle } from '../common/LabModeToggle';
 import { GhostDragCue } from '../common/GhostDragCue';
-import { PinnedStepBanner } from '../common/PinnedStepBanner';
+import { LabInstructionBanner } from '../common/LabInstructionBanner';
 import { renderChemBidi } from '../common/ChemText';
 import { LtrToken } from '../common/TrainingCoachKit';
+import { useContinuousPour } from '../../hooks/useContinuousPour';
+import { useTactileMixShake } from '../../hooks/useTactileMixShake';
 import { UnifiedLabPadModal } from '../UnifiedLabPadModal';
 import { ChemPostLabAutopsy, type AutopsyComparisonCard } from '../chem/ChemPrimitives';
 import { getSvgPoint } from '../chem/chemEngine';
@@ -88,70 +90,70 @@ const SCENES: readonly { id: BradfordSceneId; ar: string; en: string }[] = [
 /* Single-Source-of-Truth SVG Anchors (Matched for 390×844 portrait)          */
 /* -------------------------------------------------------------------------- */
 
-const S1_VIEWBOX = '0 0 420 490';
+const S1_VIEWBOX = '0 0 400 454';
 const S1_ANCHORS: BradfordScene1Anchors = {
-  tipBox: { x: 64, y: 74 },
-  pipette: { x: 158, y: 74 },
-  wasteBin: { x: 244, y: 74 },
-  reagentBottle: { x: 344, y: 82 },
-  timerPad: { x: 210, y: 446 },
+  tipBox: { x: 58, y: 60 },
+  pipette: { x: 152, y: 66 },
+  wasteBin: { x: 242, y: 60 },
+  reagentBottle: { x: 338, y: 60 },
+  timerPad: { x: 200, y: 404 },
   bottles: {
-    S0: { x: 48, y: 184 },
-    S1: { x: 112, y: 184 },
-    S2: { x: 176, y: 184 },
-    S3: { x: 240, y: 184 },
-    S4: { x: 304, y: 184 },
-    S5: { x: 368, y: 184 },
+    S0: { x: 40, y: 174 },
+    S1: { x: 104, y: 174 },
+    S2: { x: 168, y: 174 },
+    S3: { x: 232, y: 174 },
+    S4: { x: 296, y: 174 },
+    S5: { x: 360, y: 174 },
   },
   tubes: {
-    S0: { x: 48, y: 312 },
-    S1: { x: 112, y: 312 },
-    S2: { x: 176, y: 312 },
-    S3: { x: 240, y: 312 },
-    S4: { x: 304, y: 312 },
-    S5: { x: 368, y: 312 },
+    S0: { x: 40, y: 288 },
+    S1: { x: 104, y: 288 },
+    S2: { x: 168, y: 288 },
+    S3: { x: 232, y: 288 },
+    S4: { x: 296, y: 288 },
+    S5: { x: 360, y: 288 },
   },
 };
 
-const S2_VIEWBOX = '0 0 420 490';
-const S2_SPEC_POS = { x: 65, y: 18, scale: 1.0 };
+const S2_VIEWBOX = '0 0 400 450';
+const S2_SPEC_POS = { x: 44, y: 4, scale: 1.08 };
 const S2_ANCHORS: BradfordScene2Anchors = {
-  spectrometerChamber: { x: S2_SPEC_POS.x + 127, y: S2_SPEC_POS.y + 88 },
-  spectrometerLid: { x: S2_SPEC_POS.x + 127, y: S2_SPEC_POS.y + 34 },
-  spectrometerZero: { x: S2_SPEC_POS.x + 236, y: S2_SPEC_POS.y + 145 },
-  spectrometerDial: { x: S2_SPEC_POS.x + 88, y: S2_SPEC_POS.y + 151 },
+  spectrometerChamber: { x: S2_SPEC_POS.x + 127 * S2_SPEC_POS.scale, y: S2_SPEC_POS.y + 88 * S2_SPEC_POS.scale },
+  spectrometerLid: { x: S2_SPEC_POS.x + 127 * S2_SPEC_POS.scale, y: S2_SPEC_POS.y + 34 * S2_SPEC_POS.scale },
+  spectrometerZero: { x: S2_SPEC_POS.x + 236 * S2_SPEC_POS.scale, y: S2_SPEC_POS.y + 145 * S2_SPEC_POS.scale },
+  spectrometerDial: { x: S2_SPEC_POS.x + 88 * S2_SPEC_POS.scale, y: S2_SPEC_POS.y + 168 * S2_SPEC_POS.scale },
   tubes: {
-    S0: { x: 48, y: 242 },
-    S1: { x: 112, y: 242 },
-    S2: { x: 176, y: 242 },
-    S3: { x: 240, y: 242 },
-    S4: { x: 304, y: 242 },
-    S5: { x: 368, y: 242 },
+    S0: { x: 40, y: 248 },
+    S1: { x: 104, y: 248 },
+    S2: { x: 168, y: 248 },
+    S3: { x: 232, y: 248 },
+    S4: { x: 296, y: 248 },
+    S5: { x: 360, y: 248 },
   },
 };
 const S2_TRAPS: Record<'WATER' | 'TRAP_NARROW' | 'TRAP_STAINED', { x: number; y: number }> = {
-  WATER: { x: 105, y: 374 },
-  TRAP_NARROW: { x: 210, y: 374 },
-  TRAP_STAINED: { x: 315, y: 374 },
+  WATER: { x: 86, y: 372 },
+  TRAP_NARROW: { x: 200, y: 372 },
+  TRAP_STAINED: { x: 314, y: 372 },
 };
 
-const S3_VIEWBOX = '0 0 420 510';
-const S3_SPEC_POS = { x: 84, y: 10, scale: 0.86 };
+const S3_VIEWBOX = '0 0 400 456';
+const S3_SPEC_POS = { x: 64, y: 2, scale: 0.94 };
 const S3_ANCHORS: BradfordScene3Anchors = {
-  tipBox: { x: 56, y: 246 },
-  pipette: { x: 136, y: 242 },
-  wasteBin: { x: 204, y: 246 },
-  reagentBottle: { x: 282, y: 246 },
-  timerPad: { x: 364, y: 250 },
+  tipBox: { x: 48, y: 222 },
+  pipette: { x: 118, y: 224 },
+  wasteBin: { x: 180, y: 222 },
+  reagentBottle: { x: 246, y: 222 },
+  timerPad: { x: 338, y: 228 },
   bottles: {
-    UNK_A: { x: 64, y: 344 },
-    UNK_B: { x: 136, y: 344 },
-    PBS: { x: 208, y: 344 },
+    UNK_A: { x: 46, y: 356 },
+    UNK_B: { x: 114, y: 356 },
+    PBS: { x: 182, y: 356 },
   },
   tubes: {
-    UNK_A: { x: 274, y: 392 },
-    UNK_B: { x: 332, y: 392 },
-    DIL_B: { x: 386, y: 392 },
+    UNK_A: { x: 252, y: 368 },
+    UNK_B: { x: 312, y: 368 },
+    DIL_B: { x: 368, y: 368 },
   },
   chamber: {
     x: S3_SPEC_POS.x + 127 * S3_SPEC_POS.scale,
@@ -183,8 +185,6 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
     createInitialBradfordState(initialMode)
   );
   const [drag, setDrag] = useState<DragKind | null>(null);
-  const [pouringTubeId, setPouringTubeId] = useState<BradfordTubeId | null>(null);
-  const [mixingTubeId, setMixingTubeId] = useState<BradfordTubeId | null>(null);
   const [feedback, setFeedback] = useState<{ tone: 'ok' | 'warn'; text: string } | null>(null);
   const [showLabPad, setShowLabPad] = useState(false);
   const [showLogDrawer, setShowLogDrawer] = useState(false);
@@ -193,10 +193,9 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const rafRef = useRef<number | null>(null);
-  const pourTimeoutRef = useRef<number | null>(null);
-  const mixTimeoutRef = useRef<number | null>(null);
   const lastTickRef = useRef<number | null>(null);
-  const cuvetteSwipeStartYRef = useRef<number | null>(null);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const playSound = useCallback(
     (kind: 'click' | 'pop' | 'pour' | 'success' | 'warn') => {
@@ -209,12 +208,10 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
     [muted]
   );
 
-  // Cleanup timeouts/rAF on unmount
+  // Cleanup rAF on unmount
   useEffect(() => {
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
-      if (pourTimeoutRef.current !== null) window.clearTimeout(pourTimeoutRef.current);
-      if (mixTimeoutRef.current !== null) window.clearTimeout(mixTimeoutRef.current);
     };
   }, []);
 
@@ -292,23 +289,105 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
     []
   );
 
+  // Reusable continuous hold-to-pour hook for Coomassie G-250 (1.50 mL target)
+  const pourHook = useContinuousPour<BradfordTubeId>({
+    mode: state.mode,
+    ratePerSec: 1.05,
+    targetMl: 1.5,
+    maxCapacityMl: 2.35,
+    clampInTraining: true,
+    getCurrentMl: (tubeId) => stateRef.current.tubes[tubeId]?.coomassieMl ?? 0,
+    onPourStep: (tubeId, nextMl) => {
+      setState((prev) => ({
+        ...prev,
+        tubes: {
+          ...prev.tubes,
+          [tubeId]: {
+            ...prev.tubes[tubeId],
+            coomassieMl: nextMl,
+            incubationSec:
+              tubeId === 'DIL_B'
+                ? prev.scene3DilBElapsedSec
+                : prev.scene === 'scene3'
+                  ? 300
+                  : prev.tubes[tubeId].incubationSec,
+          },
+        },
+      }));
+    },
+  });
+
+  // Reusable real-gesture back-and-forth mixing hook (zero tap-to-shake!)
+  const mixHook = useTactileMixShake<BradfordTubeId>({
+    axis: 'horizontal',
+    minStartTravel: 20,
+    strokeDistance: 26,
+    requiredStrokes: 4,
+    foamSpeedThreshold: 520,
+    minFoamBiasA: 0.045,
+    maxFoamBiasA: 0.085,
+    onFoamArtifact: (targetId, foamBiasA) => {
+      setState((prev) => ({
+        ...prev,
+        errorsLog: appendError(prev, 'MIXING_FOAM_BUBBLES', {
+          impactA: foamBiasA,
+          idSuffix: targetId,
+        }),
+      }));
+      if (stateRef.current.mode === 'training') {
+        playSound('warn');
+        setFeedback({
+          tone: 'warn',
+          text: isAr
+            ? 'امزج بلطف لتفادي الفقاعات الرغوية (+A₅₉₅).'
+            : 'Mix gently to avoid protein foam bubbles (+A₅₉₅).',
+        });
+      }
+    },
+    onProgress: (targetId, snap, justCompleted) => {
+      if (justCompleted) playSound('success');
+      else playSound('pop');
+      setState((prev) => {
+        const t = prev.tubes[targetId];
+        if (!t) return prev;
+        return {
+          ...prev,
+          tubes: {
+            ...prev.tubes,
+            [targetId]: {
+              ...t,
+              mixProgress: snap.mixProgress,
+              mixed: t.mixed || snap.mixProgress >= 1,
+              hasFoamArtifact: t.hasFoamArtifact || snap.hasFoam,
+              foamBiasA: Math.max(t.foamBiasA ?? 0, snap.foamBiasA),
+            },
+          },
+        };
+      });
+    },
+  });
+
   // Sync mode switcher cleanly
   const handleModeChange = useCallback(
     (nextMode: LabMode) => {
+      pourHook.stopPour();
+      mixHook.resetMix();
       diag?.setMode?.(toLabRunMode(nextMode));
       setState(createInitialBradfordState(nextMode));
       setFeedback(null);
       setDrag(null);
     },
-    [diag]
+    [diag, mixHook, pourHook]
   );
 
   const handleReset = useCallback(() => {
+    pourHook.stopPour();
+    mixHook.resetMix();
     setState(createInitialBradfordState(state.mode));
     setFeedback(null);
     setDrag(null);
     playSound('click');
-  }, [state.mode, playSound]);
+  }, [mixHook, pourHook, state.mode, playSound]);
 
   // Compute live spectrometer chamber reading
   const chamberTube = state.chamberTubeId ? state.tubes[state.chamberTubeId] : null;
@@ -500,45 +579,61 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
     });
   }, [appendError, isAr, playSound]);
 
-  // Helper: mix / invert a tube by tap or vertical swipe
-  const triggerMixTube = useCallback(
-    (tubeId: BradfordTubeId) => {
-      playSound('pop');
-      setMixingTubeId(tubeId);
-      if (mixTimeoutRef.current !== null) window.clearTimeout(mixTimeoutRef.current);
-      mixTimeoutRef.current = window.setTimeout(() => setMixingTubeId(null), 460);
-      setState((prev) => {
-        const t = prev.tubes[tubeId];
-        if (t.coomassieMl < 1.0) return prev;
-        return {
-          ...prev,
-          tubes: {
-            ...prev.tubes,
-            [tubeId]: { ...t, mixed: true },
-          },
-        };
-      });
-    },
-    [playSound]
-  );
-
-  // Unified SVG Pointer Handlers
+  // Unified SVG Pointer Handlers (Zero tap-to-shake, continuous hold-to-pour)
   const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
     Math.hypot(a.x - b.x, a.y - b.y);
 
+  const findHoveredPourTube = useCallback(
+    (pt: { x: number; y: number }): BradfordTubeId | null => {
+      if (stateRef.current.scene === 'scene1') {
+        for (const id of STD_IDS) {
+          const anchor = S1_ANCHORS.tubes[id];
+          if (Math.abs(pt.x - anchor.x) < 34 && pt.y > anchor.y - 72 && pt.y < anchor.y + 38) {
+            return id;
+          }
+        }
+      } else if (stateRef.current.scene === 'scene3') {
+        for (const id of ['UNK_A', 'UNK_B', 'DIL_B'] as const) {
+          const anchor = S3_ANCHORS.tubes[id];
+          if (Math.abs(pt.x - anchor.x) < 32 && pt.y > anchor.y - 72 && pt.y < anchor.y + 38) {
+            return id;
+          }
+        }
+      }
+      return null;
+    },
+    []
+  );
+
   const handleSvgPointerMove = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
-      if (!drag) return;
       const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY, {
         pointerType: e.pointerType,
       });
+
+      if (mixHook.activeTarget) {
+        mixHook.moveMix(pt.x, pt.y, e.timeStamp);
+        return;
+      }
+
+      if (!drag) return;
       setDrag((prev) => (prev ? { ...prev, x: pt.x, y: pt.y } : null));
+
+      if (drag.type === 'coomassie') {
+        const hovered = findHoveredPourTube(pt);
+        pourHook.updateOverTarget(hovered);
+      }
     },
-    [drag]
+    [drag, findHoveredPourTube, mixHook, pourHook]
   );
 
   const handleSvgPointerUp = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
+      if (mixHook.activeTarget) {
+        mixHook.endMix();
+        return;
+      }
+      pourHook.stopPour();
       if (!drag) return;
       const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY, {
         pointerType: e.pointerType,
@@ -572,7 +667,7 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
           }
           // Check aspirating from any standard bottle S0..S5
           for (const id of STD_IDS) {
-            if (dist(pt, S1_ANCHORS.bottles[id]) < 34) {
+            if (dist(pt, S1_ANCHORS.bottles[id]) < 36) {
               if (!state.hasTip) {
                 playSound('warn');
                 if (state.mode === 'training') {
@@ -594,7 +689,7 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
           }
           // Check dispensing into any cuvette S0..S5
           for (const id of STD_IDS) {
-            if (dist(pt, S1_ANCHORS.tubes[id]) < 36 && state.loadedBottle) {
+            if (dist(pt, S1_ANCHORS.tubes[id]) < 38 && state.loadedBottle) {
               playSound('pour');
               setState((prev) => {
                 const srcId = prev.loadedBottle as BradfordBottleId;
@@ -641,21 +736,14 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
             }
           }
         } else if (drag.type === 'coomassie') {
-          for (const id of STD_IDS) {
-            if (dist(pt, S1_ANCHORS.tubes[id]) < 40) {
-              playSound('pour');
-              setPouringTubeId(id);
-              if (pourTimeoutRef.current !== null) window.clearTimeout(pourTimeoutRef.current);
-              pourTimeoutRef.current = window.setTimeout(() => setPouringTubeId(null), 480);
-              setState((prev) => ({
-                ...prev,
-                tubes: {
-                  ...prev.tubes,
-                  [id]: { ...prev.tubes[id], coomassieMl: 1.5 },
-                },
-              }));
-              return;
-            }
+          const hovered = findHoveredPourTube(pt);
+          if (hovered && state.mode === 'training' && state.tubes[hovered].coomassieMl < 1.38) {
+            setFeedback({
+              tone: 'warn',
+              text: isAr
+                ? 'استمر بالإمساك بزجاجة الكاشف فوق الخلية لسكب 1.50 mL.'
+                : 'Keep holding the dye bottle over the cuvette to pour 1.50 mL.',
+            });
           }
         }
         return;
@@ -781,25 +869,14 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
             }
           }
         } else if (drag.type === 'coomassie') {
-          for (const id of ['UNK_A', 'UNK_B', 'DIL_B'] as const) {
-            if (dist(pt, S3_ANCHORS.tubes[id]) < 36) {
-              playSound('pour');
-              setPouringTubeId(id);
-              if (pourTimeoutRef.current !== null) window.clearTimeout(pourTimeoutRef.current);
-              pourTimeoutRef.current = window.setTimeout(() => setPouringTubeId(null), 480);
-              setState((prev) => ({
-                ...prev,
-                tubes: {
-                  ...prev.tubes,
-                  [id]: {
-                    ...prev.tubes[id],
-                    coomassieMl: 1.5,
-                    incubationSec: id === 'DIL_B' ? prev.scene3DilBElapsedSec : 300,
-                  },
-                },
-              }));
-              return;
-            }
+          const hovered = findHoveredPourTube(pt);
+          if (hovered && state.mode === 'training' && state.tubes[hovered].coomassieMl < 1.38) {
+            setFeedback({
+              tone: 'warn',
+              text: isAr
+                ? 'استمر بالإمساك بزجاجة الكاشف فوق الخلية لسكب 1.50 mL.'
+                : 'Keep holding the dye bottle over the cuvette to pour 1.50 mL.',
+            });
           }
         } else if (drag.type === 'cuvette') {
           if (dist(pt, S3_ANCHORS.chamber) < 58) {
@@ -813,7 +890,7 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
         }
       }
     },
-    [appendError, drag, isAr, playSound, state]
+    [appendError, drag, findHoveredPourTube, isAr, mixHook, playSound, pourHook, state]
   );
 
   // Cue calculation (strictly null in exam mode!)
@@ -875,12 +952,8 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
     playSound(evalResult.passed ? 'success' : 'warn');
   };
 
-  // Telemetry chip for PinnedStepBanner
-  const telemetryPill = (
-    <span dir="ltr" className="font-lab-mono text-xs font-extrabold text-sky-900">
-      {`λ: ${state.wavelengthNm} nm • A: ${chamberReading.displayedA.toFixed(3)}`}
-    </span>
-  );
+  // Compact isolated LTR status pill for LabInstructionBanner
+  const telemetryPill = `${state.wavelengthNm} nm • ${chamberReading.displayedA.toFixed(3)} A`;
 
   // Scene 4 calibration plot points
   const chartPoints = useMemo(() => {
@@ -985,6 +1058,9 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
         coomassieMl={chamberTube.coomassieMl}
         concMgMl={chamberTube.effectiveConcMgMl}
         mixed={chamberTube.mixed}
+        mixProgress={chamberTube.mixProgress ?? (chamberTube.mixed ? 1 : 0)}
+        hasFoam={chamberTube.hasFoamArtifact}
+        isAr={isAr}
         elapsedSec={chamberTube.incubationSec}
         testId="chamber-bradford-cuvette"
         onPointerDown={
@@ -1082,6 +1158,8 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
               type="button"
               data-testid={`bradford-tab-${sc.id}`}
               onClick={() => {
+                pourHook.stopPour();
+                mixHook.resetMix();
                 setState((prev) => ({ ...prev, scene: sc.id, timerRunning: false }));
                 setDrag(null);
                 setFeedback(null);
@@ -1099,13 +1177,13 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
         })}
       </nav>
 
-      {/* Pinned Instruction Banner (Always Visible in Scenes 1–3) */}
+      {/* Top Pinned Instruction Banner (Directly below scene tabs) */}
       {state.scene !== 'scene4' && (
-        <div className="shrink-0 sticky top-0 z-30 px-2 pt-1.5">
-          <PinnedStepBanner
+        <div className="shrink-0 z-30">
+          <LabInstructionBanner
             mode={state.mode}
             instruction={renderChemBidi(instructionText, isAr)}
-            rightSlot={telemetryPill}
+            statusPill={state.scene === 'scene1' ? undefined : telemetryPill}
             onShowMe={
               state.mode === 'training' && activeCue
                 ? () => setCueForceTrigger((n) => n + 1)
@@ -1116,7 +1194,7 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
           {feedback && state.mode === 'training' && (
             <div
               role="status"
-              className={`mt-1 rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs font-bold ${
+              className={`mx-2 mt-1 rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs font-bold ${
                 feedback.tone === 'ok'
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   : 'bg-amber-50 border-amber-300 text-amber-950'
@@ -1145,20 +1223,25 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
 
       {/* ---------------- ACTIVE WORKBENCH (SCENES 1–3) ---------------- */}
       {state.scene !== 'scene4' && (
-        <main className="flex-1 min-h-0 flex flex-col p-2 gap-1.5 overflow-hidden">
+        <main className="flex-1 min-h-0 flex flex-col p-1.5 gap-1.5 overflow-hidden">
           <div className="flex-1 min-h-0 rounded-2xl bg-white border border-slate-200 shadow-xs overflow-hidden flex flex-col">
-            {/* Training-only color legend (Scene 1) or dual-peak spectrum overlay (Scene 2) */}
+            {/* Training-only color legend (Scene 1) — strictly hidden in Exam Mode */}
             {state.mode === 'training' && state.scene === 'scene1' && (
               <div className="shrink-0 px-2 pt-1.5">
                 <BradfordColorScaleSVG isAr={isAr} />
               </div>
             )}
-            {state.mode === 'training' && state.scene === 'scene2' && (
-              <div className="shrink-0 px-2 pt-1.5 h-[72px]">
+            {/* Dual-peak spectrum chart (Scene 2) — hides 595 nm peak & bound curve in Exam Mode until swept */}
+            {state.scene === 'scene2' && (
+              <div className="shrink-0 px-2 pt-1.5 h-[94px] sm:h-[106px]">
                 <BradfordSpectrumOverlaySVG
                   lang={language}
                   currentLambdaNm={state.wavelengthNm}
-                  highlightPeak
+                  highlightPeak={state.mode === 'training'}
+                  showBoundCurve={
+                    state.mode === 'training' ||
+                    Math.abs(state.wavelengthNm - BRADFORD_LAMBDA_PEAK_NM) <= 22
+                  }
                 />
               </div>
             )}
@@ -1180,17 +1263,20 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                 onPointerUp={handleSvgPointerUp}
                 onPointerCancel={handleSvgPointerUp}
               >
-                {/* Clean lab bench surface */}
-                <rect width="420" height="520" fill="#F8FAFC" />
-                <rect x="0" y="388" width="420" height="140" fill="#E2E8F0" opacity="0.55" />
-                <line x1="0" y1="388" x2="420" y2="388" stroke="#CBD5E1" strokeWidth="1.6" />
+                {/* Clean grounded lab bench surface */}
+                <rect width="400" height="470" fill="#F8FAFC" />
+                <rect x="0" y="346" width="400" height="128" fill="#E2E8F0" opacity="0.58" />
+                <line x1="0" y1="346" x2="400" y2="346" stroke="#CBD5E1" strokeWidth="1.6" />
 
                 {/* ========== SCENE 1: PREP STANDARDS S0–S5 ========== */}
                 {state.scene === 'scene1' && (
                   <>
+                    <line x1="14" y1="126" x2="386" y2="126" stroke="#E2E8F0" strokeWidth="1.4" />
+
                     <BradfordTipBoxSVG
                       x={S1_ANCHORS.tipBox.x}
                       y={S1_ANCHORS.tipBox.y}
+                      scale={0.94}
                       usedCount={state.tipAttachedIndex}
                       lang={language}
                       highlight={activeCue?.stepId.startsWith('s1-tip')}
@@ -1198,6 +1284,7 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                     <BradfordWasteBinSVG
                       x={S1_ANCHORS.wasteBin.x}
                       y={S1_ANCHORS.wasteBin.y}
+                      scale={0.94}
                       count={state.tipsChangedCount}
                       lang={language}
                       highlight={activeCue?.stepId.startsWith('s1-eject')}
@@ -1209,6 +1296,7 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                         key={id}
                         x={S1_ANCHORS.bottles[id].x}
                         y={S1_ANCHORS.bottles[id].y}
+                        scale={1.0}
                         label={id}
                         subLabel={`${(idx * 0.2).toFixed(1)}`}
                         accent={idx === 0 ? '#9A3412' : '#0284C7'}
@@ -1217,28 +1305,47 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                       />
                     ))}
 
-                    {/* Cuvette Rack Base */}
-                    <rect x="18" y="370" width="384" height="18" rx="6" fill="#475569" />
+                    {/* Cuvette Rack Shelf Base */}
+                    <rect x="12" y="316" width="376" height="15" rx="5" fill="#475569" />
 
-                    {/* 6 Clean Matched 1.00 cm Cuvettes */}
+                    {/* 6 Clean Matched 1.00 cm Cuvettes (REAL drag-oscillation mixing — zero tap-to-shake!) */}
                     {STD_IDS.map((id) => {
                       const t = state.tubes[id];
-                      const isMix = mixingTubeId === id;
+                      const snap = mixHook.getSnapshot(
+                        id,
+                        t.mixProgress ?? (t.mixed ? 1 : 0),
+                        t.hasFoamArtifact
+                      );
+                      const isActiveMix = mixHook.activeTarget === id;
                       return (
                         <BradfordCuvetteSVG
                           key={id}
-                          x={S1_ANCHORS.tubes[id].x}
+                          x={S1_ANCHORS.tubes[id].x + (isActiveMix ? mixHook.activeOffset.x : 0)}
                           y={S1_ANCHORS.tubes[id].y - 38}
-                          scale={0.95}
+                          scale={1.02}
                           label={id}
-                          subLabel={t.mixed ? '✓' : t.coomassieMl >= 1.2 ? (isAr ? 'امزج' : 'Mix') : '1 cm'}
+                          subLabel={
+                            t.mixed
+                              ? '✓'
+                              : t.coomassieMl >= 1.2
+                                ? isAr
+                                  ? 'اسحب ↔'
+                                  : 'Mix ↔'
+                                : '1 cm'
+                          }
                           kind={t.kind}
                           sampleUl={t.sampleUl}
                           coomassieMl={t.coomassieMl}
                           concMgMl={t.effectiveConcMgMl}
                           mixed={t.mixed}
+                          mixProgress={snap.mixProgress}
+                          sloshAngle={snap.sloshAngle}
+                          showMixRing={isActiveMix}
+                          hasFoam={snap.hasFoam}
+                          showTapHint={snap.showTapHint}
+                          isAr={isAr}
                           elapsedSec={state.scene1ElapsedSec}
-                          tiltDeg={isMix ? 24 : 0}
+                          tiltDeg={snap.tiltDeg}
                           highlight={
                             activeCue?.stepId === `s1-disp-${id}` ||
                             activeCue?.stepId === `s1-dye-${id}` ||
@@ -1246,26 +1353,24 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                           }
                           testId={`cuvette-${id}`}
                           onPointerDown={(e) => {
-                            if (t.coomassieMl >= 1.2) {
+                            if (t.coomassieMl >= 1.1 && !t.mixed) {
                               e.stopPropagation();
-                              cuvetteSwipeStartYRef.current = e.clientY;
+                              e.currentTarget.setPointerCapture?.(e.pointerId);
+                              const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+                                pointerType: e.pointerType,
+                              });
+                              mixHook.startMix(id, pt.x, pt.y, e.timeStamp);
                             }
-                          }}
-                          onPointerUp={(e) => {
-                            if (t.coomassieMl >= 1.2 && cuvetteSwipeStartYRef.current !== null) {
-                              e.stopPropagation();
-                              triggerMixTube(id);
-                            }
-                            cuvetteSwipeStartYRef.current = null;
                           }}
                         />
                       );
                     })}
 
-                    {/* Accelerated 5:00 min Incubation Timer Pad */}
+                    {/* Large Realistic Room-Temp Incubation Timer Pad (05:00 -> 00:00) */}
                     <BradfordTimerPadSVG
                       x={S1_ANCHORS.timerPad.x}
                       y={S1_ANCHORS.timerPad.y}
+                      scale={1.16}
                       elapsedSec={state.scene1ElapsedSec}
                       running={state.timerRunning}
                       lang={language}
@@ -1282,13 +1387,19 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                       }}
                     />
 
-                    {/* Amber Coomassie G-250 Bottle (draggable 1:1) */}
+                    {/* Amber Coomassie G-250 Bottle (Continuous Hold-to-Pour!) */}
                     <CoomassieBottleSVG
                       x={drag?.type === 'coomassie' ? drag.x : S1_ANCHORS.reagentBottle.x}
                       y={drag?.type === 'coomassie' ? drag.y : S1_ANCHORS.reagentBottle.y}
-                      scale={0.84}
-                      tiltDeg={drag?.type === 'coomassie' ? -36 : pouringTubeId ? -42 : 0}
-                      isPouring={!!pouringTubeId}
+                      scale={0.88}
+                      tiltDeg={
+                        pourHook.isPouring
+                          ? -44
+                          : drag?.type === 'coomassie'
+                            ? -28
+                            : 0
+                      }
+                      isPouring={pourHook.isPouring}
                       highlight={activeCue?.stepId.startsWith('s1-dye')}
                       lang={language}
                       onPointerDown={(e) => {
@@ -1305,6 +1416,7 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                     <BradfordMicropipetteSVG
                       x={drag?.type === 'pipette' ? drag.x : S1_ANCHORS.pipette.x}
                       y={drag?.type === 'pipette' ? drag.y : S1_ANCHORS.pipette.y}
+                      scale={0.94}
                       hasTip={state.hasTip}
                       loadedVolumeUl={state.loadedVolumeUl}
                       isDirtyTip={state.tipDirtyWithConcMgMl > 0 && state.loadedVolumeUl === 0}
@@ -1365,7 +1477,7 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                     />
 
                     {/* Main Rack: S0–S5 clean matched 1.00 cm cuvettes */}
-                    <rect x="18" y="300" width="384" height="14" rx="5" fill="#475569" />
+                    <rect x="12" y="280" width="376" height="14" rx="5" fill="#475569" />
                     {STD_IDS.map((id) => {
                       const t = state.tubes[id];
                       const isDraggingThis = drag?.type === 'cuvette' && drag.id === id;
@@ -1376,9 +1488,9 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                           key={id}
                           x={isDraggingThis ? drag.x : S2_ANCHORS.tubes[id].x}
                           y={isDraggingThis ? drag.y - 34 : S2_ANCHORS.tubes[id].y - 34}
-                          scale={0.92}
+                          scale={1.0}
                           label={id}
-                          subLabel="1.00 cm"
+                          subLabel={state.mode === 'training' ? '1.00 cm' : undefined}
                           kind={t.kind}
                           sampleUl={Math.max(100, t.sampleUl)}
                           coomassieMl={Math.max(1.5, t.coomassieMl)}
@@ -1387,6 +1499,7 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                           elapsedSec={Math.max(300, t.incubationSec)}
                           recordedA={t.recordedA}
                           isRead={t.isRead}
+                          isAr={isAr}
                           highlight={activeCue?.stepId === `s2-insert-${id}`}
                           testId={`s2-cuvette-${id}`}
                           onPointerDown={(e) => {
@@ -1401,26 +1514,53 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                       );
                     })}
 
-                    {/* Trap / Reference Row: dH₂O + Narrow 0.50 cm + Stained Reused */}
-                    <rect x="40" y="432" width="340" height="14" rx="5" fill="#64748B" />
+                    {/* Trap / Reference Row: Exam Mode hides +0.110 A / ضيقة giveaway labels! */}
+                    <rect x="34" y="405" width="332" height="14" rx="5" fill="#64748B" />
                     {(['WATER', 'TRAP_NARROW', 'TRAP_STAINED'] as const).map((id) => {
                       const t = state.tubes[id];
                       const isDraggingThis = drag?.type === 'cuvette' && drag.id === id;
                       if (state.chamberTubeId === id && !isDraggingThis) return null;
+                      const trapLabel =
+                        state.mode === 'training'
+                          ? id === 'WATER'
+                            ? 'dH₂O'
+                            : id === 'TRAP_NARROW'
+                              ? '0.50 cm'
+                              : isAr
+                                ? 'مصبوغة'
+                                : 'Stained'
+                          : id === 'WATER'
+                            ? 'dH₂O'
+                            : id === 'TRAP_NARROW'
+                              ? 'Cuv-X'
+                              : 'Cuv-Y';
+                      const trapSubLabel =
+                        state.mode === 'training'
+                          ? id === 'WATER'
+                            ? isAr
+                              ? 'ماء'
+                              : 'Water'
+                            : id === 'TRAP_NARROW'
+                              ? isAr
+                                ? 'ضيقة'
+                                : 'Narrow'
+                              : '+0.110 A'
+                          : undefined;
                       return (
                         <BradfordCuvetteSVG
                           key={id}
                           x={isDraggingThis ? drag.x : S2_TRAPS[id].x}
                           y={isDraggingThis ? drag.y - 34 : S2_TRAPS[id].y - 34}
-                          scale={0.92}
-                          label={id === 'WATER' ? 'dH₂O' : id === 'TRAP_NARROW' ? '0.50 cm' : isAr ? 'مصبوغة' : 'Stained'}
-                          subLabel={id === 'WATER' ? (isAr ? 'ماء' : 'Water') : id === 'TRAP_NARROW' ? (isAr ? 'ضيقة' : 'Narrow') : '+0.110 A'}
+                          scale={1.04}
+                          label={trapLabel}
+                          subLabel={trapSubLabel}
                           kind={t.kind}
                           sampleUl={t.sampleUl}
                           coomassieMl={t.coomassieMl}
                           concMgMl={t.effectiveConcMgMl}
                           mixed={true}
                           elapsedSec={300}
+                          isAr={isAr}
                           testId={`s2-trap-${id}`}
                           onPointerDown={(e) => {
                             e.stopPropagation();
@@ -1464,9 +1604,12 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                       }
                     />
 
+                    <line x1="14" y1="286" x2="386" y2="286" stroke="#CBD5E1" strokeWidth="1.4" />
+
                     <BradfordTipBoxSVG
                       x={S3_ANCHORS.tipBox.x}
                       y={S3_ANCHORS.tipBox.y}
+                      scale={0.78}
                       usedCount={state.tipAttachedIndex}
                       lang={language}
                       highlight={activeCue?.stepId.startsWith('s3-tip')}
@@ -1474,12 +1617,14 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                     <BradfordWasteBinSVG
                       x={S3_ANCHORS.wasteBin.x}
                       y={S3_ANCHORS.wasteBin.y}
+                      scale={0.8}
                       count={state.tipsChangedCount}
                       lang={language}
                     />
                     <BradfordTimerPadSVG
                       x={S3_ANCHORS.timerPad.x}
                       y={S3_ANCHORS.timerPad.y}
+                      scale={0.64}
                       elapsedSec={state.scene3DilBElapsedSec}
                       running={state.timerRunning}
                       lang={language}
@@ -1496,20 +1641,22 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                       }}
                     />
 
-                    {/* Sample & Buffer Bottles */}
+                    {/* Sample & Buffer Bottles (clean PBS label — no PBS / dH2O dual text) */}
                     <BradfordStandardBottleSVG
                       x={S3_ANCHORS.bottles.UNK_A.x}
                       y={S3_ANCHORS.bottles.UNK_A.y}
+                      scale={1.06}
                       label="Unk A"
-                      subLabel="100 µL"
+                      subLabel={state.mode === 'training' ? '100 µL' : undefined}
                       accent="#059669"
                       highlight={activeCue?.stepId === 's3-asp-UNK_A'}
                     />
                     <BradfordStandardBottleSVG
                       x={S3_ANCHORS.bottles.UNK_B.x}
                       y={S3_ANCHORS.bottles.UNK_B.y}
+                      scale={1.06}
                       label="Unk B"
-                      subLabel="50/100"
+                      subLabel={state.mode === 'training' ? '50/100 µL' : undefined}
                       accent="#E11D48"
                       highlight={
                         activeCue?.stepId === 's3-asp-UNK_B' ||
@@ -1519,36 +1666,60 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                     <BradfordStandardBottleSVG
                       x={S3_ANCHORS.bottles.PBS.x}
                       y={S3_ANCHORS.bottles.PBS.y}
+                      scale={1.06}
                       label="PBS"
-                      subLabel="dH₂O"
+                      subLabel={isAr ? 'مخفّف PBS' : 'PBS Buffer'}
                       accent="#0284C7"
                       highlight={activeCue?.stepId === 's3-asp-pbs'}
                     />
 
-                    {/* Rack for Unk A, Unk B, B (1:2) */}
-                    <rect x="242" y="438" width="170" height="14" rx="5" fill="#475569" />
+                    {/* Unified Right Cuvette Shelf for Unk A, Unk B, B (1:2) */}
+                    <rect x="218" y="401" width="176" height="14" rx="5" fill="#475569" />
                     {(['UNK_A', 'UNK_B', 'DIL_B'] as const).map((id) => {
                       const t = state.tubes[id];
                       const isDraggingThis = drag?.type === 'cuvette' && drag.id === id;
                       if (state.chamberTubeId === id && !isDraggingThis) return null;
+                      const snap = mixHook.getSnapshot(
+                        id,
+                        t.mixProgress ?? (t.mixed ? 1 : 0),
+                        t.hasFoamArtifact
+                      );
+                      const isActiveMix = mixHook.activeTarget === id;
+                      const trainingSub =
+                        state.mode === 'training'
+                          ? id === 'DIL_B'
+                            ? '50+50 µL'
+                            : '100 µL'
+                          : undefined;
                       return (
                         <BradfordCuvetteSVG
                           key={id}
-                          x={isDraggingThis ? drag.x : S3_ANCHORS.tubes[id].x}
+                          x={
+                            isDraggingThis
+                              ? drag.x
+                              : S3_ANCHORS.tubes[id].x + (isActiveMix ? mixHook.activeOffset.x : 0)
+                          }
                           y={isDraggingThis ? drag.y - 34 : S3_ANCHORS.tubes[id].y - 34}
-                          scale={0.84}
+                          scale={1.0}
                           label={id === 'UNK_A' ? 'A' : id === 'UNK_B' ? 'B' : 'B(1:2)'}
+                          subLabel={trainingSub}
                           kind={t.kind}
                           sampleUl={t.sampleUl}
                           bufferUl={t.bufferUl}
                           coomassieMl={t.coomassieMl}
                           concMgMl={t.effectiveConcMgMl}
                           mixed={t.mixed}
+                          mixProgress={snap.mixProgress}
+                          sloshAngle={snap.sloshAngle}
+                          showMixRing={isActiveMix}
+                          hasFoam={snap.hasFoam}
+                          showTapHint={snap.showTapHint}
+                          isAr={isAr}
                           elapsedSec={id === 'DIL_B' ? state.scene3DilBElapsedSec : t.incubationSec}
                           recordedA={t.recordedA}
                           isRead={t.isRead}
                           isOverRange={t.recordedA !== null && t.recordedA > BRADFORD_LINEAR_MAX_A + 0.04}
-                          tiltDeg={mixingTubeId === id ? 22 : 0}
+                          tiltDeg={snap.tiltDeg}
                           highlight={
                             activeCue?.stepId.includes(`-${id}`) ||
                             (id === 'DIL_B' && activeCue?.stepId.includes('dilb'))
@@ -1556,15 +1727,16 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                           testId={`s3-cuvette-${id}`}
                           onPointerDown={(e) => {
                             e.stopPropagation();
-                            if (t.coomassieMl >= 1.2 && !t.mixed) {
-                              triggerMixTube(id);
+                            e.currentTarget.setPointerCapture?.(e.pointerId);
+                            const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY, {
+                              pointerType: e.pointerType,
+                            });
+                            // Real back-and-forth drag mixing BEFORE cuvette is homogenized (zero tap-to-shake!)
+                            if (t.coomassieMl >= 1.1 && !t.mixed) {
+                              mixHook.startMix(id, pt.x, pt.y, e.timeStamp);
                               return;
                             }
-                            if (t.coomassieMl >= 1.2 && t.mixed) {
-                              e.currentTarget.setPointerCapture?.(e.pointerId);
-                              const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY, {
-                                pointerType: e.pointerType,
-                              });
+                            if (t.coomassieMl >= 1.1 && t.mixed) {
                               setDrag({ type: 'cuvette', id, x: pt.x, y: pt.y });
                             }
                           }}
@@ -1572,13 +1744,19 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                       );
                     })}
 
-                    {/* Coomassie bottle */}
+                    {/* Coomassie bottle (Continuous Hold-to-Pour!) */}
                     <CoomassieBottleSVG
                       x={drag?.type === 'coomassie' ? drag.x : S3_ANCHORS.reagentBottle.x}
                       y={drag?.type === 'coomassie' ? drag.y : S3_ANCHORS.reagentBottle.y}
-                      scale={0.72}
-                      tiltDeg={drag?.type === 'coomassie' ? -36 : pouringTubeId ? -42 : 0}
-                      isPouring={!!pouringTubeId}
+                      scale={0.76}
+                      tiltDeg={
+                        pourHook.isPouring
+                          ? -44
+                          : drag?.type === 'coomassie'
+                            ? -28
+                            : 0
+                      }
+                      isPouring={pourHook.isPouring}
                       highlight={activeCue?.stepId.startsWith('s3-dye')}
                       lang={language}
                       onPointerDown={(e) => {
@@ -1595,6 +1773,7 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                     <BradfordMicropipetteSVG
                       x={drag?.type === 'pipette' ? drag.x : S3_ANCHORS.pipette.x}
                       y={drag?.type === 'pipette' ? drag.y : S3_ANCHORS.pipette.y}
+                      scale={0.86}
                       hasTip={state.hasTip}
                       loadedVolumeUl={state.loadedVolumeUl}
                       isDragging={drag?.type === 'pipette'}
@@ -1615,13 +1794,29 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                   </>
                 )}
 
-                {/* Single-Source-of-Truth GhostDragCue (strictly null in exam mode!) */}
-                {state.mode === 'training' && activeCue && !drag && (
+                {/* Single-Source-of-Truth GhostDragCue (strictly null in exam mode; offset clear of 05:00 & tip label) */}
+                {state.mode === 'training' && activeCue && !drag && !mixHook.activeTarget && (
                   <GhostDragCue
                     active={true}
                     stepKey={activeCue.stepId}
-                    from={activeCue.from}
-                    to={activeCue.to}
+                    from={
+                      activeCue.stepId === 's1-start-timer'
+                        ? { x: S1_ANCHORS.timerPad.x + 56, y: S1_ANCHORS.timerPad.y + 4 }
+                        : activeCue.stepId === 's3-timer-dilb'
+                          ? { x: S3_ANCHORS.timerPad.x + 30, y: S3_ANCHORS.timerPad.y + 2 }
+                          : activeCue.stepId.startsWith('s3-tip')
+                            ? { x: S3_ANCHORS.tipBox.x, y: S3_ANCHORS.tipBox.y - 12 }
+                            : activeCue.from
+                    }
+                    to={
+                      activeCue.stepId === 's1-start-timer'
+                        ? { x: S1_ANCHORS.timerPad.x + 56, y: S1_ANCHORS.timerPad.y + 4 }
+                        : activeCue.stepId === 's3-timer-dilb'
+                          ? { x: S3_ANCHORS.timerPad.x + 30, y: S3_ANCHORS.timerPad.y + 2 }
+                          : activeCue.stepId.startsWith('s3-tip')
+                            ? { x: S3_ANCHORS.tipBox.x, y: S3_ANCHORS.tipBox.y - 12 }
+                            : activeCue.to
+                    }
                     actionType={activeCue.kind}
                     forceShowTrigger={cueForceTrigger}
                     idleDelayMs={6000}

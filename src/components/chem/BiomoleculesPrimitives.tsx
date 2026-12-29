@@ -23,7 +23,7 @@ export interface AssayTestTubeSVGProps {
   id: BiomoleculeTubeId;
   x: number;
   y: number;
-  sampleMl: number; // 0..2.0
+  sampleMl: number; // 0..3.8 (target 2.0 mL)
   visual: TubeVisualAppearance;
   label: string;
   reagentHint?: string;
@@ -32,6 +32,15 @@ export interface AssayTestTubeSVGProps {
   boiling?: boolean;
   selected?: boolean;
   highlighted?: boolean;
+  /** Shows the crisp 2.0 mL target line in Training Mode ONLY */
+  showTargetLine?: boolean;
+  /** Floating live volume gauge shown strictly while actively pouring */
+  liveGauge?: {
+    currentMl: number;
+    targetMl: number;
+    showTarget: boolean; // true in training, false in exam
+    color?: string;
+  } | null;
   swirlAngleDeg?: number;
   shakeOffsetX?: number;
   shakeOffsetY?: number;
@@ -57,6 +66,8 @@ export const AssayTestTubeSVG: React.FC<AssayTestTubeSVGProps> = ({
   boiling = false,
   selected = false,
   highlighted = false,
+  showTargetLine = false,
+  liveGauge = null,
   swirlAngleDeg = 0,
   shakeOffsetX = 0,
   shakeOffsetY = 0,
@@ -69,12 +80,22 @@ export const AssayTestTubeSVG: React.FC<AssayTestTubeSVGProps> = ({
 }) => {
   const clipId = `bio-tube-clip-${id}-${Math.round(scale * 100)}`;
   const gradGlassId = `bio-tube-glass-${id}`;
-  const hasLiquid = visual.statusCode !== 'empty';
-  // Total liquid height scales smoothly with sample + reagent presence
-  const baseFill = sampleMl > 0 ? Math.min(1, sampleMl / 2.0) * 58 : 0;
-  const reagentBonus = visual.statusCode === 'reagent-only' ? 28 : hasLiquid ? 16 : 0;
-  const fillHeight = Math.min(78, Math.max(hasLiquid ? 22 : 0, baseFill + reagentBonus));
-  const surfaceY = 46 - fillHeight; // tube interior bottom y=46, top rim y=-54
+  const gradSampleId = `bio-sample-sky-${id}`;
+  const hasLiquid = visual.statusCode !== 'empty' || sampleMl >= 0.08;
+  // Interior bottom y=46, top rim y=-52 (total usable interior height ~92 units → 3.8 mL max)
+  // 1.0 mL ≈ 20px, 2.0 mL ≈ 40px, 3.0 mL ≈ 60px, 3.8 mL ≈ 76px
+  const sampleHeight = sampleMl > 0 ? Math.min(76, (sampleMl / 3.8) * 76) : 0;
+  const reagentBonus =
+    visual.statusCode === 'reagent-only'
+      ? 26
+      : visual.statusCode !== 'sample-only' && visual.statusCode !== 'empty'
+        ? 14
+        : 0;
+  const fillHeight = hasLiquid ? Math.min(84, Math.max(sampleMl >= 0.08 ? 4 : 20, sampleHeight + reagentBonus)) : 0;
+  const surfaceY = 46 - fillHeight;
+  const targetLineY = 46 - (2.0 / 3.8) * 76; // exact 2.0 mL graduation line (~6.0)
+  const isSampleOnly = visual.statusCode === 'sample-only';
+  const liquidOpacity = isSampleOnly ? 0.8 : visual.dilutedSignal ? 0.72 : 0.96;
 
   return (
     <g
@@ -91,11 +112,15 @@ export const AssayTestTubeSVG: React.FC<AssayTestTubeSVGProps> = ({
           <path d="M -16,-52 L 16,-52 L 16,28 A 16,18 0 0 1 -16,28 Z" />
         </clipPath>
         <linearGradient id={gradGlassId} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="rgba(255,255,255,0.65)" />
+          <stop offset="0%" stopColor="rgba(255,255,255,0.68)" />
           <stop offset="18%" stopColor="rgba(255,255,255,0.14)" />
           <stop offset="55%" stopColor="rgba(148,163,184,0.06)" />
-          <stop offset="86%" stopColor="rgba(255,255,255,0.30)" />
+          <stop offset="86%" stopColor="rgba(255,255,255,0.32)" />
           <stop offset="100%" stopColor="rgba(100,116,139,0.22)" />
+        </linearGradient>
+        <linearGradient id={gradSampleId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#BAE6FD" stopOpacity="0.78" />
+          <stop offset="100%" stopColor="#7DD3FC" stopOpacity="0.82" />
         </linearGradient>
       </defs>
 
@@ -107,9 +132,9 @@ export const AssayTestTubeSVG: React.FC<AssayTestTubeSVGProps> = ({
           width="48"
           height="112"
           rx="20"
-          fill={highlighted ? 'rgba(14,165,233,0.14)' : 'rgba(16,185,129,0.12)'}
+          fill={highlighted ? 'rgba(14,165,233,0.16)' : 'rgba(16,185,129,0.14)'}
           stroke={highlighted ? '#0284C7' : '#059669'}
-          strokeWidth="2"
+          strokeWidth="2.2"
           strokeDasharray={highlighted ? '4 3' : undefined}
         />
       )}
@@ -117,22 +142,23 @@ export const AssayTestTubeSVG: React.FC<AssayTestTubeSVGProps> = ({
       {/* Subtle glass body backing */}
       <path
         d="M -17,-54 L 17,-54 L 17,28 A 17,19 0 0 1 -17,28 Z"
-        fill="rgba(241,245,249,0.45)"
-        stroke="#64748B"
-        strokeWidth="1.6"
+        fill="rgba(241,245,249,0.52)"
+        stroke="#475569"
+        strokeWidth="1.7"
       />
 
       {/* Clipped interior liquid, rings, droplets, precipitates */}
       <g clipPath={`url(#${clipId})`}>
         {hasLiquid && (
           <>
-            {/* Main liquid column */}
+            {/* Main liquid column (crisp pale sky-blue gradient for aqueous sample!) */}
             <rect
               x="-18"
               y={surfaceY}
               width="36"
               height={48 - surfaceY + 4}
-              fill={visual.liquidColor}
+              fill={isSampleOnly ? `url(#${gradSampleId})` : visual.liquidColor}
+              opacity={liquidOpacity}
             />
 
             {/* Subtle depth shadow at right side of liquid */}
@@ -141,8 +167,21 @@ export const AssayTestTubeSVG: React.FC<AssayTestTubeSVGProps> = ({
               y={surfaceY}
               width="12"
               height={48 - surfaceY + 4}
-              fill="rgba(15,23,42,0.12)"
+              fill={isSampleOnly ? 'rgba(2,132,199,0.14)' : 'rgba(15,23,42,0.12)'}
             />
+
+            {/* Vertical specular reflection inside liquid */}
+            {isSampleOnly && (
+              <rect
+                x="-12"
+                y={surfaceY + 2}
+                width="3"
+                height={Math.max(4, 44 - surfaceY)}
+                rx="1.5"
+                fill="#FFFFFF"
+                opacity="0.65"
+              />
+            )}
 
             {/* Unmixed / Biuret violet / Lugol surface ring */}
             {visual.topRingColor && !visual.lipidRingActive && (
@@ -210,20 +249,33 @@ export const AssayTestTubeSVG: React.FC<AssayTestTubeSVGProps> = ({
               </g>
             )}
 
-            {/* Concave meniscus arc */}
+            {/* Concave meniscus arc (#0284C7 1.5px for clear sample readability) */}
             <path
               d={`M -16,${surfaceY} Q 0,${surfaceY + 4.5} 16,${surfaceY}`}
               fill="none"
-              stroke="rgba(255,255,255,0.8)"
-              strokeWidth="1.8"
+              stroke={isSampleOnly ? '#0284C7' : 'rgba(255,255,255,0.82)'}
+              strokeWidth={isSampleOnly ? '1.5' : '1.8'}
             />
           </>
         )}
 
-        {/* Volume graduation ticks */}
-        <line x1="8" y1="-22" x2="14" y2="-22" stroke="#64748B" strokeWidth="1" opacity="0.6" />
-        <line x1="10" y1="0" x2="14" y2="0" stroke="#64748B" strokeWidth="1" opacity="0.6" />
-        <line x1="8" y1="20" x2="14" y2="20" stroke="#64748B" strokeWidth="1" opacity="0.6" />
+        {/* Volume graduation ticks (1.0 / 2.0 / 3.0 mL) */}
+        <line x1="7" y1={46 - (3.0 / 3.8) * 76} x2="15" y2={46 - (3.0 / 3.8) * 76} stroke="#334155" strokeWidth="1.2" opacity="0.72" />
+        <line x1="5" y1={targetLineY} x2="15" y2={targetLineY} stroke="#0F172A" strokeWidth="1.3" opacity="0.82" />
+        <line x1="7" y1={46 - (1.0 / 3.8) * 76} x2="15" y2={46 - (1.0 / 3.8) * 76} stroke="#334155" strokeWidth="1.2" opacity="0.72" />
+
+        {/* Training-ONLY target line at 2.0 mL (strictly hidden in Exam Mode!) */}
+        {showTargetLine && (
+          <line
+            x1="-16"
+            y1={targetLineY}
+            x2="16"
+            y2={targetLineY}
+            stroke="#0284C7"
+            strokeWidth="1.8"
+            strokeDasharray="3 2"
+          />
+        )}
 
         {/* Cross-mix contamination swirl cue */}
         {visual.contaminated && (
@@ -231,7 +283,7 @@ export const AssayTestTubeSVG: React.FC<AssayTestTubeSVGProps> = ({
             x="0"
             y="8"
             textAnchor="middle"
-            fontSize="11"
+            fontSize="12"
             fontWeight="900"
             fill="#FEF08A"
             direction="ltr"
@@ -249,14 +301,30 @@ export const AssayTestTubeSVG: React.FC<AssayTestTubeSVGProps> = ({
       />
       <path
         d="M -11,-46 L -11,26"
-        stroke="rgba(255,255,255,0.78)"
+        stroke="rgba(255,255,255,0.8)"
         strokeWidth="2.4"
         strokeLinecap="round"
         pointerEvents="none"
       />
 
+      {/* Tiny crisp graduation text outside right edge */}
+      {scale >= 0.9 && (
+        <text
+          x="19"
+          y={targetLineY + 2.5}
+          fontSize="6.8"
+          fontWeight="800"
+          fill={showTargetLine ? '#0369A1' : '#475569'}
+          direction="ltr"
+          unicodeBidi="isolate"
+          pointerEvents="none"
+        >
+          2
+        </text>
+      )}
+
       {/* Rounded glass rim lip */}
-      <rect x="-20" y="-57" width="40" height="5.5" rx="2.7" fill="#E2E8F0" stroke="#475569" strokeWidth="1.4" />
+      <rect x="-20" y="-57" width="40" height="5.5" rx="2.7" fill="#E2E8F0" stroke="#475569" strokeWidth="1.5" />
 
       {/* Rubber stopper (for Sudan III vigorous shaking) */}
       {hasStopper && stopperOn && (
@@ -266,30 +334,63 @@ export const AssayTestTubeSVG: React.FC<AssayTestTubeSVGProps> = ({
         </g>
       )}
 
-      {/* Optional tube label sticker & crisp LTR code */}
-      {showBadge && (
-        <g transform="translate(0, 62)" pointerEvents="none">
-          <rect x="-24" y="-9" width="48" height="17" rx="5" fill="#0F172A" opacity="0.9" />
+      {/* Floating live volume gauge while pouring (above tube mouth) */}
+      {liveGauge && (
+        <g transform="translate(0, -82)" pointerEvents="none">
+          <rect
+            x={liveGauge.showTarget ? -42 : -29}
+            y="-12"
+            width={liveGauge.showTarget ? 84 : 58}
+            height="22"
+            rx="7"
+            fill="#0F172A"
+            stroke={liveGauge.color ?? '#38BDF8'}
+            strokeWidth="1.6"
+          />
           <text
             x="0"
             y="3"
             textAnchor="middle"
-            fontSize="9.5"
+            fontSize="11.5"
+            fontWeight="900"
+            fontFamily="monospace"
+            fill="#F8FAFC"
+            direction="ltr"
+            unicodeBidi="isolate"
+          >
+            {liveGauge.showTarget
+              ? `${liveGauge.currentMl.toFixed(1)} / ${liveGauge.targetMl.toFixed(1)} mL`
+              : `${liveGauge.currentMl.toFixed(1)} mL`}
+          </text>
+        </g>
+      )}
+
+      {/* Optional tube label sticker & crisp LTR code (≥12px effective on 390px) */}
+      {showBadge && (
+        <g transform="translate(0, 62)" pointerEvents="none">
+          <rect x="-25" y="-10" width="50" height="19" rx="5.5" fill="#0F172A" />
+          <text
+            x="0"
+            y="3.5"
+            textAnchor="middle"
+            fontSize="12.5"
             fontWeight="900"
             fill="#F8FAFC"
             direction="ltr"
+            unicodeBidi="isolate"
           >
             {label}
           </text>
           {reagentHint && (
             <text
               x="0"
-              y="18"
+              y="22"
               textAnchor="middle"
-              fontSize="7.8"
+              fontSize="11.5"
               fontWeight="800"
-              fill="#334155"
+              fill="#0F172A"
               direction="ltr"
+              unicodeBidi="isolate"
             >
               {reagentHint}
             </text>
@@ -337,14 +438,27 @@ export const ReagentDropperBottleSVG: React.FC<ReagentDropperBottleSVGProps> = (
       role="button"
       aria-label={`${meta.label} dropper bottle`}
     >
-      {/* Active drop stream */}
+      {/* Active continuous pour stream & falling droplets */}
       {pouring && (
         <g pointerEvents="none">
-          <circle cx="0" cy="-42" r="3" fill={meta.liquidColor}>
-            <animate attributeName="cy" values="-38;18" dur="0.45s" repeatCount="indefinite" />
+          <line
+            x1="0"
+            y1="-40"
+            x2="0"
+            y2="34"
+            stroke={meta.liquidColor}
+            strokeWidth="3.6"
+            strokeLinecap="round"
+            opacity="0.72"
+            strokeDasharray="6 4"
+          >
+            <animate attributeName="stroke-dashoffset" values="20;0" dur="0.32s" repeatCount="indefinite" />
+          </line>
+          <circle cx="0" cy="-38" r="3.4" fill={meta.liquidColor}>
+            <animate attributeName="cy" values="-36;32" dur="0.42s" repeatCount="indefinite" />
           </circle>
-          <circle cx="0" cy="-42" r="2.2" fill={meta.liquidColor} opacity="0.8">
-            <animate attributeName="cy" values="-38;22" dur="0.45s" begin="0.22s" repeatCount="indefinite" />
+          <circle cx="0" cy="-38" r="2.6" fill={meta.liquidColor} opacity="0.88">
+            <animate attributeName="cy" values="-36;34" dur="0.42s" begin="0.21s" repeatCount="indefinite" />
           </circle>
         </g>
       )}
@@ -384,27 +498,28 @@ export const ReagentDropperBottleSVG: React.FC<ReagentDropperBottleSVGProps> = (
       {/* Specular glass reflection */}
       <rect x="-16" y="-6" width="4.5" height="40" rx="2" fill="rgba(255,255,255,0.45)" pointerEvents="none" />
 
-      {/* Printed reagent label card */}
-      <rect x="-19" y="5" width="38" height="23" rx="3.5" fill="#FFFFFF" stroke={meta.collarColor} strokeWidth="1.4" />
-      <rect x="-19" y="5" width="38" height="6" rx="2" fill={meta.collarColor} />
+      {/* Printed reagent label card (high-contrast legible typography) */}
+      <rect x="-22" y="3" width="44" height="29" rx="4" fill="#FFFFFF" stroke={meta.collarColor} strokeWidth="1.5" />
+      <rect x="-22" y="3" width="44" height="6" rx="2" fill={meta.collarColor} />
       <text
         x="0"
-        y="19.5"
+        y="18.5"
         textAnchor="middle"
-        fontSize={reagentId === 'sudan' ? '7.2' : '8'}
+        fontSize={reagentId === 'sudan' ? '8.4' : '9.4'}
         fontWeight="900"
         fill="#0F172A"
         direction="ltr"
+        unicodeBidi="isolate"
       >
         {meta.label}
       </text>
       <text
         x="0"
-        y="26"
+        y="28"
         textAnchor="middle"
-        fontSize="6"
+        fontSize="7.5"
         fontWeight="800"
-        fill="#475569"
+        fill="#334155"
       >
         {meta.shortAr}
       </text>
@@ -412,13 +527,104 @@ export const ReagentDropperBottleSVG: React.FC<ReagentDropperBottleSVGProps> = (
       {/* Tiny completion check badge */}
       {completed && (
         <g transform="translate(18, -22)" pointerEvents="none">
-          <circle cx="0" cy="0" r="8" fill="#059669" stroke="#FFFFFF" strokeWidth="1.8" />
+          <circle cx="0" cy="0" r="8.5" fill="#059669" stroke="#FFFFFF" strokeWidth="1.8" />
           <path d="M -3.5,0 L -1,2.6 L 3.8,-2.5" fill="none" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </g>
       )}
     </g>
   );
 };
+
+/* -------------------------------------------------------------------------- */
+/* 2b. NegativeControlRackMiniSVG (Compact 4-Tube dH₂O Reference Rack)        */
+/* -------------------------------------------------------------------------- */
+
+export interface NegativeControlRackMiniSVGProps {
+  x: number;
+  y: number;
+  expanded: boolean;
+  isAr: boolean;
+  onToggle: () => void;
+}
+
+const NEG_REF_COLORS = [
+  { key: 'ben', fill: '#0284C7', ar: 'أزرق', en: 'Blue' },
+  { key: 'biu', fill: '#60A5FA', ar: 'سماوي', en: 'Sky' },
+  { key: 'lug', fill: '#B45309', ar: 'كهرماني', en: 'Amber' },
+  { key: 'sud', fill: '#FB923C', ar: 'برتقالي', en: 'Org' },
+] as const;
+
+export const NegativeControlRackMiniSVG: React.FC<NegativeControlRackMiniSVGProps> = ({
+  x,
+  y,
+  expanded,
+  isAr,
+  onToggle,
+}) => (
+  <g
+    data-testid="bio-negative-ref-rack"
+    transform={`translate(${x}, ${y})`}
+    onClick={onToggle}
+    style={{ cursor: 'pointer' }}
+    role="button"
+    aria-label={isAr ? 'مقارنة الشاهد السالب بالماء المقطر' : 'Toggle negative dH₂O reference rack'}
+  >
+    <rect
+      x="-90"
+      y="-46"
+      width="180"
+      height="92"
+      rx="13"
+      fill={expanded ? '#ECFDF5' : '#FFFFFF'}
+      stroke={expanded ? '#059669' : '#94A3B8'}
+      strokeWidth={expanded ? '2' : '1.6'}
+    />
+    {/* Header with strict LTR isolation for dH₂O */}
+    <text x="0" y="-27" textAnchor="middle" fontSize="11.5" fontWeight="900" fill="#0F172A">
+      {isAr ? (
+        <>
+          شاهد سالب (<tspan direction="ltr" unicodeBidi="isolate">dH₂O</tspan>)
+        </>
+      ) : (
+        'Negative Control (dH₂O)'
+      )}
+    </text>
+
+    {/* Mini metallic rack base behind 4 tiny tubes */}
+    <rect x="-72" y="13" width="144" height="6" rx="3" fill="#475569" opacity="0.85" />
+    <rect x="-70" y="-12" width="140" height="4" rx="2" fill="#94A3B8" opacity="0.7" />
+
+    {NEG_REF_COLORS.map((item, idx) => {
+      const tx = -54 + idx * 36;
+      return (
+        <g key={item.key} transform={`translate(${tx}, -2)`}>
+          {/* Glass tube silhouette */}
+          <rect x="-7" y="-16" width="14" height="32" rx="6" fill="#F8FAFC" stroke="#475569" strokeWidth="1.2" />
+          {/* Baseline negative reagent color */}
+          <rect x="-5.5" y="-2" width="11" height="16.5" rx="4.5" fill={item.fill} opacity={expanded ? 0.96 : 0.72} />
+          {/* Gloss streak */}
+          <rect x="-3.5" y="-12" width="2" height="22" rx="1" fill="#FFFFFF" opacity="0.55" />
+          {/* Tiny color label when expanded */}
+          {expanded && (
+            <text x="0" y="29" textAnchor="middle" fontSize="8.8" fontWeight="800" fill="#0F172A">
+              {isAr ? item.ar : item.en}
+            </text>
+          )}
+        </g>
+      );
+    })}
+
+    {/* Compact CTA footer pill when collapsed */}
+    {!expanded && (
+      <g transform="translate(0, 30)">
+        <rect x="-54" y="-9.5" width="108" height="18" rx="9" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1" />
+        <text x="0" y="3.5" textAnchor="middle" fontSize="10.2" fontWeight="900" fill="#0369A1">
+          {isAr ? 'اضغط للمقارنة' : 'Tap to compare'}
+        </text>
+      </g>
+    )}
+  </g>
+);
 
 /* -------------------------------------------------------------------------- */
 /* 3. BoilingWaterBathSVG (Brand-Neutral 95.0 °C Bath w/ Physical START Pad)  */
@@ -504,9 +710,15 @@ export const BoilingWaterBathSVG: React.FC<BoilingWaterBathSVGProps> = ({
       {/* Slanted dark control fascia */}
       <rect x="-64" y="45" width="128" height="60" rx="8" fill="#0F172A" stroke="#334155" strokeWidth="1.6" />
 
-      {/* Title label on fascia */}
-      <text x="0" y="56" textAnchor="middle" fontSize="6.8" fontWeight="800" fill="#94A3B8" direction="ltr">
-        {isAr ? 'حمام مائي • 85–100 °C' : 'WATER BATH • 95.0 °C'}
+      {/* Title label on fascia (strict bidi isolation) */}
+      <text x="0" y="56" textAnchor="middle" fontSize="8.2" fontWeight="800" fill="#CBD5E1">
+        {isAr ? (
+          <>
+            حمام مائي • <tspan direction="ltr" unicodeBidi="isolate">95.0 °C</tspan>
+          </>
+        ) : (
+          <tspan direction="ltr" unicodeBidi="isolate">WATER BATH • 95.0 °C</tspan>
+        )}
       </text>
 
       {/* Dual LED readout screen */}

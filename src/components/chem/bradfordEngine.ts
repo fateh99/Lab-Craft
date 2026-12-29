@@ -95,7 +95,8 @@ export type BradfordMistakeCode =
   | 'WRONG_WAVELENGTH'
   | 'OPEN_LID_STRAY_LIGHT'
   | 'SKIPPED_DILUTION_OVER_RANGE'
-  | 'MISSING_DILUTION_FACTOR';
+  | 'MISSING_DILUTION_FACTOR'
+  | 'MIXING_FOAM_BUBBLES';
 
 export interface BradfordErrorLogItem extends LabMistakeEntry {
   id: string;
@@ -125,6 +126,12 @@ export interface BradfordTubeState {
   coomassieMl: number;
   /** True if user has gently inverted/mixed tube */
   mixed: boolean;
+  /** Optional continuous drag-mixing progress (0 = unmixed, 1 = homogeneous) */
+  mixProgress?: number;
+  /** True if rapid violent shaking trapped protein foam/micro-bubbles at meniscus */
+  hasFoamArtifact?: boolean;
+  /** Added scattering absorbance bias from foam bubbles (+0.045..+0.085 A) */
+  foamBiasA?: number;
   /** Incubation elapsed time in seconds (0..300+) */
   incubationSec: number;
   /** Recorded absorbance once read in spectrometer */
@@ -437,6 +444,14 @@ export function computeBradfordChamberReading(
   if (tube.kind === 'stained-1cm') {
     rawVsWater += BRADFORD_STAINED_CUVETTE_BIAS_A;
     artifacts.push('STAINED_REUSED_CUVETTE');
+  }
+  if (tube.hasFoamArtifact) {
+    const foamBias =
+      typeof tube.foamBiasA === 'number' && tube.foamBiasA > 0
+        ? tube.foamBiasA
+        : 0.062;
+    rawVsWater += foamBias;
+    artifacts.push('MIXING_FOAM_BUBBLES');
   }
   if (tube.hasCarryover) {
     artifacts.push('CARRYOVER_SKIPPED_TIP');
@@ -901,6 +916,29 @@ export function buildBradfordErrorItem(
           en: 'Recover undiluted [Unknown B] via C = ((A − b) / m) × 2.',
         },
       };
+    case 'MIXING_FOAM_BUBBLES':
+      return {
+        id,
+        code,
+        severity: 'major',
+        impactA: extra?.impactA ?? 0.062,
+        title: {
+          ar: 'رجّ عنيف سبب فقاعات رغوية (+0.045 إلى +0.085 A)',
+          en: 'Vigorous shaking trapped protein foam bubbles',
+        },
+        whatWentWrong: {
+          ar: 'تم مزج الخلية بسرعة مفرطة فظهرت فقاعات دقيقة ورغوة بروتينية عند السطح الهلالي.',
+          en: 'Cuvette was shaken too rapidly, trapping micro-bubbles and protein foam near the meniscus.',
+        },
+        whyThisHappened: {
+          ar: 'البروتينات تخفض التوتر السطحي فتحتبس الفقاعات التي تشتّت ضوء 595 nm وترفع الامتصاص الظاهري (+0.045 إلى +0.085 A).',
+          en: 'Proteins stabilize bubbles that scatter the 595 nm beam, adding a false positive absorbance artifact (+0.045 to +0.085 A).',
+        },
+        whatIsCorrect: {
+          ar: 'امزج بلطف وبحركة متزنة ذهاباً وإياباً لتفادي تكوّن الرغوة والفقاعات.',
+          en: 'Mix gently back-and-forth with smooth strokes to prevent foam and micro-bubbles.',
+        },
+      };
   }
 }
 
@@ -1004,6 +1042,7 @@ export function evaluateBradfordLab(state: BradfordLabState): BradfordEvaluation
     else if (f.code === 'EARLY_READ_UNDER_INCUBATED') score -= 6;
     else if (f.code === 'WRONG_WAVELENGTH') score -= 8;
     else if (f.code === 'OPEN_LID_STRAY_LIGHT') score -= 4;
+    else if (f.code === 'MIXING_FOAM_BUBBLES') score -= 5;
   }
   score = Math.max(0, Math.min(100, Math.round(score)));
 
@@ -1159,16 +1198,16 @@ export function computeBradfordScene1Cue(
     }
   }
 
-  // 3. Mix cuvettes gently by swiping
+  // 3. Mix cuvettes gently by dragging back-and-forth
   const unmixed = stdIds.find((id) => !state.tubes[id].mixed);
   if (unmixed) {
     return {
       stepId: `s1-mix-${unmixed}`,
-      kind: 'tap',
-      from: anchors.tubes[unmixed],
-      to: { x: anchors.tubes[unmixed].x, y: anchors.tubes[unmixed].y - 18 },
-      labelAr: `امسح عمودياً أو انقر لقلب ومزج ${unmixed}`,
-      labelEn: `Swipe or tap to gently invert & mix ${unmixed}`,
+      kind: 'drag',
+      from: { x: anchors.tubes[unmixed].x - 16, y: anchors.tubes[unmixed].y },
+      to: { x: anchors.tubes[unmixed].x + 16, y: anchors.tubes[unmixed].y },
+      labelAr: `امسك واسحب ذهاباً وإياباً لمزج ${unmixed} بلطف`,
+      labelEn: `Drag back-and-forth to gently mix ${unmixed}`,
     };
   }
 
@@ -1179,8 +1218,8 @@ export function computeBradfordScene1Cue(
       kind: 'tap',
       from: anchors.timerPad,
       to: anchors.timerPad,
-      labelAr: 'اضغط START على المؤقت لبدء حضانة 5:00 د',
-      labelEn: 'Tap START on bench timer for 5:00 min incubation',
+      labelAr: 'اضغط زر «بدء» على المؤقت لبدء التحضين (5 دقائق)',
+      labelEn: 'Press START on the timer to begin 5:00 min incubation',
     };
   }
 
@@ -1342,11 +1381,11 @@ export function computeBradfordScene3Cue(
     if (!t.mixed) {
       return {
         stepId: `s3-mix-${id}`,
-        kind: 'tap',
-        from: anchors.tubes[id],
-        to: { x: anchors.tubes[id].x, y: anchors.tubes[id].y - 18 },
-        labelAr: 'امسح أو انقر لمزج الخلية بلطف',
-        labelEn: 'Swipe or tap to mix cuvette gently',
+        kind: 'drag',
+        from: { x: anchors.tubes[id].x - 16, y: anchors.tubes[id].y },
+        to: { x: anchors.tubes[id].x + 16, y: anchors.tubes[id].y },
+        labelAr: 'امسك واسحب ذهاباً وإياباً لمزج الخلية بلطف',
+        labelEn: 'Drag back-and-forth to gently mix cuvette',
       };
     }
     if (!t.isRead) {
@@ -1432,8 +1471,8 @@ export function computeBradfordScene3Cue(
           kind: 'drag',
           from: anchors.pipette,
           to: anchors.bottles.PBS,
-          labelAr: 'اسحب 50 µL من محلول PBS / dH₂O',
-          labelEn: 'Aspirate 50 µL PBS / dH₂O',
+          labelAr: 'اسحب 50 µL من مخفّف PBS',
+          labelEn: 'Aspirate 50 µL PBS buffer',
         };
       }
       return {
@@ -1458,11 +1497,11 @@ export function computeBradfordScene3Cue(
     if (!dilB.mixed) {
       return {
         stepId: 's3-mix-dilb',
-        kind: 'tap',
-        from: anchors.tubes.DIL_B,
-        to: { x: anchors.tubes.DIL_B.x, y: anchors.tubes.DIL_B.y - 18 },
-        labelAr: 'امسح أو انقر لمزج B (1:2) بلطف',
-        labelEn: 'Swipe or tap to mix B (1:2)',
+        kind: 'drag',
+        from: { x: anchors.tubes.DIL_B.x - 16, y: anchors.tubes.DIL_B.y },
+        to: { x: anchors.tubes.DIL_B.x + 16, y: anchors.tubes.DIL_B.y },
+        labelAr: 'امسك واسحب ذهاباً وإياباً لمزج B (1:2) بلطف',
+        labelEn: 'Drag back-and-forth to gently mix B (1:2)',
       };
     }
     if (state.scene3DilBElapsedSec < BRADFORD_INCUBATION_FULL_SEC && !state.timerRunning) {
@@ -1471,8 +1510,8 @@ export function computeBradfordScene3Cue(
         kind: 'tap',
         from: anchors.timerPad,
         to: anchors.timerPad,
-        labelAr: 'اضغط START لحضانة B (1:2) لمدة 5:00 د',
-        labelEn: 'Tap START to incubate B (1:2) for 5:00 min',
+        labelAr: 'اضغط زر «بدء» على المؤقت لتحضين B (1:2) لمدة 5 دقائق',
+        labelEn: 'Press START on timer to incubate B (1:2) for 5:00 min',
       };
     }
     if (!dilB.isRead && state.scene3DilBElapsedSec >= BRADFORD_INCUBATION_FULL_SEC) {

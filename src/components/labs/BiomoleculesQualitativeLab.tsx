@@ -17,7 +17,9 @@ import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { toLabRunMode, type LabMode } from '../../types/labDiagnostics';
 import { LabModeToggle } from '../common/LabModeToggle';
 import { GhostDragCue } from '../common/GhostDragCue';
-import { PinnedStepBanner } from '../common/PinnedStepBanner';
+import { LabInstructionBanner } from '../common/LabInstructionBanner';
+import { renderChemBidi } from '../common/ChemText';
+import { useContinuousPour } from '../../hooks/useContinuousPour';
 import {
   InstantChoiceFeedback,
   LtrToken,
@@ -35,15 +37,21 @@ import {
   BenedictScaleLegendSVG,
   BiomoleculesRealityBridgeCard,
   BoilingWaterBathSVG,
+  NegativeControlRackMiniSVG,
   ReagentDropperBottleSVG,
   TestTubeClampSVG,
 } from '../chem/BiomoleculesPrimitives';
 import {
   BIOMOLECULE_SPECIMENS,
   IDEAL_BENEDICT_BOIL_SECONDS,
+  MAX_REAGENT_CAPACITY_ML,
+  MAX_SAMPLE_CAPACITY_ML,
   REAGENT_META,
   REQUIRED_BENEDICT_BOIL_SECONDS,
+  REQUIRED_REAGENT_ML,
   REQUIRED_SAMPLE_ML,
+  SAMPLE_OVERFILL_ML,
+  SAMPLE_UNDERFILL_ML,
   TUBE_EXPECTED_REAGENT,
   TUBE_ORDER,
   TRAINING_DEFAULT_SPECIMEN_ID,
@@ -77,33 +85,50 @@ export interface BiomoleculesQualitativeLabProps {
   onToggleMute?: () => void;
 }
 
-const S1_VIEWBOX = '0 0 420 500';
+const S1_VIEWBOX = '0 0 420 480';
 const S1_ANCHORS: Scene1Anchors = {
-  sampleBottle: { x: 82, y: 120 },
+  sampleBottle: { x: 88, y: 92 },
   tubes: {
-    t1: { x: 75, y: 278 },
-    t2: { x: 165, y: 278 },
-    t3: { x: 255, y: 278 },
-    t4: { x: 345, y: 278 },
+    t1: { x: 60, y: 226 },
+    t2: { x: 160, y: 226 },
+    t3: { x: 260, y: 226 },
+    t4: { x: 360, y: 226 },
   },
   reagents: {
-    benedict: { x: 64, y: 428 },
-    biuret: { x: 155, y: 428 },
-    lugol: { x: 246, y: 428 },
-    sudan: { x: 337, y: 428 },
+    benedict: { x: 60, y: 431 },
+    biuret: { x: 160, y: 431 },
+    lugol: { x: 260, y: 431 },
+    sudan: { x: 360, y: 431 },
   },
 };
 
-const S2_VIEWBOX = '0 0 420 500';
-const S2_ANCHORS: Scene2Anchors = {
-  clamp: { x: 318, y: 98 },
-  bathSlot: { x: 132, y: 112 },
-  bathPower: { x: 171, y: 186 },
+/** Cue anchor keeps GhostDragCue hand on bottle shoulder/upper-right so printed labels stay uncovered */
+const S1_CUE_ANCHORS: Scene1Anchors = {
+  sampleBottle: { x: 112, y: 66 },
   tubes: {
-    t1: { x: 72, y: 365 },
-    t2: { x: 164, y: 365 },
-    t3: { x: 256, y: 365 },
-    t4: { x: 348, y: 365 },
+    t1: { x: 60, y: 170 },
+    t2: { x: 160, y: 170 },
+    t3: { x: 260, y: 170 },
+    t4: { x: 360, y: 170 },
+  },
+  reagents: {
+    benedict: { x: 82, y: 394 },
+    biuret: { x: 182, y: 394 },
+    lugol: { x: 282, y: 394 },
+    sudan: { x: 382, y: 394 },
+  },
+};
+
+const S2_VIEWBOX = '0 0 420 456';
+const S2_ANCHORS: Scene2Anchors = {
+  clamp: { x: 315, y: 92 },
+  bathSlot: { x: 122, y: 92 },
+  bathPower: { x: 161, y: 164 },
+  tubes: {
+    t1: { x: 60, y: 338 },
+    t2: { x: 160, y: 338 },
+    t3: { x: 260, y: 338 },
+    t4: { x: 360, y: 338 },
   },
 };
 
@@ -168,6 +193,11 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
   const [activeMotion, setActiveMotion] = useState<{ tubeId: BiomoleculeTubeId; angle: number; ox: number; oy: number } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const completedSentRef = useRef(false);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const activeReagentDragRef = useRef<BiomoleculeReagentId | null>(null);
+  const warnedMismatchRef = useRef<string | null>(null);
+  const clampedToastRef = useRef<Record<string, boolean>>({});
 
   const showToast = useCallback((tone: 'ok' | 'warn' | 'info', text: string) => {
     setToast({ tone, text });
@@ -181,11 +211,103 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
     };
   }, []);
 
+  // Continuous hold-to-pour physics for Unknown Sample bottle (target 2.0 mL, max 3.8 mL)
+  const samplePour = useContinuousPour<BiomoleculeTubeId>({
+    mode: state.mode,
+    ratePerSec: 1.45,
+    targetMl: REQUIRED_SAMPLE_ML,
+    maxCapacityMl: MAX_SAMPLE_CAPACITY_ML,
+    getCurrentMl: (tid) => stateRef.current.tubes[tid].sampleMl,
+    onPourStep: (tid, nextMl, meta) => {
+      setState((prev) => ({
+        ...prev,
+        tubes: {
+          ...prev.tubes,
+          [tid]: {
+            ...prev.tubes[tid],
+            sampleMl: nextMl,
+          },
+        },
+      }));
+      if (meta.clampedAtTarget && !clampedToastRef.current[`sample-${tid}`]) {
+        clampedToastRef.current[`sample-${tid}`] = true;
+        if (!muted) labAudio.playClick?.();
+        showToast(
+          'ok',
+          isAr
+            ? `وصل الأنبوب ${tid.toUpperCase()} إلى 2.0 mL بالضبط`
+            : `Tube ${tid.toUpperCase()} reached 2.0 mL target`
+        );
+      }
+      if (meta.hitMaxCapacity && !clampedToastRef.current[`overflow-${tid}`]) {
+        clampedToastRef.current[`overflow-${tid}`] = true;
+        showToast(
+          'warn',
+          isAr
+            ? `تحذير: امتلاء مفرط في الأنبوب ${tid.toUpperCase()}!`
+            : `Warning: Tube ${tid.toUpperCase()} reached max capacity!`
+        );
+      }
+    },
+  });
+
+  // Continuous hold-to-pour physics for Reagent Droppers (target 1.5 mL, max 3.0 mL)
+  const reagentPour = useContinuousPour<BiomoleculeTubeId>({
+    mode: state.mode,
+    ratePerSec: 1.35,
+    targetMl: REQUIRED_REAGENT_ML,
+    maxCapacityMl: MAX_REAGENT_CAPACITY_ML,
+    getCurrentMl: (tid) => stateRef.current.tubes[tid].reagentMl ?? 0,
+    onPourStep: (tid, nextMl, meta) => {
+      const rid = activeReagentDragRef.current;
+      if (!rid) return;
+      const isMatch = TUBE_EXPECTED_REAGENT[tid] === rid;
+      setState((prev) => {
+        const cur = prev.tubes[tid];
+        const nextReagents = cur.addedReagents.includes(rid)
+          ? cur.addedReagents
+          : [...cur.addedReagents, rid];
+        return {
+          ...prev,
+          tubes: {
+            ...prev.tubes,
+            [tid]: {
+              ...cur,
+              reagentMl: nextMl,
+              addedReagents: nextReagents,
+              dropsAdded: Math.max(cur.dropsAdded, Math.round(nextMl * 4)),
+            },
+          },
+        };
+      });
+      if (meta.clampedAtTarget && !clampedToastRef.current[`reag-${rid}-${tid}`]) {
+        clampedToastRef.current[`reag-${rid}-${tid}`] = true;
+        if (!muted) labAudio.playClick?.();
+        showToast(
+          isMatch ? 'ok' : 'warn',
+          isAr
+            ? `تمت إضافة 1.5 mL من ${REAGENT_META[rid].label} إلى ${tid.toUpperCase()}`
+            : `Added 1.5 mL ${REAGENT_META[rid].label} to ${tid.toUpperCase()}`
+        );
+      }
+    },
+  });
+
+  const stopAllPouring = useCallback(() => {
+    samplePour.stopPour();
+    reagentPour.stopPour();
+    activeReagentDragRef.current = null;
+    warnedMismatchRef.current = null;
+  }, [samplePour, reagentPour]);
+
   // Sync external mode changes cleanly
   const handleModeChange = useCallback((nextMode: LabMode) => {
     completedSentRef.current = false;
+    clampedToastRef.current = {};
+    stopAllPouring();
     setDragItem(null);
     setDragPos(null);
+    setPouringTarget(null);
     setActiveMotion(null);
     setState(
       createInitialBiomoleculesState(
@@ -203,12 +325,15 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
           ? 'وضع التدريب: التوجيه التفاعلي مفعّل'
           : 'Training Mode: Guided cues enabled'
     );
-  }, [isAr, showToast]);
+  }, [isAr, showToast, stopAllPouring]);
 
   const handleReset = useCallback(() => {
     completedSentRef.current = false;
+    clampedToastRef.current = {};
+    stopAllPouring();
     setDragItem(null);
     setDragPos(null);
+    setPouringTarget(null);
     setActiveMotion(null);
     setActiveReadTube('t1');
     setState((prev) =>
@@ -217,7 +342,7 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
         prev.mode === 'exam' ? selectRandomSpecimenId() : TRAINING_DEFAULT_SPECIMEN_ID
       )
     );
-  }, []);
+  }, [stopAllPouring]);
 
   const specimen = useMemo(() => getSpecimenById(state.specimenId), [state.specimenId]);
 
@@ -285,9 +410,9 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
     };
   }, [state.bathRunning]);
 
-  // Compute reactive cue strictly for training mode
+  // Compute reactive cue strictly for training mode (shoulder-anchored so labels stay clean)
   const activeCue = useMemo(
-    () => computeBiomoleculesCue(state, S1_ANCHORS, S2_ANCHORS, isAr),
+    () => computeBiomoleculesCue(state, S1_CUE_ANCHORS, S2_ANCHORS, isAr),
     [state, isAr]
   );
 
@@ -318,7 +443,17 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
 
   const evaluation = useMemo(() => evaluateBiomoleculesLab(state), [state]);
 
-  /* ---------------- Scene 1 Pointer Handlers (1:1 SVG Drag) --------------- */
+  /* ---------------- Scene 1 Pointer Handlers (Continuous Hold-to-Pour) ---- */
+
+  const findRimTarget = useCallback((pt: { x: number; y: number }): BiomoleculeTubeId | null => {
+    return (
+      TUBE_ORDER.find((tid) => {
+        const t = S1_ANCHORS.tubes[tid];
+        // Valid pouring zone sits directly above & across the glass rim
+        return Math.abs(pt.x - t.x) < 42 && pt.y >= t.y - 118 && pt.y <= t.y + 38;
+      }) ?? null
+    );
+  }, []);
 
   const handleS1PointerDown = useCallback(
     (item: DragItem) => (e: React.PointerEvent<SVGGElement>) => {
@@ -333,6 +468,11 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
       const pt = getSvgPoint(svg, e.clientX, e.clientY);
       setDragItem(item);
       setDragPos({ x: pt.x, y: pt.y });
+      if (item.kind === 'reagent') {
+        activeReagentDragRef.current = item.reagentId;
+      } else {
+        activeReagentDragRef.current = null;
+      }
     },
     []
   );
@@ -342,93 +482,52 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
       if (!dragItem || !s1SvgRef.current) return;
       const pt = getSvgPoint(s1SvgRef.current, e.clientX, e.clientY);
       setDragPos({ x: pt.x, y: pt.y });
-      // Hover detection for live pour preview
-      const hovered = TUBE_ORDER.find((tid) => dist(pt, S1_ANCHORS.tubes[tid]) < 48) ?? null;
+
+      const hovered = findRimTarget(pt);
       setPouringTarget(hovered);
-    },
-    [dragItem]
-  );
 
-  const handleS1PointerUp = useCallback(
-    (e: React.PointerEvent<SVGSVGElement>) => {
-      if (!dragItem || !s1SvgRef.current) return;
-      const pt = getSvgPoint(s1SvgRef.current, e.clientX, e.clientY);
-      const targetTube = TUBE_ORDER.find((tid) => dist(pt, S1_ANCHORS.tubes[tid]) < 56) ?? null;
-
-      if (targetTube) {
-        if (dragItem.kind === 'sample') {
-          setState((prev) => ({
-            ...prev,
-            tubes: {
-              ...prev.tubes,
-              [targetTube]: {
-                ...prev.tubes[targetTube],
-                sampleMl: REQUIRED_SAMPLE_ML,
-              },
-            },
-          }));
-          if (!muted) labAudio.playClick?.();
-          showToast(
-            'ok',
-            isAr
-              ? `تم صب 2.0 mL من العيّنة في ${targetTube.toUpperCase()}`
-              : `Dispensed 2.0 mL sample into ${targetTube.toUpperCase()}`
-          );
-        } else if (dragItem.kind === 'reagent') {
-          const expectedForTube = TUBE_EXPECTED_REAGENT[targetTube];
-          const isMatch = expectedForTube === dragItem.reagentId;
-
+      if (dragItem.kind === 'sample') {
+        reagentPour.stopPour();
+        samplePour.updateOverTarget(hovered);
+      } else if (dragItem.kind === 'reagent') {
+        samplePour.stopPour();
+        if (hovered) {
+          const isMatch = TUBE_EXPECTED_REAGENT[hovered] === dragItem.reagentId;
           if (state.mode === 'training' && !isMatch) {
-            // Training gently redirects mismatched reagent without polluting tube
-            showToast(
-              'warn',
-              isAr
-                ? `اسكب ${REAGENT_META[dragItem.reagentId].label} في أنبوب ${REAGENT_META[dragItem.reagentId].tubeId.toUpperCase()} المخصّص له`
-                : `Add ${REAGENT_META[dragItem.reagentId].label} to its matching tube ${REAGENT_META[dragItem.reagentId].tubeId.toUpperCase()}`
-            );
-          } else {
-            setState((prev) => {
-              const cur = prev.tubes[targetTube];
-              const nextReagents = cur.addedReagents.includes(dragItem.reagentId)
-                ? cur.addedReagents
-                : [...cur.addedReagents, dragItem.reagentId];
-              return {
-                ...prev,
-                tubes: {
-                  ...prev.tubes,
-                  [targetTube]: {
-                    ...cur,
-                    addedReagents: nextReagents,
-                    dropsAdded: cur.dropsAdded + 5,
-                  },
-                },
-              };
-            });
-            if (!muted) labAudio.playClick?.();
-            if (!isMatch) {
+            reagentPour.stopPour();
+            const warnKey = `${dragItem.reagentId}-${hovered}`;
+            if (warnedMismatchRef.current !== warnKey) {
+              warnedMismatchRef.current = warnKey;
               showToast(
                 'warn',
                 isAr
-                  ? `تمت إضافة ${REAGENT_META[dragItem.reagentId].label} داخل ${targetTube.toUpperCase()}!`
-                  : `Added ${REAGENT_META[dragItem.reagentId].label} into ${targetTube.toUpperCase()}!`
-              );
-            } else {
-              showToast(
-                'ok',
-                isAr
-                  ? `أُضيف كاشف ${REAGENT_META[dragItem.reagentId].label} إلى ${targetTube.toUpperCase()}`
-                  : `Added ${REAGENT_META[dragItem.reagentId].label} to ${targetTube.toUpperCase()}`
+                  ? `اسكب ${REAGENT_META[dragItem.reagentId].label} في أنبوب ${REAGENT_META[dragItem.reagentId].tubeId.toUpperCase()} المخصّص له`
+                  : `Hold ${REAGENT_META[dragItem.reagentId].label} over tube ${REAGENT_META[dragItem.reagentId].tubeId.toUpperCase()}`
               );
             }
+          } else {
+            warnedMismatchRef.current = null;
+            activeReagentDragRef.current = dragItem.reagentId;
+            reagentPour.updateOverTarget(hovered);
           }
+        } else {
+          warnedMismatchRef.current = null;
+          reagentPour.stopPour();
         }
       }
+    },
+    [dragItem, findRimTarget, samplePour, reagentPour, state.mode, showToast, isAr]
+  );
 
+  const handleS1PointerUp = useCallback(
+    () => {
+      // Instant stop on release / cancel — NO drop-to-autofill!
+      stopAllPouring();
       setDragItem(null);
       setDragPos(null);
       setPouringTarget(null);
     },
-    [dragItem, state.mode, muted, isAr, showToast]
+    [stopAllPouring]
   );
 
   /* ---------------- Scene 2 Pointer Handlers (Clamp/Bath/Swirl/Shake) ----- */
@@ -801,8 +900,11 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
             <h1 className="text-xs sm:text-sm font-black truncate leading-tight">
               {isAr ? 'الجزيئات الحيوية' : 'Biomolecules'}
             </h1>
-            <p className="text-[11px] font-bold text-slate-500 truncate leading-tight">
-              <LtrToken>Benedict • Biuret • Lugol • Sudan III</LtrToken>
+            <p
+              dir="ltr"
+              className="text-[10.5px] font-bold text-slate-500 whitespace-nowrap leading-tight [unicode-bidi:isolate]"
+            >
+              Benedict · Biuret · Lugol · Sudan III
             </p>
           </div>
         </div>
@@ -900,6 +1002,47 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
       {/* ---------------- SCENE 1: PREP TUBES & REAGENTS (SVG) -------------- */}
       {state.scene === 'scene1' && (
         <>
+          <LabInstructionBanner
+            mode={state.mode}
+            isAr={isAr}
+            tone={s1Ready ? 'emerald' : 'sky'}
+            statusPill={
+              samplePour.activeTarget
+                ? state.mode === 'training'
+                  ? `${state.tubes[samplePour.activeTarget].sampleMl.toFixed(1)} / 2.0 mL`
+                  : `${state.tubes[samplePour.activeTarget].sampleMl.toFixed(1)} mL`
+                : `${TUBE_ORDER.filter((id) => state.tubes[id].addedReagents.length > 0).length}/4`
+            }
+            instruction={
+              activeCue?.instruction
+                ? renderChemBidi(activeCue.instruction, isAr)
+                : s1Ready
+                  ? isAr
+                    ? 'اكتمل تحضير الأنابيب الأربعة! انتقل إلى الغليان والخلط.'
+                    : 'All 4 tubes prepared! Continue to Boiling & Mixing.'
+                  : isAr ? (
+                      <>
+                        اسكب العيّنة ثم الكواشف في الأنابيب <LtrToken>T1–T4</LtrToken>.
+                      </>
+                    ) : (
+                      'Hold sample & droppers over tubes T1–T4 to pour.'
+                    )
+            }
+            onShowMe={() => setCueReplayTick((n) => n + 1)}
+            rightSlot={
+              (s1Ready || state.mode === 'exam') && (
+                <button
+                  type="button"
+                  data-testid="bio-to-scene2-btn"
+                  onClick={() => setState((p) => ({ ...p, scene: 'scene2' }))}
+                  className="min-h-[38px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
+                >
+                  <span>{isAr ? 'التالي ←' : 'Next →'}</span>
+                </button>
+              )
+            }
+          />
+
           <main className="flex-1 min-h-0 flex flex-col items-center justify-center px-1.5 py-1 overflow-hidden relative">
             <svg
               ref={s1SvgRef}
@@ -911,59 +1054,50 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
               onPointerUp={handleS1PointerUp}
               onPointerCancel={handleS1PointerUp}
             >
-              {/* Crisp Lab Bench Surface */}
-              <rect x="0" y="0" width="420" height="500" rx="18" fill="#F1F5F9" />
-              <rect x="12" y="210" width="396" height="145" rx="14" fill="#E2E8F0" opacity="0.55" />
-              <line x1="12" y1="354" x2="408" y2="354" stroke="#94A3B8" strokeWidth="2" />
-              <line x1="12" y1="478" x2="408" y2="478" stroke="#CBD5E1" strokeWidth="2" />
+              <defs>
+                <linearGradient id="bio-bottle-sky" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#BAE6FD" stopOpacity="0.80" />
+                  <stop offset="100%" stopColor="#7DD3FC" stopOpacity="0.84" />
+                </linearGradient>
+              </defs>
 
-              {/* Top Shelf Label & Optional dH2O Negative Control (Training Only) */}
-              <text x="210" y="26" textAnchor="middle" fontSize="10" fontWeight="900" fill="#475569">
-                {isAr ? 'العيّنة المجهولة • اسكب 2.0 mL في كل أنبوب' : 'UNKNOWN SAMPLE • POUR 2.0 mL INTO EACH TUBE'}
+              {/* Crisp Lab Bench Surface */}
+              <rect x="0" y="0" width="420" height="480" rx="16" fill="#F1F5F9" />
+              <rect x="10" y="154" width="400" height="164" rx="14" fill="#E2E8F0" opacity="0.52" />
+              <line x1="10" y1="318" x2="410" y2="318" stroke="#94A3B8" strokeWidth="2" />
+              <line x1="10" y1="472" x2="410" y2="472" stroke="#CBD5E1" strokeWidth="2" />
+
+              {/* Top Shelf Label (strict RTL/Bidi isolation!) */}
+              <text x="210" y="21" textAnchor="middle" fontSize="12.5" fontWeight="900" fill="#0F172A">
+                {isAr ? (
+                  <>
+                    العيّنة المجهولة • اسكب{' '}
+                    <tspan direction="ltr" unicodeBidi="isolate">2.0 mL</tspan> في كل أنبوب
+                  </>
+                ) : (
+                  <tspan direction="ltr" unicodeBidi="isolate">
+                    UNKNOWN SAMPLE • HOLD OVER RIM TO POUR 2.0 mL
+                  </tspan>
+                )}
               </text>
 
+              {/* Compact 4-Tube dH₂O Negative Control Rack (Training Mode ONLY) */}
               {state.mode === 'training' && (
-                <g
-                  transform="translate(328, 108)"
-                  onClick={() => setState((p) => ({ ...p, showNegativeRef: !p.showNegativeRef }))}
-                  style={{ cursor: 'pointer' }}
-                  role="button"
-                  aria-label="Toggle negative water control"
-                >
-                  <rect
-                    x="-68"
-                    y="-32"
-                    width="136"
-                    height="64"
-                    rx="12"
-                    fill={state.showNegativeRef ? '#ECFDF5' : '#FFFFFF'}
-                    stroke={state.showNegativeRef ? '#059669' : '#CBD5E1'}
-                    strokeWidth="1.8"
-                  />
-                  <text x="0" y="-12" textAnchor="middle" fontSize="8.2" fontWeight="900" fill="#0F172A">
-                    {isAr ? 'شاهد سالب (dH₂O)' : 'Negative Ctrl (dH₂O)'}
-                  </text>
-                  {state.showNegativeRef ? (
-                    <g transform="translate(0, 12)">
-                      <rect x="-46" y="-10" width="16" height="18" rx="4" fill="#0284C7" />
-                      <rect x="-20" y="-10" width="16" height="18" rx="4" fill="#60A5FA" />
-                      <rect x="6" y="-10" width="16" height="18" rx="4" fill="#B45309" />
-                      <rect x="32" y="-10" width="16" height="18" rx="4" fill="#FB923C" />
-                    </g>
-                  ) : (
-                    <text x="0" y="12" textAnchor="middle" fontSize="8" fontWeight="800" fill="#0284C7">
-                      {isAr ? 'اضغط للمقارنة' : 'Tap to preview'}
-                    </text>
-                  )}
-                </g>
+                <NegativeControlRackMiniSVG
+                  x={294}
+                  y={89}
+                  expanded={state.showNegativeRef}
+                  isAr={isAr}
+                  onToggle={() => setState((p) => ({ ...p, showNegativeRef: !p.showNegativeRef }))}
+                />
               )}
 
               {/* Metallic 4-Tube Bench Rack */}
               <g pointerEvents="none">
-                <rect x="30" y="330" width="360" height="18" rx="6" fill="#334155" />
-                <rect x="34" y="252" width="352" height="11" rx="4" fill="#64748B" />
-                <rect x="38" y="252" width="10" height="82" fill="#475569" />
-                <rect x="372" y="252" width="10" height="82" fill="#475569" />
+                <rect x="20" y="274" width="380" height="16" rx="6" fill="#334155" />
+                <rect x="24" y="204" width="372" height="10" rx="4" fill="#64748B" />
+                <rect x="26" y="204" width="9" height="74" fill="#475569" />
+                <rect x="385" y="204" width="9" height="74" fill="#475569" />
               </g>
 
               {/* 4 Assay Tubes (T1..T4) */}
@@ -972,6 +1106,31 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
                 const t = state.tubes[tid];
                 const vis = tubeVisuals[tid];
                 const meta = TUBE_META_LABEL[tid];
+                const isSampleStreaming = samplePour.activeTarget === tid;
+                const isReagentStreaming = reagentPour.activeTarget === tid;
+                const gauge = isSampleStreaming
+                  ? {
+                      currentMl: t.sampleMl,
+                      targetMl: REQUIRED_SAMPLE_ML,
+                      showTarget: state.mode === 'training',
+                      color:
+                        state.mode === 'training' && t.sampleMl >= REQUIRED_SAMPLE_ML - 0.05
+                          ? '#10B981'
+                          : t.sampleMl > SAMPLE_OVERFILL_ML
+                            ? '#F59E0B'
+                            : t.sampleMl < SAMPLE_UNDERFILL_ML && state.mode === 'exam'
+                              ? '#38BDF8'
+                              : '#38BDF8',
+                    }
+                  : isReagentStreaming
+                    ? {
+                        currentMl: t.reagentMl ?? 0,
+                        targetMl: REQUIRED_REAGENT_ML,
+                        showTarget: state.mode === 'training',
+                        color: '#A78BFA',
+                      }
+                    : null;
+
                 return (
                   <AssayTestTubeSVG
                     key={tid}
@@ -985,31 +1144,49 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
                     hasStopper={tid === 't4'}
                     stopperOn={tid === 't4' && t.addedReagents.length > 0}
                     highlighted={pouringTarget === tid}
+                    showTargetLine={state.mode === 'training' && t.addedReagents.length === 0}
+                    liveGauge={gauge}
                   />
                 );
               })}
 
-              {/* Unknown Sample Bottle (stationary home or dragged 1:1) */}
+              {/* Unknown Sample Bottle (pale sky-blue aqueous liquid + ticks + continuous pour stream) */}
               {(() => {
                 const isDragging = dragItem?.kind === 'sample';
                 const bx = isDragging && dragPos ? dragPos.x : S1_ANCHORS.sampleBottle.x;
                 const by = isDragging && dragPos ? dragPos.y : S1_ANCHORS.sampleBottle.y;
-                const isPouring = isDragging && pouringTarget !== null;
+                const isPouring = isDragging && samplePour.activeTarget !== null;
                 return (
                   <g
                     data-testid="bio-unknown-bottle"
-                    transform={`translate(${bx}, ${by}) rotate(${isPouring ? 34 : 0}) scale(${isDragging ? 1.06 : 1})`}
+                    transform={`translate(${bx}, ${by}) rotate(${isPouring ? 36 : 0}) scale(${isDragging ? 1.05 : 1})`}
                     onPointerDown={handleS1PointerDown({ kind: 'sample' })}
                     style={{ cursor: 'grab' }}
                     role="button"
                     aria-label="Unknown sample bottle"
                   >
+                    {/* Live sky-blue stream pouring continuously into target rim */}
                     {isPouring && (
-                      <line x1="20" y1="-26" x2="36" y2="54" stroke="#38BDF8" strokeWidth="4.5" strokeLinecap="round" opacity="0.8">
-                        <animate attributeName="stroke-dasharray" values="4 4;8 2" dur="0.35s" repeatCount="indefinite" />
-                      </line>
+                      <g pointerEvents="none">
+                        <line
+                          x1="18"
+                          y1="-28"
+                          x2="38"
+                          y2="68"
+                          stroke="#38BDF8"
+                          strokeWidth="5"
+                          strokeLinecap="round"
+                          opacity="0.86"
+                          strokeDasharray="8 4"
+                        >
+                          <animate attributeName="stroke-dashoffset" values="24;0" dur="0.28s" repeatCount="indefinite" />
+                        </line>
+                        <circle cx="28" cy="20" r="3" fill="#7DD3FC">
+                          <animate attributeName="cy" values="-18;62" dur="0.35s" repeatCount="indefinite" />
+                        </circle>
+                      </g>
                     )}
-                    <ellipse cx="0" cy="48" rx="30" ry="6" fill="rgba(15,23,42,0.14)" opacity={isDragging ? 0 : 1} />
+                    <ellipse cx="0" cy="48" rx="30" ry="5.5" fill="rgba(15,23,42,0.16)" opacity={isDragging ? 0 : 1} />
                     {/* Cap */}
                     <rect x="-15" y="-52" width="30" height="14" rx="4" fill="#0F172A" />
                     {/* Bottle Body */}
@@ -1019,21 +1196,39 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
                       stroke="#334155"
                       strokeWidth="2"
                     />
-                    <rect x="-25" y="-2" width="50" height="45" rx="5" fill="#E0F2FE" opacity="0.88" />
-                    <rect x="-23" y="4" width="46" height="32" rx="4" fill="#FFFFFF" stroke="#0284C7" strokeWidth="1.5" />
-                    <text x="0" y="18" textAnchor="middle" fontSize="8.5" fontWeight="900" fill="#0F172A">
+                    {/* Crisp pale sky-blue aqueous liquid inside bottle */}
+                    <rect x="-26" y="-8" width="52" height="53" rx="5" fill="url(#bio-bottle-sky)" />
+                    {/* #0284C7 1.5px meniscus line + specular white reflection streak */}
+                    <path d="M -26,-8 Q 0,-4 26,-8" fill="none" stroke="#0284C7" strokeWidth="1.5" />
+                    <rect x="-22" y="-3" width="4" height="42" rx="2" fill="#FFFFFF" opacity="0.7" pointerEvents="none" />
+                    {/* Bottle graduation ticks */}
+                    <line x1="17" y1="6" x2="25" y2="6" stroke="#0F172A" strokeWidth="1" opacity="0.55" />
+                    <line x1="15" y1="20" x2="25" y2="20" stroke="#0F172A" strokeWidth="1.2" opacity="0.68" />
+                    <line x1="17" y1="34" x2="25" y2="34" stroke="#0F172A" strokeWidth="1" opacity="0.55" />
+                    {/* Label card */}
+                    <rect x="-24" y="4" width="48" height="33" rx="4.5" fill="#FFFFFF" stroke="#0284C7" strokeWidth="1.6" />
+                    <text x="0" y="18.5" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#0F172A">
                       {isAr ? 'عيّنة مجهولة' : 'UNKNOWN'}
                     </text>
-                    <text x="0" y="30" textAnchor="middle" fontSize="7.4" fontWeight="800" fill="#0284C7" direction="ltr">
+                    <text
+                      x="0"
+                      y="31"
+                      textAnchor="middle"
+                      fontSize="8"
+                      fontWeight="900"
+                      fill="#0369A1"
+                      direction="ltr"
+                      unicodeBidi="isolate"
+                    >
                       2.0 mL / tube
                     </text>
                   </g>
                 );
               })()}
 
-              {/* Reagent Dropper Rack Label */}
-              <text x="210" y="374" textAnchor="middle" fontSize="9.2" fontWeight="900" fill="#334155">
-                {isAr ? 'كواشف التحليل • اسحب القطّارة للأنبوب المناسب' : 'ASSAY REAGENTS • DRAG DROPPER TO TUBE'}
+              {/* Reagent Dropper Rack Header (≥ 32 units below rack labels, ≥ 29 units above bulbs!) */}
+              <text x="210" y="344" textAnchor="middle" fontSize="12.2" fontWeight="900" fill="#0F172A">
+                {isAr ? 'كواشف التحليل • اسحب القطّارة فوق الأنبوب' : 'ASSAY REAGENTS • HOLD DROPPER OVER TUBE'}
               </text>
 
               {/* 4 Reagent Dropper Bottles (render dragged bottle last for z-order!) */}
@@ -1054,14 +1249,14 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
                       x={pos.x}
                       y={pos.y}
                       dragging={isDragging}
-                      pouring={isDragging && pouringTarget !== null}
+                      pouring={isDragging && reagentPour.activeTarget !== null}
                       completed={done}
                       onPointerDown={handleS1PointerDown({ kind: 'reagent', reagentId: rid })}
                     />
                   );
                 })}
 
-              {/* Ghost Drag Cue strictly in Training Mode */}
+              {/* Ghost Drag Cue strictly in Training Mode (anchored on shoulder so labels stay readable!) */}
               {activeCue && state.mode === 'training' && !dragItem && (
                 <GhostDragCue
                   active={true}
@@ -1077,41 +1272,47 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
               )}
             </svg>
           </main>
-
-          <PinnedStepBanner
-            mode={state.mode}
-            isAr={isAr}
-            tone={s1Ready ? 'emerald' : 'sky'}
-            instruction={
-              activeCue?.instruction ??
-              (s1Ready
-                ? isAr
-                  ? 'اكتمل تحضير الأنابيب الأربعة! انتقل إلى الغليان والخلط.'
-                  : 'All 4 tubes prepared! Continue to Boiling & Mixing.'
-                : isAr
-                  ? 'أضف العيّنة والكواشف بحرية إلى الأنابيب T1–T4.'
-                  : 'Dispense sample & reagents freely into tubes T1–T4.')
-            }
-            onShowMe={() => setCueReplayTick((n) => n + 1)}
-            rightSlot={
-              (s1Ready || state.mode === 'exam') && (
-                <button
-                  type="button"
-                  data-testid="bio-to-scene2-btn"
-                  onClick={() => setState((p) => ({ ...p, scene: 'scene2' }))}
-                  className="h-6 px-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                >
-                  <span>{isAr ? 'التالي ←' : 'Next →'}</span>
-                </button>
-              )
-            }
-          />
         </>
       )}
 
       {/* ---------------- SCENE 2: WATER BATH, CLAMP, SWIRL & SHAKE --------- */}
       {state.scene === 'scene2' && (
         <>
+          <LabInstructionBanner
+            mode={state.mode}
+            isAr={isAr}
+            tone={s2Ready ? 'emerald' : 'sky'}
+            statusPill={
+              benchBathTube
+                ? `${formatTimerClock(state.tubes[benchBathTube].boilSeconds)} / 3:00`
+                : '95.0 °C'
+            }
+            instruction={
+              activeCue?.instruction
+                ? renderChemBidi(activeCue.instruction, isAr)
+                : s2Ready
+                  ? isAr
+                    ? 'التفاعلات مكتملة! انتقل لقراءة النتائج.'
+                    : 'All reactions complete! Proceed to Read & Identify.'
+                  : isAr
+                    ? 'نفّذ الغليان والتدوير والرجّ وفق البروتوكول.'
+                    : 'Boil, swirl, and shake tubes according to protocol.'
+            }
+            onShowMe={() => setCueReplayTick((n) => n + 1)}
+            rightSlot={
+              (s2Ready || state.mode === 'exam') && (
+                <button
+                  type="button"
+                  data-testid="bio-to-scene3-btn"
+                  onClick={() => setState((p) => ({ ...p, scene: 'scene3' }))}
+                  className="min-h-[38px] px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[13px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
+                >
+                  <span>{isAr ? 'التالي ←' : 'Next →'}</span>
+                </button>
+              )
+            }
+          />
+
           <main className="flex-1 min-h-0 flex flex-col items-center justify-center px-1.5 py-1 overflow-hidden relative">
             <svg
               ref={s2SvgRef}
@@ -1123,15 +1324,15 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
               onPointerUp={handleS2PointerUp}
               onPointerCancel={handleS2PointerUp}
             >
-              <rect x="0" y="0" width="420" height="500" rx="18" fill="#F1F5F9" />
+              <rect x="0" y="0" width="420" height="456" rx="16" fill="#F1F5F9" />
               {/* Subtle benchtop divider */}
-              <rect x="14" y="232" width="392" height="10" rx="5" fill="#CBD5E1" />
-              <line x1="14" y1="448" x2="406" y2="448" stroke="#94A3B8" strokeWidth="2" />
+              <rect x="12" y="218" width="396" height="9" rx="4.5" fill="#CBD5E1" />
+              <line x1="12" y1="426" x2="408" y2="426" stroke="#94A3B8" strokeWidth="2" />
 
               {/* Boiling Water Bath (left upper bench) */}
               <BoilingWaterBathSVG
-                x={132}
-                y={104}
+                x={122}
+                y={82}
                 tempC={state.bathTempC}
                 boilSeconds={state.tubes[benchBathTube ?? 't1'].boilSeconds}
                 running={state.bathRunning}
@@ -1145,8 +1346,8 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
               {benchBathTube && !(dragItem?.kind === 'tube' && dragItem.tubeId === benchBathTube) && (
                 <AssayTestTubeSVG
                   id={benchBathTube}
-                  x={132}
-                  y={96}
+                  x={122}
+                  y={74}
                   scale={0.86}
                   sampleMl={state.tubes[benchBathTube].sampleMl}
                   visual={tubeVisuals[benchBathTube]}
@@ -1157,27 +1358,48 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
                 />
               )}
 
-              {/* Safety card / Clamp shelf (right upper bench) */}
+              {/* Safety card / Clamp shelf (right upper bench — crisp readable font & bidi isolation) */}
               <g pointerEvents="none">
-                <rect x="242" y="42" width="154" height="148" rx="14" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.5" />
-                <text x="319" y="62" textAnchor="middle" fontSize="9" fontWeight="900" fill="#0F172A">
+                <rect x="230" y="28" width="174" height="170" rx="14" fill="#FFFFFF" stroke="#94A3B8" strokeWidth="1.6" />
+                <text x="317" y="52" textAnchor="middle" fontSize="12" fontWeight="900" fill="#0F172A">
                   {isAr ? 'أداة السلامة الحرارية' : 'THERMAL SAFETY TOOL'}
                 </text>
-                <text x="319" y="138" textAnchor="middle" fontSize="7.6" fontWeight="800" fill="#64748B">
-                  {isAr ? 'T1 فقط يغلي • لا تسخّن Lugol' : 'Boil T1 only • Keep Lugol cool'}
+                <text x="317" y="141" textAnchor="middle" fontSize="10.2" fontWeight="800" fill="#334155">
+                  {isAr ? (
+                    <>
+                      <tspan direction="ltr" unicodeBidi="isolate">T1</tspan> فقط يغلي • لا تسخّن{' '}
+                      <tspan direction="ltr" unicodeBidi="isolate">Lugol</tspan>
+                    </>
+                  ) : (
+                    'Boil T1 only • Keep Lugol cool'
+                  )}
                 </text>
-                <text x="319" y="158" textAnchor="middle" fontSize="7.8" fontWeight="900" fill="#0284C7">
-                  {isAr ? 'اسحب أفقياً لتدوير T2 و T3' : 'Swipe L/R to swirl T2 & T3'}
+                <text x="317" y="161" textAnchor="middle" fontSize="10.2" fontWeight="900" fill="#0369A1">
+                  {isAr ? (
+                    <>
+                      اسحب أفقياً لتدوير{' '}
+                      <tspan direction="ltr" unicodeBidi="isolate">T2</tspan> و{' '}
+                      <tspan direction="ltr" unicodeBidi="isolate">T3</tspan>
+                    </>
+                  ) : (
+                    'Swipe L/R to swirl T2 & T3'
+                  )}
                 </text>
-                <text x="319" y="174" textAnchor="middle" fontSize="7.8" fontWeight="900" fill="#DC2626">
-                  {isAr ? 'رجّ T4 (Sudan III) بقوة!' : 'Shake T4 (Sudan III) briskly!'}
+                <text x="317" y="181" textAnchor="middle" fontSize="10.2" fontWeight="900" fill="#B91C1C">
+                  {isAr ? (
+                    <>
+                      رجّ <tspan direction="ltr" unicodeBidi="isolate">T4 (Sudan III)</tspan> بقوة!
+                    </>
+                  ) : (
+                    'Shake T4 (Sudan III) briskly!'
+                  )}
                 </text>
               </g>
 
               {/* Foreground rack frame */}
               <g pointerEvents="none">
-                <rect x="26" y="418" width="368" height="18" rx="6" fill="#334155" />
-                <rect x="30" y="340" width="360" height="10" rx="4" fill="#64748B" />
+                <rect x="22" y="388" width="376" height="16" rx="6" fill="#334155" />
+                <rect x="26" y="316" width="368" height="10" rx="4" fill="#64748B" />
               </g>
 
               {/* Rack Tubes (T1..T4) */}
@@ -1220,13 +1442,13 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
                       )}
                     />
                     {/* Small inline progress pill directly under tube */}
-                    <rect x={pos.x - 24} y={454} width="48" height="6" rx="3" fill="#CBD5E1" pointerEvents="none" />
+                    <rect x={pos.x - 26} y={432} width="52" height="7" rx="3.5" fill="#CBD5E1" pointerEvents="none" />
                     <rect
-                      x={pos.x - 24}
-                      y={454}
-                      width={Math.min(48, (Math.max(0, progress) / 100) * 48)}
-                      height="6"
-                      rx="3"
+                      x={pos.x - 26}
+                      y={432}
+                      width={Math.min(52, (Math.max(0, progress) / 100) * 52)}
+                      height="7"
+                      rx="3.5"
                       fill={progress >= 75 ? '#059669' : '#0284C7'}
                       pointerEvents="none"
                     />
@@ -1259,8 +1481,8 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
                     cx = dragPos.x + 18;
                     cy = dragPos.y - 34;
                   } else if (state.tubes[att].inBath) {
-                    cx = 150;
-                    cy = 62;
+                    cx = 140;
+                    cy = 40;
                   } else {
                     cx = S2_ANCHORS.tubes[att].x + 18;
                     cy = S2_ANCHORS.tubes[att].y - 36;
@@ -1293,35 +1515,6 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
               )}
             </svg>
           </main>
-
-          <PinnedStepBanner
-            mode={state.mode}
-            isAr={isAr}
-            tone={s2Ready ? 'emerald' : 'sky'}
-            instruction={
-              activeCue?.instruction ??
-              (s2Ready
-                ? isAr
-                  ? 'التفاعلات مكتملة! انتقل لقراءة النتائج.'
-                  : 'All reactions complete! Proceed to Read & Identify.'
-                : isAr
-                  ? 'نفّذ الغليان والتدوير والرجّ وفق البروتوكول.'
-                  : 'Boil, swirl, and shake tubes according to protocol.')
-            }
-            onShowMe={() => setCueReplayTick((n) => n + 1)}
-            rightSlot={
-              (s2Ready || state.mode === 'exam') && (
-                <button
-                  type="button"
-                  data-testid="bio-to-scene3-btn"
-                  onClick={() => setState((p) => ({ ...p, scene: 'scene3' }))}
-                  className="h-6 px-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                >
-                  <span>{isAr ? 'التالي ←' : 'Next →'}</span>
-                </button>
-              )
-            }
-          />
         </>
       )}
 

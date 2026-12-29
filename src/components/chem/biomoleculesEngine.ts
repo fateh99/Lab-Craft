@@ -237,6 +237,11 @@ export const BIOMOLECULE_SPECIMENS: readonly BiomoleculeSpecimen[] = [
 
 export const TRAINING_DEFAULT_SPECIMEN_ID: BiomoleculeSpecimenId = 'whole-milk';
 export const REQUIRED_SAMPLE_ML = 2.0;
+export const MAX_SAMPLE_CAPACITY_ML = 3.8;
+export const SAMPLE_UNDERFILL_ML = 1.6;
+export const SAMPLE_OVERFILL_ML = 2.5;
+export const REQUIRED_REAGENT_ML = 1.5;
+export const MAX_REAGENT_CAPACITY_ML = 3.0;
 export const REQUIRED_BENEDICT_BOIL_SECONDS = 120; // >= 2:00 min required
 export const IDEAL_BENEDICT_BOIL_SECONDS = 180; // 3:00 min ideal
 
@@ -251,7 +256,9 @@ export function selectRandomSpecimenId(rng: () => number = Math.random): Biomole
 
 export interface AssayTubeState {
   id: BiomoleculeTubeId;
-  sampleMl: number; // 0..2.0
+  sampleMl: number; // 0..3.8 (target 2.0 mL)
+  /** Continuous dispensed reagent volume (0..3.0, target 1.5 mL) */
+  reagentMl?: number;
   addedReagents: BiomoleculeReagentId[];
   dropsAdded: number;
   boilSeconds: number; // 0..180
@@ -294,6 +301,7 @@ export function createInitialBiomoleculesState(
   const makeTube = (id: BiomoleculeTubeId): AssayTubeState => ({
     id,
     sampleMl: 0,
+    reagentMl: 0,
     addedReagents: [],
     dropsAdded: 0,
     boilSeconds: 0,
@@ -345,6 +353,8 @@ export interface TubeVisualAppearance {
   lugolHeatFaded: boolean;
   /** Incomplete boiling / unmixed visual hint */
   unmixedTopOnly: boolean;
+  /** True when over-filled sample (> 2.5 mL) or under-filled reagent weakens signal */
+  dilutedSignal?: boolean;
   statusCode: 'empty' | 'sample-only' | 'reagent-only' | 'pending' | 'ready' | 'contaminated';
   labelAr: string;
   labelEn: string;
@@ -360,12 +370,16 @@ export function resolveTubeVisual(
   specimen: BiomoleculeSpecimen
 ): TubeVisualAppearance {
   const expectedReagent = TUBE_EXPECTED_REAGENT[tube.id];
+  const hasVisibleSample = tube.sampleMl >= 0.08;
   const hasSample = tube.sampleMl >= 1.0;
   const hasAnyReagent = tube.addedReagents.length > 0;
   const hasExpected = tube.addedReagents.includes(expectedReagent);
   const hasWrongReagent = tube.addedReagents.some((r) => r !== expectedReagent);
+  const isDiluted =
+    tube.sampleMl > SAMPLE_OVERFILL_ML ||
+    (tube.sampleMl > 0 && tube.sampleMl < SAMPLE_UNDERFILL_ML);
 
-  if (!hasSample && !hasAnyReagent) {
+  if (!hasVisibleSample && !hasAnyReagent) {
     return {
       liquidColor: 'rgba(226,232,240,0.08)',
       bottomPrecipitateColor: null,
@@ -382,11 +396,9 @@ export function resolveTubeVisual(
     };
   }
 
-  if (hasSample && !hasAnyReagent) {
-    const isMilk = specimen.id === 'whole-milk';
-    const isOil = specimen.id === 'vegetable-oil-emulsion';
+  if (hasVisibleSample && !hasAnyReagent) {
     return {
-      liquidColor: isMilk ? '#F8FAFC' : isOil ? '#FEF9C3' : 'rgba(224,242,254,0.62)',
+      liquidColor: '#BAE6FD',
       bottomPrecipitateColor: null,
       precipitateHeight: 0,
       topRingColor: null,
@@ -395,6 +407,7 @@ export function resolveTubeVisual(
       contaminated: false,
       lugolHeatFaded: false,
       unmixedTopOnly: false,
+      dilutedSignal: isDiluted,
       statusCode: 'sample-only',
       labelAr: `${tube.sampleMl.toFixed(1)} mL`,
       labelEn: `${tube.sampleMl.toFixed(1)} mL`,
@@ -447,12 +460,16 @@ export function resolveTubeVisual(
     };
   }
 
+  // Compute biochemical appearance, then tag `dilutedSignal` consistently for over/under-filled tubes
+  const finish = (res: TubeVisualAppearance): TubeVisualAppearance =>
+    isDiluted ? { ...res, dilutedSignal: true } : res;
+
   // 1. BENEDICT (Reducing sugars — requires boiling >= 2:00 min!)
   if (r === 'benedict') {
     const exp = specimen.expected.benedict;
     const t = tube.boilSeconds;
     if (exp === '-' || t < 30) {
-      return {
+      return finish({
         liquidColor: '#0284C7',
         bottomPrecipitateColor: null,
         precipitateHeight: 0,
@@ -465,12 +482,12 @@ export function resolveTubeVisual(
         statusCode: t >= REQUIRED_BENEDICT_BOIL_SECONDS || exp === '-' ? 'ready' : 'pending',
         labelAr: t >= REQUIRED_BENEDICT_BOIL_SECONDS ? 'أزرق (−)' : t > 0 ? 'غليان ناقص' : 'بانتظار الغليان',
         labelEn: t >= REQUIRED_BENEDICT_BOIL_SECONDS ? 'Blue (−)' : t > 0 ? 'Under-boiled' : 'Needs boil',
-      };
+      });
     }
 
     // Dynamic progressive transition during boiling: blue -> green -> yellow -> orange -> brick-red Cu2O
     if (t < 75) {
-      return {
+      return finish({
         liquidColor: '#16A34A',
         bottomPrecipitateColor: '#15803D',
         precipitateHeight: 2,
@@ -483,10 +500,10 @@ export function resolveTubeVisual(
         statusCode: 'pending',
         labelAr: 'أخضر (ناقص)',
         labelEn: 'Green (short)',
-      };
+      });
     }
     if (t < REQUIRED_BENEDICT_BOIL_SECONDS) {
-      return {
+      return finish({
         liquidColor: exp === '+' ? '#22C55E' : '#EAB308',
         bottomPrecipitateColor: exp === '+' ? '#15803D' : '#CA8A04',
         precipitateHeight: 3.5,
@@ -499,11 +516,11 @@ export function resolveTubeVisual(
         statusCode: 'pending',
         labelAr: 'أصفر (تابع)',
         labelEn: 'Yellow (keep boiling)',
-      };
+      });
     }
 
     if (exp === '+') {
-      return {
+      return finish({
         liquidColor: '#16A34A',
         bottomPrecipitateColor: '#15803D',
         precipitateHeight: 4,
@@ -516,10 +533,10 @@ export function resolveTubeVisual(
         statusCode: 'ready',
         labelAr: 'أخضر (+)',
         labelEn: 'Green (+)',
-      };
+      });
     }
     if (exp === '++') {
-      return {
+      return finish({
         liquidColor: t >= 155 ? '#EA580C' : '#EAB308',
         bottomPrecipitateColor: t >= 155 ? '#C2410C' : '#CA8A04',
         precipitateHeight: t >= 155 ? 6.5 : 5,
@@ -532,10 +549,10 @@ export function resolveTubeVisual(
         statusCode: 'ready',
         labelAr: 'برتقالي (++)',
         labelEn: 'Orange (++)',
-      };
+      });
     }
     // +++ brick-red Cu2O precipitate settled at rounded bottom!
-    return {
+    return finish({
       liquidColor: '#DC2626',
       bottomPrecipitateColor: '#991B1B',
       precipitateHeight: 9.5,
@@ -548,7 +565,7 @@ export function resolveTubeVisual(
       statusCode: 'ready',
       labelAr: 'أحمر قرميدي',
       labelEn: 'Brick-red Cu₂O',
-    };
+    });
   }
 
   // 2. BIURET (Proteins — room temperature violet coordination complex)
@@ -556,7 +573,7 @@ export function resolveTubeVisual(
     const pos = specimen.expected.biuret === '+';
     const mixed = tube.swirlProgress >= 60;
     if (!pos) {
-      return {
+      return finish({
         liquidColor: '#60A5FA',
         bottomPrecipitateColor: null,
         precipitateHeight: 0,
@@ -569,10 +586,10 @@ export function resolveTubeVisual(
         statusCode: mixed ? 'ready' : 'pending',
         labelAr: mixed ? 'أزرق (−)' : 'دوّر للخلط',
         labelEn: mixed ? 'Blue (−)' : 'Swirl',
-      };
+      });
     }
     if (!mixed) {
-      return {
+      return finish({
         liquidColor: '#60A5FA',
         bottomPrecipitateColor: null,
         precipitateHeight: 0,
@@ -585,9 +602,9 @@ export function resolveTubeVisual(
         statusCode: 'pending',
         labelAr: 'حلقة علوية',
         labelEn: 'Top ring only',
-      };
+      });
     }
-    return {
+    return finish({
       liquidColor: '#7C3AED',
       bottomPrecipitateColor: null,
       precipitateHeight: 0,
@@ -600,7 +617,7 @@ export function resolveTubeVisual(
       statusCode: 'ready',
       labelAr: 'بنفسجي (+)',
       labelEn: 'Violet (+)',
-    };
+    });
   }
 
   // 3. LUGOL (Starch / Amylose — reversible fade if mistakenly boiled!)
@@ -608,7 +625,7 @@ export function resolveTubeVisual(
     const pos = specimen.expected.lugol === '+';
     const mixed = tube.swirlProgress >= 60;
     if (pos && tube.wasHeated) {
-      return {
+      return finish({
         liquidColor: '#D97706',
         bottomPrecipitateColor: null,
         precipitateHeight: 0,
@@ -621,10 +638,10 @@ export function resolveTubeVisual(
         statusCode: 'ready',
         labelAr: 'بهت بالحرارة!',
         labelEn: 'Heat-faded!',
-      };
+      });
     }
     if (!pos) {
-      return {
+      return finish({
         liquidColor: '#B45309',
         bottomPrecipitateColor: null,
         precipitateHeight: 0,
@@ -637,10 +654,10 @@ export function resolveTubeVisual(
         statusCode: mixed ? 'ready' : 'pending',
         labelAr: mixed ? 'كهرماني (−)' : 'دوّر للخلط',
         labelEn: mixed ? 'Amber (−)' : 'Swirl',
-      };
+      });
     }
     if (!mixed) {
-      return {
+      return finish({
         liquidColor: '#92400E',
         bottomPrecipitateColor: null,
         precipitateHeight: 0,
@@ -653,9 +670,9 @@ export function resolveTubeVisual(
         statusCode: 'pending',
         labelAr: 'غير مخلوط',
         labelEn: 'Unmixed',
-      };
+      });
     }
-    return {
+    return finish({
       liquidColor: '#1E1B4B',
       bottomPrecipitateColor: null,
       precipitateHeight: 0,
@@ -668,14 +685,14 @@ export function resolveTubeVisual(
       statusCode: 'ready',
       labelAr: 'أزرق-أسود (+)',
       labelEn: 'Blue-black (+)',
-    };
+    });
   }
 
   // 4. SUDAN III (Nonpolar lipids — requires vigorous shake to partition red-orange upper layer)
   const lipidPos = specimen.expected.sudan === '+';
   const shaken = tube.shakeProgress >= 75;
   if (!lipidPos) {
-    return {
+    return finish({
       liquidColor: shaken ? 'rgba(251,146,60,0.48)' : 'rgba(251,146,60,0.34)',
       bottomPrecipitateColor: null,
       precipitateHeight: 0,
@@ -688,10 +705,10 @@ export function resolveTubeVisual(
       statusCode: shaken ? 'ready' : 'pending',
       labelAr: shaken ? 'برتقالي باهت (−)' : 'رجّ الأنبوب',
       labelEn: shaken ? 'Uniform (−)' : 'Shake tube',
-    };
+    });
   }
   if (!shaken) {
-    return {
+    return finish({
       liquidColor: 'rgba(251,146,60,0.42)',
       bottomPrecipitateColor: null,
       precipitateHeight: 0,
@@ -704,9 +721,9 @@ export function resolveTubeVisual(
       statusCode: 'pending',
       labelAr: 'يحتاج رجّ',
       labelEn: 'Needs shake',
-    };
+    });
   }
-  return {
+  return finish({
     liquidColor: 'rgba(254,215,170,0.48)',
     bottomPrecipitateColor: null,
     precipitateHeight: 0,
@@ -719,7 +736,7 @@ export function resolveTubeVisual(
     statusCode: 'ready',
     labelAr: 'حلقة دهنية (+)',
     labelEn: 'Lipid ring (+)',
-  };
+  });
 }
 
 export interface BiomoleculesEvaluation {
@@ -795,6 +812,50 @@ export function evaluateBiomoleculesLab(state: BiomoleculesState): BiomoleculesE
         whatIsCorrect: {
           ar: 'املأ كل أنبوب بـ 2.0 mL من العيّنة المجهولة قبل إضافة الكواشف.',
           en: 'Dispense 2.0 mL of unknown sample into every tube before adding reagents.',
+        },
+      });
+    } else if (t.sampleMl >= 1.0 && t.sampleMl < SAMPLE_UNDERFILL_ML) {
+      pushFinding({
+        id: `underfill-${tid}`,
+        code: 'UNDERFILLED_SAMPLE_VOLUME',
+        impactPct: -6,
+        title: {
+          ar: `نقص حجم العيّنة في ${tid.toUpperCase()} (${t.sampleMl.toFixed(1)} mL)`,
+          en: `Under-filled Sample in ${tid.toUpperCase()} (${t.sampleMl.toFixed(1)} mL)`,
+        },
+        whatWentWrong: {
+          ar: `تم صب ${t.sampleMl.toFixed(1)} mL فقط في ${tid.toUpperCase()} بدلاً من 2.0 mL.`,
+          en: `Only ${t.sampleMl.toFixed(1)} mL was poured into ${tid.toUpperCase()} instead of 2.0 mL.`,
+        },
+        whyThisHappened: {
+          ar: 'الكمية الأقل من 1.6 mL تُضعف تركيز الجزيئات المتفاعلة وقد تُخفي الإشارة الإيجابية الضعيفة.',
+          en: 'Volumes below 1.6 mL lower analyte concentration and can weaken faint positive signals.',
+        },
+        whatIsCorrect: {
+          ar: 'اسكب 2.0 mL من العيّنة المجهولة في كل أنبوب (المدى المقبول 1.6–2.5 mL).',
+          en: 'Pour 2.0 mL of unknown sample into each tube (acceptable window: 1.6–2.5 mL).',
+        },
+      });
+    } else if (t.sampleMl > SAMPLE_OVERFILL_ML) {
+      pushFinding({
+        id: `overfill-${tid}`,
+        code: 'OVERFILLED_SAMPLE_VOLUME',
+        impactPct: -6,
+        title: {
+          ar: `زيادة حجم العيّنة وتخفيف اللون في ${tid.toUpperCase()} (${t.sampleMl.toFixed(1)} mL)`,
+          en: `Over-filled Sample Dilution in ${tid.toUpperCase()} (${t.sampleMl.toFixed(1)} mL)`,
+        },
+        whatWentWrong: {
+          ar: `تم صب ${t.sampleMl.toFixed(1)} mL في ${tid.toUpperCase()} متجاوزاً الحد القياسي 2.0 mL.`,
+          en: `${t.sampleMl.toFixed(1)} mL was dispensed into ${tid.toUpperCase()}, exceeding the 2.0 mL protocol target.`,
+        },
+        whyThisHappened: {
+          ar: 'الزيادة فوق 2.5 mL تخفف تركيز الكاشف فتبهت شدة اللون أو الراسب المتوقّع.',
+          en: 'Volumes above 2.5 mL dilute the reagent ratio, visibly weakening color intensity.',
+        },
+        whatIsCorrect: {
+          ar: 'أوقف السكب فور بلوغ خط 2.0 mL (دون تجاوز 2.5 mL).',
+          en: 'Stop pouring at the 2.0 mL mark (stay within 1.6–2.5 mL).',
         },
       });
     }

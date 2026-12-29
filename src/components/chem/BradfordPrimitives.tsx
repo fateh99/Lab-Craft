@@ -1,5 +1,5 @@
 import React, { useId, useState } from 'react';
-import { Lock, Play, Pause, Sparkles } from 'lucide-react';
+import { Lock, Sparkles } from 'lucide-react';
 import type { Language } from '../../types/lab';
 import type { LabMode } from '../../types/labDiagnostics';
 import { renderChemBidi } from '../common/ChemText';
@@ -20,6 +20,8 @@ import {
 
 /* -------------------------------------------------------------------------- */
 /* 1. BradfordCuvetteSVG (1.00 cm / 0.50 cm narrow trap / stained trap)       */
+/*    Supports continuous two-phase mixing blend, meniscus slosh, radial      */
+/*    progress ring, foam bubbles artifact, and tap-rejection micro-hint.     */
 /* -------------------------------------------------------------------------- */
 
 export interface BradfordCuvetteSVGProps {
@@ -34,9 +36,21 @@ export interface BradfordCuvetteSVGProps {
   coomassieMl: number;
   concMgMl: number;
   mixed?: boolean;
+  /** 0 (two-phase unmixed) .. 1 (homogeneous mixed) */
+  mixProgress?: number;
   elapsedSec?: number;
   recordedA?: number | null;
   tiltDeg?: number;
+  /** Independent liquid meniscus lag angle during drag mixing */
+  sloshAngle?: number;
+  /** Show compact radial mixing progress ring next to cuvette while dragging */
+  showMixRing?: boolean;
+  /** Render meniscus protein foam/micro-bubbles from violent shaking */
+  hasFoam?: boolean;
+  /** Show subtle drag-back-and-forth hint when user merely taps cuvette */
+  showTapHint?: boolean;
+  /** Arabic locale for micro-hint text */
+  isAr?: boolean;
   highlight?: boolean;
   isRead?: boolean;
   isOverRange?: boolean;
@@ -59,9 +73,15 @@ export const BradfordCuvetteSVG: React.FC<BradfordCuvetteSVGProps> = ({
   coomassieMl,
   concMgMl,
   mixed = true,
+  mixProgress,
   elapsedSec = BRADFORD_INCUBATION_FULL_SEC,
   recordedA = null,
   tiltDeg = 0,
+  sloshAngle = 0,
+  showMixRing = false,
+  hasFoam = false,
+  showTapHint = false,
+  isAr = true,
   highlight = false,
   isRead = false,
   isOverRange = false,
@@ -83,19 +103,34 @@ export const BradfordCuvetteSVG: React.FC<BradfordCuvetteSVGProps> = ({
   const liqHeight = 52 * fillFrac;
   const liqY = 64 - liqHeight;
 
+  const effectiveMix = Math.max(0, Math.min(1, mixProgress ?? (mixed ? 1 : 0)));
+  const hasTwoPhase = !isWater && coomassieMl >= 0.45 && totalSampleUl >= 35 && effectiveMix < 0.99;
+
   const liquid = isWater
-    ? { fill: '#E0F2FE', topSurface: '#BAE6FD', opacity: 0.7, isClear: true }
-    : computeBradfordLiquidStyle(concMgMl, coomassieMl, totalSampleUl, elapsedSec, mixed);
+    ? { fill: '#E0F2FE', topSurface: '#BAE6FD', opacity: 0.72, isClear: true }
+    : computeBradfordLiquidStyle(concMgMl, coomassieMl, totalSampleUl, elapsedSec, effectiveMix >= 0.98);
+
+  // Unmixed upper reddish-brown Coomassie layer fades as mixProgress -> 1
+  const unmixedStyle = computeBradfordLiquidStyle(0, coomassieMl, 0, elapsedSec, true);
 
   // Inner cavity width: narrow 0.50 cm is visibly half width!
   const cavityW = isNarrow ? 12 : 24;
   const cavityX = -cavityW / 2;
+
+  // Radial progress ring geometry
+  const ringR = 11.5;
+  const ringCirc = 2 * Math.PI * ringR;
+  const ringDashOffset = ringCirc * (1 - effectiveMix);
+
+  const meniscusRot = -tiltDeg * 0.45 + sloshAngle * 0.65;
 
   return (
     <g
       transform={`translate(${x}, ${y}) scale(${scale}) rotate(${tiltDeg}, 0, 34)`}
       data-testid={testId}
       data-kind={kind}
+      data-mix-progress={effectiveMix.toFixed(2)}
+      data-has-foam={hasFoam ? 'true' : 'false'}
       style={{ touchAction: 'none', userSelect: 'none', cursor: onPointerDown ? 'grab' : 'default' }}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -107,12 +142,15 @@ export const BradfordCuvetteSVG: React.FC<BradfordCuvetteSVGProps> = ({
           <rect x={cavityX} y="10" width={cavityW} height="54" rx="1.5" />
         </clipPath>
         <linearGradient id={`bcuvGlass-${uid}`} x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="rgba(226,232,240,0.72)" />
-          <stop offset="25%" stopColor="rgba(255,255,255,0.28)" />
-          <stop offset="75%" stopColor="rgba(255,255,255,0.14)" />
-          <stop offset="100%" stopColor="rgba(203,213,225,0.72)" />
+          <stop offset="0%" stopColor="rgba(226,232,240,0.78)" />
+          <stop offset="25%" stopColor="rgba(255,255,255,0.34)" />
+          <stop offset="75%" stopColor="rgba(255,255,255,0.16)" />
+          <stop offset="100%" stopColor="rgba(203,213,225,0.78)" />
         </linearGradient>
       </defs>
+
+      {/* Generous invisible pointer hitbox for effortless mobile grab */}
+      <rect x="-24" y="-2" width="48" height="82" fill="transparent" />
 
       {/* Highlight ring */}
       {highlight && (
@@ -124,13 +162,13 @@ export const BradfordCuvetteSVG: React.FC<BradfordCuvetteSVGProps> = ({
           rx="7"
           fill="none"
           stroke="#0284C7"
-          strokeWidth="2.2"
+          strokeWidth="2.4"
           strokeDasharray="4 3"
         />
       )}
 
-      {/* Bench shadow */}
-      <ellipse cx="0" cy="69" rx="14" ry="3" fill="rgba(15,23,42,0.16)" />
+      {/* Bench contact shadow */}
+      <ellipse cx="0" cy="68.5" rx="15" ry="3.2" fill="rgba(15,23,42,0.19)" />
 
       {/* Outer plastic PMMA/PS body */}
       <rect
@@ -138,101 +176,209 @@ export const BradfordCuvetteSVG: React.FC<BradfordCuvetteSVGProps> = ({
         y="7"
         width="30"
         height="59"
-        rx="2.5"
+        rx="2.6"
         fill={`url(#bcuvGlass-${uid})`}
-        stroke={isStained ? '#1D4ED8' : isNarrow ? '#D97706' : '#475569'}
-        strokeWidth={isStained || isNarrow ? 1.8 : 1.4}
+        stroke={isStained ? '#1D4ED8' : isNarrow ? '#64748B' : '#475569'}
+        strokeWidth={isStained ? 1.9 : 1.5}
       />
 
-      {/* Narrow 0.50 cm thick semi-micro side walls */}
+      {/* Narrow 0.50 cm thick semi-micro side walls (clearly realistic optical cue) */}
       {isNarrow && (
         <>
-          <rect x="-14" y="8.5" width="7.8" height="56" fill="rgba(148,163,184,0.52)" />
-          <rect x="6.2" y="8.5" width="7.8" height="56" fill="rgba(148,163,184,0.52)" />
+          <rect x="-14" y="8.5" width="7.8" height="56" fill="rgba(148,163,184,0.62)" />
+          <rect x="6.2" y="8.5" width="7.8" height="56" fill="rgba(148,163,184,0.62)" />
         </>
       )}
 
       {/* Liquid inside optical cavity */}
       <g clipPath={`url(#bcuvClip-${uid})`}>
         {fillFrac > 0.01 && (
-          <g transform={`rotate(${-tiltDeg * 0.55}, 0, ${Math.max(16, liqY + 6)})`}>
+          <g transform={`rotate(${meniscusRot}, 0, ${Math.max(16, liqY + 6)})`}>
+            {/* Base homogeneous / final blended color */}
             <rect
-              x={cavityX - 8}
+              x={cavityX - 10}
               y={liqY}
-              width={cavityW + 16}
-              height={liqHeight + 24}
+              width={cavityW + 20}
+              height={liqHeight + 26}
               fill={liquid.fill}
-              opacity={liquid.opacity}
+              opacity={hasTwoPhase ? 0.28 + 0.72 * effectiveMix : liquid.opacity}
             />
+
+            {/* Two-phase unmixed state: reddish-brown dye over pale protein layer */}
+            {hasTwoPhase && (
+              <g opacity={1 - effectiveMix}>
+                <rect
+                  x={cavityX - 10}
+                  y={liqY}
+                  width={cavityW + 20}
+                  height={Math.max(8, liqHeight * 0.74)}
+                  fill={unmixedStyle.fill}
+                  opacity="0.92"
+                />
+                {/* Soft mixing interface ribbon */}
+                <rect
+                  x={cavityX - 10}
+                  y={liqY + Math.max(8, liqHeight * 0.72)}
+                  width={cavityW + 20}
+                  height="6"
+                  fill={concMgMl > 0.15 ? '#0F766E' : '#B45309'}
+                  opacity="0.45"
+                />
+                <rect
+                  x={cavityX - 10}
+                  y={liqY + Math.max(12, liqHeight * 0.76)}
+                  width={cavityW + 20}
+                  height={liqHeight * 0.4 + 20}
+                  fill="#DBEAFE"
+                  opacity="0.88"
+                />
+              </g>
+            )}
+
+            {/* Meniscus highlight ellipse */}
             <ellipse
               cx="0"
               cy={liqY}
-              rx={cavityW * 0.65}
-              ry="2.2"
-              fill={liquid.topSurface}
+              rx={cavityW * 0.72}
+              ry="2.5"
+              fill={hasTwoPhase && effectiveMix < 0.45 ? unmixedStyle.topSurface : liquid.topSurface}
             />
-          </g>
-        )}
 
-        {/* Unmixed stratified layer cue (brown dye floating subtly over clear sample) */}
-        {!mixed && coomassieMl >= 1.2 && totalSampleUl >= 45 && !isWater && (
-          <rect
-            x={cavityX}
-            y="53"
-            width={cavityW}
-            height="11"
-            fill="#1D4ED8"
-            opacity="0.28"
-          />
+            {/* Protein foam / micro-bubbles trapped by violent shaking */}
+            {hasFoam && (
+              <g opacity="0.92" data-testid={`${testId}-foam`}>
+                <rect
+                  x={cavityX - 6}
+                  y={liqY - 2.6}
+                  width={cavityW + 12}
+                  height="4.4"
+                  rx="2"
+                  fill="rgba(255,255,255,0.82)"
+                />
+                <circle cx={-cavityW * 0.32} cy={liqY + 1.2} r="1.6" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="0.5" />
+                <circle cx={0} cy={liqY + 2.4} r="1.9" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="0.5" />
+                <circle cx={cavityW * 0.28} cy={liqY + 0.8} r="1.4" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="0.5" />
+                <circle cx={-cavityW * 0.16} cy={liqY + 4.8} r="1.2" fill="rgba(255,255,255,0.85)" />
+                <circle cx={cavityW * 0.18} cy={liqY + 5.6} r="1.1" fill="rgba(255,255,255,0.85)" />
+              </g>
+            )}
+          </g>
         )}
 
         {/* Dye-stained reused cuvette bluish residue film along inner walls */}
         {isStained && (
-          <g opacity="0.58">
-            <rect x={cavityX} y="30" width="4.5" height="34" fill="#1D4ED8" />
-            <rect x={cavityX + cavityW - 4.5} y="36" width="4.5" height="28" fill="#1E40AF" />
-            <line x1="-8" y1="22" x2="7" y2="38" stroke="#93C5FD" strokeWidth="1" />
-            <line x1="-5" y1="42" x2="9" y2="51" stroke="#BFDBFE" strokeWidth="0.9" />
+          <g opacity="0.62">
+            <rect x={cavityX} y="28" width="4.8" height="36" fill="#1D4ED8" />
+            <rect x={cavityX + cavityW - 4.8} y="34" width="4.8" height="30" fill="#1E40AF" />
+            <line x1="-9" y1="20" x2="8" y2="39" stroke="#93C5FD" strokeWidth="1.2" />
+            <line x1="-6" y1="41" x2="10" y2="52" stroke="#BFDBFE" strokeWidth="1.1" />
           </g>
         )}
       </g>
 
       {/* Glass specular highlight */}
-      <line x1="-9" y1="11" x2="-9" y2="61" stroke="rgba(255,255,255,0.58)" strokeWidth="1.4" strokeLinecap="round" />
+      <line x1="-9.5" y1="11" x2="-9.5" y2="61" stroke="rgba(255,255,255,0.65)" strokeWidth="1.6" strokeLinecap="round" />
 
-      {/* Optical arrow / mark */}
-      <polygon points="0,12 2.6,15 0,18 -2.6,15" fill="rgba(255,255,255,0.78)" stroke="#64748B" strokeWidth="0.6" />
+      {/* Optical path arrow mark */}
+      <polygon points="0,12 2.8,15.2 0,18.4 -2.8,15.2" fill="rgba(255,255,255,0.82)" stroke="#64748B" strokeWidth="0.6" />
 
       {/* Top lip */}
-      <rect x="-16" y="6" width="32" height="3" rx="1" fill="#CBD5E1" stroke="#64748B" strokeWidth="0.8" />
+      <rect x="-16.5" y="5.5" width="33" height="3.2" rx="1.1" fill="#CBD5E1" stroke="#64748B" strokeWidth="0.85" />
 
-      {/* Check / over-range status dot */}
+      {/* Read / over-range status dot */}
       {isRead && (
-        <circle
-          cx="13"
-          cy="10"
-          r="5"
-          fill={isOverRange ? '#E11D48' : '#059669'}
-          stroke="#FFFFFF"
-          strokeWidth="1.2"
-        />
-      )}
-      {isRead && (
-        <text x="13" y="12.5" textAnchor="middle" fontSize="6.5" fontWeight="900" fill="#FFFFFF">
-          {isOverRange ? '!' : '✓'}
-        </text>
+        <>
+          <circle
+            cx="14"
+            cy="9"
+            r="6.2"
+            fill={isOverRange ? '#E11D48' : '#059669'}
+            stroke="#FFFFFF"
+            strokeWidth="1.4"
+          />
+          <text x="14" y="12.2" textAnchor="middle" fontSize="8.4" fontWeight="900" fill="#FFFFFF">
+            {isOverRange ? '!' : '✓'}
+          </text>
+        </>
       )}
 
-      {/* Label beneath */}
+      {/* Compact unmixed indicator dot when ready to shake */}
+      {!isRead && !isWater && coomassieMl >= 1.2 && totalSampleUl >= 35 && effectiveMix < 1 && !showMixRing && (
+        <g transform="translate(15, 7)">
+          <circle r="5.5" fill="#FEF3C7" stroke="#D97706" strokeWidth="1.3" />
+          <text x="0" y="3" textAnchor="middle" fontSize="7.4" fontWeight="900" fill="#92400E">
+            ↔
+          </text>
+        </g>
+      )}
+
+      {/* Compact mixed ✓ badge when finished */}
+      {!isRead && !isWater && coomassieMl >= 1.2 && effectiveMix >= 1 && !showMixRing && (
+        <g transform="translate(14, 9)">
+          <circle r="5.6" fill={hasFoam ? '#F59E0B' : '#059669'} stroke="#FFFFFF" strokeWidth="1.2" />
+          <text x="0" y="2.8" textAnchor="middle" fontSize="7.8" fontWeight="900" fill="#FFFFFF">
+            {hasFoam ? '!' : '✓'}
+          </text>
+        </g>
+      )}
+
+      {/* Radial Mixing Progress Ring (visible while actively dragging) */}
+      {showMixRing && (
+        <g transform="translate(0, -14)" data-testid={`${testId}-mix-ring`}>
+          <circle r={ringR + 1.5} fill="rgba(255,255,255,0.96)" stroke="#E2E8F0" strokeWidth="1" />
+          <circle r={ringR} fill="none" stroke="#E2E8F0" strokeWidth="3.2" />
+          <circle
+            r={ringR}
+            fill="none"
+            stroke={effectiveMix >= 1 ? '#059669' : hasFoam ? '#D97706' : '#0284C7'}
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            strokeDasharray={ringCirc}
+            strokeDashoffset={ringDashOffset}
+            transform="rotate(-90)"
+          />
+          <text
+            x="0"
+            y="3.3"
+            textAnchor="middle"
+            fontSize="8.2"
+            fontWeight="900"
+            fill={effectiveMix >= 1 ? '#047857' : '#0F172A'}
+            direction="ltr"
+          >
+            {effectiveMix >= 1 ? '✓' : `${Math.round(effectiveMix * 100)}%`}
+          </text>
+        </g>
+      )}
+
+      {/* Unobtrusive micro-hint shown ONLY after single tap (zero tap-to-shake) */}
+      {showTapHint && !showMixRing && (
+        <g transform="translate(0, -18)" data-testid={`${testId}-tap-hint`}>
+          <rect x="-46" y="-12" width="92" height="20" rx="6" fill="#0F172A" opacity="0.94" />
+          <text
+            x="0"
+            y="1.5"
+            textAnchor="middle"
+            fontSize="8.8"
+            fontWeight="800"
+            fill="#FDE047"
+          >
+            {isAr ? 'اسحب ↔ للمزج' : 'Drag ↔ to mix'}
+          </text>
+        </g>
+      )}
+
+      {/* Crisp high-contrast label beneath */}
       {label && (
         <text
           x="0"
-          y="78"
+          y="80.5"
           textAnchor="middle"
-          fontSize="8.8"
+          fontSize="11.2"
           fontWeight="900"
           fill={isStained ? '#1E3A8A' : isNarrow ? '#B45309' : '#0F172A'}
           direction="ltr"
+          unicodeBidi="isolate"
         >
           {label}
         </text>
@@ -240,12 +386,13 @@ export const BradfordCuvetteSVG: React.FC<BradfordCuvetteSVGProps> = ({
       {subLabel && (
         <text
           x="0"
-          y="87.5"
+          y="92.5"
           textAnchor="middle"
-          fontSize="7.4"
+          fontSize="9.2"
           fontWeight="700"
-          fill="#475569"
+          fill="#334155"
           direction="ltr"
+          unicodeBidi="isolate"
         >
           {subLabel}
         </text>
@@ -253,13 +400,14 @@ export const BradfordCuvetteSVG: React.FC<BradfordCuvetteSVGProps> = ({
       {recordedA !== null && (
         <text
           x="0"
-          y={subLabel ? '96' : '88'}
+          y={subLabel ? '104' : '94'}
           textAnchor="middle"
-          fontSize="7.8"
+          fontSize="10"
           fontWeight="900"
           fontFamily="monospace"
           fill={isOverRange ? '#BE123C' : '#047857'}
           direction="ltr"
+          unicodeBidi="isolate"
         >
           {recordedA.toFixed(3)}
         </text>
@@ -269,7 +417,7 @@ export const BradfordCuvetteSVG: React.FC<BradfordCuvetteSVGProps> = ({
 };
 
 /* -------------------------------------------------------------------------- */
-/* 2. CoomassieBottleSVG (Dark Amber Light-Sensitive Reagent Bottle)          */
+/* 2. CoomassieBottleSVG (Bold G-250 / 1.5 mL, no microscopic H3PO4 text)     */
 /* -------------------------------------------------------------------------- */
 
 export interface CoomassieBottleSVGProps {
@@ -310,62 +458,95 @@ export const CoomassieBottleSVG: React.FC<CoomassieBottleSVGProps> = ({
       onPointerUp={onPointerUp}
       onPointerCancel={onPointerCancel}
     >
+      {/* Generous touch hitbox */}
+      <rect x="-32" y="-36" width="64" height="90" fill="transparent" />
+
       {highlight && (
         <rect
-          x="-30"
-          y="-34"
-          width="60"
-          height="78"
-          rx="10"
+          x="-32"
+          y="-36"
+          width="64"
+          height="84"
+          rx="11"
           fill="none"
           stroke="#D97706"
-          strokeWidth="2.2"
+          strokeWidth="2.4"
           strokeDasharray="4 3"
         />
       )}
 
-      {/* Shadow */}
-      <ellipse cx="0" cy="40" rx="22" ry="4.5" fill="rgba(15,23,42,0.18)" />
+      {/* Grounded contact shadow */}
+      <ellipse cx="0" cy="43" rx="24" ry="5" fill="rgba(15,23,42,0.22)" />
 
       {/* Amber bottle cap & neck */}
-      <rect x="-10" y="-30" width="20" height="10" rx="2.5" fill="#1E293B" stroke="#0F172A" strokeWidth="1.2" />
-      <rect x="-8" y="-20" width="16" height="9" fill="#92400E" stroke="#78350F" strokeWidth="1.2" />
+      <rect x="-11" y="-33" width="22" height="11" rx="2.6" fill="#1E293B" stroke="#0F172A" strokeWidth="1.2" />
+      <line x1="-7" y1="-32" x2="-7" y2="-23" stroke="#475569" strokeWidth="1" />
+      <line x1="-2" y1="-32" x2="-2" y2="-23" stroke="#475569" strokeWidth="1" />
+      <line x1="3" y1="-32" x2="3" y2="-23" stroke="#475569" strokeWidth="1" />
+      <line x1="8" y1="-32" x2="8" y2="-23" stroke="#475569" strokeWidth="1" />
+      <rect x="-8.5" y="-22" width="17" height="10" fill="#92400E" stroke="#78350F" strokeWidth="1.2" />
 
       {/* Amber glass body */}
       <path
-        d="M -8,-11 Q -22,-6 -22,8 L -22,34 Q -22,39 -16,39 L 16,39 Q 22,39 22,34 L 22,8 Q 22,-6 8,-11 Z"
+        d="M -9,-12 Q -25,-6 -25,10 L -25,36 Q -25,42 -18,42 L 18,42 Q 25,42 25,36 L 25,10 Q 25,-6 9,-12 Z"
         fill="#78350F"
         stroke="#451A03"
-        strokeWidth="1.6"
+        strokeWidth="1.8"
       />
       {/* Reddish-brown liquid level inside */}
-      <rect x="-19" y="10" width="38" height="26" rx="2" fill="#9A3412" opacity="0.88" />
-      <line x1="-18" y1="-2" x2="-15" y2="30" stroke="rgba(255,237,213,0.38)" strokeWidth="2.2" strokeLinecap="round" />
+      <rect x="-21" y="10" width="42" height="29" rx="2.5" fill="#9A3412" opacity="0.92" />
+      <line x1="-20" y1="-2" x2="-17" y2="33" stroke="rgba(255,237,213,0.42)" strokeWidth="2.4" strokeLinecap="round" />
 
-      {/* Pouring stream when tilted */}
+      {/* Continuous pour stream when held tilted over rim */}
       {isPouring && (
-        <path
-          d="M -1,-31 Q -18,-36 -28,-6"
-          fill="none"
-          stroke="#B45309"
-          strokeWidth="3.5"
-          strokeLinecap="round"
-        />
+        <g>
+          <path
+            d="M -2,-33 Q -22,-32 -28,22"
+            fill="none"
+            stroke="#9A3412"
+            strokeWidth="4.2"
+            strokeLinecap="round"
+            opacity="0.92"
+          />
+          <path
+            d="M -2,-33 Q -21,-31 -27,22"
+            fill="none"
+            stroke="#FDBA74"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            opacity="0.7"
+          />
+        </g>
       )}
 
-      {/* High-contrast cream label */}
-      <rect x="-18" y="0" width="36" height="26" rx="3" fill="#FFFBEB" stroke="#D97706" strokeWidth="1" />
-      <text x="0" y="9" textAnchor="middle" fontSize="6.4" fontWeight="900" fill="#78350F" direction="ltr">
-        Coomassie
-      </text>
-      <text x="0" y="16.5" textAnchor="middle" fontSize="6.6" fontWeight="900" fill="#9A3412" direction="ltr">
+      {/* High-contrast crisp cream label (bold G-250 + 1.5 mL, zero tiny text!) */}
+      <rect x="-21" y="0" width="42" height="31" rx="3.5" fill="#FFFBEB" stroke="#D97706" strokeWidth="1.3" />
+      <text
+        x="0"
+        y="14"
+        textAnchor="middle"
+        fontSize="11.2"
+        fontWeight="900"
+        fill="#78350F"
+        direction="ltr"
+        unicodeBidi="isolate"
+      >
         G-250
       </text>
-      <text x="0" y="23" textAnchor="middle" fontSize="5.4" fontWeight="700" fill="#78350F" direction="ltr">
-        H₃PO₄ • 1.5 mL
+      <text
+        x="0"
+        y="26.5"
+        textAnchor="middle"
+        fontSize="9.8"
+        fontWeight="800"
+        fill="#9A3412"
+        direction="ltr"
+        unicodeBidi="isolate"
+      >
+        1.5 mL
       </text>
 
-      <text x="0" y="51" textAnchor="middle" fontSize="8" fontWeight="800" fill="#78350F">
+      <text x="0" y="56.5" textAnchor="middle" fontSize="11.5" fontWeight="900" fill="#78350F">
         {isAr ? 'كاشف برادفورد' : 'Bradford Dye'}
       </text>
     </g>
@@ -373,7 +554,7 @@ export const CoomassieBottleSVG: React.FC<CoomassieBottleSVGProps> = ({
 };
 
 /* -------------------------------------------------------------------------- */
-/* 3. BradfordStandardBottleSVG                                               */
+/* 3. BradfordStandardBottleSVG (Larger, higher-contrast labels)              */
 /* -------------------------------------------------------------------------- */
 
 export const BradfordStandardBottleSVG: React.FC<{
@@ -382,26 +563,45 @@ export const BradfordStandardBottleSVG: React.FC<{
   label: string;
   subLabel?: string;
   accent?: string;
+  scale?: number;
   highlight?: boolean;
   testId?: string;
-}> = ({ x, y, label, subLabel, accent = '#0284C7', highlight = false, testId }) => (
-  <g transform={`translate(${x}, ${y})`} data-testid={testId}>
+}> = ({ x, y, label, subLabel, accent = '#0284C7', scale = 1, highlight = false, testId }) => (
+  <g transform={`translate(${x}, ${y}) scale(${scale})`} data-testid={testId}>
     {highlight && (
-      <rect x="-19" y="-26" width="38" height="58" rx="7" fill="none" stroke={accent} strokeWidth="2" strokeDasharray="3 2" />
+      <rect x="-21" y="-29" width="42" height="63" rx="8" fill="none" stroke={accent} strokeWidth="2.3" strokeDasharray="3 2" />
     )}
-    <ellipse cx="0" cy="24" rx="13" ry="2.8" fill="rgba(15,23,42,0.14)" />
+    <ellipse cx="0" cy="27" rx="14.5" ry="3.2" fill="rgba(15,23,42,0.18)" />
     {/* Cap */}
-    <rect x="-7" y="-21" width="14" height="7" rx="1.8" fill={accent} stroke="#0F172A" strokeWidth="1" />
+    <rect x="-8.5" y="-24" width="17" height="8" rx="2" fill={accent} stroke="#0F172A" strokeWidth="1.2" />
     {/* Microtube / Reagent vial body */}
-    <rect x="-11" y="-14" width="22" height="36" rx="4" fill="#F8FAFC" stroke="#475569" strokeWidth="1.3" />
-    <rect x="-9" y="2" width="18" height="18" rx="2.5" fill="#E0F2FE" opacity="0.88" />
+    <rect x="-13" y="-16" width="26" height="41" rx="4.5" fill="#F8FAFC" stroke="#475569" strokeWidth="1.5" />
+    <rect x="-10.5" y="1" width="21" height="21" rx="3" fill="#E0F2FE" opacity="0.92" />
     {/* Label band */}
-    <rect x="-10.5" y="-6" width="21" height="12" rx="1.5" fill="#FFFFFF" stroke={accent} strokeWidth="0.8" />
-    <text x="0" y="2.5" textAnchor="middle" fontSize="6.6" fontWeight="900" fill="#0F172A" direction="ltr">
+    <rect x="-12" y="-8" width="24" height="15" rx="2" fill="#FFFFFF" stroke={accent} strokeWidth="1.1" />
+    <text
+      x="0"
+      y="3.2"
+      textAnchor="middle"
+      fontSize="9.2"
+      fontWeight="900"
+      fill="#0F172A"
+      direction="ltr"
+      unicodeBidi="isolate"
+    >
       {label}
     </text>
     {subLabel && (
-      <text x="0" y="33" textAnchor="middle" fontSize="7" fontWeight="700" fill="#475569" direction="ltr">
+      <text
+        x="0"
+        y="39"
+        textAnchor="middle"
+        fontSize="10"
+        fontWeight="800"
+        fill="#334155"
+        direction="ltr"
+        unicodeBidi="isolate"
+      >
         {subLabel}
       </text>
     )}
@@ -409,12 +609,13 @@ export const BradfordStandardBottleSVG: React.FC<{
 );
 
 /* -------------------------------------------------------------------------- */
-/* 4. BradfordMicropipetteSVG (with attached/dirty tip & fluid slug)          */
+/* 4. BradfordMicropipetteSVG (Larger ergonomic plunger, crisp 100 µL window) */
 /* -------------------------------------------------------------------------- */
 
 export const BradfordMicropipetteSVG: React.FC<{
   x: number;
   y: number;
+  scale?: number;
   hasTip: boolean;
   loadedVolumeUl: number;
   isDirtyTip?: boolean;
@@ -427,6 +628,7 @@ export const BradfordMicropipetteSVG: React.FC<{
 }> = ({
   x,
   y,
+  scale = 1,
   hasTip,
   loadedVolumeUl,
   isDirtyTip = false,
@@ -438,7 +640,7 @@ export const BradfordMicropipetteSVG: React.FC<{
   onPointerCancel,
 }) => (
   <g
-    transform={`translate(${x}, ${y}) rotate(${isDragging ? -12 : 0})`}
+    transform={`translate(${x}, ${y}) scale(${scale}) rotate(${isDragging ? -12 : 0})`}
     data-testid="bradford-micropipette"
     style={{ touchAction: 'none', userSelect: 'none', cursor: 'grab' }}
     onPointerDown={onPointerDown}
@@ -447,35 +649,45 @@ export const BradfordMicropipetteSVG: React.FC<{
     onPointerCancel={onPointerCancel}
   >
     {highlight && (
-      <rect x="-18" y="-50" width="36" height="98" rx="9" fill="none" stroke="#0284C7" strokeWidth="2.2" strokeDasharray="4 3" />
+      <rect x="-24" y="-54" width="48" height="108" rx="11" fill="none" stroke="#0284C7" strokeWidth="2.4" strokeDasharray="4 3" />
     )}
     {/* Invisible generous hitbox */}
-    <rect x="-20" y="-48" width="40" height="96" fill="transparent" />
+    <rect x="-26" y="-52" width="52" height="106" fill="transparent" />
 
-    {/* Plunger cap */}
-    <rect x="-5" y="-46" width="10" height="10" rx="2.5" fill="#0284C7" stroke="#0F172A" strokeWidth="1" />
-    {/* Ejector collar */}
-    <rect x="-8" y="-36" width="16" height="5" rx="2" fill="#334155" />
-    {/* Body handle */}
-    <rect x="-6.5" y="-31" width="13" height="36" rx="4" fill="#F1F5F9" stroke="#475569" strokeWidth="1.3" />
-    {/* Volume readout window */}
-    <rect x="-4.5" y="-22" width="9" height="13" rx="1.5" fill="#0F172A" />
-    <text x="0" y="-13" textAnchor="middle" fontSize="5.2" fontWeight="900" fill="#38BDF8" fontFamily="monospace" direction="ltr">
+    {/* Plunger button cap */}
+    <rect x="-7" y="-50" width="14" height="12" rx="3" fill="#0284C7" stroke="#0F172A" strokeWidth="1.3" />
+    {/* Finger hook / ejector collar */}
+    <rect x="-12" y="-38" width="24" height="6" rx="2.5" fill="#334155" />
+    {/* Main handle body */}
+    <rect x="-9" y="-32" width="18" height="39" rx="5" fill="#F1F5F9" stroke="#334155" strokeWidth="1.6" />
+    {/* Digital volume readout window */}
+    <rect x="-7" y="-23" width="14" height="16" rx="2.2" fill="#0F172A" />
+    <text
+      x="0"
+      y="-11.5"
+      textAnchor="middle"
+      fontSize="8.6"
+      fontWeight="900"
+      fill="#38BDF8"
+      fontFamily="monospace"
+      direction="ltr"
+      unicodeBidi="isolate"
+    >
       {loadedVolumeUl > 0 ? loadedVolumeUl : '100'}
     </text>
-    {/* Lower cone */}
-    <polygon points="-4,5 4,5 2.4,24 -2.4,24" fill="#94A3B8" stroke="#475569" strokeWidth="1" />
+    {/* Lower shaft cone */}
+    <polygon points="-5.2,7 5.2,7 3.2,28 -3.2,28" fill="#94A3B8" stroke="#334155" strokeWidth="1.2" />
     {/* Attached sterile tip */}
     {hasTip && (
       <g data-testid="pipette-attached-tip">
         <polygon
-          points="-3.6,23 3.6,23 0.9,44 -0.9,44"
-          fill={isDirtyTip ? '#FDE68A' : 'rgba(224,242,254,0.88)'}
+          points="-4.6,27 4.6,27 1.2,49 -1.2,49"
+          fill={isDirtyTip ? '#FDE68A' : 'rgba(224,242,254,0.92)'}
           stroke={isDirtyTip ? '#D97706' : '#0284C7'}
-          strokeWidth="1.1"
+          strokeWidth="1.3"
         />
         {loadedVolumeUl > 0 && (
-          <polygon points="-2.1,31 2.1,31 0.9,43 -0.9,43" fill="#0EA5E9" opacity="0.88" />
+          <polygon points="-2.7,35 2.7,35 1.2,48 -1.2,48" fill="#0EA5E9" opacity="0.9" />
         )}
       </g>
     )}
@@ -483,45 +695,50 @@ export const BradfordMicropipetteSVG: React.FC<{
 );
 
 /* -------------------------------------------------------------------------- */
-/* 5. BradfordTipBoxSVG & BradfordWasteBinSVG                                 */
+/* 5. BradfordTipBoxSVG & BradfordWasteBinSVG (Clean label clearance!)        */
 /* -------------------------------------------------------------------------- */
 
 export const BradfordTipBoxSVG: React.FC<{
   x: number;
   y: number;
+  scale?: number;
   usedCount: number;
   lang: Language;
   highlight?: boolean;
-}> = ({ x, y, usedCount, lang, highlight = false }) => {
+}> = ({ x, y, scale = 1, usedCount, lang, highlight = false }) => {
   const isAr = lang === 'ar';
   const totalSlots = 12;
   return (
-    <g transform={`translate(${x}, ${y})`} data-testid="bradford-tip-box">
+    <g transform={`translate(${x}, ${y}) scale(${scale})`} data-testid="bradford-tip-box">
       {highlight && (
-        <rect x="-34" y="-22" width="68" height="44" rx="7" fill="none" stroke="#0284C7" strokeWidth="2.2" strokeDasharray="4 3" />
+        <rect x="-39" y="-27" width="78" height="54" rx="9" fill="none" stroke="#0284C7" strokeWidth="2.4" strokeDasharray="4 3" />
       )}
-      <rect x="-30" y="-18" width="60" height="36" rx="5" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.5" />
-      <rect x="-26" y="-14" width="52" height="28" rx="3" fill="#FFFFFF" stroke="#7DD3FC" strokeWidth="1" />
+      {/* Hinged translucent open lid slightly peeking above */}
+      <rect x="-33" y="-25" width="66" height="8" rx="3" fill="#BAE6FD" stroke="#0284C7" strokeWidth="1.2" opacity="0.85" />
+      {/* Outer tray */}
+      <rect x="-34" y="-19" width="68" height="39" rx="6" fill="#E0F2FE" stroke="#0284C7" strokeWidth="1.8" />
+      <rect x="-29" y="-14" width="58" height="29" rx="3.5" fill="#FFFFFF" stroke="#7DD3FC" strokeWidth="1.1" />
       {Array.from({ length: totalSlots }).map((_, idx) => {
         const col = idx % 4;
         const row = Math.floor(idx / 4);
-        const cx = -18 + col * 12;
-        const cy = -8 + row * 8;
+        const cx = -20 + col * 13.3;
+        const cy = -8 + row * 8.5;
         const empty = idx < usedCount;
         return (
           <circle
             key={idx}
             cx={cx}
             cy={cy}
-            r="3"
+            r="3.4"
             fill={empty ? '#E2E8F0' : '#FACC15'}
             stroke={empty ? '#94A3B8' : '#CA8A04'}
-            strokeWidth="0.9"
+            strokeWidth="1"
           />
         );
       })}
-      <text x="0" y="29" textAnchor="middle" fontSize="7.4" fontWeight="800" fill="#0369A1">
-        {isAr ? 'رؤوس معقمة' : 'Sterile Tips'}
+      {/* Label sits cleanly BELOW outer rim — zero overlap */}
+      <text x="0" y="34" textAnchor="middle" fontSize="11.2" fontWeight="900" fill="#0369A1">
+        {isAr ? 'رؤوس معقّمة' : 'Sterile Tips'}
       </text>
     </g>
   );
@@ -530,22 +747,38 @@ export const BradfordTipBoxSVG: React.FC<{
 export const BradfordWasteBinSVG: React.FC<{
   x: number;
   y: number;
+  scale?: number;
   count: number;
   lang: Language;
   highlight?: boolean;
-}> = ({ x, y, count, lang, highlight = false }) => {
+}> = ({ x, y, scale = 1, count, lang, highlight = false }) => {
   const isAr = lang === 'ar';
   return (
-    <g transform={`translate(${x}, ${y})`} data-testid="bradford-waste-bin">
+    <g transform={`translate(${x}, ${y}) scale(${scale})`} data-testid="bradford-waste-bin">
       {highlight && (
-        <rect x="-28" y="-24" width="56" height="50" rx="8" fill="none" stroke="#E11D48" strokeWidth="2.2" strokeDasharray="4 3" />
+        <rect x="-32" y="-28" width="64" height="58" rx="9" fill="none" stroke="#E11D48" strokeWidth="2.4" strokeDasharray="4 3" />
       )}
-      <polygon points="-20,-14 20,-14 16,22 -16,22" fill="#FFF1F2" stroke="#E11D48" strokeWidth="1.5" />
-      <rect x="-22" y="-19" width="44" height="6" rx="2" fill="#BE123C" />
-      <text x="0" y="4" textAnchor="middle" fontSize="8" fontWeight="900" fill="#9F1239" direction="ltr">
+      <ellipse cx="0" cy="24" rx="20" ry="3.5" fill="rgba(15,23,42,0.16)" />
+      {/* Tapered body */}
+      <polygon points="-23,-14 23,-14 18,23 -18,23" fill="#FFF1F2" stroke="#E11D48" strokeWidth="1.8" />
+      {/* Hinged red flap lid */}
+      <rect x="-25" y="-21" width="50" height="8" rx="2.5" fill="#BE123C" />
+      <rect x="-13" y="-17.5" width="26" height="3" rx="1" fill="#FDA4AF" opacity="0.7" />
+      {/* Readable counter badge */}
+      <rect x="-12" y="-5" width="24" height="19" rx="4" fill="#FFE4E6" stroke="#FB7185" strokeWidth="1" />
+      <text
+        x="0"
+        y="9.5"
+        textAnchor="middle"
+        fontSize="12"
+        fontWeight="900"
+        fill="#9F1239"
+        direction="ltr"
+        unicodeBidi="isolate"
+      >
         {count > 0 ? `${count}` : '×'}
       </text>
-      <text x="0" y="33" textAnchor="middle" fontSize="7.4" fontWeight="800" fill="#9F1239">
+      <text x="0" y="37" textAnchor="middle" fontSize="11.2" fontWeight="900" fill="#9F1239">
         {isAr ? 'نفايات الرؤوس' : 'Tip Waste'}
       </text>
     </g>
@@ -553,28 +786,31 @@ export const BradfordWasteBinSVG: React.FC<{
 };
 
 /* -------------------------------------------------------------------------- */
-/* 6. BradfordTimerPadSVG (Physical on-device START/PAUSE SVG sensor)         */
+/* 6. BradfordTimerPadSVG (Renamed مؤقت التحضين, Countdown 05:00 -> 00:00!)   */
 /* -------------------------------------------------------------------------- */
 
 export const BradfordTimerPadSVG: React.FC<{
   x: number;
   y: number;
+  scale?: number;
   elapsedSec: number;
   running: boolean;
   lang: Language;
   highlight?: boolean;
   onToggle: () => void;
-}> = ({ x, y, elapsedSec, running, lang, highlight = false, onToggle }) => {
+}> = ({ x, y, scale = 1, elapsedSec, running, lang, highlight = false, onToggle }) => {
   const isAr = lang === 'ar';
   const done = elapsedSec >= BRADFORD_INCUBATION_FULL_SEC;
+  const remainingSec = Math.max(0, BRADFORD_INCUBATION_FULL_SEC - elapsedSec);
   const pct = Math.min(1, elapsedSec / BRADFORD_INCUBATION_FULL_SEC);
+
   return (
     <g
-      transform={`translate(${x}, ${y})`}
+      transform={`translate(${x}, ${y}) scale(${scale})`}
       data-testid="bradford-timer-pad"
       role="button"
       tabIndex={0}
-      aria-label={isAr ? 'مؤقت حضانة 5 دقائق' : '5-minute incubation timer'}
+      aria-label={isAr ? 'مؤقت التحضين 5 دقائق' : '5-minute incubation timer'}
       style={{ cursor: 'pointer', touchAction: 'none' }}
       onPointerDown={(e) => {
         e.stopPropagation();
@@ -582,52 +818,119 @@ export const BradfordTimerPadSVG: React.FC<{
       }}
     >
       {highlight && (
-        <rect x="-46" y="-26" width="92" height="52" rx="11" fill="none" stroke="#059669" strokeWidth="2.4" strokeDasharray="4 3" />
+        <rect
+          x="-88"
+          y="-36"
+          width="176"
+          height="72"
+          rx="14"
+          fill="none"
+          stroke="#059669"
+          strokeWidth="2.8"
+          strokeDasharray="5 3"
+        />
       )}
-      <rect x="-42" y="-22" width="84" height="44" rx="9" fill="#0F172A" stroke={done ? '#10B981' : '#334155'} strokeWidth="1.8" />
-      <text x="-12" y="-5" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#94A3B8">
-        {isAr ? 'الحضانة' : 'Incub.'}
+
+      {/* Grounded bench shadow */}
+      <rect x="-80" y="-28" width="160" height="62" rx="12" fill="rgba(15,23,42,0.18)" />
+      {/* Benchtop chassis */}
+      <rect
+        x="-82"
+        y="-31"
+        width="164"
+        height="62"
+        rx="12"
+        fill="#0F172A"
+        stroke={done ? '#10B981' : '#334155'}
+        strokeWidth="2.2"
+      />
+      {/* LCD recess */}
+      <rect x="-73" y="-23" width="90" height="40" rx="6" fill="#020617" stroke="#1E293B" strokeWidth="1.2" />
+
+      {/* Title & room-temp tag */}
+      <text x="-28" y="-12" textAnchor="middle" fontSize="9.4" fontWeight="800" fill="#CBD5E1">
+        {isAr ? 'مؤقت التحضين' : 'Incubation Timer'}
       </text>
-      <text x="-12" y="10" textAnchor="middle" fontSize="13.5" fontWeight="900" fontFamily="monospace" fill={done ? '#34D399' : '#FDE047'} direction="ltr">
-        {formatBradfordClock(elapsedSec)}
+
+      {/* Large LED countdown digits (05:00 -> 00:00) */}
+      <text
+        x="-28"
+        y="11"
+        textAnchor="middle"
+        fontSize="21.5"
+        fontWeight="900"
+        fontFamily="monospace"
+        fill={done ? '#34D399' : '#FDE047'}
+        direction="ltr"
+        unicodeBidi="isolate"
+      >
+        {formatBradfordClock(remainingSec)}
       </text>
-      {/* Progress bar */}
-      <rect x="-35" y="15" width="70" height="3.5" rx="1.5" fill="#1E293B" />
-      <rect x="-35" y="15" width={70 * pct} height="3.5" rx="1.5" fill={done ? '#10B981' : '#F59E0B'} />
-      {/* Physical button pill */}
-      <rect x="17" y="-13" width="20" height="22" rx="5" fill={done ? '#059669' : running ? '#D97706' : '#0284C7'} />
-      {running && !done ? (
-        <g transform="translate(21, -7)">
-          <Pause width={12} height={12} color="#FFFFFF" />
-        </g>
-      ) : (
-        <g transform="translate(21, -7)">
-          <Play width={12} height={12} color="#FFFFFF" />
-        </g>
-      )}
+
+      {/* Progress bar across lower housing */}
+      <rect x="-73" y="21.5" width="146" height="5" rx="2.5" fill="#1E293B" />
+      <rect
+        x="-73"
+        y="21.5"
+        width={146 * pct}
+        height="5"
+        rx="2.5"
+        fill={done ? '#10B981' : '#F59E0B'}
+      />
+
+      {/* Big unmistakable physical button pad: بدء / إيقاف / تم */}
+      <rect
+        x="24"
+        y="-23"
+        width="50"
+        height="40"
+        rx="8"
+        fill={done ? '#059669' : running ? '#D97706' : '#0284C7'}
+        stroke="rgba(255,255,255,0.28)"
+        strokeWidth="1.4"
+      />
+      <text x="49" y="-1" textAnchor="middle" fontSize="13.5" fontWeight="900" fill="#FFFFFF">
+        {done
+          ? isAr
+            ? 'تم ✓'
+            : 'DONE'
+          : running
+            ? isAr
+              ? 'إيقاف'
+              : 'STOP'
+            : isAr
+              ? 'بدء'
+              : 'START'}
+      </text>
+      <text x="49" y="11" textAnchor="middle" fontSize="7.4" fontWeight="700" fill="rgba(255,255,255,0.9)">
+        {isAr ? 'حرارة الغرفة' : 'Room Temp'}
+      </text>
     </g>
   );
 };
 
 /* -------------------------------------------------------------------------- */
-/* 7. BradfordSpectrumOverlaySVG (Dual-Peak 465 -> 595 nm Isosbestic Shift)   */
+/* 7. BradfordSpectrumOverlaySVG (Peak label cleanly ABOVE crest, Exam-safe)  */
 /* -------------------------------------------------------------------------- */
 
 export const BradfordSpectrumOverlaySVG: React.FC<{
   lang: Language;
   currentLambdaNm: number;
   highlightPeak?: boolean;
-}> = ({ lang, currentLambdaNm, highlightPeak = true }) => {
+  /** Hide bound blue curve in exam mode before student sweeps near 595 nm */
+  showBoundCurve?: boolean;
+}> = ({ lang, currentLambdaNm, highlightPeak = true, showBoundCurve = true }) => {
   const isAr = lang === 'ar';
-  const W = 280;
-  const H = 96;
-  const padL = 26;
-  const padR = 10;
-  const padT = 10;
-  const padB = 18;
+  const W = 340;
+  const H = 122;
+  const padL = 28;
+  const padR = 14;
+  const padT = 30; // Generous headroom so 595 nm sits well above the crest!
+  const padB = 22;
   const pW = W - padL - padR;
   const pH = H - padT - padB;
-  const xMap = (nm: number) => padL + ((nm - BRADFORD_LAMBDA_MIN_NM) / (BRADFORD_LAMBDA_MAX_NM - BRADFORD_LAMBDA_MIN_NM)) * pW;
+  const xMap = (nm: number) =>
+    padL + ((nm - BRADFORD_LAMBDA_MIN_NM) / (BRADFORD_LAMBDA_MAX_NM - BRADFORD_LAMBDA_MIN_NM)) * pW;
   const yMap = (a: number) => padT + pH - (Math.min(1.4, Math.max(0, a)) / 1.4) * pH;
 
   const buildCurve = (c: number) => {
@@ -639,61 +942,139 @@ export const BradfordSpectrumOverlaySVG: React.FC<{
   };
 
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full select-none" direction="ltr" data-testid="bradford-spectrum-overlay">
-      <rect width={W} height={H} rx="9" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1" />
-      <line x1={padL} y1={padT} x2={padL} y2={padT + pH} stroke="#64748B" strokeWidth="1" />
-      <line x1={padL} y1={padT + pH} x2={padL + pW} y2={padT + pH} stroke="#64748B" strokeWidth="1" />
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="w-full h-full select-none"
+      direction="ltr"
+      data-testid="bradford-spectrum-overlay"
+    >
+      <rect width={W} height={H} rx="10" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.2" />
+
+      {/* Top isolated LTR legend (zero collision with curves!) */}
+      <text x={padL + pW} y="15" textAnchor="end" fontSize="10.2" fontWeight="800" fill="#334155">
+        <tspan direction="ltr" unicodeBidi="isolate" fill="#9A3412">
+          {isAr ? '465 nm (بني)' : '465 nm (Brown)'}
+        </tspan>
+        <tspan dx="5" fill="#64748B">→</tspan>
+        <tspan dx="5" direction="ltr" unicodeBidi="isolate" fill="#1D4ED8">
+          {isAr ? '595 nm (أزرق)' : '595 nm (Blue)'}
+        </tspan>
+      </text>
+
+      {/* Axes */}
+      <line x1={padL} y1={padT} x2={padL} y2={padT + pH} stroke="#64748B" strokeWidth="1.2" />
+      <line x1={padL} y1={padT + pH} x2={padL + pW} y2={padT + pH} stroke="#64748B" strokeWidth="1.2" />
+
       {/* Unbound brown curve (0.00 mg/mL) */}
-      <polyline points={buildCurve(0.0)} fill="none" stroke="#B45309" strokeWidth="2" strokeDasharray="4 2" />
-      {/* Bound blue curve (1.00 mg/mL) */}
-      <polyline points={buildCurve(1.0)} fill="none" stroke="#1D4ED8" strokeWidth="2.2" />
+      <polyline points={buildCurve(0.0)} fill="none" stroke="#B45309" strokeWidth="2.2" strokeDasharray="5 3" />
+
+      {/* Bound blue curve (1.00 mg/mL) — can be hidden in exam mode until swept */}
+      {showBoundCurve && (
+        <polyline points={buildCurve(1.0)} fill="none" stroke="#1D4ED8" strokeWidth="2.6" />
+      )}
+
       {/* Current λ marker */}
-      <line x1={xMap(currentLambdaNm)} y1={padT} x2={xMap(currentLambdaNm)} y2={padT + pH} stroke="#059669" strokeWidth="1.6" strokeDasharray="3 2" />
-      {/* Labels */}
-      <text x={xMap(465)} y={padT + 10} textAnchor="middle" fontSize="7.4" fontWeight="800" fill="#9A3412">
+      <line
+        x1={xMap(currentLambdaNm)}
+        y1={padT - 2}
+        x2={xMap(currentLambdaNm)}
+        y2={padT + pH}
+        stroke="#059669"
+        strokeWidth="2"
+        strokeDasharray="3 2"
+      />
+
+      {/* Unbound crest label safely above plot line */}
+      <text
+        x={xMap(465)}
+        y={padT - 8}
+        textAnchor="middle"
+        fontSize="10"
+        fontWeight="900"
+        fill="#9A3412"
+        direction="ltr"
+        unicodeBidi="isolate"
+      >
         465 nm
       </text>
-      {highlightPeak && (
-        <text x={xMap(595)} y={padT + 10} textAnchor="middle" fontSize="7.6" fontWeight="900" fill="#1D4ED8">
-          595 nm ↑
-        </text>
+
+      {/* Bound 595 nm peak label cleanly above curve crest with zero line crossing */}
+      {highlightPeak && showBoundCurve && (
+        <g data-testid="spectrum-peak-595-label">
+          <rect x={xMap(595) - 24} y={padT - 19} width="48" height="15" rx="4" fill="#EFF6FF" stroke="#93C5FD" strokeWidth="0.9" />
+          <text
+            x={xMap(595)}
+            y={padT - 8}
+            textAnchor="middle"
+            fontSize="10.2"
+            fontWeight="900"
+            fill="#1D4ED8"
+            direction="ltr"
+            unicodeBidi="isolate"
+          >
+            595 nm
+          </text>
+        </g>
       )}
-      <text x={padL} y={H - 5} textAnchor="start" fontSize="6.8" fill="#64748B">400</text>
-      <text x={xMap(550)} y={H - 5} textAnchor="middle" fontSize="6.8" fill="#64748B">550 nm</text>
-      <text x={padL + pW} y={H - 5} textAnchor="end" fontSize="6.8" fill="#64748B">700</text>
-      <text x={padL + pW - 2} y={padT + 22} textAnchor="end" fontSize="6.8" fontWeight="700" fill="#475569">
-        {isAr ? 'بني ← أزرق' : 'Brown → Blue'}
-      </text>
+
+      {/* Bottom wavelength ticks */}
+      <text x={padL} y={H - 6} textAnchor="start" fontSize="9.6" fontWeight="700" fill="#475569">400</text>
+      <text x={xMap(550)} y={H - 6} textAnchor="middle" fontSize="9.6" fontWeight="700" fill="#475569">550 nm</text>
+      <text x={padL + pW} y={H - 6} textAnchor="end" fontSize="9.6" fontWeight="700" fill="#475569">700</text>
     </svg>
   );
 };
 
 /* -------------------------------------------------------------------------- */
-/* 8. BradfordColorScaleSVG (Compact Training-Mode Reference Swatch Bar)      */
+/* 8. BradfordColorScaleSVG (Training-Mode ONLY Reference Strip)              */
 /* -------------------------------------------------------------------------- */
 
 export const BradfordColorScaleSVG: React.FC<{ isAr: boolean }> = ({ isAr }) => (
-  <svg viewBox="0 0 360 54" className="w-full h-auto select-none" direction="ltr" data-testid="bradford-color-scale">
-    <rect width="360" height="54" rx="8" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1" />
-    {BRADFORD_STANDARDS.map((s, idx) => {
-      const style = computeBradfordLiquidStyle(s.concMgMl, 1.5, 100, 300, true);
-      const bx = 14 + idx * 57;
-      return (
-        <g key={s.id} transform={`translate(${bx}, 6)`}>
-          <rect width="46" height="22" rx="4" fill={style.fill} stroke="#334155" strokeWidth="0.9" />
-          <text x="23" y="34" textAnchor="middle" fontSize="8" fontWeight="900" fill="#0F172A">
-            {s.concMgMl.toFixed(2)}
-          </text>
-          <text x="23" y="43" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#64748B">
-            {s.id}
-          </text>
-        </g>
-      );
-    })}
-    <text x="348" y="44" textAnchor="end" fontSize="6.2" fontWeight="700" fill="#475569">
-      {isAr ? 'mg/mL' : 'mg/mL'}
-    </text>
-  </svg>
+  <div
+    data-testid="bradford-color-scale"
+    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 space-y-1"
+  >
+    <div className="flex items-center justify-between gap-2 text-[12px] font-extrabold text-slate-800">
+      <span>
+        {isAr ? (
+          <>
+            التركيز القياسي (<span dir="ltr" className="inline-block [unicode-bidi:isolate] font-lab-mono">mg/mL</span>)
+          </>
+        ) : (
+          'Standard Conc. (mg/mL)'
+        )}
+      </span>
+      <span dir="ltr" className="text-[11.5px] font-bold text-slate-500 [unicode-bidi:isolate]">
+        S0 → S5
+      </span>
+    </div>
+
+    <div className="grid grid-cols-6 gap-1.5" dir="ltr">
+      {BRADFORD_STANDARDS.map((s) => {
+        const style = computeBradfordLiquidStyle(s.concMgMl, 1.5, 100, 300, true);
+        return (
+          <div key={s.id} className="flex flex-col items-center gap-0.5">
+            <div
+              className="w-full h-5 rounded-md border border-slate-700/40 shadow-2xs"
+              style={{ backgroundColor: style.fill }}
+            />
+            <span className="text-[12px] leading-none font-black font-lab-mono text-slate-900">
+              {s.concMgMl.toFixed(2)}
+            </span>
+            <span className="text-[11px] leading-none font-bold text-slate-600">
+              {s.id}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+
+    <p className="text-[11.5px] font-bold text-sky-900 text-center leading-tight pt-0.5">
+      {isAr
+        ? 'يتحوّل اللون تدريجياً نحو الأزرق الساطع أثناء التحضين (5 دقائق)'
+        : 'Color gradually shifts toward bright blue during the 5-minute incubation.'}
+    </p>
+  </div>
 );
 
 /* -------------------------------------------------------------------------- */
@@ -837,7 +1218,6 @@ export const BradfordRealityBridgeCard: React.FC<BradfordRealityBridgeCardProps>
                       : 'border-slate-200 bg-white/85 hover:border-blue-300'
                   }`}
                 >
-                  {/* Hidden probe while loading; show photo box strictly ONLY when loaded */}
                   {status === 'loading' && (
                     <img
                       src={slot.src}
