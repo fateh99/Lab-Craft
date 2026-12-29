@@ -26,9 +26,18 @@ import {
 } from '../../engine/salmonellaIsoEngine';
 import { useI18n } from '../../i18n/I18nContext';
 import { Point2D, clientToSvgPoint } from '../../utils/kineticPointer';
+import { LabInstructionBanner } from '../common/LabInstructionBanner';
+import { LtrToken } from '../common/TrainingCoachKit';
+import {
+  BenchIncubatorSVG,
+  ConfirmationTubeRackSVG,
+  SalmonellaSvgDefs,
+} from './SalmonellaPrimitives';
 
 export interface SalmonellaScene3XldVerdictProps {
   state: SalmonellaState;
+  isExamMode?: boolean;
+  onShowMe?: () => void;
   onToggleBurner: () => void;
   onFlameLoop: () => void;
   onCoolLoop: () => void;
@@ -63,6 +72,8 @@ function useIsMobileViewport(): boolean {
  */
 export function SalmonellaScene3XldVerdict({
   state,
+  isExamMode = false,
+  onShowMe,
   onToggleBurner,
   onFlameLoop,
   onCoolLoop,
@@ -84,20 +95,20 @@ export function SalmonellaScene3XldVerdict({
   const svgRef = useRef<SVGSVGElement | null>(null);
 
   const vw = isMobile ? 420 : 880;
-  const vh = isMobile ? 560 : 500;
+  const vh = isMobile ? 548 : 492;
 
-  // Coordinates: Top Zone (~58%) = Coral-Red XLD Agar Plate + 37 °C Incubator
-  // Bottom Zone (~42%) = Bunsen Burner + Enriched RVS & MKTTn Tubes + Inoculating Loop
-  const platePos = isMobile ? { x: 148, y: 184 } : { x: 294, y: 186 };
+  // Coordinates: Top Zone (~60%) = Coral-Red XLD Agar Plate + 37 °C Incubator
+  // Bottom Zone (~40%) = Bunsen Burner + Enriched RVS & MKTTn Tubes + Inoculating Loop
+  const platePos = isMobile ? { x: 144, y: 180 } : { x: 292, y: 180 };
   const plateRadius = isMobile ? 76 : 92;
   const incubatorRect = isMobile
-    ? { x: 274, y: 98, width: 120, height: 176 }
-    : { x: 586, y: 84, width: 226, height: 204 };
+    ? { x: 274, y: 82, width: 120, height: 186 }
+    : { x: 586, y: 76, width: 226, height: 202 };
 
-  const burnerPos = isMobile ? { x: 64, y: 456 } : { x: 165, y: 428 };
-  const loopHome = isMobile ? { x: 172, y: 454 } : { x: 342, y: 426 };
-  const rvsPos = isMobile ? { x: 278, y: 444 } : { x: 556, y: 422 };
-  const mkttnPos = isMobile ? { x: 354, y: 444 } : { x: 682, y: 422 };
+  const burnerPos = isMobile ? { x: 64, y: 446 } : { x: 165, y: 418 };
+  const loopHome = isMobile ? { x: 172, y: 444 } : { x: 342, y: 416 };
+  const rvsPos = isMobile ? { x: 278, y: 434 } : { x: 556, y: 412 };
+  const mkttnPos = isMobile ? { x: 354, y: 434 } : { x: 682, y: 412 };
 
   const [dragTool, setDragTool] = useState<'loop' | 'plate' | null>(null);
   const [dragPos, setDragPos] = useState<Point2D | null>(null);
@@ -108,13 +119,26 @@ export function SalmonellaScene3XldVerdict({
   // Full-Screen Magnified Colony Lens + Confirmation Strip state
   const [lensOpen, setLensOpen] = useState(false);
   const [zoom2x, setZoom2x] = useState(false);
+  const [lensMedium, setLensMedium] = useState<'xld' | 'hek'>('xld');
   const [showVerdictPanel, setShowVerdictPanel] = useState(false);
 
   const lastStreakPtRef = useRef<Point2D | null>(null);
   const lastFlameMsRef = useRef(0);
   const lastDipMsRef = useRef(0);
+  const grabOffsetRef = useRef<Point2D>({ x: 0, y: 0 });
+  const touchLiftRef = useRef(0);
 
-  const colonies = useMemo(() => generateXldColonies(state.profileId), [state.profileId]);
+  const rvsWrongTemp = state.rvsIncubatedTempC === 37;
+  const mkttnWrongTemp = state.mkttnIncubatedTempC === 41.5;
+
+  const colonies = useMemo(
+    () =>
+      generateXldColonies(state.profileId, {
+        rvsWrongTemp,
+        mkttnWrongTemp,
+      }),
+    [state.profileId, rvsWrongTemp, mkttnWrongTemp]
+  );
 
   const toSvg = useCallback(
     (e: React.PointerEvent) =>
@@ -149,7 +173,11 @@ export function SalmonellaScene3XldVerdict({
 
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragTool) return;
-    const pt = toSvg(e);
+    const raw = toSvg(e);
+    const pt: Point2D = {
+      x: raw.x - grabOffsetRef.current.x,
+      y: raw.y - grabOffsetRef.current.y - touchLiftRef.current,
+    };
     setDragPos(pt);
 
     const now = Date.now();
@@ -242,6 +270,7 @@ export function SalmonellaScene3XldVerdict({
     setDragTool(null);
     setDragPos(null);
     lastStreakPtRef.current = null;
+    touchLiftRef.current = 0;
   };
 
   const getInstruction = (): string => {
@@ -304,53 +333,71 @@ export function SalmonellaScene3XldVerdict({
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-slate-50 overflow-hidden relative">
-      {/* Compact Header Bar */}
-      <div className="shrink-0 px-3 sm:px-4 py-1.5 sm:py-2 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="shrink-0 px-2 py-0.5 rounded-md bg-rose-100 text-rose-900 text-xs font-extrabold">
-            {isAr ? 'المرحلة ٣ · XLD والقرار' : 'Scene 3 · XLD & Verdict'}
-          </span>
-          <p className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">
-            {showVerdictPanel
-              ? isAr
-                ? 'سجّل شكل مستعمرات XLD وأصدِر قرار السلامة الغذائية (ISO 6579-1)'
-                : 'Record XLD Colony Morphology & issue the Zero-Tolerance ISO 6579-1 Verdict'
-              : getInstruction()}
-          </p>
-        </div>
-
-        {/* Toggle between XLD Bench and Scrollable Verdict Form once plate is incubated */}
-        {state.xldIncubated && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={openMagnifiedLens}
-              data-testid="open-xld-lens-btn"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer"
-            >
-              <Microscope className="w-3.5 h-3.5 text-rose-400" />
-              <span>{isAr ? 'العدسة والتأكيد' : 'Lens & Confirm'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowVerdictPanel((v) => !v)}
-              data-testid="toggle-verdict-panel-btn"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer"
-            >
-              <ClipboardCheck className="w-3.5 h-3.5" />
-              <span>
-                {showVerdictPanel
-                  ? isAr
-                    ? 'عرض الطاولة'
-                    : 'Show Bench'
-                  : isAr
-                  ? 'نموذج القرار'
-                  : 'Verdict Form'}
-              </span>
-            </button>
-          </div>
-        )}
-      </div>
+      {/* Unified Gold-Standard Top Instruction Banner */}
+      <LabInstructionBanner
+        mode={isExamMode ? 'exam' : 'training'}
+        instruction={
+          showVerdictPanel ? (
+            isAr ? (
+              <>
+                سجّل شكل مستعمرات <LtrToken>XLD</LtrToken> وأصدِر قرار{' '}
+                <LtrToken>ISO 6579-1</LtrToken>
+              </>
+            ) : (
+              <>
+                Record <LtrToken>XLD</LtrToken> colony morphology &amp; issue the{' '}
+                <LtrToken>ISO 6579-1</LtrToken> verdict
+              </>
+            )
+          ) : (
+            getInstruction()
+          )
+        }
+        onShowMe={isExamMode || state.xldIncubated ? undefined : onShowMe}
+        isAr={isAr}
+        statusPill={
+          state.xldIncubated
+            ? state.confirmationRun
+              ? 'TSI/Urea/LDC ✓'
+              : 'XLD 24 h ✓'
+            : `${state.xldStreakPct}%`
+        }
+        tone={state.xldIncubated ? 'emerald' : 'rose'}
+        testId="salmonella-s3-banner"
+        showMeTestId="salmonella-show-me-btn"
+        rightSlot={
+          state.xldIncubated ? (
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={openMagnifiedLens}
+                data-testid="open-xld-lens-btn"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold cursor-pointer"
+              >
+                <Microscope className="w-3.5 h-3.5 text-rose-400" />
+                <span>{isAr ? 'العدسة' : 'Lens'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowVerdictPanel((v) => !v)}
+                data-testid="toggle-verdict-panel-btn"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold cursor-pointer"
+              >
+                <ClipboardCheck className="w-3.5 h-3.5" />
+                <span>
+                  {showVerdictPanel
+                    ? isAr
+                      ? 'الطاولة'
+                      : 'Bench'
+                    : isAr
+                    ? 'القرار'
+                    : 'Verdict'}
+                </span>
+              </button>
+            </div>
+          ) : undefined
+        }
+      />
 
       {/* ================= VIEW A: INTERACTIVE TACTILE XLD STREAKING BENCH ================= */}
       {!showVerdictPanel && (
@@ -364,8 +411,10 @@ export function SalmonellaScene3XldVerdict({
             onPointerCancel={handlePointerUp}
             onLostPointerCapture={() => handlePointerUp()}
             data-testid="salmonella-scene3-svg"
+            direction="ltr"
             className="w-full h-full max-w-[960px] select-none touch-none"
           >
+            <SalmonellaSvgDefs />
             <defs>
               <radialGradient id="xldCoralAgar" cx="42%" cy="38%" r="62%">
                 <stop offset="0%" stopColor={xldIsAcidifiedYellow ? '#fef08a' : '#fca5a5'} />
@@ -416,8 +465,11 @@ export function SalmonellaScene3XldVerdict({
                   if (state.xldStreaked && !state.xldIncubated && !isIncubating) {
                     e.stopPropagation();
                     safeSetPointerCapture(svgRef.current, e.pointerId);
+                    const pt = toSvg(e);
+                    grabOffsetRef.current = { x: pt.x - renderPlatePos.x, y: pt.y - renderPlatePos.y };
+                    touchLiftRef.current = e.pointerType === 'touch' ? 24 : 0;
                     setDragTool('plate');
-                    setDragPos(toSvg(e));
+                    setDragPos(renderPlatePos);
                   } else if (state.xldIncubated) {
                     e.stopPropagation();
                     openMagnifiedLens();
@@ -550,74 +602,29 @@ export function SalmonellaScene3XldVerdict({
                 </text>
               </g>
 
-              {/* 37 °C XLD Incubator */}
-              <g data-testid="xld-incubator" filter="url(#salShadow3)">
-                <rect
-                  x={incubatorRect.x}
-                  y={incubatorRect.y}
-                  width={incubatorRect.width}
-                  height={incubatorRect.height}
-                  rx="14"
-                  fill="#e2e8f0"
-                  stroke={state.xldStreaked && !state.xldIncubated ? '#0284c7' : '#64748b'}
-                  strokeWidth={state.xldStreaked && !state.xldIncubated ? 2.5 : 1.7}
-                  strokeDasharray={state.xldStreaked && !state.xldIncubated ? '6 4' : 'none'}
-                />
-                <rect
-                  x={incubatorRect.x + 10}
-                  y={incubatorRect.y + 10}
-                  width={incubatorRect.width - 20}
-                  height="28"
-                  rx="6"
-                  fill="#0f172a"
-                />
-                <text
-                  x={incubatorRect.x + incubatorRect.width / 2}
-                  y={incubatorRect.y + 29}
-                  textAnchor="middle"
-                  fill="#34d399"
-                  fontSize={isMobile ? 12.5 : 14}
-                  fontWeight="900"
-                  fontFamily="monospace"
-                  direction="ltr"
-                >
-                  37.0 °C
-                </text>
-                <rect
-                  x={incubatorRect.x + 12}
-                  y={incubatorRect.y + 46}
-                  width={incubatorRect.width - 24}
-                  height={incubatorRect.height - 62}
-                  rx="8"
-                  fill={isIncubating ? '#fee2e2' : '#cbd5e1'}
-                  stroke="#475569"
-                />
-                <text
-                  x={incubatorRect.x + incubatorRect.width / 2}
-                  y={incubatorRect.y + incubatorRect.height / 2 + 16}
-                  textAnchor="middle"
-                  fill="#0f172a"
-                  fontSize={isMobile ? 12 : 14}
-                  fontWeight="800"
-                  direction="ltr"
-                >
-                  {isIncubating
-                    ? `${incubatingPct}%`
+              {/* Realistic 37.0 °C XLD Incubator matching Scenes 1 & 2 */}
+              <BenchIncubatorSVG
+                x={incubatorRect.x}
+                y={incubatorRect.y}
+                width={incubatorRect.width}
+                height={incubatorRect.height}
+                tempLabel="37.0 °C"
+                durationLabel="24 h ± 3 h"
+                statusText={
+                  isIncubating
+                    ? `${incubatingPct}% • 24 h`
                     : state.xldIncubated
-                    ? '24 h ✓'
-                    : '24 h ± 3 h'}
-                </text>
-                <text
-                  x={incubatorRect.x + incubatorRect.width / 2}
-                  y={incubatorRect.y + incubatorRect.height + 18}
-                  textAnchor="middle"
-                  fill="#334155"
-                  fontSize="12"
-                  fontWeight="800"
-                >
-                  {isAr ? 'حاضنة \u206637 °C\u2069' : '37 °C Incubator'}
-                </text>
-              </g>
+                    ? '24 h ✓ DONE'
+                    : '24 h ± 3 h'
+                }
+                accentColor="#e11d48"
+                ledColor="#34d399"
+                activeHeat={isIncubating || state.xldIncubated}
+                highlight={state.xldStreaked && !state.xldIncubated}
+                titleText={isAr ? 'حاضنة 37.0 °C' : '37.0 °C Incubator'}
+                testId="xld-incubator"
+                isAr={isAr}
+              />
             </g>
 
             {/* ================= BOTTOM ZONE (~42%): BUNSEN BURNER + RVS/MKTTn + LOOP ================= */}
@@ -720,8 +727,11 @@ export function SalmonellaScene3XldVerdict({
                   if (state.xldStreaked) return;
                   e.stopPropagation();
                   safeSetPointerCapture(svgRef.current, e.pointerId);
+                  const pt = toSvg(e);
+                  grabOffsetRef.current = { x: pt.x - renderLoopPos.x, y: pt.y - renderLoopPos.y };
+                  touchLiftRef.current = e.pointerType === 'touch' ? 24 : 0;
                   setDragTool('loop');
-                  setDragPos(toSvg(e));
+                  setDragPos(renderLoopPos);
                 }}
                 data-testid="xld-inoculating-loop"
                 className={state.xldStreaked ? 'opacity-45' : 'cursor-grab active:cursor-grabbing'}
@@ -1085,69 +1095,135 @@ export function SalmonellaScene3XldVerdict({
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-                {/* Magnified XLD Agar SVG */}
-                <div className="w-full max-w-[270px] mx-auto aspect-square">
-                  <svg
-                    viewBox={zoom2x ? '-75 -10 120 120' : '-120 -120 240 240'}
-                    className="w-full h-full select-none rounded-full border-2 border-slate-700 bg-slate-950"
-                  >
-                    <defs>
-                      <radialGradient id="lensXldBg" cx="40%" cy="35%" r="68%">
-                        <stop offset="0%" stopColor={xldIsAcidifiedYellow ? '#fef08a' : '#fca5a5'} />
-                        <stop offset="55%" stopColor={xldIsAcidifiedYellow ? '#facc15' : '#ef4444'} />
-                        <stop offset="100%" stopColor={xldIsAcidifiedYellow ? '#ca8a04' : '#991b1b'} />
-                      </radialGradient>
-                    </defs>
-                    <circle cx="0" cy="0" r="110" fill="url(#lensXldBg)" />
-                    {colonies.map((c) => {
-                      const cx = c.nx * 96;
-                      const cy = c.ny * 96;
-                      return (
-                        <g
-                          key={c.id}
-                          onClick={onRunConfirmation}
-                          data-testid={c.quadrant === 4 ? 'xld-tappable-colony' : undefined}
-                          className="cursor-pointer"
-                        >
-                          <circle cx={cx} cy={cy} r={c.radiusPx + 6} fill="transparent" />
-                          {c.kind === 'coliform' && (
-                            <circle cx={cx} cy={cy} r={c.radiusPx * 2.1} fill="#fef08a" fillOpacity="0.48" />
-                          )}
-                          <circle
-                            cx={cx}
-                            cy={cy}
-                            r={c.radiusPx * 1.15}
-                            fill={
-                              c.kind === 'salmonella'
-                                ? '#fb7185'
-                                : c.kind === 'coliform'
-                                ? '#facc15'
-                                : '#fde047'
+                {/* Magnified XLD / HEK Reference Agar SVG */}
+                <div className="space-y-2">
+                  <div className="flex items-center justify-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setLensMedium('xld')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer border ${
+                        lensMedium === 'xld'
+                          ? 'bg-rose-600 border-rose-500 text-white'
+                          : 'bg-slate-800 border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <LtrToken>XLD</LtrToken>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setLensMedium('hek')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold cursor-pointer border ${
+                        lensMedium === 'hek'
+                          ? 'bg-teal-600 border-teal-500 text-white'
+                          : 'bg-slate-800 border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <LtrToken>HEK</LtrToken>{' '}
+                      {isAr ? '(مرجعي)' : '(Ref)'}
+                    </button>
+                  </div>
+                  <div className="w-full max-w-[270px] mx-auto aspect-square">
+                    <svg
+                      viewBox={zoom2x ? '-75 -10 120 120' : '-120 -120 240 240'}
+                      direction="ltr"
+                      className="w-full h-full select-none rounded-full border-2 border-slate-700 bg-slate-950"
+                    >
+                      <defs>
+                        <radialGradient id="lensXldBg" cx="40%" cy="35%" r="68%">
+                          <stop
+                            offset="0%"
+                            stopColor={
+                              lensMedium === 'hek'
+                                ? xldIsAcidifiedYellow
+                                  ? '#fed7aa'
+                                  : '#2dd4bf'
+                                : xldIsAcidifiedYellow
+                                ? '#fef08a'
+                                : '#fca5a5'
                             }
-                            fillOpacity={c.kind === 'proteus' ? '0.88' : '0.94'}
-                            stroke={
-                              c.kind === 'salmonella'
-                                ? '#e11d48'
-                                : c.kind === 'coliform'
-                                ? '#ca8a04'
-                                : '#f43f5e'
-                            }
-                            strokeWidth="1.2"
                           />
-                          {/* Shiny Jet-Black H2S Center for Salmonella / Faint Dark Center for Proteus */}
-                          {c.kind === 'salmonella' && (
-                            <>
-                              <circle cx={cx} cy={cy} r={c.radiusPx * 0.62} fill="#09090b" />
-                              <circle cx={cx - 1.5} cy={cy - 1.5} r={c.radiusPx * 0.18} fill="#ffffff" fillOpacity="0.65" />
-                            </>
-                          )}
-                          {c.kind === 'proteus' && (
-                            <circle cx={cx} cy={cy} r={c.radiusPx * 0.38} fill="#27272a" fillOpacity="0.82" />
-                          )}
-                        </g>
-                      );
-                    })}
-                  </svg>
+                          <stop
+                            offset="55%"
+                            stopColor={
+                              lensMedium === 'hek'
+                                ? xldIsAcidifiedYellow
+                                  ? '#fb923c'
+                                  : '#0f766e'
+                                : xldIsAcidifiedYellow
+                                ? '#facc15'
+                                : '#ef4444'
+                            }
+                          />
+                          <stop
+                            offset="100%"
+                            stopColor={
+                              lensMedium === 'hek'
+                                ? xldIsAcidifiedYellow
+                                  ? '#c2410c'
+                                  : '#134e4a'
+                                : xldIsAcidifiedYellow
+                                ? '#ca8a04'
+                                : '#991b1b'
+                            }
+                          />
+                        </radialGradient>
+                      </defs>
+                      <circle cx="0" cy="0" r="110" fill="url(#lensXldBg)" />
+                      {colonies.map((c) => {
+                        const cx = c.nx * 96;
+                        const cy = c.ny * 96;
+                        const colFill =
+                          lensMedium === 'hek'
+                            ? c.kind === 'salmonella'
+                              ? '#2dd4bf'
+                              : c.kind === 'coliform'
+                              ? '#fb923c'
+                              : '#5eead4'
+                            : c.kind === 'salmonella'
+                            ? '#fb7185'
+                            : c.kind === 'coliform'
+                            ? '#facc15'
+                            : '#fde047';
+                        return (
+                          <g
+                            key={c.id}
+                            onClick={onRunConfirmation}
+                            data-testid={c.quadrant === 4 ? 'xld-tappable-colony' : undefined}
+                            className="cursor-pointer"
+                          >
+                            <circle cx={cx} cy={cy} r={c.radiusPx + 6} fill="transparent" />
+                            {c.kind === 'coliform' && (
+                              <circle
+                                cx={cx}
+                                cy={cy}
+                                r={c.radiusPx * 2.1}
+                                fill={lensMedium === 'hek' ? '#fdba74' : '#fef08a'}
+                                fillOpacity="0.45"
+                              />
+                            )}
+                            <circle
+                              cx={cx}
+                              cy={cy}
+                              r={c.radiusPx * 1.15}
+                              fill={colFill}
+                              fillOpacity={c.kind === 'proteus' ? '0.88' : '0.94'}
+                              stroke={c.kind === 'coliform' ? '#ca8a04' : '#0f172a'}
+                              strokeWidth="1.0"
+                            />
+                            {c.kind === 'salmonella' && (
+                              <>
+                                <circle cx={cx} cy={cy} r={c.radiusPx * 0.62} fill="#09090b" />
+                                <circle cx={cx - 1.5} cy={cy - 1.5} r={c.radiusPx * 0.18} fill="#ffffff" fillOpacity="0.65" />
+                              </>
+                            )}
+                            {c.kind === 'proteus' && (
+                              <circle cx={cx} cy={cy} r={c.radiusPx * 0.38} fill="#27272a" fillOpacity="0.82" />
+                            )}
+                          </g>
+                        );
+                      })}
+                    </svg>
+                  </div>
                 </div>
 
                 {/* Mini Biochemical Confirmation Strip (TSI + Urea + LDC) */}
@@ -1173,68 +1249,11 @@ export function SalmonellaScene3XldVerdict({
                     </span>
                   </div>
 
-                  {/* 3 Visual Biochemical Mini-Tubes */}
-                  <svg viewBox="0 0 260 116" className="w-full h-28 select-none">
-                    {/* 1. TSI Slant/Butt Tube */}
-                    <g transform="translate(46, 52)">
-                      <rect x="-15" y="-38" width="30" height="72" rx="12" fill="#1e293b" stroke="#64748b" strokeWidth="1.6" />
-                      {state.confirmationRun ? (
-                        <>
-                          {/* Slant */}
-                          <path d="M -13 -16 L 13 -2 L 13 10 L -13 10 Z" fill={profile.confirmation.tsi.slantColor} />
-                          {/* Butt */}
-                          <rect x="-13" y="8" width="26" height="24" rx="8" fill={profile.confirmation.tsi.buttColor} />
-                          {/* H2S Black FeS Band */}
-                          {profile.confirmation.tsi.hasBlackH2S && (
-                            <rect x="-13" y="8" width="26" height="16" rx="4" fill="#09090b" fillOpacity="0.88" />
-                          )}
-                        </>
-                      ) : (
-                        <rect x="-13" y="-6" width="26" height="38" rx="8" fill="#ea580c" fillOpacity="0.45" />
-                      )}
-                      <text x="0" y="52" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="800" direction="ltr">
-                        {state.confirmationRun ? profile.confirmation.tsi.code : 'TSI'}
-                      </text>
-                    </g>
-
-                    {/* 2. Urea Broth Tube */}
-                    <g transform="translate(130, 52)">
-                      <rect x="-15" y="-38" width="30" height="72" rx="12" fill="#1e293b" stroke="#64748b" strokeWidth="1.6" />
-                      <rect
-                        x="-13"
-                        y="-4"
-                        width="26"
-                        height="36"
-                        rx="9"
-                        fill={state.confirmationRun ? profile.confirmation.urea.color : '#fde68a'}
-                        fillOpacity={state.confirmationRun ? '0.92' : '0.45'}
-                      />
-                      <text x="0" y="52" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="800" direction="ltr">
-                        {state.confirmationRun
-                          ? `Urea ${profile.confirmation.urea.positive ? '+' : '−'}`
-                          : 'Urea'}
-                      </text>
-                    </g>
-
-                    {/* 3. LDC (Lysine Decarboxylase) Tube */}
-                    <g transform="translate(214, 52)">
-                      <rect x="-15" y="-38" width="30" height="72" rx="12" fill="#1e293b" stroke="#64748b" strokeWidth="1.6" />
-                      <rect
-                        x="-13"
-                        y="-4"
-                        width="26"
-                        height="36"
-                        rx="9"
-                        fill={state.confirmationRun ? profile.confirmation.ldc.color : '#a855f7'}
-                        fillOpacity={state.confirmationRun ? '0.92' : '0.35'}
-                      />
-                      <text x="0" y="52" textAnchor="middle" fill="#f8fafc" fontSize="11" fontWeight="800" direction="ltr">
-                        {state.confirmationRun
-                          ? `LDC ${profile.confirmation.ldc.positive ? '+' : '−'}`
-                          : 'LDC'}
-                      </text>
-                    </g>
-                  </svg>
+                  {/* Realistic TSI / Urea / LDC Confirmation Tube Rack */}
+                  <ConfirmationTubeRackSVG
+                    confirmation={profile.confirmation}
+                    hasRun={state.confirmationRun}
+                  />
 
                   {state.confirmationRun ? (
                     <div className="space-y-1 text-[11px] text-slate-200 bg-slate-900/70 rounded-xl p-2.5 border border-slate-700">

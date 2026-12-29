@@ -76,6 +76,8 @@ import {
   useGhostGuideTrigger,
   useRegisterCustomGhostCue,
 } from '../common/GhostGuideContext';
+import { LtrToken } from '../common/TrainingCoachKit';
+import { MATRIX_VISUAL_SPECS } from './SalmonellaPrimitives';
 
 export interface SalmonellaWorkbenchProps {
   muted: boolean;
@@ -122,7 +124,7 @@ export function SalmonellaWorkbench({
   const isExamMode = diagnostics?.mode === 'realistic';
   const { shouldShowAlert, logMistakeByCode, markStepDone } =
     useLabToastAndDiagnostics();
-  const { triggerCount } = useGhostGuideTrigger();
+  const { triggerCount, triggerShowMe } = useGhostGuideTrigger();
   useRegisterCustomGhostCue();
 
   const [pendingMatrix, setPendingMatrix] = useState<SalmonellaMatrixId>(() => {
@@ -281,7 +283,9 @@ export function SalmonellaWorkbench({
   const handleDispenseScoop = useCallback(
     (grams: number) => {
       setState((prev) => {
-        const res = dispenseSampleScoop(prev, grams);
+        const res = dispenseSampleScoop(prev, grams, {
+          allowOutOfRange: isExamMode,
+        });
         if (res.changed) {
           labAudio.playSoftPop();
           if (res.reason === 'target_reached') {
@@ -304,7 +308,7 @@ export function SalmonellaWorkbench({
         return res.next;
       });
     },
-    [showToast, shouldShowAlert, logMistakeByCode]
+    [showToast, shouldShowAlert, logMistakeByCode, isExamMode]
   );
 
   const handleHomogenize = useCallback(
@@ -373,7 +377,7 @@ export function SalmonellaWorkbench({
         labAudio.playPipetteSnap();
         showToast(
           'info',
-          { ar: 'تم تركيب قمع معقّم ✓ — اسحب المرق من دورق BPW المخصّب', en: 'Sterile tip attached ✓ — aspirate from the incubated BPW flask' }
+          { ar: 'تم تركيب طرف معقّم ✓ — اسحب المرق من دورق BPW المخصّب', en: 'Sterile tip attached ✓ — aspirate from the incubated BPW flask' }
         );
       }
       return res.next;
@@ -395,7 +399,7 @@ export function SalmonellaWorkbench({
           labAudio.playFailureTone();
           showToast(
             'warning',
-            { ar: 'تخلّص من القمع المستعمل في سلة الأقماع وركّب قمعاً جديداً منعاً للتلوث المتبادل!', en: 'Eject the used tip into the Eject Bin and attach a fresh sterile tip first!' }
+            { ar: 'تخلّص من الطرف المستعمل في نفايات الأطراف وركّب طرفاً جديداً منعاً للتلوث المتبادل!', en: 'Eject the used tip into Tip Waste and attach a fresh sterile tip first!' }
           );
         }
       }
@@ -412,12 +416,12 @@ export function SalmonellaWorkbench({
           if (target === 'rvs') {
             showToast(
               'success',
-              { ar: 'تم تلقيح RVS بـ 0.1 mL ✓ — تخلّص من القمع المستعمل ثم اضبط الماصة على 1.0 mL لـ MKTTn', en: 'Inoculated RVS with 0.1 mL ✓ — eject used tip, then dial 1.0 mL for MKTTn' }
+              { ar: 'تم تلقيح RVS بـ 0.1 mL ✓ — تخلّص من الطرف المستعمل ثم اضبط الماصة على 1.0 mL لـ MKTTn', en: 'Inoculated RVS with 0.1 mL ✓ — eject used tip, then dial 1.0 mL for MKTTn' }
             );
           } else {
             showToast(
               'success',
-              { ar: 'تم تلقيح MKTTn بـ 1.0 mL ✓ — تخلّص من القمع وحرّك أنبوب MKTTn لتعليق CaCO₃', en: 'Inoculated MKTTn with 1.0 mL ✓ — eject tip & gently swirl MKTTn to suspend CaCO₃' }
+              { ar: 'تم تلقيح MKTTn بـ 1.0 mL ✓ — تخلّص من الطرف وحرّك أنبوب MKTTn لتعليق CaCO₃', en: 'Inoculated MKTTn with 1.0 mL ✓ — eject tip & gently swirl MKTTn to suspend CaCO₃' }
             );
           }
         } else if (res.reason === 'rvs_excess_volume' || res.reason === 'mkttn_wrong_volume') {
@@ -470,7 +474,7 @@ export function SalmonellaWorkbench({
         labAudio.playTipEject();
         showToast(
           'info',
-          { ar: 'تم التخلص من القمع المستعمل ✓', en: 'Used pipette tip ejected ✓' }
+          { ar: 'تم التخلص من الطرف المستعمل ✓', en: 'Used pipette tip ejected ✓' }
         );
       }
       return res.next;
@@ -498,12 +502,14 @@ export function SalmonellaWorkbench({
 
   const handlePlaceSelectiveInIncubator = useCallback(
     (tube: 'rvs' | 'mkttn', chamberTempC: 41.5 | 37) => {
-      const res = placeSelectiveTubeInIncubator(state, tube, chamberTempC);
+      const res = placeSelectiveTubeInIncubator(state, tube, chamberTempC, {
+        allowWrongTempPlacement: isExamMode,
+      });
       if (res.next !== state) {
         setState(res.next);
       }
 
-      if (res.changed) {
+      if (res.changed && !res.reason) {
         labAudio.playPipetteSnap();
         showToast('success', {
           ar:
@@ -514,6 +520,13 @@ export function SalmonellaWorkbench({
             tube === 'rvs'
               ? 'RVS seated in 41.5 °C compartment ✓'
               : 'MKTTn seated in 37.0 °C compartment ✓',
+        });
+      } else if (res.changed && res.reason === 'wrong_temp') {
+        // Exam Mode silently places tube in wrong chamber & records mistake for autopsy
+        labAudio.playPipetteSnap();
+        logMistakeByCode?.('salmonella-wrong-incubation-temp', {
+          stepNumber: 2,
+          severity: 'critical',
         });
       } else if (res.reason === 'wrong_temp') {
         logMistakeByCode?.('salmonella-wrong-incubation-temp', {
@@ -578,7 +591,7 @@ export function SalmonellaWorkbench({
         }
       }
     },
-    [state, lang, logMistakeByCode, shouldShowAlert, showToast]
+    [state, lang, logMistakeByCode, shouldShowAlert, showToast, isExamMode]
   );
 
   const handleCompleteSelectiveIncubation = useCallback(() => {
@@ -1009,8 +1022,8 @@ export function SalmonellaWorkbench({
         return {
           stepKey: 'sal-s2-swirl-mkttn',
           fromSelector: '[data-testid="selective-mkttn-tube"]',
-          actionType: 'tap',
-          label: isAr ? 'حرّك هنا' : 'Swirl here',
+          actionType: 'drag',
+          label: isAr ? 'رجّ يميناً ويساراً' : 'Swirl back & forth',
         };
       }
       if (!state.rvsInIncubator) {
@@ -1199,11 +1212,38 @@ export function SalmonellaWorkbench({
 
       {/* 3-Step Workflow Strip */}
       {state.scene !== 'setup' && (
-        <div className="shrink-0 px-3 sm:px-4 py-1.5 bg-slate-100 border-b border-slate-200 flex items-center justify-center gap-2 sm:gap-4 text-[11px] sm:text-xs font-extrabold">
+        <div className="shrink-0 px-2.5 sm:px-4 py-1.5 bg-slate-100 border-b border-slate-200 flex items-center justify-center gap-1.5 sm:gap-4 text-[11px] sm:text-xs font-extrabold">
           {[
-            { step: 1 as const, label: isAr ? '١. BPW (25g+225mL)' : '1. BPW 1:10' },
-            { step: 2 as const, label: isAr ? '٢. RVS و MKTTn' : '2. RVS & MKTTn' },
-            { step: 3 as const, label: isAr ? '٣. XLD والتأكيد' : '3. XLD & Verdict' },
+            {
+              step: 1 as const,
+              label: isAr ? (
+                <>
+                  ١. <LtrToken>BPW (25 g + 225 mL)</LtrToken>
+                </>
+              ) : (
+                '1. BPW 1:10'
+              ),
+            },
+            {
+              step: 2 as const,
+              label: isAr ? (
+                <>
+                  ٢. <LtrToken>RVS</LtrToken> و <LtrToken>MKTTn</LtrToken>
+                </>
+              ) : (
+                '2. RVS & MKTTn'
+              ),
+            },
+            {
+              step: 3 as const,
+              label: isAr ? (
+                <>
+                  ٣. <LtrToken>XLD</LtrToken> والتأكيد
+                </>
+              ) : (
+                '3. XLD & Verdict'
+              ),
+            },
           ].map((item) => {
             const active = state.scene === item.step;
             const completed = typeof state.scene === 'number' && state.scene > item.step;
@@ -1326,6 +1366,10 @@ export function SalmonellaWorkbench({
                     <p className="text-xs text-slate-600 leading-relaxed">
                       {spec.subtitle[lang]}
                     </p>
+                    <div className="pt-1 flex items-center gap-1.5 text-[11px] font-bold text-sky-800">
+                      <span className="inline-block w-2.5 h-2.5 rounded-full border border-slate-400" style={{ backgroundColor: spec.sampleColor }} />
+                      <span>{MATRIX_VISUAL_SPECS[mId].toolLabel[lang]}</span>
+                    </div>
                   </button>
                 );
               })}
@@ -1380,6 +1424,8 @@ export function SalmonellaWorkbench({
       {state.scene === 1 && (
         <SalmonellaScene1PreEnrichment
           state={state}
+          isExamMode={isExamMode}
+          onShowMe={triggerShowMe}
           onPlaceBagOnBalance={handlePlaceBag}
           onTareBalance={handleTare}
           onDispenseScoop={handleDispenseScoop}
@@ -1393,6 +1439,8 @@ export function SalmonellaWorkbench({
       {state.scene === 2 && (
         <SalmonellaScene2Selective
           state={state}
+          isExamMode={isExamMode}
+          onShowMe={triggerShowMe}
           onSetPipetteVolume={handleSetVolume}
           onAttachTip={handleAttachTip}
           onAspirateBpw={handleAspirateBpw}
@@ -1409,6 +1457,8 @@ export function SalmonellaWorkbench({
       {state.scene === 3 && (
         <SalmonellaScene3XldVerdict
           state={state}
+          isExamMode={isExamMode}
+          onShowMe={triggerShowMe}
           onToggleBurner={handleToggleBurner}
           onFlameLoop={handleFlameLoop}
           onCoolLoop={handleCoolLoop}

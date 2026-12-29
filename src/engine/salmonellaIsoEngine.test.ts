@@ -207,3 +207,100 @@ test('Scene 3 distinguishes true Salmonella (FAIL / RECALL) vs Proteus mimic (PA
   assert.equal(evCol.passed, true);
   assert.equal(evCol.score, 100);
 });
+
+test('Exam Mode permits out-of-range weighing and wrong-incubator placement with real Scene 3 colony consequences', () => {
+  // 1. Out-of-range weighing allowed in Exam Mode
+  let s1 = startSalmonellaRun('egg-product', 'salmonella-positive');
+  s1 = placeBpwBagOnBalance(s1).next;
+  s1 = tareAnalyticalBalance(s1).next;
+  for (let i = 0; i < 6; i++) {
+    s1 = dispenseSampleScoop(s1, 5.0, { allowOutOfRange: true }).next;
+  }
+  assert.equal(s1.sampleWeightGrams, 30.0);
+  assert.equal(s1.examOutOfRangeWeight, true);
+  assert.ok(s1.violations.some((v) => v.code === 'WEIGH_OUT_OF_RANGE'));
+
+  // 2. Wrong incubator placement allowed in Exam Mode and carries colony consequences
+  let s2 = createInitialSalmonellaState('raw-poultry', 2, 'salmonella-positive');
+  s2 = setPipetteVolumeDial(s2, 0.1);
+  s2 = attachSelectiveTip(s2).next;
+  s2 = aspirateFromBpw(s2).next;
+  s2 = dispenseIntoSelectiveTube(s2, 'rvs').next;
+  s2 = ejectSelectiveTip(s2).next;
+  s2 = setPipetteVolumeDial(s2, 1.0);
+  s2 = attachSelectiveTip(s2).next;
+  s2 = aspirateFromBpw(s2).next;
+  s2 = dispenseIntoSelectiveTube(s2, 'mkttn').next;
+  s2 = ejectSelectiveTip(s2).next;
+  s2 = swirlMkttnTube(s2, 100).next;
+
+  const rvsWrong = placeSelectiveTubeInIncubator(s2, 'rvs', 37, {
+    allowWrongTempPlacement: true,
+  });
+  assert.equal(rvsWrong.changed, true);
+  assert.equal(rvsWrong.reason, 'wrong_temp');
+  assert.equal(rvsWrong.next.rvsIncubatedTempC, 37);
+  assert.ok(rvsWrong.next.violations.some((v) => v.code === 'RVS_WRONG_TEMP'));
+
+  const mkttnWrong = placeSelectiveTubeInIncubator(rvsWrong.next, 'mkttn', 41.5, {
+    allowWrongTempPlacement: true,
+  });
+  assert.equal(mkttnWrong.changed, true);
+  assert.equal(mkttnWrong.bothLoaded, true);
+  assert.equal(mkttnWrong.next.mkttnIncubatedTempC, 41.5);
+  assert.ok(mkttnWrong.next.violations.some((v) => v.code === 'MKTTN_WRONG_TEMP'));
+
+  // Colony overgrowth when RVS ran at 37 °C & smaller colonies when MKTTn overheated at 41.5 °C
+  const normalColonies = generateXldColonies('salmonella-positive');
+  const mismatchColonies = generateXldColonies('salmonella-positive', {
+    rvsWrongTemp: true,
+    mkttnWrongTemp: true,
+  });
+  assert.ok(mismatchColonies.length > normalColonies.length);
+  assert.ok(mismatchColonies.some((c) => c.kind === 'coliform'));
+  assert.ok(mismatchColonies[0].radiusPx < normalColonies[0].radiusPx);
+});
+
+test('Terminology, matrix visual differentiation, and non-clipped 100 µL readout are enforced', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { MATRIX_VISUAL_SPECS } = await import('../components/salmonella/SalmonellaPrimitives');
+
+  // All 3 matrices must have distinct container kinds, tools, and homogenate colors
+  const ids = ['raw-poultry', 'milk-powder', 'egg-product'] as const;
+  const containers = new Set(ids.map((id) => MATRIX_VISUAL_SPECS[id].containerKind));
+  const tools = new Set(ids.map((id) => MATRIX_VISUAL_SPECS[id].toolKind));
+  const colors = new Set(ids.map((id) => MATRIX_VISUAL_SPECS[id].homogenateColor));
+  assert.equal(containers.size, 3);
+  assert.equal(tools.size, 3);
+  assert.equal(colors.size, 3);
+
+  // Zero forbidden strings ('أقماع', 'قمع ', 'ميزان تحليلي', clipped '100µL')
+  const filesToScan = [
+    'src/engine/salmonellaIsoEngine.ts',
+    'src/components/salmonella/SalmonellaPrimitives.tsx',
+    'src/components/salmonella/SalmonellaScene1PreEnrichment.tsx',
+    'src/components/salmonella/SalmonellaScene2Selective.tsx',
+    'src/components/salmonella/SalmonellaScene3XldVerdict.tsx',
+    'src/components/salmonella/SalmonellaWorkbench.tsx',
+  ];
+
+  for (const rel of filesToScan) {
+    const content = fs.readFileSync(path.resolve(process.cwd(), rel), 'utf8');
+    assert.equal(content.includes('أقماع'), false, `Found forbidden 'أقماع' in ${rel}`);
+    assert.equal(/(?:^|[\s(])(?:ال)?قمع(?:اً|ا)?(?=$|[\s).,،:])/.test(content), false, `Found forbidden 'قمع' in ${rel}`);
+    assert.equal(content.includes('ميزان تحليلي'), false, `Found forbidden 'ميزان تحليلي' in ${rel}`);
+    assert.equal(content.includes('100µL'), false, `Found clipped '100µL' in ${rel}`);
+  }
+
+  const prims = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/salmonella/SalmonellaPrimitives.tsx'),
+    'utf8'
+  );
+  assert.ok(prims.includes('ميزان مخبري علوي'));
+  assert.ok(prims.includes('أطراف معقّمة'));
+  assert.ok(prims.includes('نفايات الأطراف'));
+  assert.ok(prims.includes('100 µL'));
+  assert.ok(prims.includes('1000 µL'));
+});
+

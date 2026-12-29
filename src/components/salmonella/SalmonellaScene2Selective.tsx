@@ -6,15 +6,24 @@ import {
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { SalmonellaState } from '../../engine/salmonellaIsoEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { Point2D, clientToSvgPoint } from '../../utils/kineticPointer';
+import { LabInstructionBanner } from '../common/LabInstructionBanner';
+import { LtrToken } from '../common/TrainingCoachKit';
+import { useTactileMixShake } from '../../hooks/useTactileMixShake';
 import {
-  Point2D,
-  advanceAlternatingRock,
-  clientToSvgPoint,
-  createRockTracker,
-} from '../../utils/kineticPointer';
+  BenchIncubatorSVG,
+  BiohazardWasteBinSVG,
+  ColorCodedTipRackSVG,
+  IncubatedBpwFlaskSVG,
+  SalmonellaSvgDefs,
+  SelectiveBrothTubeSVG,
+  VariableMicropipetteSVG,
+} from './SalmonellaPrimitives';
 
 export interface SalmonellaScene2SelectiveProps {
   state: SalmonellaState;
+  isExamMode?: boolean;
+  onShowMe?: () => void;
   onSetPipetteVolume: (vol: 0.1 | 1.0) => void;
   onAttachTip: () => void;
   onAspirateBpw: () => void;
@@ -41,17 +50,18 @@ function useIsMobileViewport(): boolean {
 }
 
 /**
- * Scene 2 — 100% Zero-Button Tactile Dual Selective Enrichment (ISO 6579-1):
- * 1. Set Variable Micropipette dial to 0.1 mL (100 µL), attach sterile tip, aspirate BPW,
- *    dispense into cobalt-blue RVS tube (1.0 mL triggers ISO 6579-1 SOP warning!), eject tip
- * 2. Set dial to 1.0 mL (1000 µL), attach fresh sterile tip, aspirate BPW,
- *    dispense into greenish-yellow MKTTn tube, swirl tube to suspend white CaCO3 sediment, eject tip
- * 3. Split-Temperature Dual Incubator:
- *    - Drag RVS -> Left 41.5 °C chamber (37 °C triggers mismatch alert!)
- *    - Drag MKTTn -> Right 37.0 °C chamber (41.5 °C triggers mismatch alert!)
+ * Scene 2 — Dual Selective Enrichment (ISO 6579-1:2017):
+ * - Coherent incubated BPW (18 h) flask tinted by active food matrix
+ * - Realistic screw-cap RVS (cobalt blue, 0.1 mL) & MKTTn (olive green w/ CaCO3 precipitate, 1.0 mL) tubes
+ * - Authentic gesture-driven MKTTn swirling via useTactileMixShake (NO tap-to-mix!)
+ * - Side-by-side realistic benchtop incubators (41.5 °C left vs 37.0 °C right)
+ * - Upgraded Variable Micropipette with wide non-clipped 100 µL / 1000 µL window
+ * - Strictly uses 'أطراف معقّمة' / 'نفايات الأطراف' terminology
  */
 export function SalmonellaScene2Selective({
   state,
+  isExamMode = false,
+  onShowMe,
   onSetPipetteVolume,
   onAttachTip,
   onAspirateBpw,
@@ -69,34 +79,37 @@ export function SalmonellaScene2Selective({
 
   const svgRef = useRef<SVGSVGElement | null>(null);
   const vw = isMobile ? 420 : 880;
-  const vh = isMobile ? 560 : 500;
+  const vh = isMobile ? 548 : 492;
 
-  // Top Zone (~58%): BPW Pre-Enrichment, Cobalt-Blue RVS Tube, Green-Yellow MKTTn Tube & Dual-Temp Incubator
-  const bpwPos = isMobile ? { x: 56, y: 198 } : { x: 102, y: 196 };
-  const rvsHome = isMobile ? { x: 132, y: 192 } : { x: 234, y: 194 };
-  const mkttnHome = isMobile ? { x: 198, y: 192 } : { x: 356, y: 194 };
+  // Top Zone (~60%): BPW flask, RVS & MKTTn tube rack, side-by-side 41.5 °C & 37.0 °C incubators
+  const bpwPos = isMobile ? { x: 52, y: 186 } : { x: 96, y: 190 };
+  const rvsHome = isMobile ? { x: 120, y: 186 } : { x: 224, y: 190 };
+  const mkttnHome = isMobile ? { x: 184, y: 186 } : { x: 344, y: 190 };
 
-  // Dual-Chamber Incubator (Left = 41.5 °C, Right = 37.0 °C)
   const inc415Rect = isMobile
-    ? { x: 238, y: 92, width: 80, height: 176 }
-    : { x: 470, y: 82, width: 178, height: 196 };
+    ? { x: 226, y: 80, width: 88, height: 188 }
+    : { x: 468, y: 74, width: 178, height: 204 };
   const inc37Rect = isMobile
-    ? { x: 322, y: 92, width: 80, height: 176 }
-    : { x: 658, y: 82, width: 178, height: 196 };
+    ? { x: 320, y: 80, width: 88, height: 188 }
+    : { x: 660, y: 74, width: 178, height: 204 };
 
-  // Bottom Zone (~42%): Tip Box, Variable Micropipette (with volume dial), Eject Bin
-  const tipRackPos = isMobile ? { x: 86, y: 452 } : { x: 204, y: 422 };
-  const pipetteHome = isMobile ? { x: 210, y: 446 } : { x: 440, y: 422 };
-  const ejectBinPos = isMobile ? { x: 334, y: 456 } : { x: 676, y: 428 };
+  // Bottom Zone (~40%): Color-coded tip box, Variable Micropipette, Segmented switch, Waste bin
+  const tipRackPos = isMobile ? { x: 76, y: 444 } : { x: 186, y: 416 };
+  const pipetteHome = isMobile ? { x: 210, y: 442 } : { x: 440, y: 414 };
+  const ejectBinPos = isMobile ? { x: 346, y: 448 } : { x: 696, y: 420 };
 
   const [dragTool, setDragTool] = useState<'pipette' | 'rvs' | 'mkttn' | null>(null);
   const [dragPos, setDragPos] = useState<Point2D | null>(null);
-  const [mkttnTiltDeg, setMkttnTiltDeg] = useState(0);
+  const [fallingTipColor, setFallingTipColor] = useState<string | null>(null);
   const [incubatingPct, setIncubatingPct] = useState(0);
   const [isIncubating, setIsIncubating] = useState(false);
+  const [swirlHint, setSwirlHint] = useState(false);
 
-  const rockRef = useRef(createRockTracker());
+  const grabOffsetRef = useRef<Point2D>({ x: 0, y: 0 });
+  const touchLiftRef = useRef(0);
   const lastActionMsRef = useRef(0);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const toSvg = useCallback(
     (e: React.PointerEvent) =>
@@ -104,7 +117,28 @@ export function SalmonellaScene2Selective({
     [vw, vh]
   );
 
-  // Trigger accelerated 24 h ± 3 h dual incubation once both tubes are loaded
+  // Authentic back-and-forth swirling hook for MKTTn CaCO3 resuspension (NO tap-to-mix!)
+  const mix = useTactileMixShake<'mkttn'>({
+    axis: 'horizontal',
+    minStartTravel: 20,
+    strokeDistance: 22,
+    requiredStrokes: 4,
+    onProgress: (_id, snap, justCompleted) => {
+      const targetPct = Math.round(snap.mixProgress * 100);
+      const delta = targetPct - stateRef.current.mkttnSwirlPct;
+      if (delta > 0) {
+        onSwirlMkttn(delta);
+      } else if (justCompleted && !stateRef.current.mkttnSwirled) {
+        onSwirlMkttn(100);
+      }
+    },
+  });
+
+  useEffect(() => {
+    mix.setTargetProgress('mkttn', state.mkttnSwirlPct / 100);
+  }, [state.mkttnSwirlPct, mix]);
+
+  // Accelerated 24 h ± 3 h dual incubation timer
   useEffect(() => {
     if (
       state.rvsInIncubator &&
@@ -126,7 +160,7 @@ export function SalmonellaScene2Selective({
     if (!isIncubating) return;
     const timer = window.setInterval(() => {
       setIncubatingPct((prev) => Math.min(100, prev + 10));
-    }, 150);
+    }, 145);
     return () => window.clearInterval(timer);
   }, [isIncubating]);
 
@@ -143,30 +177,40 @@ export function SalmonellaScene2Selective({
     pt.y >= r.y - 10 &&
     pt.y <= r.y + r.height + 10;
 
+  const triggerFallingTip = useCallback((vol: 0.1 | 1.0) => {
+    setFallingTipColor(vol === 0.1 ? '#facc15' : '#3b82f6');
+    window.setTimeout(() => setFallingTipColor(null), 480);
+  }, []);
+
   const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
     if (!dragTool) return;
-    const pt = toSvg(e);
+    const raw = toSvg(e);
+    const pt: Point2D = {
+      x: raw.x - grabOffsetRef.current.x,
+      y: raw.y - grabOffsetRef.current.y - touchLiftRef.current,
+    };
     setDragPos(pt);
 
     const now = Date.now();
 
     if (dragTool === 'pipette') {
-      const tipPt = { x: pt.x, y: pt.y + 44 };
+      const tipPt = { x: pt.x, y: pt.y + 52 };
 
-      // 1. Attach tip from Sterile Tip Rack
+      // 1. Mount sterile tip from color-coded rack
       if (!state.tipAttached) {
-        if (Math.hypot(tipPt.x - tipRackPos.x, tipPt.y - tipRackPos.y) < 48) {
+        if (Math.hypot(tipPt.x - tipRackPos.x, tipPt.y - tipRackPos.y) < 52) {
           onAttachTip();
         }
         return;
       }
 
-      // 2. Eject tip into Eject Bin (any time a tip is attached and hovering bin)
+      // 2. Eject used tip into biohazard bin
       if (
         (state.tipContaminated || state.pipetteLoadedMl === 0) &&
-        Math.hypot(tipPt.x - ejectBinPos.x, tipPt.y - ejectBinPos.y) < 52
+        Math.hypot(tipPt.x - ejectBinPos.x, tipPt.y - ejectBinPos.y) < 56
       ) {
         if (state.tipContaminated) {
+          triggerFallingTip(state.pipetteVolumeMl);
           onEjectTip();
           setDragTool(null);
           setDragPos(null);
@@ -174,10 +218,10 @@ export function SalmonellaScene2Selective({
         return;
       }
 
-      // 3. Aspirate from BPW Pre-Enrichment
+      // 3. Aspirate from incubated BPW flask
       if (state.pipetteLoadedMl === 0) {
-        if (Math.hypot(tipPt.x - bpwPos.x, tipPt.y - (bpwPos.y - 12)) < 46) {
-          if (now - lastActionMsRef.current > 500) {
+        if (Math.hypot(tipPt.x - bpwPos.x, tipPt.y - (bpwPos.y - 16)) < 50) {
+          if (now - lastActionMsRef.current > 520) {
             lastActionMsRef.current = now;
             onAspirateBpw();
           }
@@ -185,11 +229,11 @@ export function SalmonellaScene2Selective({
         return;
       }
 
-      // 4. Dispense into RVS (Blue) or MKTTn (Green-Yellow)
+      // 4. Dispense into RVS (cobalt blue) or MKTTn (olive green)
       if (state.pipetteLoadedMl > 0) {
         if (
           !state.rvsInoculated &&
-          Math.hypot(tipPt.x - rvsHome.x, tipPt.y - (rvsHome.y - 26)) < 42
+          Math.hypot(tipPt.x - rvsHome.x, tipPt.y - (rvsHome.y - 26)) < 46
         ) {
           if (now - lastActionMsRef.current > 700) {
             lastActionMsRef.current = now;
@@ -199,7 +243,7 @@ export function SalmonellaScene2Selective({
         }
         if (
           !state.mkttnInoculated &&
-          Math.hypot(tipPt.x - mkttnHome.x, tipPt.y - (mkttnHome.y - 26)) < 42
+          Math.hypot(tipPt.x - mkttnHome.x, tipPt.y - (mkttnHome.y - 26)) < 46
         ) {
           if (now - lastActionMsRef.current > 700) {
             lastActionMsRef.current = now;
@@ -216,7 +260,7 @@ export function SalmonellaScene2Selective({
         setDragTool(null);
         setDragPos(null);
       } else if (inRect(pt, inc37Rect)) {
-        if (now - lastActionMsRef.current > 900) {
+        if (now - lastActionMsRef.current > 750) {
           lastActionMsRef.current = now;
           onPlaceTubeInIncubator('rvs', 37);
           setDragTool(null);
@@ -227,25 +271,20 @@ export function SalmonellaScene2Selective({
     }
 
     if (dragTool === 'mkttn') {
-      // Phase A: Swirl MKTTn gently to suspend white CaCO3 sediment
-      if (state.mkttnInoculated && !state.mkttnSwirled) {
-        const res = advanceAlternatingRock(rockRef.current, pt.x, mkttnHome.x, 16);
-        rockRef.current = res.next;
-        setMkttnTiltDeg(res.next.tiltDeg * 1.4);
-        if (res.rockTriggered) {
-          onSwirlMkttn(25);
-        }
+      // Phase A: Authentic back-and-forth swirling to resuspend white CaCO3 sediment
+      if (state.mkttnInoculated && !state.mkttnSwirled && !inRect(pt, inc37Rect) && !inRect(pt, inc415Rect)) {
+        mix.moveMix(pt.x, pt.y, e.timeStamp);
         return;
       }
 
-      // Phase B: Drag swirled MKTTn to 37 °C compartment (or test mistake physics on 41.5 °C)
-      if (state.mkttnSwirled) {
+      // Phase B: Seat into incubator (Exam mode allows unswirled / wrong-temp drop!)
+      if (state.mkttnSwirled || isExamMode) {
         if (inRect(pt, inc37Rect)) {
           onPlaceTubeInIncubator('mkttn', 37);
           setDragTool(null);
           setDragPos(null);
         } else if (inRect(pt, inc415Rect)) {
-          if (now - lastActionMsRef.current > 900) {
+          if (now - lastActionMsRef.current > 750) {
             lastActionMsRef.current = now;
             onPlaceTubeInIncubator('mkttn', 41.5);
             setDragTool(null);
@@ -260,133 +299,219 @@ export function SalmonellaScene2Selective({
     if (e) {
       safeReleasePointerCapture(svgRef.current, e.pointerId);
     }
+    if (dragTool === 'mkttn' && state.mkttnInoculated && !state.mkttnSwirled) {
+      const prevSnap = mix.getSnapshot('mkttn', state.mkttnSwirlPct / 100);
+      mix.endMix();
+      if (prevSnap.showTapHint) {
+        setSwirlHint(true);
+        window.setTimeout(() => setSwirlHint(false), 2400);
+      }
+    }
     setDragTool(null);
     setDragPos(null);
-    setMkttnTiltDeg(0);
+    touchLiftRef.current = 0;
   };
 
-  const getInstruction = (): string => {
+  const getInstruction = (): React.ReactNode => {
     if (!state.rvsInoculated) {
       if (state.pipetteVolumeMl !== 0.1) {
-        return isAr
-          ? '١. اضبط حلقة الماصة على 0.1 mL (100 µL) لوسط RVS أولاً'
-          : '1. Set the pipette volume dial to 0.1 mL (100 µL) for RVS broth';
+        return isAr ? (
+          <>
+            اضبط الماصة على <LtrToken>0.1 mL (100 µL)</LtrToken> لوسط <LtrToken>RVS</LtrToken>
+          </>
+        ) : (
+          <>
+            Switch the pipette to <LtrToken>0.1 mL (100 µL)</LtrToken> for <LtrToken>RVS</LtrToken>
+          </>
+        );
       }
       if (!state.tipAttached) {
-        return isAr
-          ? '١. اسحب الماصة (0.1 mL) إلى صندوق الأقماع لتركيب قمع معقّم'
-          : '1. Drag the pipette (0.1 mL) to the Tip Rack to attach a sterile tip';
+        return isAr ? (
+          <>
+            اسحب الماصة (<LtrToken>0.1 mL</LtrToken>) إلى صندوق الأطراف لتركيب طرف معقّم
+          </>
+        ) : (
+          <>
+            Drag the <LtrToken>0.1 mL</LtrToken> pipette to the tip box to attach a yellow sterile tip
+          </>
+        );
       }
       if (state.pipetteLoadedMl === 0) {
-        return isAr
-          ? '٢. اسحب 0.1 mL من مرق BPW المخصّب ثم فرّغها في أنبوب RVS الأزرق'
-          : '2. Aspirate 0.1 mL from BPW and dispense into the cobalt-blue RVS tube';
+        return isAr ? (
+          <>
+            اسحب <LtrToken>0.1 mL</LtrToken> من دورق <LtrToken>BPW</LtrToken> ثم فرّغها في أنبوب{' '}
+            <LtrToken>RVS</LtrToken> الأزرق
+          </>
+        ) : (
+          <>
+            Aspirate <LtrToken>0.1 mL</LtrToken> from <LtrToken>BPW</LtrToken> into the cobalt-blue{' '}
+            <LtrToken>RVS</LtrToken> tube
+          </>
+        );
       }
-      return isAr
-        ? '٢. فرّغ 0.1 mL داخل أنبوب RVS الأزرق (القاعدة: 0.1 mL فقط!)'
-        : '2. Dispense 0.1 mL into the cobalt-blue RVS tube (strict 0.1 mL rule!)';
+      return isAr ? (
+        <>
+          فرّغ <LtrToken>0.1 mL</LtrToken> داخل أنبوب <LtrToken>RVS</LtrToken> الأزرق
+        </>
+      ) : (
+        <>
+          Dispense <LtrToken>0.1 mL</LtrToken> into the cobalt-blue <LtrToken>RVS</LtrToken> tube
+        </>
+      );
     }
     if (state.tipContaminated) {
-      return isAr
-        ? '٣. اسحب الماصة فوق سلة الأقماع للتخلص من القمع المستعمل قبل الأنبوب التالي'
-        : '3. Move the pipette over the Eject Bin to discard the used tip';
+      return isAr ? (
+        <>اسحب الماصة فوق نفايات الأطراف للتخلص من الطرف المستعمل قبل الأنبوب التالي</>
+      ) : (
+        <>Move the pipette over Tip Waste to eject the used tip before switching tubes</>
+      );
     }
     if (!state.mkttnInoculated) {
       if (state.pipetteVolumeMl !== 1.0) {
-        return isAr
-          ? '٤. اضبط حلقة الماصة على 1.0 mL (1000 µL) لوسط MKTTn'
-          : '4. Switch the pipette volume dial to 1.0 mL (1000 µL) for MKTTn';
+        return isAr ? (
+          <>
+            اضبط الماصة على <LtrToken>1.0 mL (1000 µL)</LtrToken> لوسط <LtrToken>MKTTn</LtrToken>
+          </>
+        ) : (
+          <>
+            Switch the pipette to <LtrToken>1.0 mL (1000 µL)</LtrToken> for <LtrToken>MKTTn</LtrToken>
+          </>
+        );
       }
       if (!state.tipAttached) {
-        return isAr
-          ? '٤. ركّب قمعاً معقّماً جديداً على الماصة (1.0 mL)'
-          : '4. Attach a fresh sterile tip on the 1.0 mL micropipette';
+        return isAr ? (
+          <>
+            ركّب طرفاً معقّماً جديداً أزرق (<LtrToken>1000 µL</LtrToken>) من صندوق الأطراف
+          </>
+        ) : (
+          <>
+            Attach a fresh blue sterile tip (<LtrToken>1000 µL</LtrToken>) from the tip box
+          </>
+        );
       }
       if (state.pipetteLoadedMl === 0) {
-        return isAr
-          ? '٥. اسحب 1.0 mL من مرق BPW ثم فرّغها في أنبوب MKTTn الأخضر المصفرّ'
-          : '5. Aspirate 1.0 mL from BPW and dispense into the greenish-yellow MKTTn tube';
+        return isAr ? (
+          <>
+            اسحب <LtrToken>1.0 mL</LtrToken> من دورق <LtrToken>BPW</LtrToken> ثم فرّغها في أنبوب{' '}
+            <LtrToken>MKTTn</LtrToken>
+          </>
+        ) : (
+          <>
+            Aspirate <LtrToken>1.0 mL</LtrToken> from <LtrToken>BPW</LtrToken> into{' '}
+            <LtrToken>MKTTn</LtrToken>
+          </>
+        );
       }
-      return isAr
-        ? '٥. فرّغ 1.0 mL داخل أنبوب MKTTn (المحتوي على راسب CaCO₃)'
-        : '5. Dispense 1.0 mL into the MKTTn tube (with white CaCO₃ sediment)';
+      return isAr ? (
+        <>
+          فرّغ <LtrToken>1.0 mL</LtrToken> داخل أنبوب <LtrToken>MKTTn</LtrToken>
+        </>
+      ) : (
+        <>
+          Dispense <LtrToken>1.0 mL</LtrToken> into the <LtrToken>MKTTn</LtrToken> tube
+        </>
+      );
     }
     if (!state.mkttnSwirled) {
-      return isAr
-        ? `٦. أمسِك أنبوب MKTTn وحرّكه بلطف لتعليق راسب كربونات الكالسيوم CaCO₃ (${state.mkttnSwirlPct}%)`
-        : `6. Grab & swirl the MKTTn tube gently to suspend the white CaCO₃ sediment (${state.mkttnSwirlPct}%)`;
+      if (swirlHint) {
+        return isAr ? (
+          <>
+            اسحب أنبوب <LtrToken>MKTTn</LtrToken> يميناً ويساراً لتعليق راسب{' '}
+            <LtrToken>CaCO₃</LtrToken> (النقر لا يكفي)
+          </>
+        ) : (
+          <>
+            Swirl <LtrToken>MKTTn</LtrToken> back and forth to resuspend <LtrToken>CaCO₃</LtrToken>{' '}
+            (taps do not mix)
+          </>
+        );
+      }
+      return isAr ? (
+        <>
+          رجّ أنبوب <LtrToken>MKTTn</LtrToken> يميناً ويساراً لتعليق راسب{' '}
+          <LtrToken>CaCO₃</LtrToken> (<LtrToken>{`${state.mkttnSwirlPct}%`}</LtrToken>)
+        </>
+      ) : (
+        <>
+          Swirl <LtrToken>MKTTn</LtrToken> side-to-side to suspend <LtrToken>CaCO₃</LtrToken> (
+          <LtrToken>{`${state.mkttnSwirlPct}%`}</LtrToken>)
+        </>
+      );
     }
     if (!state.rvsInIncubator || !state.mkttnInIncubator) {
-      return isAr
-        ? '٧. اسحب RVS إلى حجرة 41.5 °C (يسار) و MKTTn إلى حجرة 37 °C (يمين)'
-        : '7. Drag RVS into 41.5 °C Left chamber & MKTTn into 37 °C Right chamber';
+      return isAr ? (
+        <>
+          اسحب <LtrToken>RVS</LtrToken> إلى حاضنة <LtrToken>41.5 °C</LtrToken> و{' '}
+          <LtrToken>MKTTn</LtrToken> إلى حاضنة <LtrToken>37.0 °C</LtrToken>
+        </>
+      ) : (
+        <>
+          Place <LtrToken>RVS</LtrToken> at <LtrToken>41.5 °C</LtrToken> &amp;{' '}
+          <LtrToken>MKTTn</LtrToken> at <LtrToken>37.0 °C</LtrToken>
+        </>
+      );
     }
     if (isIncubating) {
-      return isAr
-        ? `جارٍ الإثراء الانتقائي المزدوج (24 h ± 3 h)... ${incubatingPct}%`
-        : `Running dual selective incubation (24 h ± 3 h)... ${incubatingPct}%`;
+      return isAr ? (
+        <>
+          جارٍ الإثراء الانتقائي المزدوج (<LtrToken>24 h ± 3 h</LtrToken>)…{' '}
+          <LtrToken>{`${incubatingPct}%`}</LtrToken>
+        </>
+      ) : (
+        <>
+          Running dual selective incubation (<LtrToken>24 h ± 3 h</LtrToken>)…{' '}
+          <LtrToken>{`${incubatingPct}%`}</LtrToken>
+        </>
+      );
     }
-    return isAr
-      ? 'اكتمل الإثراء الانتقائي (RVS @ 41.5 °C و MKTTn @ 37 °C) ✓ — انتقل للتخطيط على XLD'
-      : 'Dual selective enrichment complete (RVS @ 41.5 °C & MKTTn @ 37 °C) ✓ — streak XLD';
+    return isAr ? (
+      <>
+        اكتمل الإثراء الانتقائي المزدوج (<LtrToken>RVS &amp; MKTTn</LtrToken>) ✓
+      </>
+    ) : (
+      <>
+        Dual selective enrichment complete (<LtrToken>RVS &amp; MKTTn</LtrToken>) ✓
+      </>
+    );
   };
+
+  const rvsSlotCenter = state.rvsIncubatedTempC === 37 ? inc37Rect : inc415Rect;
+  const mkttnSlotCenter = state.mkttnIncubatedTempC === 41.5 ? inc415Rect : inc37Rect;
 
   const renderPipettePos = dragTool === 'pipette' && dragPos ? dragPos : pipetteHome;
   const renderRvsPos: Point2D =
     dragTool === 'rvs' && dragPos
       ? dragPos
       : state.rvsInIncubator
-      ? { x: inc415Rect.x + inc415Rect.width / 2, y: inc415Rect.y + inc415Rect.height / 2 + 12 }
+      ? { x: rvsSlotCenter.x + rvsSlotCenter.width / 2, y: rvsSlotCenter.y + rvsSlotCenter.height / 2 + 12 }
       : rvsHome;
   const renderMkttnPos: Point2D =
     dragTool === 'mkttn' && dragPos
       ? dragPos
       : state.mkttnInIncubator
-      ? { x: inc37Rect.x + inc37Rect.width / 2, y: inc37Rect.y + inc37Rect.height / 2 + 12 }
+      ? { x: mkttnSlotCenter.x + mkttnSlotCenter.width / 2, y: mkttnSlotCenter.y + mkttnSlotCenter.height / 2 + 12 }
       : mkttnHome;
 
-  const sedimentOpacity = Math.max(0.18, 1 - (state.mkttnSwirlPct / 100) * 0.78);
+  const mkttnMixSnap = mix.getSnapshot('mkttn', state.mkttnSwirlPct / 100);
+  const statusPill = state.rvsInIncubator && state.mkttnInIncubator
+    ? '2 / 2 ✓'
+    : state.rvsInIncubator || state.mkttnInIncubator
+    ? '1 / 2'
+    : `${state.pipetteVolumeMl === 0.1 ? '100 µL' : '1000 µL'}`;
 
   return (
     <div className="flex-1 min-h-0 flex flex-col bg-slate-50 overflow-hidden">
-      {/* Compact Instruction Header */}
-      <div className="shrink-0 px-3 sm:px-4 py-1.5 sm:py-2 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="shrink-0 px-2 py-0.5 rounded-md bg-blue-100 text-blue-900 text-xs font-extrabold">
-            {isAr ? 'المرحلة ٢ · انتقائي' : 'Scene 2 · Selective'}
-          </span>
-          <p className="text-xs sm:text-sm font-bold text-slate-800 leading-snug">
-            {getInstruction()}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-1.5 text-[11px] font-bold shrink-0">
-          <span
-            className={`px-2 py-0.5 rounded-md border ${
-              state.rvsInIncubator
-                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                : state.rvsInoculated
-                ? 'bg-blue-100 text-blue-800 border-blue-300'
-                : 'bg-slate-100 text-slate-500 border-slate-200'
-            }`}
-            dir="ltr"
-          >
-            RVS 0.1 mL {state.rvsInIncubator ? '@41.5°C ✓' : state.rvsInoculated ? '✓' : '○'}
-          </span>
-          <span
-            className={`px-2 py-0.5 rounded-md border ${
-              state.mkttnInIncubator
-                ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
-                : state.mkttnSwirled
-                ? 'bg-lime-100 text-lime-800 border-lime-300'
-                : 'bg-slate-100 text-slate-500 border-slate-200'
-            }`}
-            dir="ltr"
-          >
-            MKTTn 1.0 mL {state.mkttnInIncubator ? '@37°C ✓' : state.mkttnSwirled ? '✓' : '○'}
-          </span>
-        </div>
-      </div>
+      {/* Unified Gold-Standard Top Instruction Banner */}
+      <LabInstructionBanner
+        mode={isExamMode ? 'exam' : 'training'}
+        instruction={getInstruction()}
+        onShowMe={isExamMode ? undefined : onShowMe}
+        isAr={isAr}
+        statusPill={statusPill}
+        tone={state.selectiveIncubated ? 'emerald' : 'sky'}
+        testId="salmonella-s2-banner"
+        showMeTestId="salmonella-show-me-btn"
+      />
 
       {/* Main Tactile Interactive SVG Stage */}
       <div className="relative flex-1 min-h-0 w-full flex items-center justify-center bg-[#f1f5f9] p-0.5 sm:p-2 overflow-hidden">
@@ -399,341 +524,209 @@ export function SalmonellaScene2Selective({
           onPointerCancel={handlePointerUp}
           onLostPointerCapture={() => handlePointerUp()}
           data-testid="salmonella-scene2-svg"
+          direction="ltr"
           className="w-full h-full max-w-[960px] select-none touch-none"
         >
-          <defs>
-            <linearGradient id="salTubeGlass" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#e2e8f0" stopOpacity="0.82" />
-              <stop offset="28%" stopColor="#ffffff" stopOpacity="0.95" />
-              <stop offset="76%" stopColor="#cbd5e1" stopOpacity="0.52" />
-              <stop offset="100%" stopColor="#94a3b8" stopOpacity="0.72" />
-            </linearGradient>
-            <linearGradient id="salRvsCobalt" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.92" />
-              <stop offset="100%" stopColor="#1d4ed8" stopOpacity="0.96" />
-            </linearGradient>
-            <linearGradient id="salMkttnBroth" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="#d9f99d" stopOpacity="0.92" />
-              <stop offset="75%" stopColor="#a3e635" stopOpacity="0.88" />
-              <stop offset="100%" stopColor="#84cc16" stopOpacity="0.94" />
-            </linearGradient>
-            <filter id="salShadow2" x="-15%" y="-15%" width="130%" height="135%">
-              <feDropShadow dx="0" dy="3" stdDeviation="3.5" floodColor="#0f172a" floodOpacity="0.16" />
-            </filter>
-          </defs>
+          <SalmonellaSvgDefs />
 
           <rect x="0" y="0" width={vw} height={vh} rx="14" fill="#f1f5f9" />
 
-          {/* ================= TOP ZONE (~58%): BPW + RVS + MKTTn + DUAL INCUBATOR ================= */}
+          {/* ================= TOP ZONE: BPW FLASK + RACK + DUAL INCUBATORS ================= */}
           <g data-tour="sal-selective">
             <rect
-              x={isMobile ? 12 : 24}
-              y={isMobile ? 12 : 14}
-              width={isMobile ? 396 : 832}
-              height={isMobile ? 310 : 308}
+              x={isMobile ? 10 : 20}
+              y={isMobile ? 10 : 12}
+              width={isMobile ? 400 : 840}
+              height={isMobile ? 306 : 308}
               rx="16"
               fill="#ffffff"
               stroke="#cbd5e1"
               strokeWidth="1.6"
             />
+            {/* Bench grounding strip */}
+            <rect
+              x={isMobile ? 12 : 22}
+              y={isMobile ? 268 : 272}
+              width={isMobile ? 396 : 836}
+              height={isMobile ? 46 : 46}
+              fill="url(#salp-bench-top)"
+              opacity="0.45"
+            />
+            <line
+              x1={isMobile ? 12 : 22}
+              y1={isMobile ? 268 : 272}
+              x2={isMobile ? 408 : 858}
+              y2={isMobile ? 268 : 272}
+              stroke="#94a3b8"
+              strokeWidth="1.4"
+            />
+
             <text
               x={isMobile ? 210 : 440}
-              y={isMobile ? 36 : 38}
+              y={isMobile ? 34 : 38}
               textAnchor="middle"
               fill="#0f172a"
-              fontSize={isMobile ? 13.5 : 15}
+              fontSize={isMobile ? 13 : 15}
               fontWeight="800"
+              direction={isAr ? 'rtl' : 'ltr'}
             >
-              {isAr
-                ? `الإثراء الانتقائي المزدوج (\u2066RVS 41.5 °C\u2069 و \u2066MKTTn 37 °C\u2069)`
-                : `Dual Selective Enrichment (RVS 0.1 mL @ 41.5 °C & MKTTn 1.0 mL @ 37 °C)`}
+              {isAr ? (
+                <>
+                  الإثراء الانتقائي المزدوج{' '}
+                  <tspan direction="ltr" unicodeBidi="isolate">(RVS</tspan> عند{' '}
+                  <tspan direction="ltr" unicodeBidi="isolate">41.5 °C</tspan> و{' '}
+                  <tspan direction="ltr" unicodeBidi="isolate">MKTTn</tspan> عند{' '}
+                  <tspan direction="ltr" unicodeBidi="isolate">37.0 °C)</tspan>
+                </>
+              ) : (
+                'Dual Selective Enrichment (RVS @ 41.5 °C & MKTTn @ 37.0 °C)'
+              )}
             </text>
 
-            {/* 1. Incubated BPW Pre-Enrichment Flask */}
-            <g transform={`translate(${bpwPos.x}, ${bpwPos.y})`} data-testid="selective-bpw-source" filter="url(#salShadow2)">
-              <path
-                d="M -12 -52 L 12 -52 L 12 -28 L 28 38 Q 29 46 21 46 L -21 46 Q -29 46 -28 38 L -12 -28 Z"
-                fill="url(#salTubeGlass)"
-                stroke="#d97706"
-                strokeWidth="1.8"
+            {/* Wire/acrylic rack backing for RVS & MKTTn */}
+            <g>
+              <rect
+                x={isMobile ? 92 : 178}
+                y={isMobile ? 226 : 230}
+                width={isMobile ? 122 : 212}
+                height="12"
+                rx="4"
+                fill="#cbd5e1"
+                stroke="#64748b"
+                strokeWidth="1.2"
               />
-              <path
-                d="M -18 4 L 18 4 L 26 37 Q 27 44 20 44 L -20 44 Q -27 44 -26 37 Z"
-                fill="#f59e0b"
-                fillOpacity="0.6"
+              <rect
+                x={isMobile ? 96 : 186}
+                y={isMobile ? 168 : 172}
+                width={isMobile ? 114 : 196}
+                height="5"
+                rx="2"
+                fill="#94a3b8"
+                opacity="0.7"
               />
-              <ellipse cx="0" cy="4" rx="18" ry="3.5" fill="#fde68a" />
-              <line x1="-13" y1="-16" x2="-20" y2="34" stroke="#ffffff" strokeWidth="2.4" strokeOpacity="0.78" />
-              <text x="0" y="66" textAnchor="middle" fill="#0f172a" fontSize="12" fontWeight="900" direction="ltr">
-                BPW (18h)
-              </text>
-              <text x="0" y="82" textAnchor="middle" fill="#b45309" fontSize="11" fontWeight="700">
-                {isAr ? 'مصدر اللقاح' : 'Source'}
-              </text>
             </g>
 
-            {/* 2. Dual-Chamber Incubator: Left 41.5 °C | Right 37.0 °C */}
-            <g data-testid="selective-dual-incubator" filter="url(#salShadow2)">
-              {/* Left Chamber: 41.5 °C */}
-              <rect
+            {/* Coherent Incubated BPW (18 h) Flask tinted by active matrix */}
+            <IncubatedBpwFlaskSVG
+              x={bpwPos.x}
+              y={bpwPos.y}
+              matrixId={state.matrixId}
+              isAr={isAr}
+              highlight={state.tipAttached && !state.tipContaminated && state.pipetteLoadedMl === 0}
+            />
+
+            {/* Side-by-side realistic benchtop incubators */}
+            <g data-testid="selective-dual-incubator">
+              <BenchIncubatorSVG
                 x={inc415Rect.x}
                 y={inc415Rect.y}
                 width={inc415Rect.width}
                 height={inc415Rect.height}
-                rx="12"
-                fill="#eff6ff"
-                stroke={state.rvsInoculated && !state.rvsInIncubator ? '#2563eb' : '#64748b'}
-                strokeWidth={state.rvsInoculated && !state.rvsInIncubator ? 2.5 : 1.7}
-                strokeDasharray={state.rvsInoculated && !state.rvsInIncubator ? '6 4' : 'none'}
+                tempLabel="41.5 °C"
+                durationLabel="24 h ± 3 h"
+                statusText={isIncubating ? `${incubatingPct}% • 24 h` : '24 h ± 3 h'}
+                accentColor="#0284c7"
+                ledColor="#38bdf8"
+                activeHeat={isIncubating || state.rvsInIncubator}
+                highlight={state.rvsInoculated && !state.rvsInIncubator}
+                titleText={isAr ? 'RVS • 41.5 °C' : 'RVS • 41.5 °C'}
+                isAr={isAr}
               />
-              <rect
-                x={inc415Rect.x + 6}
-                y={inc415Rect.y + 8}
-                width={inc415Rect.width - 12}
-                height="28"
-                rx="6"
-                fill="#0f172a"
-              />
-              <text
-                x={inc415Rect.x + inc415Rect.width / 2}
-                y={inc415Rect.y + 27}
-                textAnchor="middle"
-                fill="#60a5fa"
-                fontSize={isMobile ? 12 : 14}
-                fontWeight="900"
-                fontFamily="monospace"
-                direction="ltr"
-              >
-                41.5 °C
-              </text>
-              <rect
-                x={inc415Rect.x + 8}
-                y={inc415Rect.y + 42}
-                width={inc415Rect.width - 16}
-                height={inc415Rect.height - 54}
-                rx="8"
-                fill={isIncubating ? '#dbeafe' : '#e2e8f0'}
-                stroke="#94a3b8"
-              />
-              <text
-                x={inc415Rect.x + inc415Rect.width / 2}
-                y={inc415Rect.y + inc415Rect.height + 16}
-                textAnchor="middle"
-                fill="#1d4ed8"
-                fontSize="11.5"
-                fontWeight="800"
-                direction="ltr"
-              >
-                {isIncubating ? `${incubatingPct}%` : '41.5 °C · 24 h'}
-              </text>
-
-              {/* Right Chamber: 37.0 °C */}
-              <rect
+              <BenchIncubatorSVG
                 x={inc37Rect.x}
                 y={inc37Rect.y}
                 width={inc37Rect.width}
                 height={inc37Rect.height}
-                rx="12"
-                fill="#f0fdf4"
-                stroke={state.mkttnSwirled && !state.mkttnInIncubator ? '#16a34a' : '#64748b'}
-                strokeWidth={state.mkttnSwirled && !state.mkttnInIncubator ? 2.5 : 1.7}
-                strokeDasharray={state.mkttnSwirled && !state.mkttnInIncubator ? '6 4' : 'none'}
+                tempLabel="37.0 °C"
+                durationLabel="24 h ± 3 h"
+                statusText={isIncubating ? `${incubatingPct}% • 24 h` : '24 h ± 3 h'}
+                accentColor="#059669"
+                ledColor="#34d399"
+                activeHeat={isIncubating || state.mkttnInIncubator}
+                highlight={state.mkttnSwirled && !state.mkttnInIncubator}
+                titleText={isAr ? 'MKTTn • 37.0 °C' : 'MKTTn • 37.0 °C'}
+                isAr={isAr}
               />
-              <rect
-                x={inc37Rect.x + 6}
-                y={inc37Rect.y + 8}
-                width={inc37Rect.width - 12}
-                height="28"
-                rx="6"
-                fill="#0f172a"
-              />
-              <text
-                x={inc37Rect.x + inc37Rect.width / 2}
-                y={inc37Rect.y + 27}
-                textAnchor="middle"
-                fill="#34d399"
-                fontSize={isMobile ? 12 : 14}
-                fontWeight="900"
-                fontFamily="monospace"
-                direction="ltr"
-              >
-                37.0 °C
-              </text>
-              <rect
-                x={inc37Rect.x + 8}
-                y={inc37Rect.y + 42}
-                width={inc37Rect.width - 16}
-                height={inc37Rect.height - 54}
-                rx="8"
-                fill={isIncubating ? '#dcfce7' : '#e2e8f0'}
-                stroke="#94a3b8"
-              />
-              <text
-                x={inc37Rect.x + inc37Rect.width / 2}
-                y={inc37Rect.y + inc37Rect.height + 16}
-                textAnchor="middle"
-                fill="#15803d"
-                fontSize="11.5"
-                fontWeight="800"
-                direction="ltr"
-              >
-                {isIncubating ? `${incubatingPct}%` : '37.0 °C · 24 h'}
-              </text>
             </g>
 
-            {/* 3. Draggable Cobalt-Blue RVS Broth Tube (10 mL) */}
-            <g
-              transform={`translate(${renderRvsPos.x}, ${renderRvsPos.y})`}
-              onPointerDown={(e) => {
-                if (!state.rvsInoculated || state.rvsInIncubator) return;
-                e.stopPropagation();
-                safeSetPointerCapture(svgRef.current, e.pointerId);
-                setDragTool('rvs');
-                setDragPos(toSvg(e));
-              }}
-              data-testid="selective-rvs-tube"
-              className={
-                state.rvsInoculated && !state.rvsInIncubator
-                  ? 'cursor-grab active:cursor-grabbing'
-                  : ''
-              }
-              filter="url(#salShadow2)"
-            >
-              <rect x="-26" y="-66" width="52" height="140" fill="transparent" />
-              {/* Cap (on once inoculated) */}
-              {state.rvsInoculated && (
-                <rect x="-16" y="-60" width="32" height="12" rx="4" fill="#1e40af" />
-              )}
-              <rect
-                x="-15"
-                y="-48"
-                width="30"
-                height="98"
-                rx="14"
-                fill="url(#salTubeGlass)"
-                stroke="#1d4ed8"
-                strokeWidth="1.8"
-              />
-              {/* Vivid Cobalt-Blue RVS Broth */}
-              <rect
-                x="-13"
-                y="-6"
-                width="26"
-                height="54"
-                rx="11"
-                fill="url(#salRvsCobalt)"
-              />
-              <ellipse cx="0" cy="-6" rx="12.5" ry="3" fill="#93c5fd" />
-              <line x1="-8" y1="-38" x2="-8" y2="40" stroke="#ffffff" strokeWidth="2.4" strokeOpacity="0.82" />
-              {!state.rvsInIncubator && (
-                <>
-                  <text x="0" y="68" textAnchor="middle" fill="#1e3a8a" fontSize="13" fontWeight="900" direction="ltr">
-                    RVS
-                  </text>
-                  <text x="0" y="84" textAnchor="middle" fill="#2563eb" fontSize="11" fontWeight="800" direction="ltr">
-                    {state.rvsInoculated ? '0.1 mL ✓' : '0.1 mL'}
-                  </text>
-                </>
-              )}
-            </g>
-
-            {/* 4. Draggable Greenish-Yellow MKTTn Broth Tube with CaCO3 Sediment (10 mL) */}
-            <g
-              transform={`translate(${renderMkttnPos.x}, ${renderMkttnPos.y}) rotate(${mkttnTiltDeg})`}
-              onPointerDown={(e) => {
-                if (!state.mkttnInoculated || state.mkttnInIncubator) return;
-                e.stopPropagation();
-                safeSetPointerCapture(svgRef.current, e.pointerId);
-                rockRef.current = createRockTracker();
-                setDragTool('mkttn');
-                setDragPos(toSvg(e));
-              }}
-              data-testid="selective-mkttn-tube"
-              className={
-                state.mkttnInoculated && !state.mkttnInIncubator
-                  ? 'cursor-grab active:cursor-grabbing'
-                  : ''
-              }
-              filter="url(#salShadow2)"
-            >
-              <rect x="-26" y="-66" width="52" height="140" fill="transparent" />
-              {state.mkttnInoculated && (
-                <rect x="-16" y="-60" width="32" height="12" rx="4" fill="#3f6212" />
-              )}
-              <rect
-                x="-15"
-                y="-48"
-                width="30"
-                height="98"
-                rx="14"
-                fill="url(#salTubeGlass)"
-                stroke="#65a30d"
-                strokeWidth="1.8"
-              />
-              {/* Greenish-Yellow MKTTn Broth */}
-              <rect
-                x="-13"
-                y="-6"
-                width="26"
-                height="54"
-                rx="11"
-                fill="url(#salMkttnBroth)"
-              />
-              {/* Suspended CaCO3 chalk cloudiness when swirled */}
-              {state.mkttnSwirlPct > 0 && (
-                <rect
-                  x="-13"
-                  y="-4"
-                  width="26"
-                  height="52"
-                  rx="11"
-                  fill="#ffffff"
-                  fillOpacity={(state.mkttnSwirlPct / 100) * 0.34}
+            {/* Draggable RVS Tube (if not currently dragged on top) */}
+            {dragTool !== 'rvs' && (
+              <g
+                transform={`translate(${renderRvsPos.x}, ${renderRvsPos.y}) scale(${
+                  state.rvsInIncubator ? 0.66 : isMobile ? 0.86 : 0.96
+                })`}
+                onPointerDown={(e) => {
+                  if (!state.rvsInoculated || state.rvsInIncubator) return;
+                  e.stopPropagation();
+                  safeSetPointerCapture(svgRef.current, e.pointerId);
+                  const pt = toSvg(e);
+                  grabOffsetRef.current = { x: pt.x - renderRvsPos.x, y: pt.y - renderRvsPos.y };
+                  touchLiftRef.current = e.pointerType === 'touch' ? 24 : 0;
+                  setDragTool('rvs');
+                  setDragPos(renderRvsPos);
+                }}
+                data-testid="selective-rvs-tube"
+                className={
+                  state.rvsInoculated && !state.rvsInIncubator
+                    ? 'cursor-grab active:cursor-grabbing'
+                    : ''
+                }
+              >
+                <SelectiveBrothTubeSVG
+                  kind="rvs"
+                  inoculated={state.rvsInoculated}
+                  mixPct={100}
+                  inIncubator={state.rvsInIncubator}
+                  isAr={isAr}
                 />
-              )}
-              {/* White CaCO3 Chalk Sediment at Base */}
-              <path
-                d="M -12 36 Q 0 32 12 36 L 12 40 Q 12 48 0 48 Q -12 48 -12 40 Z"
-                fill="#ffffff"
-                fillOpacity={sedimentOpacity}
-              />
-              <ellipse cx="0" cy="-6" rx="12.5" ry="3" fill="#ecfccb" />
-              <line x1="-8" y1="-38" x2="-8" y2="40" stroke="#ffffff" strokeWidth="2.4" strokeOpacity="0.8" />
-              {!state.mkttnInIncubator && (
-                <>
-                  <text x="0" y="68" textAnchor="middle" fill="#365314" fontSize="13" fontWeight="900" direction="ltr">
-                    MKTTn
-                  </text>
-                  <text
-                    x="0"
-                    y="84"
-                    textAnchor="middle"
-                    fill="#4d7c0f"
-                    fontSize="11"
-                    fontWeight="800"
-                    direction={isAr && state.mkttnInoculated && !state.mkttnSwirled ? 'rtl' : 'ltr'}
-                    unicodeBidi="embed"
-                  >
-                    {state.mkttnSwirled
-                      ? 'CaCO₃ ✓'
-                      : state.mkttnInoculated
-                      ? isAr
-                        ? `رجّ ${state.mkttnSwirlPct}%`
-                        : `Swirl ${state.mkttnSwirlPct}%`
-                      : '1.0 mL'}
-                  </text>
-                </>
-              )}
-            </g>
+              </g>
+            )}
+
+            {/* Draggable MKTTn Tube */}
+            {dragTool !== 'mkttn' && (
+              <g
+                transform={`translate(${renderMkttnPos.x}, ${renderMkttnPos.y}) scale(${
+                  state.mkttnInIncubator ? 0.66 : isMobile ? 0.86 : 0.96
+                }) rotate(${mkttnMixSnap.tiltDeg})`}
+                onPointerDown={(e) => {
+                  if (!state.mkttnInoculated || state.mkttnInIncubator) return;
+                  e.stopPropagation();
+                  safeSetPointerCapture(svgRef.current, e.pointerId);
+                  const pt = toSvg(e);
+                  grabOffsetRef.current = { x: pt.x - renderMkttnPos.x, y: pt.y - renderMkttnPos.y };
+                  touchLiftRef.current = e.pointerType === 'touch' ? 24 : 0;
+                  if (!state.mkttnSwirled) {
+                    mix.startMix('mkttn', renderMkttnPos.x, renderMkttnPos.y, e.timeStamp);
+                  }
+                  setDragTool('mkttn');
+                  setDragPos(renderMkttnPos);
+                }}
+                data-testid="selective-mkttn-tube"
+                className={
+                  state.mkttnInoculated && !state.mkttnInIncubator
+                    ? 'cursor-grab active:cursor-grabbing'
+                    : ''
+                }
+              >
+                <SelectiveBrothTubeSVG
+                  kind="mkttn"
+                  inoculated={state.mkttnInoculated}
+                  mixPct={state.mkttnSwirlPct}
+                  sloshAngle={mkttnMixSnap.sloshAngle}
+                  inIncubator={state.mkttnInIncubator}
+                  isAr={isAr}
+                />
+              </g>
+            )}
           </g>
 
-          {/* ================= BOTTOM ZONE (~42%): PIPETTE DIAL, TIP BOX & EJECT BIN ================= */}
+          {/* ================= BOTTOM ZONE: PIPETTE, SEGMENTED DIAL, TIP BOX & WASTE BIN ================= */}
           <g>
             <rect
-              x={isMobile ? 12 : 24}
-              y={isMobile ? 334 : 332}
-              width={isMobile ? 396 : 832}
-              height={isMobile ? 214 : 156}
+              x={isMobile ? 10 : 20}
+              y={isMobile ? 328 : 332}
+              width={isMobile ? 400 : 840}
+              height={isMobile ? 208 : 148}
               rx="16"
               fill="#ffffff"
               stroke="#cbd5e1"
@@ -741,53 +734,44 @@ export function SalmonellaScene2Selective({
             />
             <text
               x={isMobile ? 210 : 440}
-              y={isMobile ? 356 : 354}
+              y={isMobile ? 350 : 352}
               textAnchor="middle"
               fill="#0f172a"
-              fontSize={isMobile ? 13.5 : 14.5}
+              fontSize={isMobile ? 13 : 14.5}
               fontWeight="800"
+              direction={isAr ? 'rtl' : 'ltr'}
             >
-              {isAr
-                ? 'صينية الماصة المتغيّرة (\u20660.1 / 1.0 mL\u2069) والأقماع المعقّمة'
-                : 'Variable Micropipette (100 µL / 1000 µL), Sterile Tips & Eject Bin'}
+              {isAr ? (
+                <>
+                  الماصة المتغيّرة{' '}
+                  <tspan direction="ltr" unicodeBidi="isolate">(100 / 1000 µL)</tspan> والأطراف المعقّمة
+                </>
+              ) : (
+                'Variable Micropipette (100 µL / 1000 µL), Sterile Tips & Waste Bin'
+              )}
             </text>
 
-            {/* Sterile Tip Rack */}
-            <g transform={`translate(${tipRackPos.x}, ${tipRackPos.y})`} data-testid="selective-tip-rack">
-              <rect
-                x="-36"
-                y="-30"
-                width="72"
-                height="58"
-                rx="9"
-                fill="#e0f2fe"
-                stroke="#0284c7"
-                strokeWidth="1.6"
-              />
-              {[-21, -7, 7, 21].map((tx) => (
-                <g key={tx}>
-                  <circle cx={tx} cy="-12" r="4.5" fill="#38bdf8" stroke="#0369a1" strokeWidth="1" />
-                  <circle cx={tx} cy="8" r="4.5" fill="#38bdf8" stroke="#0369a1" strokeWidth="1" />
-                </g>
-              ))}
-              <text x="0" y="44" textAnchor="middle" fill="#334155" fontSize="11.5" fontWeight="800">
-                {isAr ? 'أقماع معقّمة' : 'Sterile Tips'}
-              </text>
-            </g>
+            {/* Open Hinged Color-Coded Sterile Tip Box */}
+            <ColorCodedTipRackSVG
+              x={tipRackPos.x}
+              y={tipRackPos.y}
+              activeVolumeMl={state.pipetteVolumeMl}
+              tipAttached={state.tipAttached}
+              isAr={isAr}
+              highlight={!state.tipAttached && (!state.rvsInoculated || !state.mkttnInoculated)}
+            />
 
-            {/* Tactile Volume-Dial Collar Switch (Physical Hardware Ring for 0.1 mL vs 1.0 mL) */}
+            {/* Segmented Volume Switch: 0.1 mL (صفراء) | 1.0 mL (زرقاء) */}
             <g
-              transform={`translate(${pipetteHome.x + (isMobile ? 0 : 88)}, ${
-                isMobile ? 382 : 422
-              })`}
+              transform={`translate(${isMobile ? 210 : 440}, ${isMobile ? 377 : 374})`}
               data-testid="selective-volume-dial"
             >
               <rect
-                x="-64"
+                x="-94"
                 y="-15"
-                width="128"
+                width="188"
                 height="30"
-                rx="8"
+                rx="9"
                 fill="#f1f5f9"
                 stroke="#94a3b8"
                 strokeWidth="1.4"
@@ -801,23 +785,24 @@ export function SalmonellaScene2Selective({
                 className="cursor-pointer"
               >
                 <rect
-                  x="-61"
+                  x="-91"
                   y="-12"
-                  width="60"
+                  width="90"
                   height="24"
-                  rx="6"
-                  fill={state.pipetteVolumeMl === 0.1 ? '#2563eb' : 'transparent'}
+                  rx="7"
+                  fill={state.pipetteVolumeMl === 0.1 ? '#eab308' : 'transparent'}
                 />
                 <text
-                  x="-31"
+                  x="-46"
                   y="4"
                   textAnchor="middle"
-                  fill={state.pipetteVolumeMl === 0.1 ? '#ffffff' : '#475569'}
-                  fontSize="11"
+                  fill={state.pipetteVolumeMl === 0.1 ? '#0f172a' : '#475569'}
+                  fontSize="10.5"
                   fontWeight="900"
                   direction="ltr"
+                  unicodeBidi="isolate"
                 >
-                  0.1 mL
+                  {isAr ? '0.1 mL • صفراء' : '0.1 mL • Yellow'}
                 </text>
               </g>
               <g
@@ -831,131 +816,122 @@ export function SalmonellaScene2Selective({
                 <rect
                   x="1"
                   y="-12"
-                  width="60"
+                  width="90"
                   height="24"
-                  rx="6"
-                  fill={state.pipetteVolumeMl === 1.0 ? '#65a30d' : 'transparent'}
+                  rx="7"
+                  fill={state.pipetteVolumeMl === 1.0 ? '#2563eb' : 'transparent'}
                 />
                 <text
-                  x="31"
+                  x="46"
                   y="4"
                   textAnchor="middle"
                   fill={state.pipetteVolumeMl === 1.0 ? '#ffffff' : '#475569'}
-                  fontSize="11"
+                  fontSize="10.5"
                   fontWeight="900"
                   direction="ltr"
+                  unicodeBidi="isolate"
                 >
-                  1.0 mL
+                  {isAr ? '1.0 mL • زرقاء' : '1.0 mL • Blue'}
                 </text>
               </g>
             </g>
 
-            {/* Eject Waste Bin */}
-            <g transform={`translate(${ejectBinPos.x}, ${ejectBinPos.y})`} data-testid="selective-eject-bin">
-              <path
-                d="M -26 -26 L 26 -26 L 21 24 L -21 24 Z"
-                fill="#fee2e2"
-                stroke="#dc2626"
-                strokeWidth="1.6"
-              />
-              <rect x="-29" y="-32" width="58" height="8" rx="3" fill="#ef4444" />
-              <text
-                x="0"
-                y="4"
-                textAnchor="middle"
-                fill="#991b1b"
-                fontSize="10.5"
-                fontWeight="900"
-                direction={isAr ? 'rtl' : 'ltr'}
-                unicodeBidi="embed"
-              >
-                {isAr ? 'طرد' : 'EJECT'}
-              </text>
-              <text x="0" y="40" textAnchor="middle" fill="#334155" fontSize="11.5" fontWeight="800">
-                {isAr ? 'سلة الأقماع' : 'Eject Bin'}
-              </text>
-            </g>
+            {/* Biohazard Tip Waste Bin ("نفايات الأطراف") */}
+            <BiohazardWasteBinSVG
+              x={ejectBinPos.x}
+              y={ejectBinPos.y}
+              highlight={state.tipContaminated}
+              fallingTipColor={fallingTipColor}
+              isAr={isAr}
+            />
 
-            {/* Draggable Variable Micropipette */}
-            <g
-              transform={`translate(${renderPipettePos.x}, ${
-                isMobile && dragTool !== 'pipette' ? renderPipettePos.y + 18 : renderPipettePos.y
-              })`}
-              onPointerDown={(e) => {
-                if (state.rvsInoculated && state.mkttnInoculated && !state.tipAttached) return;
-                e.stopPropagation();
-                safeSetPointerCapture(svgRef.current, e.pointerId);
-                setDragTool('pipette');
-                setDragPos(toSvg(e));
-              }}
-              data-testid="selective-pipette"
-              className="cursor-grab active:cursor-grabbing"
-              filter="url(#salShadow2)"
-            >
-              <rect x="-28" y="-56" width="56" height="118" fill="transparent" />
-              {/* Plunger */}
-              <rect
-                x="-8"
-                y="-50"
-                width="16"
-                height="10"
-                rx="3"
-                fill={state.pipetteVolumeMl === 0.1 ? '#2563eb' : '#65a30d'}
-              />
-              <rect x="-4" y="-40" width="8" height="10" fill="#94a3b8" />
-              {/* Pipette Body */}
-              <rect x="-12" y="-30" width="24" height="44" rx="6" fill="#ffffff" stroke="#0f172a" strokeWidth="1.7" />
-              <rect x="-9" y="-19" width="18" height="18" rx="3" fill="#0f172a" />
-              <text
-                x="0"
-                y="-7"
-                textAnchor="middle"
-                fill={state.pipetteVolumeMl === 0.1 ? '#60a5fa' : '#a3e635'}
-                fontSize="8"
-                fontWeight="900"
-                direction="ltr"
+            {/* Variable Micropipette in tray (idle) */}
+            {dragTool !== 'pipette' && (
+              <g
+                transform={`translate(${pipetteHome.x}, ${
+                  isMobile ? pipetteHome.y + 8 : pipetteHome.y + 16
+                }) scale(${isMobile ? 0.94 : 0.88})`}
+                onPointerDown={(e) => {
+                  if (state.rvsInoculated && state.mkttnInoculated && !state.tipAttached) return;
+                  e.stopPropagation();
+                  safeSetPointerCapture(svgRef.current, e.pointerId);
+                  const pt = toSvg(e);
+                  grabOffsetRef.current = { x: pt.x - pipetteHome.x, y: pt.y - pipetteHome.y };
+                  touchLiftRef.current = e.pointerType === 'touch' ? 24 : 0;
+                  setDragTool('pipette');
+                  setDragPos(pipetteHome);
+                }}
+                data-testid="selective-pipette"
+                className="cursor-grab active:cursor-grabbing"
               >
-                {state.pipetteVolumeMl === 0.1 ? '100µL' : '1.0mL'}
-              </text>
-              {/* Cone */}
-              <polygon points="-6,14 6,14 3,28 -3,28" fill="#cbd5e1" stroke="#475569" strokeWidth="1" />
-              {/* Mounted Sterile Tip */}
-              {state.tipAttached && (
-                <polygon
-                  points="-4.5,28 4.5,28 1.6,52 -1.6,52"
-                  fill={state.pipetteLoadedMl > 0 ? '#f59e0b' : '#e0f2fe'}
-                  stroke="#0284c7"
-                  strokeWidth="1.2"
+                <VariableMicropipetteSVG
+                  volumeMl={state.pipetteVolumeMl}
+                  tipAttached={state.tipAttached}
+                  loadedMl={state.pipetteLoadedMl}
+                  isAr={isAr}
+                  isDragging={false}
                 />
-              )}
-              <text
-                x="0"
-                y={isMobile ? 64 : 58}
-                textAnchor="middle"
-                fill="#0f172a"
-                fontSize="11.5"
-                fontWeight="800"
-                direction={isAr ? 'rtl' : 'ltr'}
-                unicodeBidi="embed"
-              >
-                {isAr
-                  ? `ماصة ${state.pipetteVolumeMl.toFixed(1)} mL`
-                  : `${state.pipetteVolumeMl.toFixed(1)} mL Pipette`}
-              </text>
-            </g>
+              </g>
+            )}
           </g>
+
+          {/* ================= TOP Z-ORDER ACTIVE DRAGGED OBJECT ================= */}
+          {dragTool === 'rvs' && dragPos && (
+            <g transform={`translate(${renderRvsPos.x}, ${renderRvsPos.y}) scale(${isMobile ? 0.9 : 1})`} pointerEvents="none">
+              <SelectiveBrothTubeSVG
+                kind="rvs"
+                inoculated={state.rvsInoculated}
+                mixPct={100}
+                inIncubator={false}
+                isAr={isAr}
+              />
+            </g>
+          )}
+          {dragTool === 'mkttn' && dragPos && (
+            <g
+              transform={`translate(${renderMkttnPos.x}, ${renderMkttnPos.y}) scale(${isMobile ? 0.9 : 1}) rotate(${mkttnMixSnap.tiltDeg})`}
+              pointerEvents="none"
+            >
+              <SelectiveBrothTubeSVG
+                kind="mkttn"
+                inoculated={state.mkttnInoculated}
+                mixPct={state.mkttnSwirlPct}
+                sloshAngle={mkttnMixSnap.sloshAngle}
+                inIncubator={false}
+                isAr={isAr}
+              />
+            </g>
+          )}
+          {dragTool === 'pipette' && dragPos && (
+            <g transform={`translate(${renderPipettePos.x}, ${renderPipettePos.y}) scale(${isMobile ? 0.96 : 1})`} pointerEvents="none">
+              <VariableMicropipetteSVG
+                volumeMl={state.pipetteVolumeMl}
+                tipAttached={state.tipAttached}
+                loadedMl={state.pipetteLoadedMl}
+                isAr={isAr}
+                isDragging={true}
+              />
+            </g>
+          )}
         </svg>
       </div>
 
       {/* Advance to Scene 3 once Dual Selective Incubation completes */}
       {state.selectiveIncubated && (
         <div className="shrink-0 px-3 sm:px-4 py-2.5 bg-emerald-50 border-t border-emerald-200 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 text-emerald-900 text-xs sm:text-sm font-bold min-w-0">
+          <div className="flex items-center gap-2 text-emerald-900 text-[13px] sm:text-sm font-bold min-w-0">
             <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
             <span className="truncate">
-              {isAr
-                ? 'اكتمل الإثراء الانتقائي المزدوج (RVS @ 41.5 °C و MKTTn @ 37 °C) ✓'
-                : 'Dual Selective Enrichment complete (RVS @ 41.5 °C & MKTTn @ 37 °C) ✓'}
+              {isAr ? (
+                <>
+                  اكتمل الإثراء الانتقائي المزدوج (<LtrToken>RVS @ 41.5 °C</LtrToken> و{' '}
+                  <LtrToken>MKTTn @ 37.0 °C</LtrToken>) ✓
+                </>
+              ) : (
+                <>
+                  Dual enrichment complete (<LtrToken>RVS @ 41.5 °C &amp; MKTTn @ 37.0 °C</LtrToken>) ✓
+                </>
+              )}
             </span>
           </div>
           <button
@@ -964,7 +940,15 @@ export function SalmonellaScene2Selective({
             data-testid="salmonella-advance-scene3-btn"
             className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition-colors cursor-pointer"
           >
-            <span>{isAr ? 'المرحلة ٣: XLD والتأكيد' : 'Scene 3: XLD & Verdict'}</span>
+            <span>
+              {isAr ? (
+                <>
+                  المرحلة ٣: <LtrToken>XLD</LtrToken> والتأكيد
+                </>
+              ) : (
+                'Scene 3: XLD & Verdict'
+              )}
+            </span>
             <ForwardIcon className="w-4 h-4" />
           </button>
         </div>

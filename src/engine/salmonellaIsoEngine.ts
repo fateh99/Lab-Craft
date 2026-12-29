@@ -252,7 +252,10 @@ export interface SalmonellaState {
   mkttnSwirled: boolean;
   rvsInIncubator: boolean;
   mkttnInIncubator: boolean;
+  rvsIncubatedTempC?: 41.5 | 37;
+  mkttnIncubatedTempC?: 41.5 | 37;
   selectiveIncubated: boolean;
+  examOutOfRangeWeight?: boolean;
 
   // Scene 3: XLD Agar Streaking, Magnified Inspector, Confirmation Strip & Verdict
   burnerLit: boolean;
@@ -455,11 +458,12 @@ export function tareAnalyticalBalance(state: SalmonellaState): {
 
 export function dispenseSampleScoop(
   state: SalmonellaState,
-  gramsDelta = 5.0
+  gramsDelta = 5.0,
+  opts?: { allowOutOfRange?: boolean }
 ): {
   next: SalmonellaState;
   changed: boolean;
-  reason?: 'no_bag' | 'not_tared' | 'already_weighed' | 'target_reached';
+  reason?: 'no_bag' | 'not_tared' | 'already_weighed' | 'target_reached' | 'out_of_range';
 } {
   if (!state.bagOnBalance) {
     return { next: state, changed: false, reason: 'no_bag' };
@@ -479,26 +483,43 @@ export function dispenseSampleScoop(
       reason: 'not_tared',
     };
   }
-  if (state.weightConfirmed) {
+  const allowOutOfRange = Boolean(opts?.allowOutOfRange);
+  if (!allowOutOfRange && state.weightConfirmed) {
     return { next: state, changed: false, reason: 'already_weighed' };
   }
 
+  const ceiling = allowOutOfRange ? 40.0 : 25.0;
   const nextGrams = Math.min(
-    25.0,
+    ceiling,
     Number((state.sampleWeightGrams + gramsDelta).toFixed(1))
   );
-  const reached =
+  const inSpec =
     nextGrams >= TARGET_SAMPLE_WEIGHT_G - WEIGHT_TOLERANCE_G &&
     nextGrams <= TARGET_SAMPLE_WEIGHT_G + WEIGHT_TOLERANCE_G;
+  const overWeighed = allowOutOfRange && nextGrams > TARGET_SAMPLE_WEIGHT_G + WEIGHT_TOLERANCE_G;
+
+  let violations = state.violations;
+  if (overWeighed) {
+    violations = addViolationOnce(violations, {
+      code: 'WEIGH_OUT_OF_RANGE',
+      points: 8,
+      label: {
+        ar: `الوزن (${nextGrams.toFixed(1)} g) خارج النطاق القياسي (25.0 g ± 0.5 g) بنسبة 1:10`,
+        en: `Sample weight (${nextGrams.toFixed(1)} g) exceeds the ISO 6579-1 target (25.0 g ± 0.5 g)`,
+      },
+    });
+  }
 
   return {
     next: {
       ...state,
       sampleWeightGrams: nextGrams,
-      weightConfirmed: reached,
+      weightConfirmed: inSpec || overWeighed,
+      examOutOfRangeWeight: overWeighed || state.examOutOfRangeWeight,
+      violations,
     },
-    changed: true,
-    reason: reached ? 'target_reached' : undefined,
+    changed: nextGrams !== state.sampleWeightGrams,
+    reason: overWeighed ? 'out_of_range' : inSpec ? 'target_reached' : undefined,
   };
 }
 
@@ -602,7 +623,7 @@ export function aspirateFromBpw(state: SalmonellaState): {
       code: 'REUSED_PIPETTE_TIP',
       points: 10,
       label: {
-        ar: 'إعادة استخدام قمع الماصة بين أنبوبي RVS و MKTTn دون تغييره',
+        ar: 'إعادة استخدام طرف الماصة بين أنبوبي RVS و MKTTn دون تغييره',
         en: 'Attempted to reuse a pipette tip across RVS and MKTTn transfers',
       },
     });
@@ -715,13 +736,16 @@ export function swirlMkttnTube(
 export function placeSelectiveTubeInIncubator(
   state: SalmonellaState,
   tube: 'rvs' | 'mkttn',
-  chamberTempC: 41.5 | 37
+  chamberTempC: 41.5 | 37,
+  opts?: { allowWrongTempPlacement?: boolean }
 ): {
   next: SalmonellaState;
   changed: boolean;
   bothLoaded: boolean;
   reason?: 'not_inoculated' | 'mkttn_not_swirled' | 'wrong_temp' | 'already_loaded';
 } {
+  const allowWrongTemp = Boolean(opts?.allowWrongTempPlacement);
+
   if (tube === 'rvs') {
     if (!state.rvsInoculated) {
       return { next: state, changed: false, bothLoaded: false, reason: 'not_inoculated' };
@@ -738,6 +762,20 @@ export function placeSelectiveTubeInIncubator(
           en: 'ISO 6579-1 Temperature Mismatch: RVS must be incubated at 41.5 °C (not 37 °C) to suppress competitors',
         },
       });
+      if (allowWrongTemp) {
+        const next: SalmonellaState = {
+          ...state,
+          violations,
+          rvsInIncubator: true,
+          rvsIncubatedTempC: chamberTempC,
+        };
+        return {
+          next,
+          changed: true,
+          bothLoaded: next.rvsInIncubator && next.mkttnInIncubator,
+          reason: 'wrong_temp',
+        };
+      }
       return {
         next: { ...state, violations },
         changed: false,
@@ -745,7 +783,11 @@ export function placeSelectiveTubeInIncubator(
         reason: 'wrong_temp',
       };
     }
-    const next = { ...state, rvsInIncubator: true };
+    const next: SalmonellaState = {
+      ...state,
+      rvsInIncubator: true,
+      rvsIncubatedTempC: 41.5,
+    };
     return {
       next,
       changed: true,
@@ -757,7 +799,7 @@ export function placeSelectiveTubeInIncubator(
   if (!state.mkttnInoculated) {
     return { next: state, changed: false, bothLoaded: false, reason: 'not_inoculated' };
   }
-  if (!state.mkttnSwirled) {
+  if (!state.mkttnSwirled && !allowWrongTemp) {
     return { next: state, changed: false, bothLoaded: false, reason: 'mkttn_not_swirled' };
   }
   if (state.mkttnInIncubator) {
@@ -772,6 +814,20 @@ export function placeSelectiveTubeInIncubator(
         en: 'ISO 6579-1 Temperature Mismatch: MKTTn must be incubated at 37 °C (not 41.5 °C) to protect heat-sensitive serovars',
       },
     });
+    if (allowWrongTemp) {
+      const next: SalmonellaState = {
+        ...state,
+        violations,
+        mkttnInIncubator: true,
+        mkttnIncubatedTempC: chamberTempC,
+      };
+      return {
+        next,
+        changed: true,
+        bothLoaded: next.rvsInIncubator && next.mkttnInIncubator,
+        reason: 'wrong_temp',
+      };
+    }
     return {
       next: { ...state, violations },
       changed: false,
@@ -779,7 +835,11 @@ export function placeSelectiveTubeInIncubator(
       reason: 'wrong_temp',
     };
   }
-  const next = { ...state, mkttnInIncubator: true };
+  const next: SalmonellaState = {
+    ...state,
+    mkttnInIncubator: true,
+    mkttnIncubatedTempC: 37,
+  };
   return {
     next,
     changed: true,
@@ -945,8 +1005,12 @@ export function selectSalmonellaVerdict(
 
 /**
  * Deterministic generator for realistic 4-quadrant isolated colonies on coral-red XLD agar.
+ * When thermal mismatch occurred in Exam Mode, renders realistic competitor overgrowth or reduced recovery.
  */
-export function generateXldColonies(profileId: SalmonellaProfileId): XldColonyDot[] {
+export function generateXldColonies(
+  profileId: SalmonellaProfileId,
+  opts?: { rvsWrongTemp?: boolean; mkttnWrongTemp?: boolean }
+): XldColonyDot[] {
   const kind: XldColonyDot['kind'] =
     profileId === 'salmonella-positive'
       ? 'salmonella'
@@ -980,14 +1044,30 @@ export function generateXldColonies(profileId: SalmonellaProfileId): XldColonyDo
     { nx: -0.52, ny: 0.12, r: 6.0, q: 4 },
   ];
 
-  return specs.map((s, idx) => ({
+  // Impaired recovery from MKTTn overheated at 41.5 °C: smaller sparse colonies
+  const radiusScale = opts?.mkttnWrongTemp ? 0.72 : 1;
+  const base: XldColonyDot[] = specs.map((s, idx) => ({
     id: `xld-col-${idx + 1}`,
     nx: s.nx,
     ny: s.ny,
-    radiusPx: s.r,
+    radiusPx: Number((s.r * radiusScale).toFixed(2)),
     quadrant: s.q,
     kind,
   }));
+
+  // Competitor overgrowth when RVS was incubated at 37 °C instead of 41.5 °C
+  if (opts?.rvsWrongTemp) {
+    const competitors: XldColonyDot[] = [
+      { id: 'xld-ov-1', nx: 0.04, ny: -0.18, radiusPx: 5.2, quadrant: 2, kind: 'coliform' },
+      { id: 'xld-ov-2', nx: -0.06, ny: 0.28, radiusPx: 4.8, quadrant: 4, kind: 'coliform' },
+      { id: 'xld-ov-3', nx: 0.32, ny: -0.02, radiusPx: 5.0, quadrant: 3, kind: 'coliform' },
+      { id: 'xld-ov-4', nx: -0.34, ny: 0.02, radiusPx: 4.6, quadrant: 1, kind: 'coliform' },
+      { id: 'xld-ov-5', nx: 0.18, ny: 0.56, radiusPx: 4.9, quadrant: 3, kind: 'coliform' },
+    ];
+    return [...base, ...competitors];
+  }
+
+  return base;
 }
 
 export function evaluateSalmonellaRun(state: SalmonellaState): SalmonellaEvaluation {
