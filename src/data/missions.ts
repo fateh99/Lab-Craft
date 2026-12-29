@@ -2086,6 +2086,56 @@ export const MISSIONS: MissionDefinition[] = [
     ],
   },
   {
+    id: 'bradford-protein-assay',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'biochemistry',
+    subCategories: ['analytical-chemistry', 'immunology-biochem'],
+    level: 'university',
+    secondaryLevels: ['beginner', 'professional'],
+    thumbnailKey: 'bradford-protein-assay',
+    techniques: [
+      { ar: 'تحضير قياسيات \u2066BSA (0.20–1.00 mg/mL)\u2069 وصبغ \u2066Coomassie G-250\u2069', en: 'BSA Standards (0.20–1.00 mg/mL) & Coomassie G-250' },
+      { ar: 'التصفير على فراغ الكاشف \u2066S0\u2069 عند \u2066595 nm\u2069', en: 'Reagent Blank (S0) Zeroing at 595 nm' },
+      { ar: 'كشف استنزاف الصبغ وتخفيف \u2066Unknown B (1:2)\u2069', en: 'Dye-Depletion Detection & 1:2 Dilution' },
+    ],
+    order: 49,
+    title: {
+      ar: 'فحص برادفورد للبروتين (منحنى معايرة BSA عند 595 nm)',
+      en: 'Bradford Protein Assay (BSA Calibration Curve at 595 nm)',
+    },
+    subtitle: {
+      ar: 'قياس تركيز البروتين الكلي باستخدام Coomassie G-250 وتفادي فخاخ التصفير والخلايا واستنزاف الصبغ',
+      en: 'Quantify total protein with Coomassie G-250 while avoiding blanking, cuvette, and over-range traps',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 650,
+    estimatedMinutes: 15,
+    storyCase: {
+      ar: 'أرسل قسم تنقية البروتين عيّنتين مجهولتين (\u2066Unknown A\u2069 و\u2066Unknown B\u2069) لقياس التركيز الكلي بطريقة برادفورد. استخدم قياسيات \u2066BSA\u2069، صفّر على فراغ الكاشف \u2066S0\u2069 (وليس الماء المقطر)، واختر خلايا \u20661.00 cm\u2069 مطابقة.',
+      en: 'The protein purification team sent Unknown A and Unknown B for total protein quantification by Bradford assay. Build a BSA curve, zero on reagent blank S0 (not dH₂O), and use matched 1.00 cm cuvettes.',
+    },
+    scientificBrief: {
+      ar: 'أربع مراحل لمسية كاملة بدون أزرار تنفيذ مخبرية: حضّر قياسيات \u2066S0–S5\u2069 مع تغيير الرؤوس وأضف \u2066Coomassie G-250\u2069، صفّر عند \u2066595 nm\u2069، اقرأ \u2066Unknown A/B\u2069 وخفّف \u2066B (1:2)\u2069، ثم سلّم حسابات الانحدار الخطي.',
+      en: 'Four-scene tactile assay with zero action buttons in Scenes 1–3: pipette S0–S5 with tip changes, pour Coomassie G-250, incubate 5:00 min, zero on S0 at 595 nm, read Unknown A/B and dilute B 1:2, then submit regression calculations.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تفسير انزياح الامتصاص من \u2066465 nm\u2069 (بني محمر) إلى \u2066595 nm\u2069 (أزرق أنيوني) عند ارتباط \u2066Coomassie G-250\u2069 بالبروتين',
+        en: 'Explain the 465 nm (reddish-brown) to 595 nm (anionic blue) shift upon Coomassie G-250 binding',
+      },
+      {
+        ar: 'التمييز بين التصفير على فراغ الكاشف \u2066S0\u2069 والتصفير الخاطئ على \u2066dH₂O (+0.450 A)\u2069',
+        en: 'Distinguish proper S0 reagent blank zeroing from dH₂O zeroing (+0.450 A offset)',
+      },
+      {
+        ar: 'معالجة القراءات فوق الحد الخطي (\u2066> 1.00 mg/mL\u2069) عبر التخفيف \u20661:2\u2069 والضرب بمعامل \u2066DF = 2\u2069',
+        en: 'Correct over-range readings (> 1.00 mg/mL) with 1:2 dilution and DF = 2 multiplication',
+      },
+    ],
+  },
+  {
     id: 'clinical-elisa-diagnostics',
     category: 'tests',
     track: 'medical',

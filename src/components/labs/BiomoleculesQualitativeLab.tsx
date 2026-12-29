@@ -675,7 +675,18 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
   const legendSwatches = useMemo<VisualSwatchItem[]>(() => {
     if (activeReagentId === 'benedict') {
       return [
-        { id: 'neg', color: '#0284C7', badge: '−', label: isAr ? 'أزرق (0%)' : 'Blue (0%)' },
+        {
+          id: 'neg',
+          color: '#0284C7',
+          badge: <LtrToken>−</LtrToken>,
+          label: isAr ? (
+            <>
+              أزرق (<LtrToken>0%</LtrToken>)
+            </>
+          ) : (
+            'Blue (0%)'
+          ),
+        },
         { id: 'p1', color: '#16A34A', badge: '+', label: isAr ? 'أخضر (قليل)' : 'Green (trace)' },
         { id: 'p2', color: '#EA580C', badge: '++', label: isAr ? 'أصفر/برتقالي' : 'Yellow/Orange' },
         { id: 'p3', color: '#DC2626', badge: '+++', label: isAr ? 'قرميدي Cu₂O' : 'Brick-red Cu₂O' },
@@ -788,9 +799,9 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
           </button>
           <div className="min-w-0">
             <h1 className="text-xs sm:text-sm font-black truncate leading-tight">
-              {isAr ? 'الكشف النوعي عن الجزيئات الحيوية' : 'Qualitative Biomolecules Assay'}
+              {isAr ? 'الجزيئات الحيوية' : 'Biomolecules'}
             </h1>
-            <p className="text-[9.5px] font-bold text-slate-500 truncate leading-none">
+            <p className="text-[11px] font-bold text-slate-500 truncate leading-tight">
               <LtrToken>Benedict • Biuret • Lugol • Sudan III</LtrToken>
             </p>
           </div>

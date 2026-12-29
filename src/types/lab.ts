@@ -79,6 +79,7 @@ export type ThumbnailKey =
   | 'redox-titration'
   | 'uv-vis-beer-lambert'
   | 'biomolecules-qualitative-tests'
+  | 'bradford-protein-assay'
   | 'patient-diagnostic-journey';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';

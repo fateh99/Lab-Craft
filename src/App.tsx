@@ -136,6 +136,9 @@ const UvVisBeerLambertLab = lazy(() =>
 const BiomoleculesQualitativeLab = lazy(() =>
   import('./components/labs/BiomoleculesQualitativeLab').then((m) => ({ default: m.BiomoleculesQualitativeLab }))
 );
+const BradfordProteinLab = lazy(() =>
+  import('./components/labs/BradfordProteinLab').then((m) => ({ default: m.BradfordProteinLab }))
+);
 const ClinicalElisaDiagnosticsLab = lazy(() =>
   import('./components/labs/ClinicalElisaDiagnosticsLab').then((m) => ({
     default: m.ClinicalElisaDiagnosticsLab,
@@ -472,6 +475,7 @@ function LabCraftShell({
       activeMission?.id === 'redox-titration' ||
       activeMission?.id === 'uv-vis-beer-lambert' ||
       activeMission?.id === 'biomolecules-qualitative-tests' ||
+      activeMission?.id === 'bradford-protein-assay' ||
       activeMission?.id === 'clinical-elisa-diagnostics' ||
       activeMission?.id === 'clinical-pcr-electrophoresis' ||
       activeMission?.id === 'clinical-karyotyping-cytogenetics' ||
@@ -597,6 +601,7 @@ function LabCraftShell({
       mission.id !== 'redox-titration' &&
       mission.id !== 'uv-vis-beer-lambert' &&
       mission.id !== 'biomolecules-qualitative-tests' &&
+      mission.id !== 'bradford-protein-assay' &&
       mission.id !== 'clinical-elisa-diagnostics' &&
       mission.id !== 'clinical-pcr-electrophoresis' &&
       mission.id !== 'clinical-karyotyping-cytogenetics' &&
@@ -1786,6 +1791,34 @@ function LabCraftShell({
               score,
               passed,
               600
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'bradford-protein-assay') {
+    const exitBradford = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="bradford-protein-assay"
+        onBack={exitBradford}
+      >
+        <BradfordProteinLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitBradford}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'bradford-protein-assay',
+              score,
+              passed,
+              650
             );
           }}
         />

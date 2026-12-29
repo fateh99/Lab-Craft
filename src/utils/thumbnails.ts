@@ -36,6 +36,7 @@ import simEquilibriumKsp from '../assets/images/equilibrium_ksp_thumb_1797625226
 import simRedoxTitration from '../assets/images/redox_titration_thumb_1797629116016.jpg';
 import simUvVisBeerLambert from '../assets/images/uv_vis_beer_lambert_thumb_1798493515398.jpg';
 import simBiomoleculesQualitative from '../assets/images/biomolecules_qualitative_thumb.svg';
+import simBradfordProtein from '../assets/images/bradford_protein_thumb.svg';
 import simPatientDiagnosticJourney from '../assets/images/patient_diagnostic_journey_thumb.svg';
 import { ThumbnailKey } from '../types/lab';
 
@@ -194,6 +195,10 @@ export const SIMULATION_THUMBNAILS: Record<
   'biomolecules-qualitative-tests': {
     src: simBiomoleculesQualitative,
     fallbackGradient: 'from-slate-900 via-indigo-900 to-amber-900',
+  },
+  'bradford-protein-assay': {
+    src: simBradfordProtein,
+    fallbackGradient: 'from-slate-900 via-blue-900 to-amber-900',
   },
   'patient-diagnostic-journey': {
     src: simPatientDiagnosticJourney,

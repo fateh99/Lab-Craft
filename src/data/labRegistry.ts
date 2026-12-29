@@ -132,6 +132,20 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     hasFullExamPhysics: true,
     readinessTier: 'release-ready',
   },
+  {
+    id: 'bradford-protein-assay',
+    slug: 'bradford-protein-assay',
+    title: {
+      ar: 'فحص برادفورد للبروتين (منحنى معايرة BSA عند 595 nm)',
+      en: 'Bradford Protein Assay (BSA Curve at 595 nm)',
+    },
+    domain: 'analytical-chemistry',
+    standards: ['Bradford Coomassie G-250', 'BSA 595 nm', 'USP <1057>'],
+    hasMediaGuide: false,
+    hasCalculator: true,
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
+  },
 
   // =========================================================================
   // MICROBIOLOGY & CULTURE-MEDIA LABS

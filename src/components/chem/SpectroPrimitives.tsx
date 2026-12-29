@@ -498,6 +498,10 @@ export interface UvVisSpectrometerSVGProps {
   onChamberCuvettePointerUp?: (e: React.PointerEvent<SVGGElement>) => void;
   onTapChamberBubble?: () => void;
   onRotateChamberCuvette?: () => void;
+  /** Optional custom chamber liquid appearance (e.g. Bradford Coomassie blue/brown) */
+  chamberCustomNode?: React.ReactNode;
+  /** Optional sub-label on ZERO pad (defaults to BLANK / 0.000 OK) */
+  zeroSubLabel?: string;
   svgRef?: React.RefObject<SVGSVGElement | null>;
 }
 
@@ -527,6 +531,8 @@ export const UvVisSpectrometerSVG: React.FC<UvVisSpectrometerSVGProps> = ({
   onChamberCuvettePointerUp,
   onTapChamberBubble,
   onRotateChamberCuvette,
+  chamberCustomNode,
+  zeroSubLabel,
 }) => {
   const uid = useId().replace(/:/g, '');
   const isAr = lang === 'ar';
@@ -718,30 +724,36 @@ export const UvVisSpectrometerSVG: React.FC<UvVisSpectrometerSVGProps> = ({
       </text>
 
       {/* Docked Cuvette inside Sample Chamber — positioned strictly BELOW the open lid grip zone (y >= 46) */}
-      {chamberCuvette && (
+      {chamberCustomNode ? (
         <g opacity={lidOpen ? 1 : 0.72} style={{ transition: 'opacity 180ms ease' }}>
-          <OpticalCuvetteSVG
-            x={127}
-            y={59}
-            scale={0.78}
-            lang={lang}
-            label=""
-            filledMl={chamberCuvette.filledMl}
-            concMm={chamberCuvette.concMm}
-            smudgeOpacity={chamberCuvette.smudgeOpacity}
-            bubbleCount={chamberCuvette.bubbleCount}
-            orientation={chamberCuvette.orientation}
-            capped={chamberCuvette.capped}
-            testId="chamber-cuvette"
-            showRotateHandle={lidOpen}
-            showMiniBadges={true}
-            onPointerDown={lidOpen ? onChamberCuvettePointerDown : undefined}
-            onPointerMove={lidOpen ? onChamberCuvettePointerMove : undefined}
-            onPointerUp={lidOpen ? onChamberCuvettePointerUp : undefined}
-            onTapBubble={lidOpen ? onTapChamberBubble : undefined}
-            onRotateOrientation={lidOpen ? onRotateChamberCuvette : undefined}
-          />
+          {chamberCustomNode}
         </g>
+      ) : (
+        chamberCuvette && (
+          <g opacity={lidOpen ? 1 : 0.72} style={{ transition: 'opacity 180ms ease' }}>
+            <OpticalCuvetteSVG
+              x={127}
+              y={59}
+              scale={0.78}
+              lang={lang}
+              label=""
+              filledMl={chamberCuvette.filledMl}
+              concMm={chamberCuvette.concMm}
+              smudgeOpacity={chamberCuvette.smudgeOpacity}
+              bubbleCount={chamberCuvette.bubbleCount}
+              orientation={chamberCuvette.orientation}
+              capped={chamberCuvette.capped}
+              testId="chamber-cuvette"
+              showRotateHandle={lidOpen}
+              showMiniBadges={true}
+              onPointerDown={lidOpen ? onChamberCuvettePointerDown : undefined}
+              onPointerMove={lidOpen ? onChamberCuvettePointerMove : undefined}
+              onPointerUp={lidOpen ? onChamberCuvettePointerUp : undefined}
+              onTapBubble={lidOpen ? onTapChamberBubble : undefined}
+              onRotateOrientation={lidOpen ? onRotateChamberCuvette : undefined}
+            />
+          </g>
+        )
       )}
 
       {/* Draggable / Tappable Hinged Compartment Lid — STRICTLY ABOVE docked cuvette in SVG z-order! */}
@@ -982,7 +994,7 @@ export const UvVisSpectrometerSVG: React.FC<UvVisSpectrometerSVGProps> = ({
           fill="#E0F2FE"
           direction="ltr"
         >
-          {isBlankZeroed ? '0.000 OK' : 'BLANK'}
+          {zeroSubLabel ?? (isBlankZeroed ? '0.000 OK' : 'BLANK')}
         </text>
       </g>
 
@@ -1064,6 +1076,19 @@ export interface BeerLambertChartSVGProps {
   points?: Array<{ x: number; y: number; label: string; isUnknown?: boolean; isOverRange?: boolean }>;
   regression?: LinearRegressionResult;
   showNonlinearZone?: boolean;
+  /** Optional calibration overrides for Bradford / custom assays (Lab #6 defaults preserved!) */
+  maxX?: number;
+  maxY?: number;
+  xAxisLabel?: string;
+  yAxisLabel?: string;
+  xTicks?: number[];
+  yTicks?: number[];
+  linearLimitY?: number;
+  linearLimitLabel?: string;
+  fitEndX?: number;
+  nonlinearCurveFn?: (x: number) => number;
+  lineColor?: string;
+  pointColor?: string;
   testId?: string;
 }
 
@@ -1077,6 +1102,18 @@ export const BeerLambertChartSVG: React.FC<BeerLambertChartSVGProps> = ({
   points = [],
   regression,
   showNonlinearZone = true,
+  maxX,
+  maxY,
+  xAxisLabel,
+  yAxisLabel,
+  xTicks,
+  yTicks,
+  linearLimitY,
+  linearLimitLabel,
+  fitEndX,
+  nonlinearCurveFn,
+  lineColor = '#0284C7',
+  pointColor = '#A21CAF',
   testId = 'beer-lambert-chart',
 }) => {
   const isAr = lang === 'ar';
@@ -1190,15 +1227,20 @@ export const BeerLambertChartSVG: React.FC<BeerLambertChartSVGProps> = ({
   }
 
   // Calibration Curve Mode
-  const maxC = 0.78;
-  const maxA = 1.65;
-  const xMap = (c: number) => padL + (Math.min(maxC, Math.max(0, c)) / maxC) * plotW;
-  const yMap = (a: number) => padT + plotH - (Math.min(maxA, Math.max(0, a)) / maxA) * plotH;
+  const effMaxC = maxX ?? 0.78;
+  const effMaxA = maxY ?? 1.65;
+  const effLinearLimit = linearLimitY ?? LINEAR_ABSORBANCE_LIMIT;
+  const effFitEndX = fitEndX ?? 0.45;
+  const effYTicks = yTicks ?? [0, 0.5, 1.0, 1.5];
+  const effXTicks = xTicks ?? [0, 0.2, 0.4, 0.6];
+  const xMap = (c: number) => padL + (Math.min(effMaxC, Math.max(0, c)) / effMaxC) * plotW;
+  const yMap = (a: number) => padT + plotH - (Math.min(effMaxA, Math.max(0, a)) / effMaxA) * plotH;
 
-  // Theoretical dashed curve showing nonlinear stray-light deviation above A = 1.0
+  // Theoretical dashed curve showing nonlinear deviation above linear limit
   const nonlinearPts: string[] = [];
-  for (let c = 0; c <= maxC; c += 0.025) {
-    const optA = computeOpticalAbsorbance(2.2 * c);
+  const stepX = effMaxC / 36;
+  for (let c = 0; c <= effMaxC + 0.0001; c += stepX) {
+    const optA = nonlinearCurveFn ? nonlinearCurveFn(c) : computeOpticalAbsorbance(2.2 * c);
     nonlinearPts.push(`${xMap(c).toFixed(1)},${yMap(optA).toFixed(1)}`);
   }
 
@@ -1208,37 +1250,38 @@ export const BeerLambertChartSVG: React.FC<BeerLambertChartSVGProps> = ({
       className="w-full h-full select-none"
       data-testid={testId}
       role="img"
-      aria-label={isAr ? 'منحنى معايرة بير–لامبرت' : 'Beer-Lambert calibration curve'}
+      aria-label={isAr ? 'منحنى معايرة القياس الطيفي' : 'Spectrophotometric calibration curve'}
     >
       <rect width={W} height={H} rx="12" fill="#FFFFFF" stroke="#CBD5E1" strokeWidth="1.2" />
 
-      {/* Nonlinear stray-light shaded zone above A = 1.0 */}
+      {/* Nonlinear shaded zone above linear limit */}
       {showNonlinearZone && (
         <>
           <rect
             x={padL}
             y={padT}
             width={plotW}
-            height={yMap(LINEAR_ABSORBANCE_LIMIT) - padT}
+            height={Math.max(0, yMap(effLinearLimit) - padT)}
             fill="rgba(254,226,226,0.42)"
           />
           <line
             x1={padL}
-            y1={yMap(LINEAR_ABSORBANCE_LIMIT)}
+            y1={yMap(effLinearLimit)}
             x2={padL + plotW}
-            y2={yMap(LINEAR_ABSORBANCE_LIMIT)}
+            y2={yMap(effLinearLimit)}
             stroke="#E11D48"
             strokeWidth="1.1"
             strokeDasharray="4 3"
           />
           <text
             x={padL + 6}
-            y={yMap(LINEAR_ABSORBANCE_LIMIT) - 4}
+            y={Math.max(padT + 10, yMap(effLinearLimit) - 4)}
             fontSize={compact ? '7' : '8.2'}
             fontWeight="800"
             fill="#BE123C"
           >
-            {isAr ? 'حد الخطية A > 1.0 (ضوء شارد)' : 'Linear limit A > 1.0 (stray light)'}
+            {linearLimitLabel ??
+              (isAr ? 'حد الخطية A > 1.0 (ضوء شارد)' : 'Linear limit A > 1.0 (stray light)')}
           </text>
         </>
       )}
@@ -1248,7 +1291,7 @@ export const BeerLambertChartSVG: React.FC<BeerLambertChartSVGProps> = ({
       <line x1={padL} y1={padT + plotH} x2={padL + plotW} y2={padT + plotH} stroke="#334155" strokeWidth="1.4" />
 
       {/* Y ticks */}
-      {[0, 0.5, 1.0, 1.5].map((tick) => (
+      {effYTicks.map((tick) => (
         <g key={tick}>
           <line x1={padL} y1={yMap(tick)} x2={padL + plotW} y2={yMap(tick)} stroke="#E2E8F0" strokeDasharray="3 3" />
           <text x={padL - 5} y={yMap(tick) + 3} textAnchor="end" fontSize={compact ? '7.2' : '8.5'} fontWeight="700" fill="#64748B" direction="ltr">
@@ -1258,7 +1301,7 @@ export const BeerLambertChartSVG: React.FC<BeerLambertChartSVGProps> = ({
       ))}
 
       {/* X ticks */}
-      {[0, 0.2, 0.4, 0.6].map((c) => (
+      {effXTicks.map((c) => (
         <text
           key={c}
           x={xMap(c)}
@@ -1276,7 +1319,7 @@ export const BeerLambertChartSVG: React.FC<BeerLambertChartSVGProps> = ({
       {!compact && (
         <>
           <text x={padL + plotW / 2} y={H - 5} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#334155" direction="ltr">
-            [KMnO₄] (mM)
+            {xAxisLabel ?? '[KMnO₄] (mM)'}
           </text>
           <text
             x="13"
@@ -1288,7 +1331,7 @@ export const BeerLambertChartSVG: React.FC<BeerLambertChartSVGProps> = ({
             transform={`rotate(-90, 13, ${padT + plotH / 2})`}
             direction="ltr"
           >
-            Abs (A)
+            {yAxisLabel ?? 'Abs (A)'}
           </text>
         </>
       )}
@@ -1298,8 +1341,8 @@ export const BeerLambertChartSVG: React.FC<BeerLambertChartSVGProps> = ({
         <polyline
           points={nonlinearPts.join(' ')}
           fill="none"
-          stroke="#CBD5E1"
-          strokeWidth="1.4"
+          stroke={nonlinearCurveFn ? '#94A3B8' : '#CBD5E1'}
+          strokeWidth="1.5"
           strokeDasharray="3 3"
         />
       )}
@@ -1309,9 +1352,9 @@ export const BeerLambertChartSVG: React.FC<BeerLambertChartSVGProps> = ({
         <line
           x1={xMap(0)}
           y1={yMap(regression.intercept)}
-          x2={xMap(0.45)}
-          y2={yMap(regression.slope * 0.45 + regression.intercept)}
-          stroke="#0284C7"
+          x2={xMap(effFitEndX)}
+          y2={yMap(regression.slope * effFitEndX + regression.intercept)}
+          stroke={lineColor}
           strokeWidth={compact ? '1.8' : '2.4'}
         />
       )}
@@ -1323,7 +1366,7 @@ export const BeerLambertChartSVG: React.FC<BeerLambertChartSVGProps> = ({
             cx={xMap(pt.x)}
             cy={yMap(pt.y)}
             r={compact ? 3.5 : 5}
-            fill={pt.isOverRange ? '#E11D48' : pt.isUnknown ? '#059669' : '#A21CAF'}
+            fill={pt.isOverRange ? '#E11D48' : pt.isUnknown ? '#059669' : pointColor}
             stroke="#FFFFFF"
             strokeWidth="1.4"
           />
@@ -1334,7 +1377,7 @@ export const BeerLambertChartSVG: React.FC<BeerLambertChartSVGProps> = ({
               textAnchor="middle"
               fontSize="8"
               fontWeight="800"
-              fill={pt.isOverRange ? '#BE123C' : pt.isUnknown ? '#047857' : '#701A75'}
+              fill={pt.isOverRange ? '#BE123C' : pt.isUnknown ? '#047857' : '#1E3A8A'}
               direction="ltr"
             >
               {pt.label}

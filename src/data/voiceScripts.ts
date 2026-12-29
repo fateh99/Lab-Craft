@@ -2692,6 +2692,14 @@ export const VOICE_SCRIPTS = {
       en: 'Pour 2 milliliters of unknown sample into each tube and dispense each reagent into its matching tube. Clamp the Benedict tube and boil it at 95 degrees Celsius for 3 minutes. Swirl Biuret and Lugol at room temperature without heating, shake stoppered Sudan III vigorously, and identify the unknown specimen.',
     },
   },
+  'bradford-protein-assay': {
+    id: 'bradford-protein-assay',
+    category: 'spotlight',
+    text: {
+      ar: 'انْقُلْ مِئَةَ مَايْكْرُولِتْرٍ مِنْ كُلِّ قِيَاسِيٍّ مَعَ تَبْدِيلِ رَأْسِ المَاصَّةِ بَيْنَ العَيِّنَاتِ، ثُمَّ اسْكُبْ وَاحِدًا وَنِصْفَ مَلِيْلِتْرٍ مِنْ كَاشِفِ كُومَاسِي وَامْزِجْ بِلُطْفٍ. انْتَظِرِ احْتِضَانَ خَمْسِ دَقَائِقَ، اضْبُطِ الطُّولَ المَوْجِيَّ عَلَى خَمْسِمِئَةٍ وَخَمْسَةٍ وَتِسْعِينَ نَانُومِتْرًا، صَفِّرْ عَلَى فَرَاغِ الكَاشِفِ، وَخَفِّفِ المَجْهُولَ الثَّانِي وَاحِدًا إِلَى اثْنَيْنِ عِنْدَ تَجَاوُزِ الحَدِّ الخَطِّيِّ.',
+      en: 'Pipette 100 microliters of each BSA standard changing tips between samples, pour 1.50 milliliters of Coomassie G-250, mix gently, and incubate for 5 minutes. Tune to 595 nanometers, zero on the S0 reagent blank, read matched 1.00 centimeter cuvettes, and dilute over-range Unknown B one to two before multiplying by DF equals 2.',
+    },
+  },
 
   // ==================== CLINICAL MOLECULAR & CYTOGENETICS (VOICE SCRIPTS) ====================
   'clinical-elisa-diagnostics': {

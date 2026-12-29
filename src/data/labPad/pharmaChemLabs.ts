@@ -1905,6 +1905,99 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
     },
   },
+  'bradford-protein-assay': {
+    labId: 'bradford-protein-assay',
+    title: {
+      ar: 'فحص برادفورد للبروتين (منحنى معايرة BSA عند 595 nm)',
+      en: 'Bradford Protein Assay (BSA Calibration Curve at 595 nm)',
+    },
+    trackLabel: {
+      ar: 'الكيمياء الحيوية والتحليلية',
+      en: 'Organic & Analytical Biochemistry',
+    },
+    standardCode: 'Coomassie G-250 · BSA 595 nm · b = 1.00 cm · USP <1057>',
+    overview: {
+      objective: {
+        ar: 'بناء منحنى معايرة BSA (0.00–1.00 mg/mL) وتعيين تركيز عيّنتين مجهولتين مع تصحيح التجاوز الخطي بتخفيف 1:2.',
+        en: 'Construct a BSA standard curve (0.00–1.00 mg/mL) and quantify Unknowns A & B, correcting over-range B with 1:2 dilution.',
+      },
+      importance: {
+        ar: 'من أسرع وأكثر طرق قياس البروتين الكلي انتشاراً في مختبرات الكيمياء الحيوية وتنقية الإنزيمات والأجسام المضادة.',
+        en: 'One of the fastest and most widely used total protein assays in biochemistry, enzymology, and antibody purification.',
+      },
+      specimenContext: {
+        ar: 'التدريب: A = 0.55 mg/mL (خطي) و B = 1.80 mg/mL (خارج المجال الخطي: A₅₉₅ = 1.133 ← مخفّف 1:2 = 0.720). الامتحان عشوائي.',
+        en: 'Training: A = 0.55 mg/mL (linear) and B = 1.80 mg/mL (undiluted A₅₉₅ = 1.133 → 1:2 diluted = 0.720). Exam randomizes unknowns.',
+      },
+      keyEquipment: [
+        { ar: 'مطياف UV-Vis مضبوط عند \u2066595 nm\u2069 مع زر \u2066ZERO\u2069 وغطاء مفصلي', en: 'UV-Vis spectrometer tuned to 595 nm with ZERO pad & hinged lid' },
+        { ar: 'خلايا بلاستيكية مطابقة \u20661.00 cm (PMMA/PS)\u2069 أحادية الاستخدام', en: 'Matched disposable 1.00 cm PMMA/PS cuvettes (Coomassie stains quartz!)' },
+        { ar: 'ماصة دقيقة (\u206650 / 100 µL\u2069) + رؤوس معقمة + كاشف \u2066Coomassie G-250\u2069', en: 'Micropipette (50/100 µL), sterile tips & amber Coomassie G-250 bottle' },
+      ],
+    },
+    missions: [
+      {
+        id: 'brad-1',
+        order: 1,
+        guidedTitle: { ar: 'تحضير قياسيات BSA والكاشف والحضانة', en: 'Prepare BSA standards, dye & incubate' },
+        realisticTitle: { ar: 'إعداد سلسلة S0–S5 بدقة ومنع التلوث العابر', en: 'Prepare S0–S5 avoiding tip carryover' },
+        guidedHint: {
+          ar: 'انقل \u2066100 µL\u2069 لكل قياسي برأس جديد، أضف \u20661.50 mL Coomassie\u2069، امزج بلطف وشغّل مؤقت \u20665:00 د\u2069.',
+          en: 'Pipette 100 µL per standard with fresh tips, add 1.50 mL Coomassie, mix, and run 5:00 min timer.',
+        },
+      },
+      {
+        id: 'brad-2',
+        order: 2,
+        guidedTitle: { ar: 'التصفير على S0 وبناء منحنى المعايرة', en: 'Zero on S0 & plot calibration curve' },
+        realisticTitle: { ar: 'اختيار الطول الموجي وفراغ الكاشف والخلايا المطابقة', en: 'Select peak λ, proper blank & matched cuvettes' },
+        guidedHint: {
+          ar: 'اضبط \u2066595 nm\u2069، صفّر على \u2066S0\u2069، وتجنب خلية \u20660.50 cm\u2069 أو الخلية المصبوغة.',
+          en: 'Dial 595 nm, zero on S0 (not dH₂O), and avoid 0.50 cm narrow or stained cuvettes.',
+        },
+      },
+      {
+        id: 'brad-3',
+        order: 3,
+        guidedTitle: { ar: 'قراءة المجهولين وتخفيف B بنسبة 1:2', en: 'Read unknowns & dilute B 1:2' },
+        realisticTitle: { ar: 'معالجة استنزاف الصبغ والحسابات النهائية', en: 'Correct dye depletion & submit report' },
+        guidedHint: {
+          ar: 'إذا تجاوزت \u2066A₅₉₅ > 0.80\u2069 فخفف \u206650 µL B + 50 µL PBS + 1.50 mL\u2069 كاشف ثم اضرب في \u2066DF = 2\u2069.',
+          en: 'If A₅₉₅ > 0.80, dilute 50 µL B + 50 µL PBS + 1.50 mL dye, incubate 5 min, and multiply by DF = 2.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'يرتبط صبغ \u2066Coomassie G-250\u2069 بالبقايا الأساسية في البروتين (\u2066Arg, Lys, His\u2069) فيزيح ذروة الامتصاص من \u2066465 nm\u2069 إلى \u2066595 nm\u2069.',
+        en: 'Coomassie G-250 binds basic residues (Arg, Lys, His), shifting peak absorbance from 465 nm (brown) to 595 nm (blue).',
+      },
+      mechanism: {
+        ar: 'لأن الصبغ غير المرتبط يمتص نحو \u2066+0.450 A\u2069 عند \u2066595 nm\u2069 يجب التصفير على \u2066S0\u2069. مثال حسابي: عند \u2066A₅₉₅(1:2) = 0.720\u2069 و\u2066m = 0.800\u2069 و\u2066b = 0.000\u2069 يكون \u2066C_orig = (0.720 / 0.800) × 2 = 1.80 mg/mL\u2069.',
+        en: 'Unbound dye absorbs ~0.450 A at 595 nm so zeroing on S0 is mandatory. Worked example: A₅₉₅(1:2) = 0.720, m = 0.800, b = 0.000 → C_orig = (0.720 / 0.800) × 2 = 1.80 mg/mL.',
+      },
+      equations: [
+        {
+          formula: 'A₅₉₅ = 0.800 · C  (0.00 ≤ C ≤ 1.00 mg/mL)',
+          description: { ar: 'العلاقة الخطية القياسية عند 595 nm وبعد التصفير على S0.', en: 'Linear Bradford calibration relationship at 595 nm after S0 zeroing.' },
+        },
+        {
+          formula: 'C_orig = ((A − b) / m) × DF   (DF = 2 for 1:2)',
+          description: { ar: 'معادلة استعادة التركيز الأصلي بعد التخفيف.', en: 'Recovering undiluted protein concentration after dilution.' },
+        },
+      ],
+      acceptanceCriteria: [
+        { parameter: { ar: 'خطية المنحنى (R²)', en: 'Curve Linearity (R²)' }, limit: '≥ 0.990' },
+        { parameter: { ar: 'دقة التركيز', en: 'Concentration Accuracy' }, limit: '±4.0%' },
+        { parameter: { ar: 'الطول الموجي وزمن الحضانة', en: 'λ & Incubation' }, limit: '595 ± 10 nm · 5:00 min' },
+      ],
+      pitfalls: [
+        { ar: 'المنظفات (\u2066SDS\u2069 و\u2066Triton\u2069) تتداخل مع \u2066Coomassie\u2069 — انتقل إلى \u2066BCA\u2069 أو \u2066Lowry\u2069 عند وجودها.', en: 'Detergents (SDS, Triton) interfere strongly with Coomassie — switch to BCA or Lowry.' },
+        { ar: 'استجابة \u2066BSA\u2069 قد تختلف عن \u2066IgG\u2069 (انحياز نوع البروتين).', en: 'BSA standard response can differ from IgG (protein-to-protein dye binding bias).' },
+        { ar: 'استخدام خلية كوارتز معاد استخدامها يعرّضها للتصبغ الأزرق الدائم؛ تُفضّل \u2066PMMA/PS\u2069.', en: 'Coomassie stains glass/quartz permanently; prefer matched disposable PMMA/PS cuvettes.' },
+      ],
+    },
+  },
 } satisfies Record<
   | 'chem-hplc-paracetamol-assay'
   | 'pharma-hplc-assay'
@@ -1921,6 +2014,7 @@ export const PHARMA_CHEM_LAB_PAD = {
   | 'equilibrium-ksp-qualitative'
   | 'redox-titration'
   | 'uv-vis-beer-lambert'
-  | 'biomolecules-qualitative-tests',
+  | 'biomolecules-qualitative-tests'
+  | 'bradford-protein-assay',
   LabPadContent
 >;

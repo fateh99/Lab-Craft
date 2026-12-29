@@ -492,6 +492,27 @@ export function getMissionScienceSpec(
     };
   }
 
+  if (mission.id === 'bradford-protein-assay') {
+    return {
+      moleculeName: {
+        ar: 'صبغ كوماسي الأزرق اللامع (\u2066Coomassie G-250\u2069) ومصل البقر الزلالي (\u2066BSA\u2069)',
+        en: 'Coomassie Brilliant Blue G-250 & Bovine Serum Albumin (BSA)',
+      },
+      chemicalFormula: 'C₄₇H₄₈N₃NaO₇S₂ · λ_max: 465 nm → 595 nm (H₃PO₄ / MeOH)',
+      moleculeRole: {
+        ar: 'في الوسط الحمضي يكون صبغ \u2066Coomassie G-250\u2069 بنياً محمراً (قمة \u2066465 nm\u2069). عند ارتباطه بالبقايا الأساسية في البروتين (\u2066Arg, Lys, His\u2069) والتآثرات الكارهة للماء يستقر الشكل الأنيوني الأزرق ذو قمة \u2066595 nm\u2069. ولأن الصبغ الحر نفسه يمتص عند \u2066595 nm (+0.450 A)\u2069 يجب التصفير على \u2066S0\u2069. فوق \u20661.00 mg/mL\u2069 ينفد الصبغ الحر فينحني المنحنى للأسفل.',
+        en: 'In acidic H₃PO₄, Coomassie G-250 is reddish-brown (465 nm). Binding to basic residues (Arg, Lys, His) stabilizes its anionic blue form (595 nm). Zeroing on reagent blank S0 removes unbound dye absorbance (+0.450 A). Above 1.00 mg/mL, free-dye depletion bends the curve downward.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{Dye^+_{\\text{brown}}\\;(465\\,nm)} + \\mathrm{Protein} \\rightleftharpoons \\mathrm{[Protein{\\cdot}Dye^-_{\\text{blue}}]\\;(595\\,nm)}\\\\ C_{\\text{orig}} = \\frac{A_{595} - b}{m} \\times \\mathrm{DF}\\;\\;(\\text{linear: } 0\\text{–}1.00\\,\\mathrm{mg/mL})\\end{gathered}',
+      equationCaption: {
+        ar: 'الانزياح الطيفي لصبغ كوماسي (\u2066465 → 595 nm\u2069) ومعادلة حساب التركيز الأصلي',
+        en: 'Coomassie dual-peak shift (465 → 595 nm) and dilution-corrected protein formula',
+      },
+    };
+  }
+
   if (mission.id === 'rapid-biochem-id') {
     return {
       moleculeName: {

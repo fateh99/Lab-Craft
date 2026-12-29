@@ -21,6 +21,7 @@ export type TestStartGuideId =
   | 'redox-titration'
   | 'uv-vis-beer-lambert'
   | 'biomolecules-qualitative-tests'
+  | 'bradford-protein-assay'
   | 'rapid-biochem-id'
   | 'imvic-tsi-id'
   | 'ziehl-neelsen-afb'
@@ -733,6 +734,48 @@ export const TEST_START_GUIDES: Readonly<
     labTip: {
       ar: 'السكروز غير مرجع فيبقى أزرق مع \u2066Benedict\u2069 حتى بعد الغليان، بينما تسخين \u2066Lugol\u2069 يفكك حلزون الأميلوز عكسياً فيبهت اللون!',
       en: 'Non-reducing sucrose stays blue in Benedict even after boiling; heating Lugol reversibly unfolds amylose and fades its color!',
+    },
+  },
+  'bradford-protein-assay': {
+    id: 'bradford-protein-assay',
+    title: {
+      ar: 'فحص برادفورد للبروتين (BSA • Coomassie G-250 • 595 nm)',
+      en: 'Bradford Protein Assay (BSA • Coomassie G-250 • 595 nm)',
+    },
+    objective: {
+      ar: 'تحديد تركيز البروتين في عيّنتين مجهولتين عبر منحنى معايرة BSA مع معالجة استنزاف الصبغ بالتخفيف 1:2.',
+      en: 'Quantify two unknown protein samples via a BSA standard curve while handling dye depletion with 1:2 dilution.',
+    },
+    steps: [
+      {
+        icon: 'pipette',
+        ar: 'اسحب الماصة لعلبة الرؤوس، انقل \u2066100 µL\u2069 من \u2066S0–S5\u2069 مع تبديل الرأس بين كل قياسي، ثم اسكب \u20661.50 mL Coomassie G-250\u2069.',
+        en: 'Pipette 100 µL of S0–S5 changing tips between each standard, then pour 1.50 mL Coomassie G-250.',
+      },
+      {
+        icon: 'flask',
+        ar: 'امزج كل خلية بلطف وشغّل مؤقت الحضانة المدمج لمدة \u20665:00\u2069 دقائق حتى يستقر اللون الأزرق.',
+        en: 'Gently mix each cuvette and run the 5:00 min incubation timer so the blue complex stabilizes.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'اضبط الطول الموجي على \u2066595 nm\u2069 وصفّر على \u2066S0\u2069 (ليس \u2066dH₂O\u2069) ثم اقرأ الخلايا المطابقة \u20661.00 cm\u2069.',
+        en: 'Tune wavelength dial to 595 nm, zero on S0 reagent blank (not dH₂O), and read matched 1.00 cm cuvettes.',
+      },
+      {
+        icon: 'check',
+        ar: 'خفّف المجهول \u2066B\u2069 بنسبة \u20661:2\u2069 عند تجاوز \u2066A₅₉₅ > 0.80\u2069 ثم اضرب التركيز المخفف في \u2066DF = 2\u2069.',
+        en: 'Dilute Unknown B 1:2 when A₅₉₅ > 0.80, read linearly, and multiply by DF = 2.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'ماصة ورؤوس وكاشف Coomassie', en: 'Pipette, Tips & Coomassie' },
+      { id: 'tap-equip', ar: 'غطاء المطياف وزر ZERO والمؤقت', en: 'Lid, ZERO Pad & Timer' },
+      { id: 'drag-drop', ar: 'قرص الطول الموجي (400–700 nm)', en: 'Wavelength Dial (400–700 nm)' },
+    ],
+    labTip: {
+      ar: 'احذر فخاخ المختبر: التصفير على \u2066dH₂O\u2069 يضيف \u2066+0.450 A\u2069، وخلية \u20660.50 cm\u2069 تنصف القراءة (\u2066−50%\u2069)، والخلية المصبوغة تضيف \u2066+0.110 A\u2069!',
+      en: 'Avoid bench traps: dH₂O blanking adds +0.450 A, 0.50 cm cuvettes halve readings (−50%), and stained cuvettes add +0.110 A!',
     },
   },
   'rapid-biochem-id': {
@@ -1870,6 +1913,7 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'redox-titration': 'redox-titration',
   'uv-vis-beer-lambert': 'uv-vis-beer-lambert',
   'biomolecules-qualitative-tests': 'biomolecules-qualitative-tests',
+  'bradford-protein-assay': 'bradford-protein-assay',
   'rapid-biochem-id': 'rapid-biochem-id',
   'imvic-tsi-id': 'imvic-tsi-id',
   'ziehl-neelsen-afb': 'ziehl-neelsen-afb',

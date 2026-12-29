@@ -101,13 +101,14 @@ test('derived capability sets match flags and backwards-compatible shims', () =>
     'acid-base-titration',
     'uv-vis-beer-lambert',
     'biomolecules-qualitative-tests',
+    'bradford-protein-assay',
     'clinical-elisa-diagnostics',
     'clinical-pcr-electrophoresis',
     'clinical-karyotyping-cytogenetics',
     'full-patient-diagnostic-journey',
   ];
-  assert.equal(FULL_EXAM_PHYSICS_LAB_IDS.size, 12);
-  assert.equal(SHIM_FULL_PHYSICS_LAB_IDS.size, 12);
+  assert.equal(FULL_EXAM_PHYSICS_LAB_IDS.size, 13);
+  assert.equal(SHIM_FULL_PHYSICS_LAB_IDS.size, 13);
   for (const id of wave1) {
     assert.equal(getLabById(id)?.hasFullExamPhysics, true);
     assert.equal(getLabById(id)?.readinessTier, 'release-ready');

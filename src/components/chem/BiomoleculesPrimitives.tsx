@@ -12,6 +12,7 @@ import {
   type BiomoleculeTubeId,
   type TubeVisualAppearance,
 } from './biomoleculesEngine';
+import { renderChemBidi } from '../common/ChemText';
 import { LtrToken } from '../common/TrainingCoachKit';
 
 /* -------------------------------------------------------------------------- */
@@ -635,33 +636,45 @@ export const TestTubeClampSVG: React.FC<TestTubeClampSVGProps> = ({
 
 export const BenedictScaleLegendSVG: React.FC<{ isAr: boolean }> = ({ isAr }) => {
   const stops = [
-    { key: '-', color: '#0284C7', bottom: null, lbl: isAr ? 'أزرق 0%' : 'Blue 0%' },
-    { key: '+', color: '#16A34A', bottom: '#15803D', lbl: isAr ? 'أخضر +' : 'Green +' },
-    { key: '++a', color: '#EAB308', bottom: '#CA8A04', lbl: isAr ? 'أصفر ++' : 'Yellow ++' },
-    { key: '++b', color: '#EA580C', bottom: '#C2410C', lbl: isAr ? 'برتقالي ++' : 'Orange ++' },
-    { key: '+++', color: '#DC2626', bottom: '#991B1B', lbl: isAr ? 'قرميدي +++' : 'Brick +++' },
+    { key: '-', color: '#0284C7', bottom: null, lblAr: 'أزرق', badge: '0%', lblEn: 'Blue' },
+    { key: '+', color: '#16A34A', bottom: '#15803D', lblAr: 'أخضر', badge: '+', lblEn: 'Green' },
+    { key: '++a', color: '#EAB308', bottom: '#CA8A04', lblAr: 'أصفر', badge: '++', lblEn: 'Yellow' },
+    { key: '++b', color: '#EA580C', bottom: '#C2410C', lblAr: 'برتقالي', badge: '++', lblEn: 'Orange' },
+    { key: '+++', color: '#DC2626', bottom: '#991B1B', lblAr: 'قرميدي', badge: '+++', lblEn: 'Brick' },
   ];
 
   return (
     <svg
-      viewBox="0 0 260 56"
+      viewBox="0 0 260 62"
       className="w-full h-auto"
       direction="ltr"
       role="img"
       aria-label={isAr ? 'تدرّج ألوان كاشف Benedict' : 'Benedict color gradient scale'}
     >
-      <rect x="0" y="0" width="260" height="56" rx="8" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1" />
+      <rect x="0" y="0" width="260" height="62" rx="8" fill="#F8FAFC" stroke="#CBD5E1" strokeWidth="1" />
       {stops.map((st, idx) => {
         const cx = 26 + idx * 52;
         return (
           <g key={st.key} transform={`translate(${cx}, 6)`}>
-            <rect x="-10" y="2" width="20" height="29" rx="7" fill={st.color} stroke="#475569" strokeWidth="1.2" />
+            <rect x="-10" y="2" width="20" height="28" rx="7" fill={st.color} stroke="#475569" strokeWidth="1.2" />
             {st.bottom && (
-              <rect x="-9" y="22" width="18" height="8" rx="4" fill={st.bottom} opacity="0.95" />
+              <rect x="-9" y="21" width="18" height="8" rx="4" fill={st.bottom} opacity="0.95" />
             )}
-            <rect x="-7" y="4" width="3" height="19" rx="1.5" fill="rgba(255,255,255,0.45)" />
-            <text x="0" y="43" textAnchor="middle" fontSize="6.8" fontWeight="800" fill="#0F172A">
-              {st.lbl}
+            <rect x="-7" y="4" width="3" height="18" rx="1.5" fill="rgba(255,255,255,0.45)" />
+            <text x="0" y="41" textAnchor="middle" fontSize="7.2" fontWeight="800" fill="#0F172A">
+              {isAr ? st.lblAr : st.lblEn}
+            </text>
+            <text
+              x="0"
+              y="50.5"
+              textAnchor="middle"
+              fontSize="6.8"
+              fontWeight="900"
+              fill={st.key === '-' ? '#0369A1' : '#334155'}
+              direction="ltr"
+              unicodeBidi="isolate"
+            >
+              {`(${st.badge})`}
             </text>
           </g>
         );
@@ -805,45 +818,54 @@ export const BiomoleculesRealityBridgeCard: React.FC<BiomoleculesRealityBridgeCa
                       : 'border-slate-200 bg-white/85 hover:border-sky-300'
                   }`}
                 >
-                  <div className="text-[11px] font-extrabold text-slate-900">
-                    {isAr ? slot.title.ar : slot.title.en}
+                  <div className="text-xs font-extrabold text-slate-900">
+                    {renderChemBidi(isAr ? slot.title.ar : slot.title.en, isAr)}
                   </div>
 
-                  {/* Real photo (shown ONLY when loaded!) + honest placeholder */}
-                  <div className="relative rounded-lg overflow-hidden bg-slate-100 border border-slate-200 aspect-[16/10] flex items-center justify-center">
+                  {/* Hidden probe while loading; reveal full photo box strictly ONLY when status === 'loaded' */}
+                  {status === 'loading' && (
                     <img
                       src={slot.src}
-                      alt={isAr ? slot.title.ar : slot.title.en}
+                      alt=""
+                      aria-hidden="true"
                       loading="lazy"
                       onLoad={() => setImgStatus((p) => ({ ...p, [slot.id]: 'loaded' }))}
                       onError={() => setImgStatus((p) => ({ ...p, [slot.id]: 'missing' }))}
-                      className={`w-full h-full object-cover ${status === 'loaded' ? 'block' : 'hidden'}`}
+                      className="hidden"
                     />
-                    {status !== 'loaded' && (
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-1 px-2 text-center">
-                        <span className="text-[10px] font-extrabold text-slate-500">
-                          {isAr ? 'بانتظار الصورة الحقيقية' : 'Awaiting real atlas photo'}
-                        </span>
-                        <span className="text-[8.5px] font-lab-mono text-slate-400">
-                          <LtrToken>{slot.filename}</LtrToken>
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Honest attribution: strictly ONLY when real photo loaded */}
-                  {showCredit && (
-                    <div className="text-[9.5px] font-bold text-emerald-700 flex items-center gap-1">
-                      <Eye className="w-3 h-3 shrink-0" aria-hidden="true" />
-                      <LtrToken>{slot.credit}</LtrToken>
+                  )}
+                  {status === 'loaded' && (
+                    <div className="relative rounded-lg overflow-hidden bg-slate-100 border border-slate-200 aspect-[16/10] flex items-center justify-center">
+                      <img
+                        src={slot.src}
+                        alt={isAr ? slot.title.ar : slot.title.en}
+                        loading="lazy"
+                        className="w-full h-full object-contain"
+                      />
                     </div>
                   )}
 
-                  {/* Schematic diagram always crisp beside it */}
+                  {/* Schematic diagram always crisp at full width */}
                   {renderSchematic(slot.id)}
 
-                  <p className="text-[10px] font-semibold text-slate-600 leading-snug">
-                    {isAr ? slot.caption.ar : slot.caption.en}
+                  {/* Honest attribution ONLY when real photo loaded; otherwise tiny compact footer pill */}
+                  {showCredit ? (
+                    <div className="text-[11px] font-bold text-emerald-700 flex items-center gap-1">
+                      <Eye className="w-3 h-3 shrink-0" aria-hidden="true" />
+                      <LtrToken>{slot.credit}</LtrToken>
+                    </div>
+                  ) : (
+                    <div className="inline-flex items-center gap-1 rounded-md bg-slate-100 border border-slate-200 px-2 py-0.5 text-[11.5px] font-semibold text-slate-500">
+                      <span>
+                        {isAr
+                          ? 'رسم توضيحي • الصورة المرجعية قيد الإضافة'
+                          : 'Diagram • Reference photo pending'}
+                      </span>
+                    </div>
+                  )}
+
+                  <p className="text-xs font-semibold text-slate-600 leading-relaxed">
+                    {renderChemBidi(isAr ? slot.caption.ar : slot.caption.en, isAr)}
                   </p>
                 </button>
               );

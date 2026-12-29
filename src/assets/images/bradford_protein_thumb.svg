@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="55%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="bench" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#78350f"/>
+      <stop offset="50%" stop-color="#b45309"/>
+      <stop offset="100%" stop-color="#451a03"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#bg)"/>
+  <rect x="0" y="348" width="640" height="132" fill="url(#bench)"/>
+  <line x1="0" y1="348" x2="640" y2="348" stroke="#64748b" stroke-width="2" opacity="0.5"/>
+  <!-- Mini dual-peak spectrum card -->
+  <rect x="40" y="34" width="290" height="118" rx="14" fill="#0f172a" fill-opacity="0.88" stroke="#38bdf8" stroke-width="1.8"/>
+  <path d="M 62,126 Q 112,48 164,116 Q 232,124 306,126" fill="none" stroke="#d97706" stroke-width="3" stroke-dasharray="6 4"/>
+  <path d="M 62,126 Q 132,118 206,52 Q 254,48 306,124" fill="none" stroke="#3b82f6" stroke-width="3.6"/>
+  <line x1="226" y1="44" x2="226" y2="132" stroke="#34d399" stroke-width="1.8" stroke-dasharray="4 3"/>
+  <text x="115" y="66" font-family="monospace" font-size="13" font-weight="700" fill="#fbbf24">465 nm</text>
+  <text x="234" y="62" font-family="monospace" font-size="14" font-weight="800" fill="#60a5fa">595 nm</text>
+  <text x="58" y="142" font-family="sans-serif" font-size="12" font-weight="700" fill="#cbd5e1">Coomassie G-250 • BSA Assay</text>
+  <!-- 6 authentic color gradient cuvettes -->
+  <g transform="translate(46, 198)">
+    <rect x="-12" y="142" width="414" height="18" rx="6" fill="#475569"/>
+    <g transform="translate(0,0)">
+      <rect x="0" y="0" width="48" height="142" rx="5" fill="#f8fafc" fill-opacity="0.2" stroke="#cbd5e1" stroke-width="2"/>
+      <rect x="4" y="28" width="40" height="110" rx="3" fill="#9a3412"/>
+      <text x="24" y="178" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#e2e8f0">0.0</text>
+    </g>
+    <g transform="translate(66,0)">
+      <rect x="0" y="0" width="48" height="142" rx="5" fill="#f8fafc" fill-opacity="0.2" stroke="#cbd5e1" stroke-width="2"/>
+      <rect x="4" y="28" width="40" height="110" rx="3" fill="#4d7c0f"/>
+      <text x="24" y="178" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#e2e8f0">0.2</text>
+    </g>
+    <g transform="translate(132,0)">
+      <rect x="0" y="0" width="48" height="142" rx="5" fill="#f8fafc" fill-opacity="0.2" stroke="#cbd5e1" stroke-width="2"/>
+      <rect x="4" y="28" width="40" height="110" rx="3" fill="#0f766e"/>
+      <text x="24" y="178" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#e2e8f0">0.4</text>
+    </g>
+    <g transform="translate(198,0)">
+      <rect x="0" y="0" width="48" height="142" rx="5" fill="#f8fafc" fill-opacity="0.2" stroke="#cbd5e1" stroke-width="2"/>
+      <rect x="4" y="28" width="40" height="110" rx="3" fill="#0369a1"/>
+      <text x="24" y="178" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#e2e8f0">0.6</text>
+    </g>
+    <g transform="translate(264,0)">
+      <rect x="0" y="0" width="48" height="142" rx="5" fill="#f8fafc" fill-opacity="0.2" stroke="#cbd5e1" stroke-width="2"/>
+      <rect x="4" y="28" width="40" height="110" rx="3" fill="#1d4ed8"/>
+      <text x="24" y="178" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#e2e8f0">0.8</text>
+    </g>
+    <g transform="translate(330,0)">
+      <rect x="0" y="0" width="48" height="142" rx="5" fill="#f8fafc" fill-opacity="0.2" stroke="#cbd5e1" stroke-width="2"/>
+      <rect x="4" y="28" width="40" height="110" rx="3" fill="#1e3a8a"/>
+      <text x="24" y="178" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="#e2e8f0">1.0</text>
+    </g>
+  </g>
+  <!-- Amber reagent bottle -->
+  <g transform="translate(494, 152)">
+    <rect x="26" y="0" width="48" height="22" rx="5" fill="#0f172a" stroke="#64748b" stroke-width="2"/>
+    <rect x="30" y="22" width="40" height="20" fill="#92400e"/>
+    <path d="M 30,42 Q 0,58 0,92 L 0,186 Q 0,200 16,200 L 84,200 Q 100,200 100,186 L 100,92 Q 100,58 70,42 Z" fill="url(#amber)" stroke="#451a03" stroke-width="2.5"/>
+    <rect x="12" y="88" width="76" height="72" rx="6" fill="#fffbeb" stroke="#d97706" stroke-width="2"/>
+    <text x="50" y="114" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="800" fill="#78350f">Coomassie</text>
+    <text x="50" y="132" text-anchor="middle" font-family="monospace" font-size="15" font-weight="900" fill="#9a3412">G-250</text>
+    <text x="50" y="149" text-anchor="middle" font-family="monospace" font-size="10" font-weight="700" fill="#78350f">H₃PO₄</text>
+  </g>
+  <text x="494" y="428" font-family="monospace" font-size="22" font-weight="900" fill="#38bdf8">A₅₉₅</text>
+  <text x="494" y="452" font-family="sans-serif" font-size="13" font-weight="700" fill="#cbd5e1">mg/mL BSA</text>
+</svg>

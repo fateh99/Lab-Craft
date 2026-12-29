@@ -46,6 +46,7 @@ export const ALL_LAB_IDS = [
   'redox-titration',
   'uv-vis-beer-lambert',
   'biomolecules-qualitative-tests',
+  'bradford-protein-assay',
   'anatomy-cardiac-ecg',
   'clinical-elisa-diagnostics',
   'clinical-pcr-electrophoresis',
