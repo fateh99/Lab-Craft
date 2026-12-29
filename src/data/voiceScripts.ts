@@ -2700,6 +2700,14 @@ export const VOICE_SCRIPTS = {
       en: 'Pipette 100 microliters of each BSA standard changing tips between samples, pour 1.50 milliliters of Coomassie G-250, mix gently, and incubate for 5 minutes. Tune to 595 nanometers, zero on the S0 reagent blank, read matched 1.00 centimeter cuvettes, and dilute over-range Unknown B one to two before multiplying by DF equals 2.',
     },
   },
+  'plasmid-genetic-circuits': {
+    id: 'plasmid-genetic-circuits',
+    category: 'spotlight',
+    text: {
+      ar: 'اسْحَبْ أَجْزَاءَ الحَمْضِ النَّوَوِيِّ إِلَى حَلْقَةِ البِلَازْمِيدِ وَتَأَكَّدْ مِنَ اتِّجَاهِ النَّسْخِ مِنْ خَمْسَةٍ إِلَى ثَلَاثَةٍ، ثُمَّ أَغْلِقِ الشُّقُوقَ بِإِنْزِيمِ لَايْغِيز. اخْتَبِرِ الخَلِيَّةَ الحَيَّةَ بِقَطَّارَاتِ التَّحْفِيزِ، وَازْرَعْ عَلَى وَسَطِ الأَمْبِيسِيلِين وَافْحَصِ التَّوَهُّجَ الأَخْضَرَ تَحْتَ الأَشِعَّةِ فَوْقَ البَنَفْسَجِيَّةِ.',
+      en: 'Drag each DNA part onto the plasmid ring facing five-prime to three-prime, then seal all nicks with T4 DNA ligase. Dose the live E. coli wells with chemical inducers, plate 100 microliters on selective LB plus Ampicillin agar, spread back and forth, incubate at 37 degrees Celsius, and verify glowing green colonies under 365 nanometer UV.',
+    },
+  },
 
   // ==================== CLINICAL MOLECULAR & CYTOGENETICS (VOICE SCRIPTS) ====================
   'clinical-elisa-diagnostics': {

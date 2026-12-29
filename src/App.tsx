@@ -139,6 +139,9 @@ const BiomoleculesQualitativeLab = lazy(() =>
 const BradfordProteinLab = lazy(() =>
   import('./components/labs/BradfordProteinLab').then((m) => ({ default: m.BradfordProteinLab }))
 );
+const PlasmidGeneticCircuitsLab = lazy(() =>
+  import('./components/labs/PlasmidGeneticCircuitsLab').then((m) => ({ default: m.PlasmidGeneticCircuitsLab }))
+);
 const ClinicalElisaDiagnosticsLab = lazy(() =>
   import('./components/labs/ClinicalElisaDiagnosticsLab').then((m) => ({
     default: m.ClinicalElisaDiagnosticsLab,
@@ -476,6 +479,7 @@ function LabCraftShell({
       activeMission?.id === 'uv-vis-beer-lambert' ||
       activeMission?.id === 'biomolecules-qualitative-tests' ||
       activeMission?.id === 'bradford-protein-assay' ||
+      activeMission?.id === 'plasmid-genetic-circuits' ||
       activeMission?.id === 'clinical-elisa-diagnostics' ||
       activeMission?.id === 'clinical-pcr-electrophoresis' ||
       activeMission?.id === 'clinical-karyotyping-cytogenetics' ||
@@ -602,6 +606,7 @@ function LabCraftShell({
       mission.id !== 'uv-vis-beer-lambert' &&
       mission.id !== 'biomolecules-qualitative-tests' &&
       mission.id !== 'bradford-protein-assay' &&
+      mission.id !== 'plasmid-genetic-circuits' &&
       mission.id !== 'clinical-elisa-diagnostics' &&
       mission.id !== 'clinical-pcr-electrophoresis' &&
       mission.id !== 'clinical-karyotyping-cytogenetics' &&
@@ -1819,6 +1824,34 @@ function LabCraftShell({
               score,
               passed,
               650
+            );
+          }}
+        />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'plasmid-genetic-circuits') {
+    const exitSynbio = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="plasmid-genetic-circuits"
+        onBack={exitSynbio}
+      >
+        <PlasmidGeneticCircuitsLab
+          muted={muted}
+          onToggleMute={handleToggleMute}
+          onExit={exitSynbio}
+          onCompleted={(score, passed) => {
+            recordCompletedMission(
+              'plasmid-genetic-circuits',
+              score,
+              passed,
+              750
             );
           }}
         />

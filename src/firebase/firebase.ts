@@ -71,20 +71,45 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+export function isTransientOfflineError(error: unknown): boolean {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code)
+      : '';
+  const msg = error instanceof Error ? error.message : String(error);
+  return (
+    code === 'unavailable' ||
+    code === 'auth/network-request-failed' ||
+    msg.includes('client is offline') ||
+    msg.includes("Backend didn't respond") ||
+    msg.includes('Failed to get document because the client is offline') ||
+    msg.includes('auth/network-request-failed') ||
+    msg.includes('Fetching auth token failed') ||
+    msg.includes('network-request-failed') ||
+    msg.includes('Could not reach Cloud Firestore backend') ||
+    msg.includes('Failed to fetch')
+  );
+}
+
 async function testConnection(): Promise<void> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return;
+  }
+  try {
+    if (typeof auth.authStateReady === 'function') {
+      await auth.authStateReady();
+    }
+  } catch {
+    // Non-fatal: proceed to connectivity check
+  }
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return;
   }
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
-    const code =
-      typeof error === 'object' && error !== null && 'code' in error
-        ? String((error as { code?: unknown }).code)
-        : '';
-    const message = error instanceof Error ? error.message : String(error);
     if (
-      (message.includes('the client is offline') || code === 'unavailable') &&
+      isTransientOfflineError(error) &&
       typeof navigator !== 'undefined' &&
       navigator.onLine !== false
     ) {

@@ -34,6 +34,7 @@ import {
   db,
   googleProvider,
   handleFirestoreError,
+  isTransientOfflineError,
 } from './firebase';
 import {
   buildLabRunFields,
@@ -90,20 +91,6 @@ interface FirebaseContextValue {
 
 const FirebaseContext = createContext<FirebaseContextValue | null>(null);
 
-function isTransientOfflineError(error: unknown): boolean {
-  const code =
-    typeof error === 'object' && error !== null && 'code' in error
-      ? String((error as { code?: unknown }).code)
-      : '';
-  const msg = error instanceof Error ? error.message : String(error);
-  return (
-    code === 'unavailable' ||
-    msg.includes('client is offline') ||
-    msg.includes("Backend didn't respond") ||
-    msg.includes('Failed to get document because the client is offline')
-  );
-}
-
 function toSafeClientErrorCode(error: unknown): 'quota_exceeded' | 'sync_unavailable' {
   const msg = error instanceof Error ? error.message : String(error);
   if (msg.includes('Quota exceeded') || msg.includes('resource-exhausted')) {
@@ -120,7 +107,9 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [cloudProfile, setCloudProfile] = useState<CloudUserProfile | null>(null);
   const [recentRuns, setRecentRuns] = useState<CloudLabRun[]>([]);
+  const [reconnectTick, setReconnectTick] = useState(0);
   const profileExistsRef = useRef<boolean>(false);
+  const listenerDroppedRef = useRef<boolean>(false);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (nextUser) => {
@@ -131,9 +120,23 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         setCloudProfile(null);
         setRecentRuns([]);
         profileExistsRef.current = false;
+        listenerDroppedRef.current = false;
       }
     });
     return () => unsub();
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => {
+      setAuthError((prev) => (prev === 'sync_unavailable' ? null : prev));
+      if (listenerDroppedRef.current) {
+        listenerDroppedRef.current = false;
+        setReconnectTick((n) => n + 1);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
   }, []);
 
   // Attach Firestore snapshot listeners ONLY when auth is ready and user is authenticated
@@ -181,7 +184,10 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         });
       },
       (error) => {
-        if (isTransientOfflineError(error)) return;
+        if (isTransientOfflineError(error)) {
+          listenerDroppedRef.current = true;
+          return;
+        }
         try {
           handleFirestoreError(error, OperationType.GET, userPath);
         } catch (wrapped) {
@@ -218,7 +224,10 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
         setRecentRuns(mapped);
       },
       (error) => {
-        if (isTransientOfflineError(error)) return;
+        if (isTransientOfflineError(error)) {
+          listenerDroppedRef.current = true;
+          return;
+        }
         try {
           handleFirestoreError(error, OperationType.LIST, runsPath);
         } catch (wrapped) {
@@ -231,7 +240,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       unsubProfile();
       unsubRuns();
     };
-  }, [authReady, user]);
+  }, [authReady, user, reconnectTick]);
 
   const signInWithGoogle = useCallback(async () => {
     setSigningIn(true);
@@ -271,6 +280,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       preferredLang: Language;
     }) => {
       if (!auth.currentUser || !auth.currentUser.emailVerified) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       const uid = auth.currentUser.uid;
       const sanitized = buildUserProfileFields({
         ownerId: uid,
@@ -376,6 +386,7 @@ export function FirebaseProvider({ children }: { children: React.ReactNode }) {
       specimenId?: string;
     }) => {
       if (!auth.currentUser || !auth.currentUser.emailVerified) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       if (!profileExistsRef.current) return;
       const uid = auth.currentUser.uid;
       const runId = createSafeRunId(missionId);

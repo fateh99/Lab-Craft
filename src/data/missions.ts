@@ -2136,6 +2136,56 @@ export const MISSIONS: MissionDefinition[] = [
     ],
   },
   {
+    id: 'plasmid-genetic-circuits',
+    category: 'tests',
+    track: 'medical',
+    discipline: 'biochemistry',
+    subCategories: ['molecular-biology', 'immunology-biochem'],
+    level: 'university',
+    secondaryLevels: ['beginner', 'professional'],
+    thumbnailKey: 'plasmid-genetic-circuits',
+    techniques: [
+      { ar: 'تصميم بلازميد \u2066SBOL\u2069 واللحام بإنزيم \u2066T4 DNA Ligase\u2069', en: 'SBOL Plasmid Design & T4 DNA Ligase' },
+      { ar: 'بوابات المنطق الحيوي \u2066NOT (TetR)\u2069 و\u2066AND (Split-GFP)\u2069', en: 'NOT (TetR) & AND (Split-GFP) Logic Gates' },
+      { ar: 'الزرع الانتقائي \u2066LB + Amp\u2069 والفحص بـ \u2066365 nm UV\u2069', en: 'Selective LB + Amp Plating & 365 nm UV' },
+    ],
+    order: 50,
+    title: {
+      ar: 'الدارات الجينية وتصميم البلازميد',
+      en: 'Genetic Circuits & Plasmid Design',
+    },
+    subtitle: {
+      ar: 'برمج خلايا E. coli بثلاث دارات حقيقية (Hello GFP • NOT • AND Split-GFP) واختبرها حيّاً وتحت 365 nm UV',
+      en: 'Program E. coli with Hello GFP, NOT Inverter & AND Split-GFP circuits and verify under 365 nm UV',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 750,
+    estimatedMinutes: 18,
+    storyCase: {
+      ar: 'صمّم بلازميداً دائرياً متكاملاً يعمل داخل \u2066E. coli\u2069 وفق ثلاث مهام متدرجة: تشغيل \u2066GFP\u2069 بـ \u2066IPTG\u2069، عاكس الإشارة \u2066NOT (TetR/pTet)\u2069، وبوابة \u2066AND\u2069 المزدوجة باستخدام \u2066Split-GFP (GFP1-10 + GFP11)\u2069.',
+      en: 'Assemble functional circular plasmids in E. coli across 3 missions: IPTG-inducible Hello GFP, a TetR/pTet NOT inverter, and a bipartite Split-GFP AND gate.',
+    },
+    scientificBrief: {
+      ar: 'أربع مراحل لمسية كاملة: تجميع أجزاء \u2066DNA\u2069 باتجاه \u20665\'→3\'\u2069 وإغلاق الشقوق بـ \u2066T4 Ligase\u2069، محاكاة حية لـ \u2066RNAP\u2069 والريبوسوم داخل الخلية، الزرع الانتقائي على \u2066LB + Amp\u2069 والفحص تحت \u2066365 nm UV\u2069، ثم تشخيص أعطال الدارة وجسر الواقع.',
+      en: 'Four tactile scenes: 5\'→3\' plasmid assembly & T4 ligation, live animated E. coli execution, selective LB + Amp agar plating & 365 nm UV inspection, and bio-compiler autopsy + Reality Bridge.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تركيب الوحدة الجينية القياسية (\u2066Promoter → RBS → CDS → Terminator\u2069) مع \u2066ori\u2069 و\u2066AmpR\u2069 وتوجيه \u20665\'→3\'\u2069',
+        en: 'Assemble complete cassettes (Promoter → RBS → CDS → Terminator) with ori, AmpR, and 5\'→3\' polarity',
+      },
+      {
+        ar: 'بناء عاكس الإشارة \u2066NOT\u2069 عبر \u2066TetR/pTet\u2069 وبوابة \u2066AND\u2069 عبر التكامل البنيوي \u2066GFP1-10 + GFP11\u2069',
+        en: 'Implement a NOT inverter via TetR/pTet and an AND gate via Split-GFP (GFP1-10 + GFP11)',
+      },
+      {
+        ar: 'تشخيص أخطاء التصميم الواقعية: التسريب القاعدي، غياب \u2066RBS\u2069، تسريب النسخ \u2066Read-through\u2069، والشقوق غير الملحومة',
+        en: 'Diagnose basal leakiness, missing RBS, terminator read-through (-55% colonies), and un-ligated nicks',
+      },
+    ],
+  },
+  {
     id: 'clinical-elisa-diagnostics',
     category: 'tests',
     track: 'medical',

@@ -1998,6 +1998,99 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
     },
   },
+  'plasmid-genetic-circuits': {
+    labId: 'plasmid-genetic-circuits',
+    title: {
+      ar: 'الدارات الجينية وتصميم البلازميد',
+      en: 'Genetic Circuits & Plasmid Design',
+    },
+    trackLabel: {
+      ar: 'الأحياء التركيبية والهندسة الوراثية',
+      en: 'Synthetic Biology & Genetic Engineering',
+    },
+    standardCode: 'SBOL 3 · iGEM BioBricks · Golden Gate · pMB1 / AmpR',
+    overview: {
+      objective: {
+        ar: 'تجميع بلازميدات دائرية فعّالة (\u2066Hello GFP\u2069، عاكس \u2066NOT\u2069، وبوابة \u2066AND Split-GFP\u2069) والتحقق من استجابتها في خلية \u2066E. coli\u2069 حيّة وعلى أطباق \u2066LB + Amp\u2069 تحت \u2066365 nm UV\u2069.',
+        en: 'Assemble functional circular plasmids (Hello GFP, NOT inverter, and Split-GFP AND gate), run live E. coli execution, and verify on LB + Amp under 365 nm UV.',
+      },
+      importance: {
+        ar: 'يمثّل تصميم الدارات الجينية أساس المستشعرات الحيوية والعلاجات الخلوية وإنتاج البروتينات الدوائية.',
+        en: 'Genetic circuit design powers modern biosensors, cell therapies, and programmable biomanufacturing.',
+      },
+      specimenContext: {
+        ar: 'المهام الثلاث: \u2066pLac → GFP\u2069، وعاكس \u2066NOT (pLac → TetR | pTet → GFP)\u2069، وبوابة \u2066AND (GFP1-10 + GFP11)\u2069 على وسط \u2066LB + Amp\u2069.',
+        en: 'Three missions: pLac → GFP, NOT inverter (pLac → TetR | pTet → GFP), and bipartite AND (GFP1-10 + GFP11) on LB + Amp.',
+      },
+      keyEquipment: [
+        { ar: 'مكتبة أجزاء \u2066SBOL\u2069 القياسية (\u2066Promoter, RBS, CDS, rrnB T1, ori, AmpR/KanR\u2069)', en: 'Standard SBOL DNA Parts Library (Promoter, RBS, CDS, rrnB T1, ori, AmpR/KanR)' },
+        { ar: 'إنزيم اللحام \u2066T4 DNA Ligase\u2069 على لوح الثلج لإغلاق شقوق \u20665\'-P / 3\'-OH\u2069', en: 'Ice-block T4 DNA Ligase to seal 5\'-P / 3\'-OH nicks' },
+        { ar: 'حاضنة \u206637.0 °C (16 h)\u2069 ومصباح أشعة فوق بنفسجية \u2066365 nm UV\u2069', en: '37.0 °C Incubator (16 h) & 365 nm UV Transilluminator' },
+      ],
+    },
+    missions: [
+      {
+        id: 'synbio-1',
+        order: 1,
+        guidedTitle: { ar: 'تجميع البلازميد باتجاه 5\'→3\' ولحامه', en: 'Assemble plasmid (5\'→3\') & ligate' },
+        realisticTitle: { ar: 'تركيب الدارة المطابقة للمواصفة دون شقوق', en: 'Build spec-compliant ligated plasmid' },
+        guidedHint: {
+          ar: 'انقر على أي قطعة لقلبها \u2066180°\u2069 ثم اسحب \u2066T4 DNA Ligase\u2069 فوق الحلقة.',
+          en: 'Tap any part to flip 180° then drag T4 DNA Ligase across the ring.',
+        },
+      },
+      {
+        id: 'synbio-2',
+        order: 2,
+        guidedTitle: { ar: 'اختبار الدارة الحيّة بـ IPTG و Arabinose', en: 'Dose live E. coli wells & read RFU' },
+        realisticTitle: { ar: 'قياس جدول الحقيقة والتسرّب القاعدي', en: 'Measure truth table & basal leak' },
+        guidedHint: {
+          ar: 'راقب \u2066RNAP\u2069 والريبوسوم و\u2066TetR\u2069 وتكامل \u2066GFP1-10 + GFP11\u2069 داخل الخلية.',
+          en: 'Observe RNAP, ribosomes, TetR padlocks, and Split-GFP assembly.',
+        },
+      },
+      {
+        id: 'synbio-3',
+        order: 3,
+        guidedTitle: { ar: 'الزرع على LB + Amp والفحص بـ 365 nm UV', en: 'Plate on LB + Amp & verify under UV' },
+        realisticTitle: { ar: 'التحقق الانتقائي من المستعمرات المتفلورة', en: 'Verify selective fluorescent colonies' },
+        guidedHint: {
+          ar: 'انقل \u2066100 µL\u2069، افرد ذهاباً وإياباً، احضن \u206616 h\u2069، وشغّل مفتاح \u2066UV ON\u2069.',
+          en: 'Dispense 100 µL, spread back-and-forth, incubate 16 h, and flip UV ON.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'ملخص \u2066SBOL\u2069: المحفّز (\u2066┌→\u2069) يبدأ النسخ، و\u2066RBS (∩)\u2069 يربط الريبوسوم للترجمة، والـ \u2066CDS (▸)\u2069 يشفّر البروتين، والمُنهي (\u2066⊤ rrnB T1\u2069) يوقف \u2066RNAP\u2069، و\u2066ori (pMB1)\u2069 يضاعف الحلقة، و\u2066AmpR\u2069 يمنح البقاء على \u2066LB + Amp\u2069.',
+        en: 'SBOL cheat-sheet: Promoter (┌→) initiates RNAP, RBS (∩) docks ribosomes, CDS (▸) encodes protein, Terminator (⊤ rrnB T1) halts read-through, ori (pMB1) replicates DNA, and AmpR enables LB + Amp survival.',
+      },
+      mechanism: {
+        ar: 'جداول الحقيقة: في \u2066Hello GFP\u2069 يعطي \u2066(−) ≈ 5% RFU\u2069 و\u2066(+IPTG) ≈ 95%\u2069. في \u2066NOT\u2069 يعطي \u2066(−) ≈ 94%\u2069 و\u2066(+IPTG) ≈ 6%\u2069. في \u2066AND (Split-GFP)\u2069 يضيء \u2066(1,1) ≈ 95%\u2069 فقط وتبقى بقية الحالات \u2066< 5%\u2069.',
+        en: 'Truth tables: Hello GFP (− ≈ 5%, +IPTG ≈ 95%). NOT (− ≈ 94%, +IPTG ≈ 6%). AND Split-GFP glows only at (1,1) ≈ 95% while (0,0)/(1,0)/(0,1) stay < 5%.',
+      },
+      equations: [
+        {
+          formula: 'NOT: IPTG=0 → 94% RFU (ON) | IPTG=1 → 6% RFU (OFF)',
+          description: { ar: 'استجابة العاكس الجيني مع تسرّب قاعدي واقعي.', en: 'Genetic inverter output with realistic analog basal leak.' },
+        },
+        {
+          formula: 'AND: GFP(509 nm) ∝ min(GFP1-10, GFP11)',
+          description: { ar: 'التكامل البنيوي لـ Split-GFP يتطلب حضور الشظيتين معاً.', en: 'Bipartite Split-GFP fluorescence requires both fragments simultaneously.' },
+        },
+      ],
+      acceptanceCriteria: [
+        { parameter: { ar: 'اتجاه السلسلة واللحام', en: 'Polarity & Ligation' }, limit: "5'→3' • T4 Sealed" },
+        { parameter: { ar: 'التسرّب القاعدي (OFF)', en: 'Basal Leak (OFF)' }, limit: '≤ 10% RFU' },
+        { parameter: { ar: 'المستعمرات على LB + Amp', en: 'LB + Amp Colonies' }, limit: '50–80 CFU (ligated)' },
+      ],
+      pitfalls: [
+        { ar: 'حذف \u2066rrnB T1\u2069 يسبّب تسريب نسخ (\u2066Read-through\u2069) ويخفض المستعمرات \u2066~55%\u2069.', en: 'Omitting rrnB T1 causes read-through burden and ~55% fewer colonies.' },
+        { ar: 'الأصل عالي النسخ \u2066pMB1\u2069 يضاعف الإضاءة لكنه يرفع العبء الأيضي مقارنة بـ \u2066p15A\u2069.', en: 'High-copy pMB1 boosts glow but raises metabolic burden vs low-copy p15A.' },
+        { ar: 'وضع الشظيتين خلف \u2066pLac\u2069 واحد ينشئ أوبيروناً عرضياً يُفشل بوابة \u2066AND\u2069 عند \u2066(1,0)\u2069.', en: 'Driving both halves with pLac creates an accidental operon that fails AND at (1,0).' },
+      ],
+    },
+  },
 } satisfies Record<
   | 'chem-hplc-paracetamol-assay'
   | 'pharma-hplc-assay'
@@ -2015,6 +2108,7 @@ export const PHARMA_CHEM_LAB_PAD = {
   | 'redox-titration'
   | 'uv-vis-beer-lambert'
   | 'biomolecules-qualitative-tests'
-  | 'bradford-protein-assay',
+  | 'bradford-protein-assay'
+  | 'plasmid-genetic-circuits',
   LabPadContent
 >;

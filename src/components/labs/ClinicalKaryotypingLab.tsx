@@ -1134,8 +1134,8 @@ export const ClinicalKaryotypingLab: React.FC<ClinicalKaryotypingLabProps> = ({
       data-testid="clinical-karyotyping-lab"
       className={
         isScrollableScene
-          ? 'min-h-[100dvh] flex flex-col bg-slate-100 text-slate-900'
-          : 'h-[100dvh] flex flex-col overflow-hidden bg-slate-100 text-slate-900'
+          ? 'min-h-[100dvh] flex flex-col bg-slate-100 text-slate-900 safe-area-lab'
+          : 'h-[100dvh] flex flex-col overflow-hidden bg-slate-100 text-slate-900 safe-area-lab lab-safe-scroll-landscape'
       }
     >
       {renderHeader()}

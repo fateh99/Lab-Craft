@@ -611,7 +611,7 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
 
   if (journey.stage === 'elisa') {
     return (
-      <div className="h-[100dvh] flex flex-col overflow-hidden" dir={isAr ? 'rtl' : 'ltr'}>
+      <div className="h-[100dvh] flex flex-col overflow-hidden safe-area-lab lab-safe-scroll-landscape" dir={isAr ? 'rtl' : 'ltr'}>
         {renderBreadcrumbBar()}
         <div className="flex-1 min-h-0 relative overflow-auto">
           <ClinicalElisaDiagnosticsLab
@@ -654,7 +654,7 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
 
   if (journey.stage === 'pcr') {
     return (
-      <div className="h-[100dvh] flex flex-col overflow-hidden" dir={isAr ? 'rtl' : 'ltr'}>
+      <div className="h-[100dvh] flex flex-col overflow-hidden safe-area-lab lab-safe-scroll-landscape" dir={isAr ? 'rtl' : 'ltr'}>
         {renderBreadcrumbBar()}
         <div className="flex-1 min-h-0 relative overflow-auto">
           <ClinicalPcrGelLab
@@ -696,7 +696,7 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
 
   if (journey.stage === 'karyotype') {
     return (
-      <div className="h-[100dvh] flex flex-col overflow-hidden" dir={isAr ? 'rtl' : 'ltr'}>
+      <div className="h-[100dvh] flex flex-col overflow-hidden safe-area-lab lab-safe-scroll-landscape" dir={isAr ? 'rtl' : 'ltr'}>
         {renderBreadcrumbBar()}
         <div className="flex-1 min-h-0 relative overflow-auto">
           <ClinicalKaryotypingLab
@@ -755,8 +755,8 @@ const FullPatientJourneyInner: React.FC<FullPatientJourneyLabProps> = ({
       data-testid="full-patient-journey-lab"
       className={
         journey.stage === 'report'
-          ? 'min-h-[100dvh] flex flex-col bg-slate-100 text-slate-900'
-          : 'h-[100dvh] flex flex-col overflow-hidden bg-slate-100 text-slate-900'
+          ? 'min-h-[100dvh] flex flex-col bg-slate-100 text-slate-900 safe-area-lab'
+          : 'h-[100dvh] flex flex-col overflow-hidden bg-slate-100 text-slate-900 safe-area-lab lab-safe-scroll-landscape'
       }
     >
       {renderBreadcrumbBar()}

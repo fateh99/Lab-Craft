@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1120"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <radialGradient id="uvDish" cx="50%" cy="50%" r="55%">
+      <stop offset="0%" stop-color="#312e81"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="480" fill="url(#bg)"/>
+  <!-- Subtle grid -->
+  <g stroke="#1e293b" stroke-width="1" opacity="0.55">
+    <line x1="0" y1="96" x2="640" y2="96"/>
+    <line x1="0" y1="192" x2="640" y2="192"/>
+    <line x1="0" y1="288" x2="640" y2="288"/>
+    <line x1="0" y1="384" x2="640" y2="384"/>
+    <line x1="128" y1="0" x2="128" y2="480"/>
+    <line x1="256" y1="0" x2="256" y2="480"/>
+    <line x1="384" y1="0" x2="384" y2="480"/>
+    <line x1="512" y1="0" x2="512" y2="480"/>
+  </g>
+  <!-- Main Glowing Circular Plasmid Ring -->
+  <g transform="translate(230, 224)">
+    <circle r="126" fill="none" stroke="#1e293b" stroke-width="18"/>
+    <!-- pLac promoter arc -->
+    <path d="M -88,-90 A 126,126 0 0,1 66,-107" fill="none" stroke="#38bdf8" stroke-width="16" stroke-linecap="round"/>
+    <!-- Bright GFP arc with glow -->
+    <path d="M 88,-90 A 126,126 0 0,1 92,86" fill="none" stroke="#34d399" stroke-width="20" stroke-linecap="round" filter="url(#glow)"/>
+    <!-- AmpR marker arc -->
+    <path d="M 62,110 A 126,126 0 0,1 -64,108" fill="none" stroke="#06b6d4" stroke-width="16" stroke-linecap="round"/>
+    <!-- ori arc -->
+    <path d="M -94,84 A 126,126 0 0,1 -104,-72" fill="none" stroke="#a78bfa" stroke-width="16" stroke-linecap="round"/>
+    <!-- Inner plasmid telemetry -->
+    <circle r="92" fill="#0f172a" fill-opacity="0.88" stroke="#334155" stroke-width="2"/>
+    <text y="-16" text-anchor="middle" font-family="ui-monospace, monospace" font-size="22" font-weight="900" fill="#e2e8f0">pLC-GFP</text>
+    <text y="14" text-anchor="middle" font-family="ui-monospace, monospace" font-size="17" font-weight="800" fill="#6ee7b7">3.44 – 4.78 kb</text>
+    <text y="42" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" font-weight="700" fill="#38bdf8">NOT • AND • GFP</text>
+  </g>
+  <!-- Logic-gate sigmoidal wave card -->
+  <rect x="404" y="54" width="196" height="124" rx="16" fill="#0f172a" stroke="#34d399" stroke-width="2"/>
+  <path d="M 426,148 L 468,148 C 492,148 504,84 532,84 L 580,84" fill="none" stroke="#34d399" stroke-width="4.5" stroke-linecap="round" filter="url(#glow)"/>
+  <text x="424" y="78" font-family="ui-monospace, monospace" font-size="13" font-weight="900" fill="#6ee7b7">0 / 1 LOGIC</text>
+  <text x="424" y="166" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#94a3b8">~5% leak → 95% ON</text>
+  <!-- Glowing 365 nm UV agar colonies plate -->
+  <g transform="translate(502, 314)">
+    <circle r="92" fill="url(#uvDish)" stroke="#818cf8" stroke-width="5"/>
+    <g filter="url(#glow)">
+      <circle cx="-38" cy="-26" r="7.5" fill="#34d399"/>
+      <circle cx="18" cy="-42" r="6.5" fill="#6ee7b7"/>
+      <circle cx="42" cy="-6" r="7.2" fill="#34d399"/>
+      <circle cx="-12" cy="14" r="8" fill="#34d399"/>
+      <circle cx="24" cy="36" r="6.8" fill="#6ee7b7"/>
+      <circle cx="-40" cy="30" r="6.2" fill="#34d399"/>
+      <circle cx="6" cy="-6" r="5.5" fill="#a7f3d0"/>
+      <circle cx="-18" cy="-46" r="5.8" fill="#34d399"/>
+    </g>
+    <text y="114" text-anchor="middle" font-family="ui-monospace, monospace" font-size="13" font-weight="900" fill="#a5b4fc">365 nm UV → 509 nm</text>
+  </g>
+  <!-- SBOL Legend pill -->
+  <text x="44" y="438" font-family="ui-monospace, monospace" font-size="15" font-weight="800" fill="#94a3b8">pLac → RBS → GFP → T</text>
+</svg>

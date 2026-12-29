@@ -998,8 +998,8 @@ export const RedoxTitrationLab: React.FC<RedoxTitrationLabProps> = ({
       data-lab-mode={contextLabMode}
       className={
         isZeroScrollBench
-          ? 'h-[100dvh] flex flex-col overflow-hidden bg-slate-50 text-slate-900 select-none'
-          : 'min-h-screen flex flex-col bg-slate-50 text-slate-900'
+          ? 'h-[100dvh] flex flex-col overflow-hidden bg-slate-50 text-slate-900 select-none safe-area-lab lab-safe-scroll-landscape'
+          : 'min-h-screen flex flex-col bg-slate-50 text-slate-900 safe-area-lab'
       }
     >
       {/* Compact Sticky Header + Tabs + Permanently Pinned Instruction Banner */}

@@ -1080,8 +1080,8 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
     <div
       className={
         state.scene === 'scene4'
-          ? 'min-h-[100dvh] flex flex-col bg-slate-100 text-slate-900'
-          : 'h-[100dvh] flex flex-col overflow-hidden bg-slate-100 text-slate-900'
+          ? 'min-h-[100dvh] flex flex-col bg-slate-100 text-slate-900 safe-area-lab'
+          : 'h-[100dvh] flex flex-col overflow-hidden bg-slate-100 text-slate-900 safe-area-lab lab-safe-scroll-landscape'
       }
       dir={isAr ? 'rtl' : 'ltr'}
       data-testid="bradford-protein-lab"
@@ -1256,6 +1256,7 @@ export const BradfordProteinLab: React.FC<BradfordProteinLabProps> = ({
                       ? S2_VIEWBOX
                       : S3_VIEWBOX
                 }
+                preserveAspectRatio="xMidYMid meet"
                 className="w-full h-full select-none"
                 direction="ltr"
                 style={{ touchAction: 'none', userSelect: 'none' }}

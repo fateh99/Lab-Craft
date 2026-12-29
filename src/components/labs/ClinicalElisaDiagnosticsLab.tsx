@@ -1502,8 +1502,8 @@ export const ClinicalElisaDiagnosticsLab: React.FC<ClinicalElisaDiagnosticsLabPr
         isEmbedded
           ? 'h-full min-h-0 overflow-hidden'
           : isZeroScrollScene
-            ? 'h-[100dvh] overflow-hidden'
-            : 'min-h-[100dvh]'
+            ? 'h-[100dvh] overflow-hidden safe-area-lab lab-safe-scroll-landscape'
+            : 'min-h-[100dvh] safe-area-lab'
       } flex flex-col bg-slate-50 text-slate-900 select-none`}
       dir={isRtl ? 'rtl' : 'ltr'}
     >

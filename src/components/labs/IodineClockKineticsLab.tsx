@@ -1279,8 +1279,8 @@ export const IodineClockKineticsLab: React.FC<IodineClockKineticsLabProps> = ({
       data-lab-mode={labMode}
       className={
         scene !== 'scene4'
-          ? 'h-[100dvh] flex flex-col overflow-hidden bg-slate-50 text-slate-900 select-none'
-          : 'min-h-screen flex flex-col bg-slate-50 text-slate-900'
+          ? 'h-[100dvh] flex flex-col overflow-hidden bg-slate-50 text-slate-900 select-none safe-area-lab lab-safe-scroll-landscape'
+          : 'min-h-screen flex flex-col bg-slate-50 text-slate-900 safe-area-lab'
       }
     >
       {/* Ultra-Compact Top Header + Scene Tabs */}

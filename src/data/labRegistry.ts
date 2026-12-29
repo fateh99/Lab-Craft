@@ -146,6 +146,20 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     hasFullExamPhysics: true,
     readinessTier: 'release-ready',
   },
+  {
+    id: 'plasmid-genetic-circuits',
+    slug: 'plasmid-genetic-circuits',
+    title: {
+      ar: 'الدارات الجينية وتصميم البلازميد',
+      en: 'Genetic Circuits & Plasmid Design',
+    },
+    domain: 'molecular-biotech',
+    standards: ['SBOL 3', 'iGEM BioBricks', 'Golden Gate', 'pMB1 / AmpR'],
+    hasMediaGuide: false,
+    hasCalculator: false,
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
+  },
 
   // =========================================================================
   // MICROBIOLOGY & CULTURE-MEDIA LABS

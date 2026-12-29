@@ -171,7 +171,7 @@ export function UnifiedLabPadModal({
               transition: { duration: 0.14 },
             }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[84dvh] rounded-3xl bg-white border border-slate-200 shadow-2xl flex flex-col overflow-hidden"
+            className="w-[min(94vw,960px)] max-h-[90dvh] rounded-3xl bg-white border border-slate-200 shadow-2xl flex flex-col overflow-hidden"
           >
             {/* Header */}
             <div className="shrink-0 px-4 sm:px-5 py-3 bg-slate-900 text-white flex items-center justify-between gap-2.5">

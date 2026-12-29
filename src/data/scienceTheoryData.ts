@@ -513,6 +513,27 @@ export function getMissionScienceSpec(
     };
   }
 
+  if (mission.id === 'plasmid-genetic-circuits') {
+    return {
+      moleculeName: {
+        ar: 'الحمض النووي الدائري البلازميدي (\u2066dsDNA\u2069) وبروتين \u2066GFP\u2069',
+        en: 'Circular Plasmid dsDNA & Green Fluorescent Protein (GFP)',
+      },
+      chemicalFormula: 'Promoter → RBS → CDS → rrnB T1 · ori (pMB1) · AmpR (bla) · λ_ex 365 nm / λ_em 509 nm',
+      moleculeRole: {
+        ar: 'يعمل البلازميد كحاسوب حيوي داخل \u2066E. coli\u2069: يوجّه المحفّز (\u2066pLac / pBAD / pTet\u2069) إنزيم \u2066RNAP\u2069 باتجاه \u20665\'→3\'\u2069 لنسخ \u2066mRNA\u2069، ويستقبل \u2066RBS\u2069 الريبوسوم لترجمة البروتين، بينما يوقف \u2066rrnB T1\u2069 النسخ لمنع العبء الأيضي (\u2066-55%\u2069 مستعمرات). تُظهر المفاتيح الجينية تسرّباً قاعدياً طبيعياً (\u2066~3–8% RFU\u2069) بخلاف السيليكون الرقمي.',
+        en: 'Plasmids execute genetic programs inside E. coli: promoters (pLac / pBAD / pTet) orient RNAP 5\'→3\' to transcribe mRNA, RBS recruits ribosomes, and rrnB T1 halts read-through (-55% colony burden). Living switches exhibit realistic basal leakiness (~3–8% RFU) unlike ideal binary silicon.',
+      },
+      sdf: SDF_GLUCOSE,
+      equationLatex:
+        '\\begin{gathered}\\mathrm{pLac\\;(IPTG)} \\xrightarrow{\\mathrm{RNAP}} \\mathrm{TetR} \\dashv \\mathrm{pTet} \\rightarrow \\mathrm{GFP}\\;(\\text{NOT})\\\\ \\mathrm{GFP_{1-10}\\;(IPTG)} + \\mathrm{GFP_{11}\\;(Ara)} \\rightleftharpoons \\mathrm{GFP_{intact}\\;(509\\,nm)}\\;(\\text{AND})\\end{gathered}',
+      equationCaption: {
+        ar: 'آليات عاكس الإشارة \u2066NOT (TetR/pTet)\u2069 وبوابة \u2066AND\u2069 المزدوجة عبر \u2066Split-GFP\u2069',
+        en: 'Mechanisms of the TetR/pTet NOT inverter and bipartite Split-GFP AND gate',
+      },
+    };
+  }
+
   if (mission.id === 'rapid-biochem-id') {
     return {
       moleculeName: {

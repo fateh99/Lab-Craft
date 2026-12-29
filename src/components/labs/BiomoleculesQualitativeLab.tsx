@@ -881,8 +881,8 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
-      className={`h-[100dvh] flex flex-col bg-slate-50 text-slate-900 select-none ${
-        isScrollScene ? 'overflow-hidden' : 'overflow-hidden'
+      className={`h-[100dvh] flex flex-col bg-slate-50 text-slate-900 select-none safe-area-lab ${
+        isScrollScene ? 'overflow-hidden lab-safe-scroll-landscape' : 'overflow-hidden lab-safe-scroll-landscape'
       }`}
     >
       {/* Compact Header */}
@@ -1047,8 +1047,9 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
             <svg
               ref={s1SvgRef}
               viewBox={S1_VIEWBOX}
+              preserveAspectRatio="xMidYMid meet"
               direction="ltr"
-              className="w-full h-full max-w-[460px] select-none"
+              className="w-full h-full max-h-full select-none"
               style={{ touchAction: 'none', userSelect: 'none' }}
               onPointerMove={handleS1PointerMove}
               onPointerUp={handleS1PointerUp}
@@ -1317,8 +1318,9 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
             <svg
               ref={s2SvgRef}
               viewBox={S2_VIEWBOX}
+              preserveAspectRatio="xMidYMid meet"
               direction="ltr"
-              className="w-full h-full max-w-[460px] select-none"
+              className="w-full h-full max-h-full select-none"
               style={{ touchAction: 'none', userSelect: 'none' }}
               onPointerMove={handleS2PointerMove}
               onPointerUp={handleS2PointerUp}

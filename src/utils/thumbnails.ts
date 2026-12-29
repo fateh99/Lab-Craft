@@ -37,6 +37,7 @@ import simRedoxTitration from '../assets/images/redox_titration_thumb_1797629116
 import simUvVisBeerLambert from '../assets/images/uv_vis_beer_lambert_thumb_1798493515398.jpg';
 import simBiomoleculesQualitative from '../assets/images/biomolecules_qualitative_thumb.svg';
 import simBradfordProtein from '../assets/images/bradford_protein_thumb.svg';
+import simPlasmidGeneticCircuits from '../assets/images/plasmid_genetic_circuits_thumb.svg';
 import simPatientDiagnosticJourney from '../assets/images/patient_diagnostic_journey_thumb.svg';
 import { ThumbnailKey } from '../types/lab';
 
@@ -199,6 +200,10 @@ export const SIMULATION_THUMBNAILS: Record<
   'bradford-protein-assay': {
     src: simBradfordProtein,
     fallbackGradient: 'from-slate-900 via-blue-900 to-amber-900',
+  },
+  'plasmid-genetic-circuits': {
+    src: simPlasmidGeneticCircuits,
+    fallbackGradient: 'from-slate-950 via-indigo-950 to-emerald-900',
   },
   'patient-diagnostic-journey': {
     src: simPatientDiagnosticJourney,

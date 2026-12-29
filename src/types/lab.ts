@@ -80,6 +80,7 @@ export type ThumbnailKey =
   | 'uv-vis-beer-lambert'
   | 'biomolecules-qualitative-tests'
   | 'bradford-protein-assay'
+  | 'plasmid-genetic-circuits'
   | 'patient-diagnostic-journey';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';

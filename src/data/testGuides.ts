@@ -22,6 +22,7 @@ export type TestStartGuideId =
   | 'uv-vis-beer-lambert'
   | 'biomolecules-qualitative-tests'
   | 'bradford-protein-assay'
+  | 'plasmid-genetic-circuits'
   | 'rapid-biochem-id'
   | 'imvic-tsi-id'
   | 'ziehl-neelsen-afb'
@@ -776,6 +777,48 @@ export const TEST_START_GUIDES: Readonly<
     labTip: {
       ar: 'احذر فخاخ المختبر: التصفير على \u2066dH₂O\u2069 يضيف \u2066+0.450 A\u2069، وخلية \u20660.50 cm\u2069 تنصف القراءة (\u2066−50%\u2069)، والخلية المصبوغة تضيف \u2066+0.110 A\u2069!',
       en: 'Avoid bench traps: dH₂O blanking adds +0.450 A, 0.50 cm cuvettes halve readings (−50%), and stained cuvettes add +0.110 A!',
+    },
+  },
+  'plasmid-genetic-circuits': {
+    id: 'plasmid-genetic-circuits',
+    title: {
+      ar: 'الدارات الجينية وتصميم البلازميد (SBOL • NOT • AND Split-GFP)',
+      en: 'Genetic Circuits & Plasmid Design (SBOL • NOT • AND Split-GFP)',
+    },
+    objective: {
+      ar: 'تصميم وتجميع بلازميد دائري فعّال في E. coli وتحقيق جدول الحقيقة والتحقق تحت 365 nm UV.',
+      en: 'Design and assemble a functional E. coli plasmid matching target truth tables under 365 nm UV.',
+    },
+    steps: [
+      {
+        icon: 'flask',
+        ar: 'اسحب أجزاء \u2066DNA (Promoter, RBS, CDS, T, ori, AmpR)\u2069 للحلقة، وانقر على أي قطعة لقلبها \u2066180° (5\'→3\')\u2069.',
+        en: 'Drag DNA parts onto the plasmid ring; tap any part to flip 180° (5\'→3\' ↔ 3\'←5\').',
+      },
+      {
+        icon: 'pipette',
+        ar: 'اسحب عبوة \u2066T4 DNA Ligase\u2069 فوق الحلقة لإغلاق شقوق \u20665\'-P / 3\'-OH\u2069 قبل التحوّل.',
+        en: 'Drag T4 DNA Ligase over the ring to seal 5\'-P / 3\'-OH backbone nicks.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'في المشهد 2 اسحب قطّارات \u2066IPTG\u2069 و\u2066Arabinose\u2069 فوق الآبار وشاهد حركة \u2066RNAP\u2069 والريبوسوم حيّاً.',
+        en: 'In Scene 2, hold IPTG / Arabinose droppers over wells and watch live RNAP & ribosome execution.',
+      },
+      {
+        icon: 'check',
+        ar: 'في المشهد 3 ازرع \u2066100 µL\u2069 على \u2066LB + Amp\u2069، افرد ذهاباً وإياباً، احضن \u206616 h (37.0 °C)\u2069، وشغّل \u2066365 nm UV\u2069.',
+        en: 'In Scene 3, plate 100 µL on LB + Amp, spread back-and-forth, incubate 16 h (37.0 °C), and toggle 365 nm UV.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'أجزاء DNA و T4 DNA Ligase', en: 'DNA Parts & T4 DNA Ligase' },
+      { id: 'drag-drop', ar: 'قطّارات IPTG / Arabinose / غسيل', en: 'IPTG / Arabinose / Wash Droppers' },
+      { id: 'tap-equip', ar: 'موزّع معقّم وحاضنة 37°C ومفتاح UV', en: 'Spreader, 37°C Incubator & UV Switch' },
+    ],
+    labTip: {
+      ar: 'احذر: حذف المُنهي \u2066T\u2069 يسبّب تسريب نسخ ويخفض المستعمرات \u206655%\u2069، وترك البلازميد بلا لحام يُنهي الناتج إلى \u20660–4\u2069 مستعمرات فقط!',
+      en: 'Watch out: missing terminator T causes read-through (-55% colonies), and skipping ligation drops yield to 0–4 colonies!',
     },
   },
   'rapid-biochem-id': {
@@ -1914,6 +1957,7 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'uv-vis-beer-lambert': 'uv-vis-beer-lambert',
   'biomolecules-qualitative-tests': 'biomolecules-qualitative-tests',
   'bradford-protein-assay': 'bradford-protein-assay',
+  'plasmid-genetic-circuits': 'plasmid-genetic-circuits',
   'rapid-biochem-id': 'rapid-biochem-id',
   'imvic-tsi-id': 'imvic-tsi-id',
   'ziehl-neelsen-afb': 'ziehl-neelsen-afb',

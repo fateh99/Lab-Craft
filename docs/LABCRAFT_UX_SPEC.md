@@ -40,3 +40,16 @@ This document defines the non-negotiable engineering and visual standards for ev
 - Reference lab photos are revealed only when image loading succeeds (`status === 'loaded'`).
 - While loading or when missing (`404`), collapse empty grey placeholder rectangles completely and display the crisp schematic SVG with a compact subtle caption (`رسم توضيحي • الصورة المرجعية قيد الإضافة`).
 - Never display external photo credits beneath an SVG fallback.
+
+## 8. Responsive Orientation & Tablet Support (All 4 Viewport Classes)
+- Every LabCraft simulation and overlay **must** render cleanly without clipping, horizontal overflow, or stretched SVG artwork across all four viewport classes:
+  - **Phone Portrait:** `390×844` (and compact `360×740`) — zero-scroll vertical stack (`phone-portrait`).
+  - **Phone Landscape:** `844×390` / `915×412` (`height <= 560px`) — slim header + 2-pane split or safe landscape scroll (`lab-safe-scroll-landscape`, `phone-landscape`).
+  - **Tablet Portrait:** `768×1024` / `820×1180` — spacious centered `max-w-3xl` layout (`tablet-portrait`).
+  - **Tablet Landscape:** `1024×768` / `1180×820` / `1366×1024` — balanced RTL-aware 2-column workspace (`tablet-landscape`).
+- Use `src/hooks/useViewportLayout.ts` (`classifyViewportLayout` + `orientationVersion`) and `src/components/common/ResponsiveLabShell.tsx` for new/overhauled labs.
+- Enable `viewport-fit=cover` in `index.html` and apply `.safe-area-lab` padding for notched devices in portrait and landscape.
+- Set `preserveAspectRatio="xMidYMid meet"` on primary bench `<svg>` canvases and avoid brittle phone-only width locks (`max-w-[440px]`).
+- Cancel active mid-air pointer drags/pours cleanly whenever `orientationVersion` increments.
+- Overlay cues (`DomGhostDragCue`) must observe `ResizeObserver`, `orientationchange`, and `visualViewport.resize` to stay locked onto moved targets after rotation.
+

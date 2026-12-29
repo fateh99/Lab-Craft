@@ -212,7 +212,29 @@ export const DomGhostDragCue: React.FC<DomGhostDragCueProps> = ({
       rafRef.current = window.requestAnimationFrame(tick);
     };
     rafRef.current = window.requestAnimationFrame(tick);
-    window.addEventListener('resize', sync, { passive: true });
+
+    let settleTimer: number | null = null;
+    const syncAfterRotation = () => {
+      sync();
+      if (settleTimer !== null) window.clearTimeout(settleTimer);
+      settleTimer = window.setTimeout(() => {
+        window.requestAnimationFrame(() => window.requestAnimationFrame(sync));
+      }, 120);
+    };
+
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(sync);
+      ro.observe(document.documentElement);
+      const fromEl = fromSelector ? document.querySelector(fromSelector) : null;
+      const toEl = toSelector ? document.querySelector(toSelector) : null;
+      if (fromEl) ro.observe(fromEl);
+      if (toEl) ro.observe(toEl);
+    }
+
+    window.addEventListener('resize', syncAfterRotation, { passive: true });
+    window.addEventListener('orientationchange', syncAfterRotation, { passive: true });
+    window.visualViewport?.addEventListener('resize', syncAfterRotation, { passive: true });
     window.addEventListener('scroll', sync, { passive: true, capture: true });
 
     return () => {
@@ -220,7 +242,14 @@ export const DomGhostDragCue: React.FC<DomGhostDragCueProps> = ({
         window.cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
       }
-      window.removeEventListener('resize', sync);
+      if (settleTimer !== null) {
+        window.clearTimeout(settleTimer);
+        settleTimer = null;
+      }
+      ro?.disconnect();
+      window.removeEventListener('resize', syncAfterRotation);
+      window.removeEventListener('orientationchange', syncAfterRotation);
+      window.visualViewport?.removeEventListener('resize', syncAfterRotation);
       window.removeEventListener('scroll', sync, { capture: true });
     };
   }, [active, visible, fromSelector, toSelector, actionType]);
