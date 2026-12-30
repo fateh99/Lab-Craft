@@ -2091,6 +2091,107 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
     },
   },
+  'tlc-rf-chromatography': {
+    labId: 'tlc-rf-chromatography',
+    title: {
+      ar: 'كروماتوغرافيا الطبقة الرقيقة (TLC) وحساب Rf',
+      en: 'Thin-Layer Chromatography (TLC) & Rf Determination',
+    },
+    trackLabel: {
+      ar: 'الكيمياء التحليلية والرقابة الدوائية',
+      en: 'Analytical Chemistry & Pharma QC',
+    },
+    standardCode: 'USP <621> · Ph. Eur. 2.2.27 · Silica Gel 60 F₂₅₄',
+    overview: {
+      objective: {
+        ar: 'تحديد هوية مكوّنات مستخلص أقراص مسكنات الألم والتحقق من حد شائبة حمض الساليسيليك (1%) عبر التنقيط المرافق وحساب Rf.',
+        en: 'Identify analgesic tablet/API components and verify the 1% salicylic acid limit via co-spotting on Silica Gel 60 F₂₅₄ and Rf measurement.',
+      },
+      importance: {
+        ar: 'طريقة دستورية سريعة وموثوقة للتحقق الأولي من الهوية والنقاء قبل التوجه لتحليل HPLC الكمي وتجسير مثالي لمختبر تصنيع الأسبرين.',
+        en: 'Fast pharmacopeial QC screen for identity and hydrolysis impurities, bridging directly into Aspirin synthesis and HPLC.',
+      },
+      specimenContext: {
+        ar: 'تبدأ التجربة بقناني مرجعية جاهزة ومعتمدة (1.0 mg/mL) لتوفير الوقت؛ مع التنويه بأن وزن المعايير الصلبة يخضع للمعيار A (ميزان HPLC التحليلي + TARE + ملعقة).',
+        en: 'Uses certified pre-prepared standard vials (1.0 mg/mL) for brisk ~8 min pacing; solid reference weighing follows Standard A (HPLC analytical balance + TARE + spatula).',
+      },
+      keyEquipment: [
+        { ar: 'صفيحة \u2066Silica Gel 60 F₂₅₄\u2069 (طور ثابت قطبي بمؤشر تألّق قصير الموجة)', en: 'Silica Gel 60 F₂₅₄ plate (polar normal phase with fluorescent indicator)' },
+        { ar: 'حجرة تطوير زجاجية بغطاء محكم وورقة ترشيح داخل خزانة الأبخرة', en: 'Sealed glass developing chamber with filter-paper wick inside fume hood' },
+        { ar: 'مصباحا \u2066UV 254 / 365 nm\u2069 بدرع وقاية، وحجرة بخار اليود \u2066I₂\u2069', en: 'Shielded UV 254 / 365 nm cabinet & reversible amber I₂ vapor jar' },
+      ],
+    },
+    missions: [
+      {
+        id: 'tlc-1',
+        order: 1,
+        guidedTitle: { ar: 'تحضير الطور المتحرك وإشباع الحجرة', en: 'Prepare mobile phase & saturate chamber' },
+        realisticTitle: { ar: 'ضبط نسبة 70:28:2 ومنع غمر خط الأساس', en: 'Measure 70:28:2 ratio & prevent submerged origin' },
+        guidedHint: {
+          ar: 'اسكب \u20667.0 mL EtOAc + 2.8 mL n-Hexane + 0.2 mL AcOH\u2069 ثم ثبّت ورقة الترشيح وأغلق الغطاء.',
+          en: 'Pour 7.0 mL EtOAc + 2.8 mL n-Hexane + 0.2 mL AcOH, install wick, and seal lid to 100% vapor.',
+        },
+      },
+      {
+        id: 'tlc-2',
+        order: 2,
+        guidedTitle: { ar: 'رسم خط الرصاص والتنقيط بالأنبوب الشعري', en: 'Draw pencil origin & capillary spotting' },
+        realisticTitle: { ar: 'تجنب الحبر واليد العارية والتلوث العابر', en: 'Avoid ink pen, bare hands & carryover' },
+        guidedHint: {
+          ar: 'ارسم الخط بالرصاص عند \u20661.0–1.5 cm\u2069 وبدّل الأنبوب الشعري لكل قنينة عبر سلة الزجاج.',
+          en: 'Draw pencil baseline at 1.0–1.5 cm and discard capillary in the glass waste bin between vials.',
+        },
+      },
+      {
+        id: 'tlc-3',
+        order: 3,
+        guidedTitle: { ar: 'التطوير والكشف وحساب Rf', en: 'Develop, detect & calculate Rf' },
+        realisticTitle: { ar: 'إيقاف 80–85%، تعليم الجبهة، والقياس من الصفر الصحيح', en: 'Stop at 80–85%, mark wet front & measure from origin' },
+        guidedHint: {
+          ar: 'أخرج الصفيحة عند \u206680–85%\u2069، حدّد الجبهة فوراً، أغلق درع \u2066UV\u2069، ثم حاذِ \u20660 mm\u2069 لخط الرصاص.',
+          en: 'Lift plate at 80–85%, mark front immediately, close UV shield, and zero the ruler at the origin line.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'في كروماتوغرافيا الطور العادي على \u2066Silica Gel 60 F₂₅₄\u2069 يحتبس الطور الثابت القطبي المركبات الأعلى قطبية أطول (\u2066Caffeine ~0.16 < Paracetamol ~0.34 < Aspirin ~0.56 < Salicylic acid ~0.68\u2069). وجود \u20662% AcOH\u2069 يقمع تأيّن \u2066-COOH\u2069 فيمنع التذيّل. وتبقى قيم \u2066Rf\u2069 تقريبية وتتأثر بالرطوبة ودفعة السيليكا لذا يُعدّ التنقيط المرافق على نفس الصفيحة إلزامياً.',
+        en: 'In normal-phase TLC on polar Silica Gel 60 F₂₅₄, more polar analytes retain longer (Caffeine ~0.16 < Paracetamol ~0.34 < Aspirin ~0.56 < Salicylic acid ~0.68; intramolecular H-bonding reduces SA polarity). Trace 2% acetic acid suppresses -COOH tailing. Exact Rf values shift with humidity, temperature & batch, making co-spotting on the same plate mandatory.',
+      },
+      mechanism: {
+        ar: 'تحت \u2066UV 254 nm\u2069 تتألّق خلفية \u2066F₂₅₄\u2069 بالأخضر وتظهر البقع العطرية داكنة (إخماد التألق)، بينما تحت \u2066UV 365 nm\u2069 يتوهج حمض الساليسيليك وحده بالأزرق السماوي الساطع. أما بخار \u2066I₂\u2069 فيصبغ المركبات العضوية وبصمات الأصابع بالبني المصفر بشكل عكوس.',
+        en: 'Under UV 254 nm, F₂₅₄ silica glows bright green while conjugated aromatic spots quench dark purple-black. Under UV 365 nm, salicylic acid uniquely fluoresces bright sky-blue. Amber I₂ vapor reversibly stains organic compounds (and bare-hand fingerprint oils) yellow-brown.',
+      },
+      equations: [
+        {
+          formula: 'Rf = d_spot / d_front   (0.00 ≤ Rf ≤ 1.00)',
+          description: {
+            ar: 'معامل الاحتباس لاوحدي ويُقاس دائماً من خط الرصاص بنفس الوحدة.',
+            en: 'Unitless retention factor measured from the pencil origin line with matching units.',
+          },
+        },
+        {
+          formula: 'C₁ × V₁ = C₂ × V₂   |   1.0% w/v = 10.0 mg/mL',
+          description: {
+            ar: 'تحضير معيار حد الشائبة 1% (0.10 mg/mL) من محلول أم (10.0 mg/mL): V₁ = 100 µL في 10.0 mL.',
+            en: 'Preparing a 1% impurity limit standard (0.10 mg/mL) from 10.0 mg/mL stock: V₁ = 100 µL in 10.0 mL.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        { parameter: { ar: 'نسبة الطور المتحرك', en: 'Mobile Phase Ratio' }, limit: 'EtOAc:Hex:AcOH 70:28:2' },
+        { parameter: { ar: 'عمق المذيب وخط الأساس', en: 'Depth vs Origin' }, limit: '0.5–0.7 cm < 1.0–1.5 cm' },
+        { parameter: { ar: 'نافذة إيقاف الجبهة', en: 'Front Stop Window' }, limit: '80–85% plate height' },
+      ],
+      pitfalls: [
+        { ar: 'قلم الحبر الجاف ينحلّ في المذيب وتصعد أصباغه مفسدةً الصفيحة — استخدم الرصاص فقط.', en: 'Ballpoint ink dyes elute up every lane — always draw the origin line with graphite pencil.' },
+        { ar: 'غمر خط البداية بالمذيب (العمق ≥ الخط) يذيب البقع مباشرة في الحجرة.', en: 'Solvent depth ≥ origin line dissolves spots directly into the pool instead of separating them.' },
+        { ar: 'إعادة استخدام أنبوب شعري ملوث ينتج بقعاً شبحية مضللة؛ واللمس باليد يظهر في بخار \u2066I₂\u2069.', en: 'Reusing dirty capillaries adds ghost bands; bare-hand oils stain in I₂ vapor.' },
+        { ar: 'تشغيل \u2066UV\u2069 دون درع حماية خطر على العين، ومحاذاة \u20660 mm\u2069 لحافة الصفيحة تشوّه قيمة \u2066Rf\u2069.', en: 'Unshielded UV risks eye injury, and aligning ruler 0 mm to the plate edge adds a systematic offset error.' },
+        { ar: 'ترك الجبهة تصل إلى \u2066100%\u2069 أو التأخر في تعليمها بالرصاص يجعل قياس \u2066d_front\u2069 غير صالح.', en: 'Running solvent off the top (100%) or letting the wet front evaporate invalidates d_front and Rf.' },
+      ],
+    },
+  },
 } satisfies Record<
   | 'chem-hplc-paracetamol-assay'
   | 'pharma-hplc-assay'
@@ -2109,6 +2210,7 @@ export const PHARMA_CHEM_LAB_PAD = {
   | 'uv-vis-beer-lambert'
   | 'biomolecules-qualitative-tests'
   | 'bradford-protein-assay'
+  | 'tlc-rf-chromatography'
   | 'plasmid-genetic-circuits',
   LabPadContent
 >;

@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#052e16"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="uvSilica" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4ade80"/>
+      <stop offset="55%" stop-color="#86efac"/>
+      <stop offset="100%" stop-color="#22c55e"/>
+    </linearGradient>
+    <linearGradient id="glassShine" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="28%" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.14"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#bg)"/>
+
+  <!-- Subtle bench surface -->
+  <rect x="0" y="294" width="640" height="66" fill="#0b1220"/>
+  <line x1="0" y1="294" x2="640" y2="294" stroke="#334155" stroke-width="2"/>
+
+  <!-- Developing chamber silhouette (left) -->
+  <g transform="translate(88, 92)">
+    <rect x="0" y="18" width="132" height="190" rx="8" fill="#1e293b" fill-opacity="0.65" stroke="#94a3b8" stroke-width="3"/>
+    <rect x="-8" y="4" width="148" height="16" rx="4" fill="#cbd5e1" fill-opacity="0.8"/>
+    <rect x="12" y="170" width="108" height="30" rx="2" fill="#38bdf8" fill-opacity="0.45"/>
+    <line x1="12" y1="170" x2="120" y2="170" stroke="#e0f2fe" stroke-width="2"/>
+    <rect x="26" y="44" width="80" height="148" rx="3" fill="#f8fafc" fill-opacity="0.9"/>
+    <line x1="30" y1="162" x2="102" y2="162" stroke="#475569" stroke-width="1.5" stroke-dasharray="3 2"/>
+    <line x1="30" y1="74" x2="102" y2="74" stroke="#0284c7" stroke-width="1.5"/>
+    <rect x="0" y="18" width="132" height="190" rx="8" fill="url(#glassShine)"/>
+  </g>
+
+  <!-- Central glowing Silica Gel 60 F254 TLC plate under UV 254 nm -->
+  <g transform="translate(278, 34)">
+    <rect x="-12" y="-12" width="236" height="284" rx="18" fill="#22c55e" fill-opacity="0.16"/>
+    <rect x="0" y="0" width="212" height="260" rx="6" fill="url(#uvSilica)" stroke="#dcfce7" stroke-width="3"/>
+    <!-- Pencil origin & solvent front lines -->
+    <line x1="12" y1="226" x2="200" y2="226" stroke="#064e3b" stroke-width="1.6" stroke-dasharray="4 3"/>
+    <line x1="12" y1="38" x2="200" y2="38" stroke="#064e3b" stroke-width="1.6"/>
+    <!-- Lanes: S1 ASA, S2 PCM, S3 CAF, S4 SA, U -->
+    <g fill="#2e1065" opacity="0.86">
+      <ellipse cx="38" cy="121" rx="10" ry="7"/>
+      <ellipse cx="76" cy="162" rx="10" ry="7"/>
+      <ellipse cx="114" cy="196" rx="10" ry="7"/>
+      <ellipse cx="150" cy="98" rx="10" ry="7"/>
+      <ellipse cx="182" cy="121" rx="10" ry="7"/>
+      <ellipse cx="182" cy="98" rx="9" ry="6" fill="#4c1d95" opacity="0.78"/>
+    </g>
+    <!-- Lane ticks -->
+    <g fill="#064e3b" font-family="monospace" font-size="11" font-weight="700" text-anchor="middle">
+      <text x="38" y="246">S1</text>
+      <text x="76" y="246">S2</text>
+      <text x="114" y="246">S3</text>
+      <text x="150" y="246">S4</text>
+      <text x="182" y="246">U</text>
+    </g>
+    <!-- Subtle UV 365 blue highlight badge on salicylic impurity -->
+    <ellipse cx="150" cy="98" rx="14" ry="11" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-dasharray="2 2"/>
+  </g>
+
+  <!-- Minimal label (bottom-right) -->
+  <g transform="translate(524, 240)">
+    <rect x="0" y="0" width="90" height="44" rx="10" fill="#0f172a" fill-opacity="0.82" stroke="#4ade80" stroke-opacity="0.45" stroke-width="1.5"/>
+    <text x="45" y="20" fill="#86efac" font-family="monospace" font-size="13" font-weight="800" text-anchor="middle">TLC • Rf</text>
+    <text x="45" y="35" fill="#cbd5e1" font-family="monospace" font-size="9.5" font-weight="700" text-anchor="middle">UV 254 / 365</text>
+  </g>
+</svg>

@@ -8,6 +8,7 @@ import {
   Usp81DilutionSource,
   Usp81DilutionTarget,
   Usp81Evaluation,
+  Usp81PlateOrientation,
   Usp81State,
   Usp81VerdictChoice,
   Usp81WellId,
@@ -32,6 +33,7 @@ import {
   evaluateUsp81Run,
   getUsp81Profile,
   isReadyToSubmitUsp81,
+  isSeedAgarTempInSpec,
   isStockSolutionReady,
   isWeightInSpec,
   logUsp81ZoneMm,
@@ -41,6 +43,8 @@ import {
   selectUsp81AssayMode,
   selectUsp81PotencyChoice,
   selectUsp81Verdict,
+  setPlateOrientation,
+  setSeedAgarTempC,
   startUsp81Incubation,
   stepUsp81Incubation,
   swirlVolumetricFlask,
@@ -86,15 +90,17 @@ type ToastState = BilingualToastState;
 
 /**
  * Complete End-to-End 4-Scene Pharmacopoeial QC Simulation:
- * Microbiological Assay of Antibiotics & Antifungals — Agar Well Diffusion (USP <81>).
+ * Microbiological Assay of Antibiotics & Antifungals (USP <81> / Ph. Eur. 2.7.2).
+ * Note: USP <81> formally specifies stainless-steel/porcelain cylinders (cylinder-plate);
+ * punched Ø 8 mm agar wells/cavities are explicitly recognized in Ph. Eur. 2.7.2 & adapted QC assays.
  * - Official Tracks:
  *   1) Antibacterial: Gentamicin · S. epidermidis ATCC 12228 · Medium No. 11 (pH 8.0) · Buffer No. 3 (pH 8.0) · 32–35 °C (16–18 h)
  *   2) Antifungal: Nystatin · S. cerevisiae ATCC 2601 · Medium No. 19 (pH 6.0) · DMF -> Buffer No. 6 (pH 6.0) · 29–31 °C (18–24 h)
  * - 4 Hands-On Kinetic Scenes:
- *   1) Analytical Weighing (40.0 ± 0.5 mg) & 100 mL Stock Solution (400 µg/mL)
- *   2) 1:10 & 1:2 Serial Dilution Series (S3: 40 -> S2: 20 -> S1: 10 µg/mL)
- *   3) Punching Ø 8 mm Wells, 100 µL Aseptic Dosing & Incubation
- *   4) Millimeter Ruler, Semi-Log Standard Curve & USP <81> Potency Verdict
+ *   1) RS Potency/LOD-Corrected Weighing & 100 mL Stock Solution (400 µg/mL)
+ *   2) 2+2 Dilution Series (RS Stock -> S2 20 -> S1 10; Sample U2 20 -> U1 10 µg/mL)
+ *   3) Seed Agar Temp (48–50 °C), Ø 8 mm Wells, 100 µL Dosing & Flat Upright Incubation
+ *   4) 0.1 mm Caliper, Ph. Eur. 2.7.2 2+2 Parallel-Line Plot & Potency Verdict
  */
 export function Usp81Workbench({
   muted,
@@ -160,13 +166,15 @@ export function Usp81Workbench({
           label: isAr ? 'صفّر الميزان' : 'Tare balance',
         };
       }
-      if (state.weighedMg < 39.5) {
+      if (state.weighedMg < profile.targetWeightMg - profile.weightToleranceMg) {
         return {
           stepKey: 'usp81-s1-weigh',
           fromSelector: '[data-testid="usp81-spatula"]',
           toSelector: '[data-testid="usp81-weigh-boat"]',
           actionType: 'drag',
-          label: isAr ? 'زن 40 مغ' : 'Weigh 40 mg',
+          label: isAr
+            ? `زن ${profile.targetWeightMg.toFixed(1)} مغ`
+            : `Weigh ${profile.targetWeightMg.toFixed(1)} mg`,
         };
       }
       if (!state.powderInFlask) {
@@ -199,18 +207,18 @@ export function Usp81Workbench({
         stepKey: 'usp81-s1-next',
         fromSelector: '[data-testid="usp81-proceed-dilution-btn"]',
         actionType: 'tap',
-        label: isAr ? 'إلى التخفيف' : 'Serial dilution',
+        label: isAr ? 'إلى التخفيف' : '2+2 Dilutions',
       };
     }
 
     if (state.scene === 'serial-dilution') {
       const steps: readonly {
-        target: 'S3' | 'S2' | 'S1';
-        source: 'STOCK' | 'S3' | 'S2';
+        target: Usp81DilutionTarget;
+        source: Usp81DilutionSource;
       }[] = [
-        { target: 'S3', source: 'STOCK' },
-        { target: 'S2', source: 'S3' },
+        { target: 'S2', source: 'STOCK' },
         { target: 'S1', source: 'S2' },
+        { target: 'U1', source: 'U2' },
       ];
       const nextStep = steps.find((s) => !state.preparedStandards[s.target]);
       if (!nextStep) {
@@ -247,8 +255,8 @@ export function Usp81Workbench({
           stepKey: `usp81-dil-asp-${nextStep.target}`,
           fromSelector: '[data-testid="usp81-dil-pipette"]',
           toSelector:
-            nextStep.source === 'STOCK'
-              ? '[data-testid="usp81-dil-source-STOCK"]'
+            nextStep.source === 'STOCK' || nextStep.source === 'U2'
+              ? `[data-testid="usp81-dil-source-${nextStep.source}"]`
               : `[data-testid="usp81-dil-tube-${nextStep.source}"]`,
           actionType: 'drag',
           label: isAr ? 'اسحب المحلول' : 'Aspirate',
@@ -350,7 +358,7 @@ export function Usp81Workbench({
       return null;
     }
 
-    const firstUnlogged = (['S1', 'S2', 'S3', 'U'] as const).find(
+    const firstUnlogged = (['S1', 'S2', 'U1', 'U2'] as const).find(
       (id) => state.loggedMm[id] === null
     );
     if (firstUnlogged) {
@@ -358,7 +366,7 @@ export function Usp81Workbench({
         stepKey: `usp81-log-${firstUnlogged}`,
         fromSelector: `[data-testid="usp81-log-btn-${firstUnlogged}"]`,
         actionType: 'tap',
-        label: isAr ? 'سجّل القطر (ملم)' : 'Log zone (mm)',
+        label: isAr ? 'سجّل القطر (0.1 مم)' : 'Log zone (0.1 mm)',
       };
     }
     if (state.selectedVerdict === null) {
@@ -375,7 +383,7 @@ export function Usp81Workbench({
       actionType: 'tap',
       label: isAr ? 'اعتمد التقرير' : 'Submit report',
     };
-  }, [isExamMode, resultModalOpen, labPadOpen, isAr, state]);
+  }, [isExamMode, resultModalOpen, labPadOpen, isAr, profile.targetWeightMg, profile.weightToleranceMg, state]);
 
   const showToast = useCallback((tone: BilingualToastState['tone'], msgOrAr: BilingualMessage, en?: string) => {
       setToast({ id: Date.now(), tone, message: toLocalizedToast(msgOrAr, en) });
@@ -545,9 +553,12 @@ export function Usp81Workbench({
     setState((prev) => tareAnalyticalBalance(prev));
     showToast(
       'success',
-      { ar: 'تم التصفير (0.0000 g) ✓ — اغرف المعيار المرجعي بالملوق وزن 40.0 mg (±0.5 mg).', en: 'Balance tared to 0.0000 g ✓ — scoop Reference Standard with spatula to weigh 40.0 mg (±0.5 mg).' }
+      {
+        ar: `تم التصفير (0.0000 g) ✓ — اغرف المعيار المرجعي (${profile.certifiedPotencyUgPerMg} µg/mg · LOD ${profile.moisturePct}%) بالملوق وزن ${profile.targetWeightMg.toFixed(1)} mg (±${profile.weightToleranceMg.toFixed(1)} mg).`,
+        en: `Balance tared to 0.0000 g ✓ — weigh potency-corrected RS (${profile.certifiedPotencyUgPerMg} µg/mg · LOD ${profile.moisturePct}%): target ${profile.targetWeightMg.toFixed(1)} mg (±${profile.weightToleranceMg.toFixed(1)} mg).`,
+      }
     );
-  }, [isAr, showToast]);
+  }, [profile.certifiedPotencyUgPerMg, profile.moisturePct, profile.targetWeightMg, profile.weightToleranceMg, showToast]);
 
   const handleDispensePowder = useCallback(() => {
     let out = dispensePowderIncrement(state);
@@ -628,7 +639,12 @@ export function Usp81Workbench({
         return res.nextState;
       });
       if (out.status === 'aspirated') {
-        const nextTube = source === 'STOCK' ? 'S3 (40 µg/mL)' : source === 'S3' ? 'S2 (20 µg/mL)' : 'S1 (10 µg/mL)';
+        const nextTube =
+          source === 'STOCK'
+            ? 'S2 (20 µg/mL)'
+            : source === 'S2'
+              ? 'S1 (10 µg/mL)'
+              : 'U1 (10 µg/mL*)';
         showToast(
           'info',
           { ar: `تم السحب من ${source} — فرّغ الآن في الأنبوب ${nextTube}.`, en: `Aspirated from ${source} — dispense into tube ${nextTube}.` }
@@ -646,12 +662,12 @@ export function Usp81Workbench({
             en: `Attempted to aspirate from ${source} before completing the preceding serial dilution.`,
           },
           whyThisHappened: {
-            ar: 'السلسلة القياسية 1:2 (400 → 40 → 20 → 10 µg/mL) تعتمد تراكمياً على تحضير كل أنبوب بالترتيب.',
-            en: 'A 1:2 serial standard curve (400 → 40 → 20 → 10 µg/mL) depends sequentially on each upstream tube.',
+            ar: 'سلسلة المعايير 2+2 (Stock 400 → S2 20 → S1 10 µg/mL) تعتمد على تحضير S2 أولاً قبل S1.',
+            en: 'The 2+2 standard series (Stock 400 → S2 20 → S1 10 µg/mL) requires preparing S2 before diluting to S1.',
           },
           whatIsCorrect: {
-            ar: 'اتبع الترتيب: المحلول الأم 400 ← S3 (40) ← S2 (20) ← S1 (10 µg/mL) مع تبديل الطرف.',
-            en: 'Follow strict serial order: Stock 400 → S3 (40) → S2 (20) → S1 (10 µg/mL) with fresh tips.',
+            ar: 'اتبع الترتيب: Stock (400) ← S2 (20) ← S1 (10)، و U2 (20) ← U1 (10 µg/mL*) مع تبديل الطرف.',
+            en: 'Follow strict order: Stock (400) → S2 (20) → S1 (10), and U2 (20) → U1 (10 µg/mL*) with fresh tips.',
           },
         });
       }
@@ -671,23 +687,23 @@ export function Usp81Workbench({
       if (out.status === 'dispensed') {
         showToast(
           'success',
-          { ar: `تم تحضير المعيار ${target} بنجاح ✓ — ألقِ الطرف في السلة لمنع التلوث الانتقالي.`, en: `Standard ${target} diluted cleanly ✓ — eject tip into bin to prevent carryover.` }
+          { ar: `تم تحضير المحلول ${target} بنجاح ✓ — ألقِ الطرف في السلة لمنع التلوث الانتقالي.`, en: `Solution ${target} diluted cleanly ✓ — eject tip into bin to prevent carryover.` }
         );
       } else if (out.status === 'wrong-tube') {
         logMistakeByCode?.('usp81-dilution-order', {
           stepNumber: 1,
           severity: 'major',
           whatWentWrong: {
-            ar: `تم التفريغ في الأنبوب غير المطابق (${target}) أثناء سلسلة التخفيف 1:2.`,
-            en: `Dispensed into the wrong dilution tube (${target}) during the 1:2 standard series.`,
+            ar: `تم التفريغ في الأنبوب غير المطابق (${target}) أثناء تحضير محاليل 2+2.`,
+            en: `Dispensed into the wrong dilution tube (${target}) during the 2+2 dilution prep.`,
           },
           whyThisHappened: {
-            ar: 'تفريغ تركيز خاطئ في أنبوب معياري يخلّ بنسبة اللوغاريتم 1:2 ويفسد ميل المنحنى القياسي.',
-            en: 'Dispensing into the wrong tube breaks the 1:2 log-concentration spacing and skews standard-curve slope.',
+            ar: 'تفريغ تركيز خاطئ يخلّ بنسبة الجرعات R = 2 ويفسد معادلة الخطوط المتوازية (2+2).',
+            en: 'Dispensing into the wrong tube breaks the R = 2 dose ratio and invalidates the 2+2 parallel-line assay.',
           },
           whatIsCorrect: {
-            ar: 'فرّغ من Stock → S3، ومن S3 → S2، ومن S2 → S1 بالترتيب.',
-            en: 'Dispense sequentially: Stock → S3, S3 → S2, and S2 → S1.',
+            ar: 'فرّغ من Stock → S2، ومن S2 → S1، ومن U2 → U1 بالترتيب مع طرف جديد لكل نقل.',
+            en: 'Dispense sequentially: Stock → S2, S2 → S1, and U2 → U1 with a fresh sterile tip each time.',
           },
         });
       }
@@ -739,6 +755,35 @@ export function Usp81Workbench({
       };
     },
     [state, logMistakeByCode, showToast]
+  );
+
+  const handleChangeAgarTemp = useCallback(
+    (tempC: number) => {
+      setState((prev) => setSeedAgarTempC(prev, tempC));
+      if (tempC > 52) {
+        logMistakeByCode?.('usp81-agar-overheat', {
+          stepNumber: 1,
+          severity: 'major',
+          whatWentWrong: {
+            ar: `تم ضبط حرارة الآغار المنصهر عند ${tempC.toFixed(0)} °C قبل التلقيح (> 52 °C).`,
+            en: `Melted seed agar was set to ${tempC.toFixed(0)} °C prior to inoculation (> 52 °C).`,
+          },
+          whyThisHappened: {
+            ar: 'الحرارة المرتفعة فوق 52 °C تقتل السلالة المرجعية الحساسة وتنتج نمواً غير منتظم أو هالات ضبابية.',
+            en: 'Temperatures above 52 °C thermally shock or kill the sensitive test organism, ruining zone definition.',
+          },
+          whatIsCorrect: {
+            ar: 'برّد الآغار المنصهر إلى 48–50 °C تماماً قبل التلقيح وصب الطبق.',
+            en: 'Cool melted seed agar to 48–50 °C before inoculating and pouring the assay plate.',
+          },
+        });
+        showToast('warning', {
+          ar: `تحذير: ${tempC.toFixed(0)} °C أعلى من 52 °C وتقتل اللقاح! برّد الآغار إلى 48–50 °C.`,
+          en: `Warning: ${tempC.toFixed(0)} °C (> 52 °C) kills the inoculum! Cool agar to 48–50 °C.`,
+        });
+      }
+    },
+    [logMistakeByCode, showToast]
   );
 
   const handleDiscardPlug = useCallback(() => {
@@ -814,8 +859,8 @@ export function Usp81Workbench({
             en: `Loaded antibiotic solution was dispensed into the mismatched agar well (${wellId}).`,
           },
           whyThisHappened: {
-            ar: 'وضع تركيز في غير بئره المرمّز (S1/S2/S3/U) يبدّل أقطار الهالات ويُفسد حساب الانحدار والفعالية.',
-            en: 'Swapping wells misassigns zone diameters to wrong concentrations, invalidating the semi-log regression and % potency.',
+            ar: 'وضع تركيز في غير بئره المرمّز (S1/S2/U1/U2) يبدّل أقطار الهالات ويُفسد حساب الخطوط المتوازية 2+2 والفعالية.',
+            en: 'Swapping wells misassigns zone diameters to wrong doses, invalidating the 2+2 parallel-line calculation and % potency.',
           },
           whatIsCorrect: {
             ar: 'فرّغ كل محلول داخل البئر المطابق لرمزه بالضبط ثم اطرد الطرف قبل الأنبوب التالي.',
@@ -828,13 +873,46 @@ export function Usp81Workbench({
     [state, logMistakeByCode, showToast]
   );
 
+  const handleChangePlateOrientation = useCallback((orientation: Usp81PlateOrientation) => {
+    setState((prev) => setPlateOrientation(prev, orientation));
+    if (orientation === 'inverted') {
+      showToast('warning', {
+        ar: 'تنبيه: قلب الطبق وفيه آبار سائلة (100 µL) سيسكب المحاليل داخل الغطاء ويفسد الهالات!',
+        en: 'Caution: Inverting a plate with liquid wells (100 µL) will spill antibiotic solutions into the lid!',
+      });
+    }
+  }, [showToast]);
+
   const handleLoadPlateIntoIncubator = useCallback(() => {
+    if (state.plateOrientation === 'inverted') {
+      logMistakeByCode?.('usp81-inverted-plate', {
+        stepNumber: 2,
+        severity: 'critical',
+        whatWentWrong: {
+          ar: 'تم إدخال الطبق مقلوباً في الحاضنة أثناء وجود 100 µL سائل داخل الآبار.',
+          en: 'Plate was placed inverted into the incubator while containing 100 µL liquid per well.',
+        },
+        whyThisHappened: {
+          ar: 'على خلاف أطباق الزرع الصلبة العادية، آبار الآغار المعبأة بسائل تتسرب عند قلب الطبق وتتداخل الهالات.',
+          en: 'Unlike solid streak plates, liquid-filled agar wells spill on inversion, causing cross-mixing and distorted halos.',
+        },
+        whatIsCorrect: {
+          ar: 'احضن الطبق مسطّحاً ومستوياً (Flat Upright — غير مقلوب) عند درجة الحرارة الدستورية.',
+          en: 'Incubate strictly flat and upright (non-inverted) at the compendial temperature.',
+        },
+      });
+      showToast('error', {
+        ar: 'خطأ جسيم: أُدخل الطبق مقلوباً! يجب حضن أطباق الآبار السائلة مستوية (Upright).',
+        en: 'Critical SOP error: Plate loaded inverted! Liquid-well plates must incubate flat upright.',
+      });
+    } else {
+      showToast(
+        'info',
+        { ar: `بدأ حضن ${profile.atccStrain} مستوياً (Upright) عند ${profile.incubationTempC} °C لمدة ${profile.incubationHours} ساعة.`, en: `Incubating ${profile.atccStrain} flat upright at ${profile.incubationTempC} °C for ${profile.incubationHours} hours.` }
+      );
+    }
     setState((prev) => startUsp81Incubation(prev));
-    showToast(
-      'info',
-      { ar: `بدأ حضن ${profile.atccStrain} عند ${profile.incubationTempC} °C لمدة ${profile.incubationHours} ساعة.`, en: `Incubating ${profile.atccStrain} at ${profile.incubationTempC} °C for ${profile.incubationHours} hours.` }
-    );
-  }, [isAr, profile.atccStrain, profile.incubationTempC, profile.incubationHours, showToast]);
+  }, [logMistakeByCode, profile.atccStrain, profile.incubationTempC, profile.incubationHours, showToast, state.plateOrientation]);
 
   const handleProceedToPotency = useCallback(() => {
     setState((prev) => advanceToPotencyScene(prev));
@@ -892,8 +970,8 @@ export function Usp81Workbench({
   const goalText = useMemo(() => {
     if (state.scene === 'mode-select') {
       return isAr
-        ? 'اختر مسار المعايرة الميكروبيولوجية الدستوري (USP <81>)'
-        : 'Select Official USP <81> Reference Strain & Assay Track';
+        ? 'اختر مسار المعايرة الميكروبيولوجية (USP <81> / Ph. Eur. 2.7.2)'
+        : 'Select Official Reference Strain & Assay Track (USP <81> / Ph. Eur. 2.7.2)';
     }
     if (state.scene === 'weighing-stock') {
       if (!state.boatOnPan && !state.powderInFlask) {
@@ -906,12 +984,12 @@ export function Usp81Workbench({
           ? 'اضغط زر TARE على الميزان لتصفير القراءة (0.0000 g)'
           : 'Press hardware TARE key on balance to zero (0.0000 g)';
       }
-      if (state.boatOnPan && !isWeightInSpec(state.weighedMg)) {
+      if (state.boatOnPan && !isWeightInSpec(state.weighedMg, state.mode)) {
         return isAr
-          ? `زن 40.0 mg (±0.5 mg) من المعيار المرجعي بالملوق (${state.weighedMg.toFixed(1)} mg)`
-          : `Weigh 40.0 mg (±0.5 mg) Reference Standard with spatula (${state.weighedMg.toFixed(1)} mg)`;
+          ? `زن ${profile.targetWeightMg.toFixed(1)} mg (±${profile.weightToleranceMg.toFixed(1)} mg) مصحّحة للفعالية (${state.weighedMg.toFixed(1)} mg)`
+          : `Weigh potency-corrected RS: ${profile.targetWeightMg.toFixed(1)} mg (±${profile.weightToleranceMg.toFixed(1)} mg) (${state.weighedMg.toFixed(1)} mg)`;
       }
-      if (state.boatOnPan && isWeightInSpec(state.weighedMg)) {
+      if (state.boatOnPan && isWeightInSpec(state.weighedMg, state.mode)) {
         return isAr
           ? 'انقل قارب الوزن الموزون إلى الدورق الحجمي 100 mL'
           : 'Drag weighed boat over 100 mL Volumetric Flask to transfer powder';
@@ -927,30 +1005,35 @@ export function Usp81Workbench({
           : `Swirl volumetric flask gently to dissolve (${state.swirlProgress}%) → 400 µg/mL`;
       }
       return isAr
-        ? 'تم تحضير المحلول الأم 400 µg/mL — انتقل إلى سلسلة التخفيفات'
-        : '400 µg/mL Stock Solution ready — proceed to 1:2 serial dilutions';
+        ? 'تم تحضير المحلول الأم 400 µg/mL — انتقل إلى تخفيفات 2+2'
+        : '400 µg/mL Stock Solution ready — proceed to 2+2 dilutions';
     }
     if (state.scene === 'serial-dilution') {
-      if (!state.preparedStandards.S3) {
-        return isAr
-          ? 'تخفيف 1:10 — اسحب من المحلول الأم (400) إلى S3 (40 µg/mL)'
-          : '1:10 Dilution — transfer Stock (400) → S3 (40 µg/mL) with fresh tip';
-      }
       if (!state.preparedStandards.S2) {
         return isAr
-          ? 'بدّل الطرف العقيم ثم انقل 1:2 من S3 إلى S2 (20 µg/mL)'
-          : 'Swap to fresh sterile tip, then dilute 1:2 from S3 → S2 (20 µg/mL)';
+          ? 'تخفيف 1:20 — اسحب من المحلول الأم (400) إلى S2 (20 µg/mL)'
+          : '1:20 Dilution — transfer Stock (400) → S2 (20 µg/mL) with fresh tip';
       }
       if (!state.preparedStandards.S1) {
         return isAr
           ? 'بدّل الطرف العقيم ثم انقل 1:2 من S2 إلى S1 (10 µg/mL)'
           : 'Swap to fresh sterile tip, then dilute 1:2 from S2 → S1 (10 µg/mL)';
       }
+      if (!state.preparedStandards.U1) {
+        return isAr
+          ? 'بدّل الطرف العقيم ثم انقل 1:2 من U2 (20*) إلى U1 (10 µg/mL*)'
+          : 'Swap to fresh sterile tip, then dilute 1:2 from U2 (20*) → U1 (10 µg/mL*)';
+      }
       return isAr
-        ? 'اكتملت التخفيفات (S3–S1) — انتقل إلى حفر آبار الآغار'
-        : 'Serial standards (S3–S1) ready — proceed to agar well assay';
+        ? 'اكتملت محاليل 2+2 (S1, S2, U1, U2) — انتقل إلى حفر آبار الآغار'
+        : '2+2 solutions ready (S1, S2, U1, U2) — proceed to agar well assay';
     }
     if (state.scene === 'punching') {
+      if (!isSeedAgarTempInSpec(state.agarInocTempC)) {
+        return isAr
+          ? `اضبط حرارة الآغار المنصهر عند 48–50 °C قبل التلقيح (الحالية: ${state.agarInocTempC.toFixed(0)} °C)`
+          : `Cool melted seed agar to 48–50 °C before inoculation (${state.agarInocTempC.toFixed(0)} °C)`;
+      }
       if (state.borerCarryingPlugFor) {
         return isAr
           ? 'أفرغ سدادة الآغار في طبق النفايات الحيوية'
@@ -972,19 +1055,19 @@ export function Usp81Workbench({
       }
       if (!state.plateInIncubator) {
         return isAr
-          ? `اسحب طبق ${profile.atccStrain} إلى حاضنة ${profile.incubationTempC} °C`
-          : `Drag ${profile.atccStrain} plate into ${profile.incubationTempC} °C Incubator`;
+          ? `أدخل طبق ${profile.atccStrain} مستوياً (Upright) إلى حاضنة ${profile.incubationTempC} °C`
+          : `Load ${profile.atccStrain} plate flat upright into ${profile.incubationTempC} °C Incubator`;
       }
       if (!state.incubationComplete) {
         return isAr
           ? `حضن ${profile.atccStrain} · ${Math.round(state.incubationHours)} / ${profile.incubationHours} ساعة`
           : `Incubating ${profile.atccStrain} · ${Math.round(state.incubationHours)} / ${profile.incubationHours} h`;
       }
-      return isAr ? 'اكتمل الحضن — قِس الهالات واحسب الفعالية' : 'Incubated — measure zones & calculate potency';
+      return isAr ? 'اكتمل الحضن — قِس الهالات (0.1 مم) واحسب الفعالية' : 'Incubated — measure zones (0.1 mm) & compute potency';
     }
     return isAr
-      ? 'قِس أقطار الهالات بالمسطرة وارسم المنحنى واحسب الفعالية (%)'
-      : 'Measure zones with ruler, plot semi-log curve & verify % Potency';
+      ? 'قِس أقطار الهالات (0.1 مم) واحسب الفعالية بمعادلة الخطوط المتوازية (2+2)'
+      : 'Measure zones (0.1 mm), verify 2+2 parallel lines & compute % Potency';
   }, [state, isAr, allPunched, allFilled, profile]);
 
   // ==================== RESULT MODAL ROWS & DIAGNOSES ====================
@@ -999,27 +1082,50 @@ export function Usp81Workbench({
     const rows: StudioComparisonRow[] = [
       {
         id: 'weighing-stock',
-        parameter: isAr ? 'الوزن التحليلي والمحلول الأم' : 'Analytical Weight & Stock',
-        target: '40.0 mg (±0.5) · 400 µg/mL',
-        yours: `${state.weighedMg.toFixed(1)} mg · ${state.stockConcUgPerMl.toFixed(0)} µg/mL`,
+        parameter: isAr ? 'الوزن التحليلي والمحلول الأم (مصحّح للفعالية)' : 'RS-Corrected Weight & Stock',
+        target: `${profile.targetWeightMg.toFixed(1)} mg (±${profile.weightToleranceMg.toFixed(1)}) · 400 µg/mL`,
+        yours: `${state.weighedMg.toFixed(1)} mg · ${state.stockConcUgPerMl.toFixed(1)} µg/mL`,
         inSpec: evaluation.weighingOk,
         monoValues: true,
       },
       {
         id: 'serial-dilutions',
-        parameter: isAr ? 'سلسلة التخفيفات القياسية (1:2)' : '1:2 Serial Dilution Series',
-        target: isAr ? 'S3→S2→S1 (0 تلوث)' : 'S3→S2→S1 (0 carryover)',
+        parameter: isAr ? 'تحضير محاليل 2+2 (S2, S1, U1)' : '2+2 Dilution Prep (S2, S1, U1)',
+        target: isAr ? 'Stock→S2→S1 & U2→U1 (0 تلوث)' : 'Stock→S2→S1 & U2→U1 (0 carryover)',
         yours: isAr
           ? `${state.dilutionCarryoverCount} تلوث انتقالي`
           : `${state.dilutionCarryoverCount} carryover`,
         inSpec: evaluation.dilutionAsepticOk,
         monoValues: false,
       },
+      {
+        id: 'seed-agar-temp',
+        parameter: isAr ? 'حرارة تبريد الآغار قبل التلقيح' : 'Seed Agar Cooling Temp',
+        target: '48–50 °C (≤ 52 °C)',
+        yours: `${state.agarInocTempC.toFixed(1)} °C`,
+        inSpec: evaluation.agarTempOk,
+        monoValues: true,
+      },
+      {
+        id: 'plate-orientation',
+        parameter: isAr ? 'وضعية الطبق داخل الحاضنة' : 'Plate Incubation Orientation',
+        target: isAr ? 'مسطّح مستوٍ (Upright)' : 'Flat Upright (non-inverted)',
+        yours:
+          state.invertedPlateHazardCount > 0 || state.plateOrientation === 'inverted'
+            ? isAr
+              ? 'مقلوب (خطر سكب!)'
+              : 'Inverted (spill hazard!)'
+            : isAr
+              ? 'مسطّح مستوٍ ✓'
+              : 'Flat Upright ✓',
+        inSpec: evaluation.plateOrientationOk,
+        monoValues: false,
+      },
       ...evaluation.wellRows.map((row) => ({
         id: `well-${row.id}`,
-        parameter: `${row.id} (${row.concUgPerMl} µg/mL${row.id === 'U' ? ' Lbl' : ''})`,
-        target: `${row.trueZoneMm} mm (±1)`,
-        yours: row.loggedMm !== null ? `${row.loggedMm} mm` : '—',
+        parameter: `${row.id} (${row.concUgPerMl} µg/mL${row.id.startsWith('U') ? ' Lbl' : ''})`,
+        target: `${row.trueZoneMm.toFixed(1)} mm (±0.5)`,
+        yours: row.loggedMm !== null ? `${row.loggedMm.toFixed(1)} mm` : '—',
         inSpec: row.measurementOk,
         monoValues: true,
       })),
@@ -1034,7 +1140,7 @@ export function Usp81Workbench({
       },
       {
         id: 'qc-verdict',
-        parameter: isAr ? 'قرار USP <81> (90.0%–115.0%)' : 'USP <81> Verdict (90.0%–115.0%)',
+        parameter: isAr ? 'قرار المطابقة (90.0%–115.0%)' : 'QC Verdict (90.0%–115.0%)',
         target:
           evaluation.expectedVerdict === 'PASS'
             ? isAr
@@ -1064,16 +1170,36 @@ export function Usp81Workbench({
         id: 'usp81-pass',
         severity: 'success',
         title: isAr
-          ? `تقرير معايرة ميكروبيولوجية دقيق وفق USP <81> (${profile.atccStrain})`
-          : `Accurate USP <81> Potency QC Report (${profile.atccStrain})`,
+          ? `تقرير معايرة ميكروبيولوجية دقيق وفق Ph. Eur. 2.7.2 / USP <81> (${profile.atccStrain})`
+          : `Accurate 2+2 Potency QC Report (${profile.atccStrain})`,
         body:
           evaluation.expectedVerdict === 'PASS'
             ? isAr
-              ? `أتممت الوزن التحليلي وسلسلة التخفيفات 1:2 ومقايسة ${profile.drugAr} (${profile.batchCode}) ضد ${profile.atccStrain} بفعالية ${evaluation.expectedPotencyPct.toFixed(1)}% ضمن حدود 90.0%–115.0% (R² ≥ 0.99).`
-              : `You completed analytical weighing, 1:2 serial dilutions, and agar well diffusion for ${profile.drugEn} (${profile.batchCode}) against ${profile.atccStrain}, confirming ${evaluation.expectedPotencyPct.toFixed(1)}% potency within 90.0%–115.0% (R² ≥ 0.99).`
+              ? `أتممت الوزن المصحّح للفعالية (${profile.targetWeightMg.toFixed(1)} mg)، وتحضير محاليل 2+2، وحضن الطبق مستوياً، وقياس الهالات بدقة 0.1 mm لمقايسة ${profile.drugAr} (${profile.batchCode}) بفعالية ${evaluation.expectedPotencyPct.toFixed(1)}% ضمن 90.0%–115.0%.`
+              : `You completed RS potency-corrected weighing (${profile.targetWeightMg.toFixed(1)} mg), 2+2 dilutions, flat upright incubation, and 0.1 mm caliper reads for ${profile.drugEn} (${profile.batchCode}), confirming ${evaluation.expectedPotencyPct.toFixed(1)}% potency within 90.0%–115.0%.`
             : isAr
               ? `اكتشفت بدقة أن دُفعة ${profile.drugAr} (${profile.batchCode}) ضد ${profile.atccStrain} ضعيفة الفعالية (${evaluation.expectedPotencyPct.toFixed(1)}% < 90.0%) وأصدرت حكم رفض خارج المواصفة (OOS FAIL).`
               : `You accurately identified sub-potent ${profile.drugEn} batch ${profile.batchCode} against ${profile.atccStrain} at ${evaluation.expectedPotencyPct.toFixed(1)}% (< 90.0%) and issued the required OOS FAIL verdict.`,
+      });
+    }
+    if (!evaluation.agarTempOk) {
+      diags.push({
+        id: 'usp81-agar-temp',
+        severity: 'error',
+        title: isAr ? 'ارتفاع حرارة الآغار المنصهر (> 52 °C)' : 'Seed Agar Overheating (> 52 °C)',
+        body: isAr
+          ? 'تُؤدي حرارة الآغار فوق 52 °C عند التلقيح إلى إجهاد أو قتل السلالة القياسية؛ يجب التبريد إلى 48–50 °C قبل الصب.'
+          : 'Inoculating seed agar above 52 °C kills or stresses the sensitive test organism; always cool to 48–50 °C first.',
+      });
+    }
+    if (!evaluation.plateOrientationOk) {
+      diags.push({
+        id: 'usp81-inverted',
+        severity: 'error',
+        title: isAr ? 'قلب الطبق مع آبار سائلة (خطر سكب)' : 'Inverted Liquid-Well Incubation',
+        body: isAr
+          ? 'يجب حضن أطباق آبار الآغار المعبأة بسائل (100 µL) مستوية (Flat Upright) غير مقلوبة لمنع انسكاب المحاليل واختلاط الهالات.'
+          : 'Agar-well plates holding 100 µL liquid per well must incubate flat and upright (non-inverted) to prevent spills.',
       });
     }
     if (evaluation.totalCarryoverCount > 0) {
@@ -1084,8 +1210,8 @@ export function Usp81Workbench({
           ? 'تلوث انتقالي بسبب إعادة استخدام طرف الماصة'
           : 'Pipette Tip Carryover / Cross-Contamination',
         body: isAr
-          ? 'إعادة استخدام الطرف نفسه بين التخفيفات أو بين قوارير المعايير يفسد دقة التراكيز وخطية المنحنى القياسي؛ يجب إلقاء الطرف بعد كل نقل.'
-          : 'Reusing a pipette tip across serial dilutions or standard vials compromises concentration accuracy and curve linearity; always swap to a fresh sterile tip per transfer.',
+          ? 'إعادة استخدام الطرف نفسه بين التخفيفات أو بين قوارير المعايير يفسد دقة التراكيز وتوازي الخطوط 2+2؛ يجب إلقاء الطرف بعد كل نقل.'
+          : 'Reusing a pipette tip across serial dilutions or vials compromises dose accuracy and 2+2 parallelism; always swap tips.',
       });
     }
     if (!evaluation.spacingOk) {
@@ -1103,11 +1229,11 @@ export function Usp81Workbench({
         id: 'usp81-math',
         severity: 'error',
         title: isAr
-          ? 'فروقات في قياس الأقطار أو حساب الفعالية'
-          : 'Zone Measurement or Potency Calculation Discrepancy',
+          ? 'فروقات في قياس الأقطار أو حساب الفعالية (2+2)'
+          : 'Zone Measurement or 2+2 Potency Discrepancy',
         body: isAr
-          ? 'قِس أقطار الهالات الأربعة بدقة (±1 مم) باستخدام المسطرة المليمترية، ثم طبّق معادلة الانحدار الخطي C_calc = 10^((D_U − b)/m) وقارن النسبة مع مجال 90.0%–115.0%.'
-          : 'Measure all four zone diameters within ±1 mm using the ruler, apply C_calc = 10^((D_U − b)/m), and verify % Potency against the 90.0%–115.0% specification.',
+          ? 'قِس أقطار الهالات الأربعة بدقة ±0.5 mm (تدرج 0.1 mm)، ثم طبّق معادلة الخطوط المتوازية (2+2): M = (V/W)×log₁₀(R) حيث %P = 10^M × 100.'
+          : 'Measure all four zones within ±0.5 mm (0.1 mm caliper steps), then apply Ph. Eur. 2.7.2 2+2: M = (V/W)×log₁₀(R) and %P = 10^M × 100.',
       });
     }
 
@@ -1118,6 +1244,9 @@ export function Usp81Workbench({
     profile,
     state.weighedMg,
     state.stockConcUgPerMl,
+    state.agarInocTempC,
+    state.invertedPlateHazardCount,
+    state.plateOrientation,
     state.dilutionCarryoverCount,
     state.selectedPotencyPct,
     state.selectedVerdict,
@@ -1134,9 +1263,9 @@ export function Usp81Workbench({
 
   const sceneSteps: Array<{ id: string; num: string; ar: string; en: string }> = [
     { id: 'weighing-stock', num: '1', ar: 'الوزن والمحلول الأم', en: 'Weigh & Stock' },
-    { id: 'serial-dilution', num: '2', ar: 'التخفيفات 1:2', en: '1:2 Dilutions' },
+    { id: 'serial-dilution', num: '2', ar: 'تخفيفات 2+2', en: '2+2 Dilutions' },
     { id: 'plate-assay', num: '3', ar: 'الآبار والحضن', en: 'Wells & Incubate' },
-    { id: 'potency', num: '4', ar: 'المنحنى والفعالية', en: 'Curve & Potency' },
+    { id: 'potency', num: '4', ar: 'الفعالية 2+2', en: '2+2 Potency' },
   ];
 
   return (
@@ -1245,28 +1374,29 @@ export function Usp81Workbench({
             <div className="w-full max-w-4xl space-y-4 sm:space-y-5">
               <div className="text-center space-y-1.5 px-2">
                 <p className="text-xs font-lab-mono font-bold text-sky-700">
-                  <span dir="ltr" className="inline-block">USP &lt;81&gt;</span> ·{' '}
+                  <span dir="ltr" className="inline-block [unicode-bidi:isolate]">USP &lt;81&gt; · Ph. Eur. 2.7.2</span> ·{' '}
                   {isAr ? 'مختبر ضبط الجودة الدوائي — سلالات ATCC المرجعية' : 'Official Pharmacopoeial ATCC Reference Assays'}
                 </p>
                 <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 text-balance">
                   {isAr ? (
                     <>
-                      اختر مسار المعايرة الميكروبيولوجية الدستوري (
-                      <span dir="ltr" className="inline-block">USP &lt;81&gt;</span>)
+                      اختر مسار المعايرة الميكروبيولوجية (
+                      <span dir="ltr" className="inline-block [unicode-bidi:isolate]">2+2</span>)
                     </>
                   ) : (
-                    'Select Official USP <81> Microbiological Assay Track'
+                    'Select Official 2+2 Microbiological Assay Track'
                   )}
                 </h1>
-                <p className="text-xs sm:text-sm font-medium text-slate-600 max-w-2xl mx-auto">
+                <p className="text-xs sm:text-sm font-medium text-slate-600 max-w-2xl mx-auto leading-relaxed">
                   {isAr ? (
                     <>
-                      سير عمل دوائي كامل من 4 مراحل: الوزن التحليلي (
-                      <span dir="ltr" className="inline-block font-lab-mono">40.0 mg → 400 µg/mL</span>
-                      )، سلسلة التخفيفات <span dir="ltr" className="inline-block font-lab-mono">1:2</span>، حفر وملء آبار الآغار والحضن، ثم المنحنى نصف اللوغاريتمي وقرار الفعالية.
+                      تصميم متوازن <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">2+2 (S1, S2, U1, U2 · R = 2)</span> وفق{' '}
+                      <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">Ph. Eur. 2.7.2</span>: يعتمد{' '}
+                      <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">USP &lt;81&gt;</span> رسمياً على أسطوانات معدنية/خزفية (Cylinder-Plate)، بينما تُعتمَد آبار الآغار المثقوبة (Ø 8 mm) في{' '}
+                      <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">Ph. Eur. 2.7.2</span> ومختبرات ضبط الجودة.
                     </>
                   ) : (
-                    'End-to-end 4-stage pharmacopoeial workflow: Analytical Weighing (40.0 mg → 400 µg/mL), 1:2 Serial Dilutions, Ø 8 mm Agar Well Diffusion & Incubation, and Semi-Log % Potency Verdict.'
+                    'Balanced 2+2 parallel-line layout (S1, S2, U1, U2 · R = 2): USP <81> formally specifies stainless-steel/porcelain cylinders (cylinder-plate), whereas punched Ø 8 mm agar wells/cavities are explicitly recognized in Ph. Eur. 2.7.2 and adapted QC assays.'
                   )}
                 </p>
               </div>
@@ -1347,8 +1477,8 @@ export function Usp81Workbench({
                                 {p.batchCode}
                               </span>
                             </span>
-                            <span dir="ltr" className="font-lab-mono font-bold text-slate-700 inline-block">
-                              RS {p.certifiedPotencyUgPerMg} µg/mg
+                            <span dir="ltr" className="font-lab-mono font-bold text-slate-700 inline-block [unicode-bidi:isolate]">
+                              RS {p.certifiedPotencyUgPerMg} µg/mg · LOD {p.moisturePct}%
                             </span>
                           </div>
                         </div>
@@ -1398,10 +1528,11 @@ export function Usp81Workbench({
           />
         )}
 
-        {/* SCENE 3A — PUNCHING Ø 8 mm AGAR WELLS */}
+        {/* SCENE 3A — SEED AGAR TEMP (48–50 °C) & PUNCHING Ø 8 mm AGAR WELLS */}
         {state.scene === 'punching' && (
           <Usp81Scene1Punching
             state={state}
+            onChangeAgarTemp={handleChangeAgarTemp}
             onPunchWell={handlePunchWell}
             onDiscardPlug={handleDiscardPlug}
             onProceedToScene2={handleProceedToPipetting}
@@ -1411,7 +1542,7 @@ export function Usp81Workbench({
           />
         )}
 
-        {/* SCENE 3B — FILLING 100 µL & INCUBATION */}
+        {/* SCENE 3B — FILLING 100 µL & FLAT UPRIGHT INCUBATION */}
         {state.scene === 'pipetting-incubation' && (
           <Usp81Scene2Pipetting
             state={state}
@@ -1419,6 +1550,7 @@ export function Usp81Workbench({
             onEjectTip={handleEjectTip}
             onAspirateVial={handleAspirateVial}
             onDispenseWell={handleDispenseWell}
+            onChangePlateOrientation={handleChangePlateOrientation}
             onLoadPlateIntoIncubator={handleLoadPlateIntoIncubator}
             onProceedToScene3={handleProceedToPotency}
             onWarn={(msg) => {

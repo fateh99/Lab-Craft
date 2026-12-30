@@ -12,6 +12,7 @@ import {
   getUsp81Profile,
 } from '../../engine/usp81Engine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { labAudio } from '../../utils/audio';
 import {
   Point2D,
@@ -41,24 +42,22 @@ export interface Usp81Scene2DilutionProps {
 const DESKTOP_VB = { width: 820, height: 410 };
 
 const TUBE_SPECS: ReadonlyArray<{
-  id: 'S3' | 'S2' | 'S1' | 'U';
+  id: 'S2' | 'S1' | 'U2' | 'U1';
   concLabel: string;
   ratioLabel: string;
   accentHex: string;
-  isUnknown?: boolean;
+  isSourceOnly?: boolean;
 }> = [
-  { id: 'S3', concLabel: '40 µg/mL', ratioLabel: '1:10', accentHex: '#0D9488' },
-  { id: 'S2', concLabel: '20 µg/mL', ratioLabel: '1:2', accentHex: '#2563EB' },
+  { id: 'S2', concLabel: '20 µg/mL', ratioLabel: '1:20', accentHex: '#0D9488' },
   { id: 'S1', concLabel: '10 µg/mL', ratioLabel: '1:2', accentHex: '#0284C7' },
-  { id: 'U', concLabel: '20 µg/mL', ratioLabel: 'Lbl', accentHex: '#D97706', isUnknown: true },
+  { id: 'U2', concLabel: '20 µg/mL*', ratioLabel: 'Lbl', accentHex: '#D97706', isSourceOnly: true },
+  { id: 'U1', concLabel: '10 µg/mL*', ratioLabel: '1:2', accentHex: '#F59E0B' },
 ];
 
 /**
- * Scene 2 — 1:2 Serial Dilution Series (Stock 400 -> S3 40 -> S2 20 -> S1 10 µg/mL).
- * 100% Zero-Button Tactile Policy:
- * - Attach sterile tip -> aspirate Stock (400 µg/mL) -> dispense into S3 (1:10 -> 40 µg/mL) -> eject tip.
- * - Attach fresh tip -> transfer 1:2 from S3 -> S2 (20 µg/mL) -> eject tip.
- * - Attach fresh tip -> transfer 1:2 from S2 -> S1 (10 µg/mL) -> eject tip.
+ * Scene 2 — Balanced 2+2 Serial Dilution Series (R = D_H / D_L = 2):
+ * - RS Stock (400 µg/mL) -> S2 (20 µg/mL, 1:20) -> S1 (10 µg/mL, 1:2)
+ * - Sample High U2 (nominal 20 µg/mL) -> U1 (nominal 10 µg/mL, 1:2)
  * - Reusing tips across dilutions triggers immediate carryover contamination SOP penalty!
  */
 export function Usp81Scene2Dilution({
@@ -74,6 +73,8 @@ export function Usp81Scene2Dilution({
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
   const isPortrait = useIsPortraitBench();
+  const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
 
   const profile = getUsp81Profile(state.mode);
   const vbW = isPortrait ? PORTRAIT_BENCH_VB.width : DESKTOP_VB.width;
@@ -88,31 +89,35 @@ export function Usp81Scene2Dilution({
 
   const allPrepared = areAllDilutionsPrepared(state);
 
-  // Next logical step for gentle non-intrusive visual highlight
-  const nextRequiredSource: Usp81DilutionSource | null = !state.preparedStandards.S3
-    ? 'STOCK'
+  // Next logical step for gentle non-intrusive visual highlight (hidden in Exam mode)
+  const nextRequiredSource: Usp81DilutionSource | null = isExamMode
+    ? null
     : !state.preparedStandards.S2
-      ? 'S3'
+      ? 'STOCK'
       : !state.preparedStandards.S1
         ? 'S2'
-        : null;
+        : !state.preparedStandards.U1
+          ? 'U2'
+          : null;
 
-  const nextRequiredTarget: Usp81DilutionTarget | null =
-    state.dilutionLoadedSource === 'STOCK'
-      ? 'S3'
-      : state.dilutionLoadedSource === 'S3'
-        ? 'S2'
-        : state.dilutionLoadedSource === 'S2'
-          ? 'S1'
+  const nextRequiredTarget: Usp81DilutionTarget | null = isExamMode
+    ? null
+    : state.dilutionLoadedSource === 'STOCK'
+      ? 'S2'
+      : state.dilutionLoadedSource === 'S2'
+        ? 'S1'
+        : state.dilutionLoadedSource === 'U2'
+          ? 'U1'
           : null;
 
   const needsEject =
+    !isExamMode &&
     state.dilutionTipAttached &&
     state.dilutionLoadedSource === null &&
     state.dilutionTipUsedFor !== null &&
     !allPrepared;
 
-  const needsFreshTip = !state.dilutionTipAttached && !allPrepared;
+  const needsFreshTip = !isExamMode && !state.dilutionTipAttached && !allPrepared;
 
   const layout = useMemo(() => {
     if (isPortrait) {
@@ -120,11 +125,11 @@ export function Usp81Scene2Dilution({
         stockPos: { x: 112, y: 88 },
         bufferPos: { x: 308, y: 88 },
         tubes: {
-          S3: { x: 64, y: 244 },
-          S2: { x: 162, y: 244 },
-          S1: { x: 260, y: 244 },
-          U: { x: 356, y: 244 },
-        } as Record<'S3' | 'S2' | 'S1' | 'U', Point2D>,
+          S2: { x: 64, y: 244 },
+          S1: { x: 162, y: 244 },
+          U2: { x: 260, y: 244 },
+          U1: { x: 356, y: 244 },
+        } as Record<'S2' | 'S1' | 'U2' | 'U1', Point2D>,
         tray: { x: 12, y: 348, width: 396, height: 198 } as Rect2D,
         tipBox: { x: 24, y: 382, width: 116, height: 146 } as Rect2D,
         pipetteHome: { x: 210, y: 454 },
@@ -135,11 +140,11 @@ export function Usp81Scene2Dilution({
       stockPos: { x: 108, y: 150 },
       bufferPos: { x: 230, y: 150 },
       tubes: {
-        S3: { x: 388, y: 154 },
-        S2: { x: 504, y: 154 },
-        S1: { x: 620, y: 154 },
-        U: { x: 736, y: 154 },
-      } as Record<'S3' | 'S2' | 'S1' | 'U', Point2D>,
+        S2: { x: 388, y: 154 },
+        S1: { x: 504, y: 154 },
+        U2: { x: 620, y: 154 },
+        U1: { x: 736, y: 154 },
+      } as Record<'S2' | 'S1' | 'U2' | 'U1', Point2D>,
       tray: { x: 16, y: 286, width: 788, height: 112 } as Rect2D,
       tipBox: { x: 34, y: 300, width: 210, height: 84 } as Rect2D,
       pipetteHome: { x: 410, y: 342 },
@@ -194,12 +199,11 @@ export function Usp81Scene2Dilution({
         justDispensedTubeRef.current = null;
       }
 
-      // 3. Dispense into target tube (S3, S2, S1) if pipette is loaded
+      // 3. Dispense into target tube (S2, S1, U1) if pipette is loaded
       if (state.dilutionLoadedSource !== null) {
-        const targets: readonly Usp81DilutionTarget[] = ['S3', 'S2', 'S1'];
+        const targets: readonly Usp81DilutionTarget[] = ['S2', 'S1', 'U1'];
         for (const tId of targets) {
           if (distance2D(pt, layout.tubes[tId]) <= hitR) {
-            // Skip already-prepared tube mid-flight when passing over it to reach S2 or S1
             if (state.preparedStandards[tId] && !isRelease) continue;
             lastActionAtRef.current = now;
             const status = onDispenseTarget(tId);
@@ -209,7 +213,7 @@ export function Usp81Scene2Dilution({
             } else if (status === 'wrong-tube') {
               labAudio.playFailureTone();
               onWarn(
-                { ar: `أنبوب خاطئ! اتبع التسلسل: المحلول الأم ← S3 (1:10) ← S2 (1:2) ← S1 (1:2).`, en: 'Wrong dilution tube! Follow sequence: Stock → S3 (1:10) → S2 (1:2) → S1 (1:2).' }
+                { ar: 'أنبوب خاطئ! اتبع التسلسل: Stock ← S2 (1:20)، ثم S2 ← S1 (1:2)، ثم U2 ← U1 (1:2).', en: 'Wrong dilution tube! Follow sequence: Stock → S2 (1:20), S2 → S1 (1:2), and U2 → U1 (1:2).' }
               );
             }
             return;
@@ -217,27 +221,25 @@ export function Usp81Scene2Dilution({
         }
       }
 
-      // 4. Aspirate from Stock, S3, or S2 if pipette is not yet loaded
+      // 4. Aspirate from Stock, S2, or U2 if pipette is not yet loaded
       if (state.dilutionLoadedSource === null) {
         const sourceCandidates: Array<{ id: Usp81DilutionSource; pt: Point2D; needed: boolean }> = [
-          { id: 'STOCK', pt: layout.stockPos, needed: !state.preparedStandards.S3 },
-          {
-            id: 'S3',
-            pt: layout.tubes.S3,
-            needed: state.preparedStandards.S3 && !state.preparedStandards.S2,
-          },
+          { id: 'STOCK', pt: layout.stockPos, needed: !state.preparedStandards.S2 },
           {
             id: 'S2',
             pt: layout.tubes.S2,
             needed: state.preparedStandards.S2 && !state.preparedStandards.S1,
           },
+          {
+            id: 'U2',
+            pt: layout.tubes.U2,
+            needed: !state.preparedStandards.U1,
+          },
         ];
 
         for (const cand of sourceCandidates) {
           if (distance2D(pt, cand.pt) <= hitR) {
-            // Never trigger false carryover on the exact tube we just dispensed into while lifting away!
             if (cand.id === justDispensedTubeRef.current) continue;
-            // Avoid accidental mid-flight pickup from already-finished previous source
             if (!cand.needed && !isRelease) continue;
             lastActionAtRef.current = now;
             const status = onAspirateSource(cand.id);
@@ -249,7 +251,7 @@ export function Usp81Scene2Dilution({
             } else if (status === 'source-not-ready') {
               labAudio.playFailureTone();
               onWarn(
-                { ar: `الأنبوب ${cand.id} غير محضّر بعد! حضّر S3 أولاً ثم S2 ثم S1.`, en: `Tube ${cand.id} is not prepared yet! Dilute Stock → S3 → S2 → S1 in sequence.` }
+                { ar: `الأنبوب ${cand.id} غير محضّر بعد! حضّر S2 أولاً من المحلول الأم.`, en: `Tube ${cand.id} is not prepared yet! Dilute Stock → S2 first.` }
               );
             } else if (status === 'carryover-contamination') {
               labAudio.playFailureTone();
@@ -321,17 +323,17 @@ export function Usp81Scene2Dilution({
   const pipettePos = dragPos ?? layout.pipetteHome;
   const stockAccent = state.mode === 'antifungal' ? '#D97706' : '#0284C7';
   const preparedCount =
-    (state.preparedStandards.S3 ? 1 : 0) +
     (state.preparedStandards.S2 ? 1 : 0) +
-    (state.preparedStandards.S1 ? 1 : 0);
+    (state.preparedStandards.S1 ? 1 : 0) +
+    (state.preparedStandards.U1 ? 1 : 0);
 
   const loadedColor =
     state.dilutionLoadedSource === 'STOCK'
       ? stockAccent
-      : state.dilutionLoadedSource === 'S3'
+      : state.dilutionLoadedSource === 'S2'
         ? '#0D9488'
-        : state.dilutionLoadedSource === 'S2'
-          ? '#2563EB'
+        : state.dilutionLoadedSource === 'U2'
+          ? '#D97706'
           : '#0284C7';
 
   return (
@@ -549,10 +551,10 @@ export function Usp81Scene2Dilution({
             </text>
           </g>
 
-          {/* 3. Standard & Unknown Tubes (S3, S2, S1, U) */}
+          {/* 3. Balanced 2+2 Standard & Unknown Tubes (S2, S1, U2, U1) */}
           {TUBE_SPECS.map((tube) => {
             const pt = layout.tubes[tube.id];
-            const isPrepared = tube.isUnknown
+            const isPrepared = tube.isSourceOnly
               ? true
               : state.preparedStandards[tube.id as Usp81DilutionTarget];
             const cardW = isPortrait ? 88 : 102;
@@ -672,14 +674,14 @@ export function Usp81Scene2Dilution({
                   textAnchor="middle"
                   direction={isAr ? 'rtl' : 'ltr'}
                   unicodeBidi="isolate"
-                  fill={tube.isUnknown ? '#B45309' : isPrepared ? '#047857' : '#64748B'}
+                  fill={tube.isSourceOnly ? '#B45309' : isPrepared ? '#047857' : '#64748B'}
                   fontSize="11"
                   fontWeight="700"
                 >
-                  {tube.isUnknown
+                  {tube.isSourceOnly
                     ? isAr
-                      ? 'عينة جاهزة ✓'
-                      : 'Sample Ready ✓'
+                      ? 'عينة مرتفعة ✓'
+                      : 'Sample High ✓'
                     : isPrepared
                       ? isAr
                         ? 'مُخفّف ✓'

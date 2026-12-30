@@ -53,3 +53,79 @@ This document defines the non-negotiable engineering and visual standards for ev
 - Cancel active mid-air pointer drags/pours cleanly whenever `orientationVersion` increments.
 - Overlay cues (`DomGhostDragCue`) must observe `ResizeObserver`, `orientationchange`, and `visualViewport.resize` to stay locked onto moved targets after rotation.
 
+---
+
+## 9. Canonical Bench Standards (Golden Reference Labs)
+
+Every **new** or **explicitly upgraded** LabCraft simulation involving weighing, liquid pouring, solid dissolution, magnetic stirring, or `pH` adjustment **must** follow the two permanent golden reference implementations below.
+
+### Standard A — Analytical Weighing (`معيار الوزن المعتمد`)
+**Golden Reference:** HPLC Lab (`HplcBalanceScene`) + shared `AnalyticalBalanceKit`
+
+- **Exact Source Files & Exported Names:**
+  - `src/components/common/AnalyticalBalanceKit.tsx`
+    - `usePowderGrainCanvas(canvasRef, isPouring)` — real-time canvas animation for falling crystalline grains.
+    - `AnalyticalBalanceChassis` — sleek draft-shielded balance housing, high-contrast tabular `JetBrains Mono` LCD readout, and physical hardware `TARE` key.
+    - `WeighBoatGraphic` — folded weigh boat with growing powder mound (`moundRatio`, `highlightReady`, `compact`).
+    - `StainlessSpatulaGraphic` — brushed stainless spatula with optional loaded powder state (`loaded`, `compact`).
+  - `src/components/hplc/HplcBalanceScene.tsx`
+    - `HplcBalanceScene` — complete interactive weighing scene (`onTare`, `onOpenCap`, `onScoopPowder`, `onPourGrain`, `onClearFoil`, `onTransferFoilToFlask`).
+  - `src/engine/hplcBenchEngine.ts`
+    - Constants: `ALUMINUM_FOIL_TARE_G`, `SPATULA_SCOOP_MG`, `POUR_GRAIN_STEP_MG`.
+    - Pure physics & state helpers: `FirstPersonHplcState`, `createInitialFirstPersonHplcState`, `getFirstPersonBalanceGrams`, `classifyFoilMass`, `scoopPowderWithSpatula`, `pourPowderGrainOntoFoil`, `transferFoilToFlask`.
+- **Mandatory UX Contract (mg or g weighing):**
+  1. Realistic draft-shielded balance with live `0.0000 g` (or reagent-appropriate precision) LCD readout and a **folded weigh boat / foil** seated on the pan.
+  2. Explicit **`TARE`** step using the physical hardware key on the balance chassis; skipping `TARE` **must** carry the boat mass error and be penalized in **Exam Mode** (`SKIPPED_TARE`).
+  3. Draggable **stainless spatula** with continuous pouring grains onto the boat (normal + fine dosing increments) and **overshoot scoop-back / clear** support so learners can recover from over-weighing.
+  4. Dragging the **filled weigh boat** directly into the destination flask/beaker to transfer the solid.
+  5. **Forbidden:** flat HTML buttons such as `"اضغط للوزن"` / `"أضف الملح"` / `"Weigh Sample"`.
+- **Reuse Blueprint (Parameterized Future Extraction):**
+  - Target mass & tolerance (`targetMassMg`, `toleranceMg`), reagent/sample display name & formula, container tare mass (`tareOffsetG`), spatula scoop/fine-grain steps (`scoopMg`, `fineStepMg`), and destination vessel label.
+
+---
+
+### Standard B — Pouring, Dissolution, Stirring & pH Adjustment (`معيار السكب والإذابة ومعايرة pH`)
+**Golden Reference:** Mobile Phase Prep Lab (`MobilePhaseWorkbench`) + `useContinuousPour`
+
+- **Exact Source Files & Exported Names:**
+  - `src/components/mobilePhase/MobilePhaseWorkbench.tsx`
+    - `MobilePhaseWorkbench` — complete interactive liquid prep, magnetic stirring, and live `pH` adjustment bench.
+  - `src/components/mobilePhase/BeakerVortexCanvas.tsx`
+    - `BeakerVortexCanvas` — high-DPI 60 FPS borosilicate beaker rendering with rising meniscus, pouring streams, swirl particles, cavitation air bubbles, splash drops, and stir-bar drop bounce.
+  - `src/components/mobilePhase/RotaryRpmDial.tsx`
+    - `RotaryRpmDial` — tactile physical rotary `RPM` dial (`0–1200 RPM`) with dual-axis pointer drag, mouse wheel, keyboard arrow support, audio ticks, and safe/cavitation arc.
+  - `src/engine/mobilePhaseEngine.ts`
+    - Types & config: `ReagentKind`, `MobilePhaseState`, `MOBILE_PHASE_TARGETS`, `REAGENT_FLOW_RATE_ML_PER_SEC`.
+    - Pure physics & evaluation helpers: `createInitialMobilePhaseState`, `getTotalVolumeMl`, `computeBulkSolutionPh`, `computeLiveProbePh`, `dispenseReagentStep`, `dropStirBarInBeaker`, `setStirrerRpm`, `stepStirrerPhysics`, `setPhProbeDipped`, `computeSolutionColorStops`, `evaluateMobilePhase`.
+  - `src/hooks/useContinuousPour.ts`
+    - `useContinuousPour`, `stepContinuousPourVolume` — continuous `requestAnimationFrame` hold-to-pour volume hook with Training soft-clamp vs. Exam unclamped over/under-fill behavior.
+- **Mandatory UX Contract (liquids, dissolution, stirring, pH, buffers, titrations):**
+  1. Drag-and-hold **tilt-and-pour bottles** with visible liquid stream / falling drops and smoothly rising meniscus driven by continuous hold physics — **never** flat `"اضغط مطولاً للسكب"` HTML buttons.
+  2. Draggable **PTFE magnetic stir bar** dropped into the vessel + physical **rotary `RPM` knob** mounted on the magnetic stirrer base — **never** an HTML `<input type="range">` slider.
+  3. Draggable **glass `pH` electrode** resting outside on a stand (showing `--.--` out of liquid), dragged into the solution to read live `pH` (with realistic fluctuation/drift if solids are still undissolved or poorly mixed).
+  4. Real **acid / base dropper or reagent bottles** with visible drops, smooth buffering physics, and **overshoot rescue** (adding the opposite reagent brings `pH` smoothly back into spec) — **never** flat `"NaOH"` / `"Acid"` step buttons.
+- **Reuse Blueprint (Parameterized Future Extraction):**
+  - Solvent/diluent label & flow rate (`solventLabel`, `flowRateMlPerSec`), target fill volume (`targetVolumeMl`, `capacityMl`), initial `pH` & target `pH` window (`initialPh`, `targetPhMin`, `targetPhMax`), base/acid reagent labels & buffering strength, and stir speed safe range (`minSafeRpm`, `maxSafeRpm`).
+
+---
+
+### Standard C — LabPad Concentration & Quantitative Calculations (`معيار حساب التراكيز داخل LabPad`)
+**Canonical Data & UI Location:** `src/data/labPad/concentrationGuides.ts` rendered inside `UnifiedLabPadModal.tsx` (`LabPad → "النظرية والمعايير"`).
+
+- **Mandatory Rule:** Every **new or upgraded lab** involving solution preparation, weighing to target concentration, dilutions, serial dilutions, titration, calibration curves, `%` release/assay, or microbial counts (`CFU/mL`, `MPN`) **must** include a dedicated bilingual (`AR` / `EN`) subsection inside **`LabPad → "النظرية والمعايير"`** titled:
+  - **AR:** `كيفية حساب التراكيز خطوة بخطوة`
+  - **EN:** `Concentration Calculations — Step by Step`
+- **Required 6 Elements per Entry:**
+  1. **Formula(s) used in that lab**, matching its actual variable names and units.
+  2. **Brief variable & unit legend** (`g`, `mg`, `µg`, `mL`, `L`, `M`, `N`, `% w/v`, `ppm`, `DF`, `MW`, etc.).
+  3. **One short worked numeric example** using **generic textbook values** (3–5 clear steps).
+  4. **Unit-conversion & common-error tip** (e.g., forgetting `mL → L`, forgetting `DF`, confusing `% w/v` with `mg/mL`, or skipping moisture/purity correction).
+  5. **Exam-Mode Safety:** Worked examples MUST use neutral generic numbers — **never** reveal or mirror the active lab's hidden unknown concentration or exam answer.
+  6. **Strict LTR / Bidi Isolation:** Wrap every equation, symbol, number-with-unit, and formula in `dir="ltr"` `[unicode-bidi:isolate]` (or `<ChemText />`) so Arabic RTL never flips operators or units.
+- **Mobile Scrollability:** Every guide card must scroll cleanly on `390×844` portrait as well as landscape and tablet viewports (`overflow-x-auto` on equation blocks).
+
+---
+
+### Zero-Regression & Safe Extraction Rule
+- **Existing working labs MUST remain untouched** unless a task explicitly asks to migrate that specific lab to Standard A or Standard B.
+- **Do NOT mass-refactor** `HplcBalanceScene`, `MobilePhaseWorkbench`, or unrelated lab files while adding a new lab. When building the **next** lab that requires weighing, stirring, or `pH` adjustment, import `AnalyticalBalanceKit` / `useContinuousPour` directly or extract a strictly typed wrapper from the reference modules above while preserving 100% existing behavior in HPLC and Mobile Phase Prep.

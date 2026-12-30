@@ -986,5 +986,25 @@
   animation: lc-paddle-beat-right 0.28s ease-in-out infinite;
 }
 
+/* Global non-blocking dockable calculator bottom scroll spacer */
+:root {
+  --calc-offset-bottom: 0px;
+}
 
+html[data-calc-dock='bottom'] body {
+  scroll-padding-bottom: var(--calc-offset-bottom, 0px);
+}
 
+html[data-calc-dock='bottom'] main > .overflow-y-auto,
+html[data-calc-dock='bottom'] main.overflow-y-auto,
+html[data-calc-dock='bottom'] [role='dialog']:not([data-calc-panel='true']) .overflow-y-auto:not([data-calc-internal-scroll='true']) {
+  padding-bottom: var(--calc-offset-bottom, 0px) !important;
+  scroll-padding-bottom: var(--calc-offset-bottom, 0px);
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  html[data-calc-dock='bottom'] main > .overflow-y-auto,
+  html[data-calc-dock='bottom'] main.overflow-y-auto {
+    padding-bottom: max(1rem, env(safe-area-inset-bottom)) !important;
+  }
+}

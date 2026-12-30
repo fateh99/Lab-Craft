@@ -22,6 +22,7 @@ export type TestStartGuideId =
   | 'uv-vis-beer-lambert'
   | 'biomolecules-qualitative-tests'
   | 'bradford-protein-assay'
+  | 'tlc-rf-chromatography'
   | 'plasmid-genetic-circuits'
   | 'rapid-biochem-id'
   | 'imvic-tsi-id'
@@ -779,6 +780,48 @@ export const TEST_START_GUIDES: Readonly<
       en: 'Avoid bench traps: dH₂O blanking adds +0.450 A, 0.50 cm cuvettes halve readings (−50%), and stained cuvettes add +0.110 A!',
     },
   },
+  'tlc-rf-chromatography': {
+    id: 'tlc-rf-chromatography',
+    title: {
+      ar: 'كروماتوغرافيا الطبقة الرقيقة (TLC • Rf • USP <621>)',
+      en: 'Thin-Layer Chromatography (TLC • Rf • USP <621>)',
+    },
+    objective: {
+      ar: 'فصل وتشخيص مكوّنات مستخلص أقراص مسكنات الألم والتحقق من حد شائبة حمض الساليسيليك (1%).',
+      en: 'Separate and identify analgesic tablet/API components and evaluate the 1% salicylic acid limit.',
+    },
+    steps: [
+      {
+        icon: 'flask',
+        ar: 'اسكب المذيبات بالإمالة (\u206670:28:2\u2069) في الأسطوانة ثم الحجرة وثبّت ورقة الترشيح والغطاء.',
+        en: 'Tilt-and-pour solvents (70:28:2) into cylinder and chamber, install wick, and seal lid.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'ضع الصفيحة بالملقط، ارسم خط الرصاص عند \u20661.0–1.5 cm\u2069، ونقّط كل قنينة بأنبوب شعري جديد.',
+        en: 'Place plate with tweezers, draw pencil baseline (1.0–1.5 cm), and spot vials using fresh capillaries.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'طوّر حتى \u206680–85%\u2069 ثم حدّد الجبهة فوراً واكشف تحت \u2066UV 254 / 365 nm\u2069 وبخار \u2066I₂\u2069.',
+        en: 'Develop to 80–85%, pencil-mark the wet front, and detect under UV 254/365 nm & I₂ vapor.',
+      },
+      {
+        icon: 'check',
+        ar: 'حاذِ \u20660 mm\u2069 لخط الرصاص، احسب \u2066Rf = d_spot / d_front\u2069، وقدّم تشخيص المجهول \u2066U\u2069.',
+        en: 'Zero ruler at origin line, calculate Rf = d_spot / d_front, and submit Unknown U diagnosis.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'قناني المذيبات وورقة الترشيح', en: 'Solvent Bottles & Wick' },
+      { id: 'drag-drop', ar: 'الملقط والرصاص والأنبوب الشعري', en: 'Tweezers, Pencil & Capillary' },
+      { id: 'tap-equip', ar: 'درع UV وأوضاع 254 / 365 / I₂', en: 'UV Shield & Detection Modes' },
+    ],
+    labTip: {
+      ar: 'لا تستخدم قلم الحبر أبداً، ولا تلمس السيليكا بيد عارية، وتجنب غمر خط الأساس في المذيب!',
+      en: 'Never use ink pen, avoid bare hands on silica, and keep solvent depth below the origin line!',
+    },
+  },
   'plasmid-genetic-circuits': {
     id: 'plasmid-genetic-circuits',
     title: {
@@ -1193,42 +1236,42 @@ export const TEST_START_GUIDES: Readonly<
   'usp81-well-diffusion': {
     id: 'usp81-well-diffusion',
     title: {
-      ar: 'معايرة فعالية المضادات (آبار الآغار USP <81>)',
-      en: 'Antibiotic Potency — Agar Well Diffusion',
+      ar: 'معايرة فعالية المضادات (آبار الآغار \u2066Ph. Eur. 2.7.2 / USP <81>\u2069)',
+      en: 'Antibiotic Potency — 2+2 Agar Wells (Ph. Eur. 2.7.2)',
     },
     objective: {
-      ar: 'قياس فعالية دفعة دوائية عبر \u20664\u2069 آبار (\u2066Ø 8 mm\u2069) وبناء المنحنى \u2066D = m·log₁₀(C) + b\u2069 للتحقق من \u206690%–115%\u2069.',
-      en: 'Assay batch potency across 4 wells (Ø 8 mm) and plot D = m·log₁₀(C) + b to confirm 90%–115% per USP <81>.',
+      ar: 'قياس فعالية دفعة دوائية بنظام \u20662+2\u2069 (\u2066S1, S2, U1, U2\u2069) عبر \u20664\u2069 آبار (\u2066Ø 8 mm\u2069) ومعادلة \u2066M = (V/W)·log₁₀(R)\u2069 بدقة \u20660.1 mm\u2069.',
+      en: 'Assay batch potency via balanced 2+2 wells (S1, S2, U1, U2 · Ø 8 mm), 0.1 mm zone reads & M = (V/W)·log₁₀(R).',
     },
     steps: [
       {
         icon: 'drag',
-        ar: 'احفر \u20664\u2069 آبار متناظرة (\u2066Ø 8 mm\u2069) بثاقب الفلين المعقّم وتخلّص من سدادات الآغار في النفايات.',
-        en: 'Punch 4 symmetric Ø 8 mm wells with the sterile cork borer and discard each agar plug in waste.',
+        ar: 'تحقق من تبريد الآغار إلى \u206648–50 °C\u2069 ثم احفر \u20664\u2069 آبار متناظرة (\u2066Ø 8 mm\u2069) بثاقب الفلين وتخلّص من السدادات.',
+        en: 'Confirm seed agar is cooled to 48–50 °C, punch 4 symmetric Ø 8 mm wells, and discard each agar plug.',
       },
       {
         icon: 'pipette',
-        ar: 'املأ الآبار بـ \u2066100 µL\u2069 من \u2066S1 (10)\u2069 و\u2066S2 (20)\u2069 و\u2066S3 (40 µg/mL)\u2069 والعينة \u2066U\u2069 مع تبديل الطرف لكل قارورة.',
-        en: 'Load 100 µL of S1 (10), S2 (20), S3 (40 µg/mL), and Sample U into wells using a fresh sterile tip per vial.',
+        ar: 'املأ الآبار بـ \u2066100 µL\u2069 من \u2066S1 (10)\u2069 و\u2066S2 (20)\u2069 و\u2066U1 (10*)\u2069 و\u2066U2 (20 µg/mL*)\u2069 مع تبديل الطرف لكل قارورة.',
+        en: 'Load 100 µL of S1 (10), S2 (20), U1 (10*), and U2 (20 µg/mL*) using a fresh sterile tip per vial.',
       },
       {
         icon: 'gauge',
-        ar: 'احضن الطبق (\u206635 °C\u2069 للجرثومي أو \u206630 °C\u2069 للفطري) ثم قِس أقطار الهالات الأربع بالمسطرة المليمترية.',
-        en: 'Incubate (35 °C antibacterial or 30 °C antifungal), then measure all 4 inhibition zone diameters in mm.',
+        ar: 'احضن الطبق مسطّحاً مستوياً (\u2066Upright\u2069) عند \u206635 °C\u2069 أو \u206630 °C\u2069 ثم قِس الهالات بدقة \u20660.1 mm\u2069.',
+        en: 'Incubate flat upright (non-inverted) at 35 °C or 30 °C, then measure all 4 zones to 0.1 mm.',
       },
       {
         icon: 'chart',
-        ar: 'ارسم المنحنى نصف اللوغاريتمي واستخرج \u2066% Potency\u2069 لإصدار قرار \u2066PASS\u2069 أو \u2066OOS FAIL\u2069 (\u206690%–115%\u2069).',
-        en: 'Plot the semi-log calibration curve and calculate % Potency to issue PASS or OOS FAIL (90%–115%).',
+        ar: 'طبّق معادلة الخطوط المتوازية \u20662+2\u2069 واستخرج \u2066% Potency\u2069 لإصدار قرار \u2066PASS\u2069 أو \u2066OOS FAIL\u2069.',
+        en: 'Apply the 2+2 parallel-line formula to calculate % Potency and issue PASS or OOS FAIL.',
       },
     ],
     controls: [
-      { id: 'drag-drop', ar: 'اسحب الثاقب والماصة والمسطرة', en: 'Drag Borer, Pipette & Ruler' },
-      { id: 'tap-equip', ar: 'اضغط لتعبئة الآبار والحساب', en: 'Tap to Dose Wells & Plot' },
+      { id: 'drag-drop', ar: 'اسحب الثاقب والماصة والمسطرة', en: 'Drag Borer, Pipette & Caliper' },
+      { id: 'tap-equip', ar: 'اضغط لتعبئة الآبار والحساب', en: 'Tap to Dose Wells & Compute' },
     ],
     labTip: {
-      ar: 'بدّل الطرف العقيم بين كل تركيز قياسي والعينة \u2066U\u2069 لمنع تلوث التراكيز المنخفضة وانهيار خطية \u2066log₁₀(C)\u2069.',
-      en: 'Always swap sterile tips between standards and Sample U to prevent carryover that ruins log₁₀(C) linearity.',
+      ar: 'يستخدم \u2066USP <81>\u2069 رسمياً أسطوانات معدنية/خزفية، بينما تُعتمد الآبار المثقوبة في \u2066Ph. Eur. 2.7.2\u2069؛ واحضنها دائماً مستوية دون قلب.',
+      en: 'USP <81> formally uses cylinders while agar wells are recognized in Ph. Eur. 2.7.2; always incubate liquid wells flat upright.',
     },
   },
   'growth-promotion-test': {
@@ -1957,6 +2000,7 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'uv-vis-beer-lambert': 'uv-vis-beer-lambert',
   'biomolecules-qualitative-tests': 'biomolecules-qualitative-tests',
   'bradford-protein-assay': 'bradford-protein-assay',
+  'tlc-rf-chromatography': 'tlc-rf-chromatography',
   'plasmid-genetic-circuits': 'plasmid-genetic-circuits',
   'rapid-biochem-id': 'rapid-biochem-id',
   'imvic-tsi-id': 'imvic-tsi-id',

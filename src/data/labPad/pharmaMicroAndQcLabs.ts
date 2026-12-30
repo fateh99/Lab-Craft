@@ -109,26 +109,26 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
   'usp81-well-diffusion': {
     labId: 'usp81-well-diffusion',
     title: {
-      ar: 'مقايسة الفعالية الحيوية للمضادات عبر الآبار (USP <81>)',
-      en: 'Antibiotic Microbial Assay — Cylinder-Plate Diffusion (USP <81>)',
+      ar: 'مقايسة الفعالية الحيوية للمضادات عبر الآبار (\u2066Ph. Eur. 2.7.2 / USP <81>\u2069)',
+      en: 'Antibiotic Microbial Assay — Agar Wells (Ph. Eur. 2.7.2) / Cylinder-Plate (USP <81>)',
     },
     trackLabel: { ar: 'ميكروبيولوجيا الدواء', en: 'Pharma Microbiology' },
-    standardCode: 'USP <81> Antibiotics — Microbial Assays',
+    standardCode: 'USP <81> (Cylinders) / Ph. Eur. 2.7.2 (Agar Wells · 2+2)',
     overview: {
       objective: {
-        ar: 'تطعيم وسط الآغار بالسلالة القياسية الحساسة، عمل الآبار وتعبئة الجرعات المنخفضة والعالية لكل من القياسي (S_L, S_H) والعينة (U_L, U_H) بنظام 2+2، ثم قياس أقطار التثبيط بعد الحضن وحساب الفعالية % Potency.',
-        en: 'Seed sensitive assay agar, dose 2+2 low/high wells for Reference Standard (S_L, S_H) and Unknown (U_L, U_H), incubate at 32–37 °C, measure zone diameters, and compute % Potency.',
+        ar: 'تطعيم وسط الآغار المبرّد إلى \u206648–50 °C\u2069 بالسلالة القياسية الحساسة، عمل الآبار وتعبئة الجرعات المنخفضة والعالية لكل من القياسي (\u2066S1, S2\u2069) والعينة (\u2066U1, U2\u2069) بنظام \u20662+2\u2069، ثم الحضن مستوياً وقياس أقطار التثبيط بدقة \u20660.1 mm\u2069 وحساب الفعالية \u2066% Potency\u2069.',
+        en: 'Seed assay agar cooled to 48–50 °C, dose balanced 2+2 low/high wells for Reference Standard (S1, S2) and Unknown (U1, U2), incubate flat upright, measure zones to 0.1 mm, and compute % Potency.',
       },
       importance: {
-        ar: 'اختبار بيولوجي يثبت النشاط المضاد للميكروبات الفعلي للمضاد الحيوي (وليس التركيز الكيميائي فقط) عند تحضير الحقن والمراهم.',
-        en: 'Proves biological antimicrobial potency (beyond chemical peak area) for antibiotics whose activity depends on intact stereochemistry.',
+        ar: 'اختبار بيولوجي يثبت النشاط المضاد للميكروبات الفعلي للمضاد الحيوي (وليس التركيز الكيميائي فقط). يعتمد \u2066USP <81>\u2069 رسمياً على أسطوانات معدنية/خزفية بينما تُعتمَد آبار الآغار المثقوبة في \u2066Ph. Eur. 2.7.2\u2069.',
+        en: 'Proves biological antimicrobial potency beyond chemical peak area. USP <81> formally specifies stainless-steel/porcelain cylinders; punched agar wells are recognized in Ph. Eur. 2.7.2.',
       },
       specimenContext: {
-        ar: 'مضاد حيوي قيد المعايرة (مثل الجنتاميسين أو التوبراميسين) بنظام المربعات أو الآبار 2+2.',
-        en: 'Antibiotic formulation tested in a balanced 2+2 parallel-line well-diffusion design.',
+        ar: 'مضاد حيوي أو فطري قيد المعايرة (الجنتاميسين أو النيستاتين) بنظام الآبار المتوازن \u20662+2\u2069 بنسبة جرعات \u2066R = 2\u2069.',
+        en: 'Antibiotic or antifungal formulation tested in a balanced 2+2 parallel-line well-diffusion design (R = 2).',
       },
       keyEquipment: [
-        { ar: 'أطباق آغار مطعمة بسلالة مرجعية وثاقب آبار معقم وماصة دقيقة', en: 'Seeded assay plates, sterile cork borer & micropipette' },
+        { ar: 'أطباق آغار مطعمة بسلالة مرجعية وثاقب آبار معقم وماصة دقيقة \u2066100 µL\u2069', en: 'Seeded assay plates, sterile cork borer & 100 µL micropipette' },
         { ar: 'مسطرة قياس إلكترونية بدقة \u20660.1 mm\u2069 وحاضنة قياسية', en: 'Digital zone caliper (0.1 mm resolution) & incubator' },
       ],
     },
@@ -137,67 +137,67 @@ export const PHARMA_MICRO_AND_QC_LAB_PAD = {
         id: 'dose-2plus2-wells',
         order: 1,
         guidedTitle: {
-          ar: 'وزّع جرعات القياسي (S_L, S_H) والعينة (U_L, U_H) بالتناظر في الآبار دون سكب على الآغار.',
-          en: 'Dispense Standard (S_L, S_H) and Unknown (U_L, U_H) symmetrically into opposite wells cleanly.',
+          ar: 'وزّع جرعات القياسي (\u2066S1, S2\u2069) والعينة (\u2066U1, U2\u2069) بالتناظر القطري في الآبار بحجم \u2066100 µL\u2069 دون سكب على الآغار.',
+          en: 'Dispense 100 µL of Standard (S1, S2) and Unknown (U1, U2) diagonally into opposite wells cleanly.',
         },
         realisticTitle: {
-          ar: 'عبّئ الآبار بالجرعات المرتفعة والمنخفضة للقياسي والعينة وفق التصميم المتوازن.',
-          en: 'Load low and high doses of standard and sample into the assay plate wells.',
+          ar: 'عبّئ الآبار بالجرعات المرتفعة والمنخفضة للقياسي والعينة وفق التصميم المتوازن \u20662+2\u2069.',
+          en: 'Load low and high doses of standard and sample into the balanced 2+2 assay wells.',
         },
       },
       {
         id: 'incubate-zones',
         order: 2,
         guidedTitle: {
-          ar: 'احضن الطبق مقلوباً أو مستوياً بحذر لمدة 16–18 ساعة حتى تتضح هالات التثبيط.',
-          en: 'Incubate seeded plate upright carefully for 16–18 hours until crisp inhibition zones develop.',
+          ar: 'احضن الطبق مسطّحاً ومستوياً (غير مقلوب) بحذر لمدة \u206616–18 h\u2069 (أو \u206618–24 h\u2069 للفطريات) حتى تتضح هالات التثبيط.',
+          en: 'Incubate seeded plate strictly flat and upright (non-inverted) for 16–18 h (or 18–24 h antifungal) until crisp inhibition zones develop.',
         },
         realisticTitle: {
-          ar: 'انقل الطبق للحاضنة لإتمام الانتشار ونمو السلالة.',
-          en: 'Incubate dosed plate to develop clear bacterial inhibition zones.',
+          ar: 'انقل الطبق للحاضنة بوضعية مناسبة لإتمام الانتشار ونمو السلالة.',
+          en: 'Incubate dosed plate properly to develop clear microbial inhibition zones.',
         },
       },
       {
         id: 'measure-compute-potency',
         order: 3,
         guidedTitle: {
-          ar: 'قِس أقطار الهالات الأربعة بدقة \u20660.1 mm\u2069 واحسب النسبة المئوية للفعالية الحيوية.',
-          en: 'Measure all four zone diameters to 0.1 mm and calculate biological % Potency.',
+          ar: 'قِس أقطار الهالات الأربعة بدقة \u20660.1 mm\u2069 واحسب النسبة المئوية للفعالية الحيوية بمعادلة \u20662+2\u2069.',
+          en: 'Measure all four zone diameters to 0.1 mm and calculate biological % Potency via the 2+2 parallel-line equation.',
         },
         realisticTitle: {
-          ar: 'سجّل أقطار الهالات واستخرج الفعالية المئوية مقارنة بالحد الدستوري.',
-          en: 'Measure zone diameters and report % Potency against USP <81> limits.',
+          ar: 'سجّل أقطار الهالات واستخرج الفعالية المئوية مقارنة بمواصفة الدواء.',
+          en: 'Measure zone diameters and report % Potency against monograph limits.',
         },
       },
     ],
     theory: {
       principle: {
-        ar: 'ينتشر المضاد الحيوي شعاعياً عبر الآغار فينمو البكتير حتى النقطة الحرجة؛ يتناسب قطر الهالة خطياً مع لوغاريتم التركيز (log C).',
+        ar: 'ينتشر المضاد الحيوي شعاعياً عبر الآغار فينمو الميكروب حتى النقطة الحرجة؛ يتناسب قطر الهالة خطياً مع لوغاريتم التركيز (\u2066log₁₀ C\u2069).',
         en: 'Radial Fickian diffusion creates a log-concentration gradient; inhibition zone diameter scales linearly with log₁₀(dose).',
       },
       mechanism: {
-        ar: 'تصميم 2+2 المتوازي يقارن استجابة الجرعتين للقياسي مع العينة في نفس الطبق لإلغاء فروقات سماكة الآغار والحرارة.',
+        ar: 'تصميم \u20662+2\u2069 المتوازي يقارن استجابة الجرعتين للقياسي مع العينة في نفس الطبق لإلغاء فروقات سماكة الآغار والحرارة.',
         en: 'Parallel 2+2 design compares low/high slopes on the exact same plate, cancelling agar thickness and incubation time drift.',
       },
       equations: [
         {
-          formula: 'F = [(U_H + U_L) − (S_H + S_L)] / [(U_H − U_L) + (S_H − S_L)]   |   %P = antilog(F × log(R)) × 100',
+          formula: 'V = (U₁ + U₂) − (S₁ + S₂)   |   W = (U₂ − U₁) + (S₂ − S₁)   |   M = (V / W) × log₁₀(R)   |   %P = 10^M × 100%',
           description: {
-            ar: 'معادلة الخطوط المتوازية (2+2) في دستور USP <81>.',
-            en: 'USP <81> 2+2 parallel-line bioassay potency calculation.',
+            ar: 'معادلة الخطوط المتوازية (\u20662+2\u2069) في دستور \u2066Ph. Eur. 2.7.2\u2069 (مُطابقة لمحرك المحاكاة).',
+            en: 'Ph. Eur. 2.7.2 2+2 parallel-line bioassay potency calculation (matches simulator engine).',
           },
         },
       ],
       acceptanceCriteria: [
         {
-          parameter: { ar: 'فعالية المضاد الحيوي المقبولة', en: 'USP Biological Potency Range' },
+          parameter: { ar: 'فعالية المضاد الحيوي المقبولة (نموذجي؛ حسب المونوغراف)', en: 'Typical Potency Range (monograph-specific)' },
           limit: '90.0% – 115.0% (or monograph spec)',
         },
       ],
       pitfalls: [
         {
-          ar: 'فيضان القطرة خارج البئر يشوه الهالة الدائرية ويمنع القياس الدقيق للقطر.',
-          en: 'Overfilling wells spills antibiotic across the agar lawn, causing skewed oval zones.',
+          ar: 'قلب الطبق المحتوي على آبار سائلة (\u2066100 µL\u2069) أو فيضان القطرة خارج البئر يشوّه الهالة الدائرية ويفسد الحساب.',
+          en: 'Inverting plates containing liquid wells (100 µL) or overfilling spills antibiotic across the lawn, ruining circular zones.',
         },
       ],
     },

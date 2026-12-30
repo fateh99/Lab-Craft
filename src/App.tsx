@@ -140,6 +140,9 @@ const BiomoleculesQualitativeLab = lazy(() =>
 const BradfordProteinLab = lazy(() =>
   import('./components/labs/BradfordProteinLab').then((m) => ({ default: m.BradfordProteinLab }))
 );
+const TlcWorkbench = lazy(() =>
+  import('./components/tlc/TlcWorkbench').then((m) => ({ default: m.TlcWorkbench }))
+);
 const PlasmidGeneticCircuitsLab = lazy(() =>
   import('./components/labs/PlasmidGeneticCircuitsLab').then((m) => ({ default: m.PlasmidGeneticCircuitsLab }))
 );
@@ -480,6 +483,7 @@ function LabCraftShell({
       activeMission?.id === 'uv-vis-beer-lambert' ||
       activeMission?.id === 'biomolecules-qualitative-tests' ||
       activeMission?.id === 'bradford-protein-assay' ||
+      activeMission?.id === 'tlc-rf-chromatography' ||
       activeMission?.id === 'plasmid-genetic-circuits' ||
       activeMission?.id === 'clinical-elisa-diagnostics' ||
       activeMission?.id === 'clinical-pcr-electrophoresis' ||
@@ -607,6 +611,7 @@ function LabCraftShell({
       mission.id !== 'uv-vis-beer-lambert' &&
       mission.id !== 'biomolecules-qualitative-tests' &&
       mission.id !== 'bradford-protein-assay' &&
+      mission.id !== 'tlc-rf-chromatography' &&
       mission.id !== 'plasmid-genetic-circuits' &&
       mission.id !== 'clinical-elisa-diagnostics' &&
       mission.id !== 'clinical-pcr-electrophoresis' &&
@@ -1828,6 +1833,32 @@ function LabCraftShell({
             );
           }}
         />
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'tlc-rf-chromatography') {
+    const exitTlc = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="tlc-rf-chromatography"
+        onBack={exitTlc}
+      >
+        <Suspense fallback={<div className="min-h-[100dvh] bg-slate-100" />}>
+          <TlcWorkbench
+            mode={missionMode === 'exam' ? 'exam' : 'training'}
+            muted={muted}
+            onToggleMute={handleToggleMute}
+            onExit={exitTlc}
+            onCompleted={(score, passed) => {
+              recordCompletedMission('tlc-rf-chromatography', score, passed, 620);
+            }}
+          />
+        </Suspense>
       </LabErrorBoundary>
     );
   }

@@ -8,18 +8,28 @@ export type Usp81Scene =
   | 'punching'
   | 'pipetting-incubation'
   | 'potency';
-export type Usp81WellId = 'S1' | 'S2' | 'S3' | 'U';
-export type Usp81DilutionSource = 'STOCK' | 'S3' | 'S2';
-export type Usp81DilutionTarget = 'S3' | 'S2' | 'S1';
+/**
+ * Balanced Ph. Eur. 2.7.2 2+2 parallel-line well layout (dose ratio R = D_H / D_L = 2):
+ * - S1: Reference Standard Low (10 µg/mL)
+ * - S2: Reference Standard High (20 µg/mL)
+ * - U1: Test Sample Low (nominal 10 µg/mL)
+ * - U2: Test Sample High (nominal 20 µg/mL)
+ * Placed diagonally on the Ø 90 mm plate so opposite doses balance radial agar-thickness drift.
+ */
+export type Usp81WellId = 'S1' | 'S2' | 'U1' | 'U2';
+export type Usp81DilutionSource = 'STOCK' | 'S2' | 'U2';
+export type Usp81DilutionTarget = 'S2' | 'S1' | 'U1';
 export type Usp81VerdictChoice = 'PASS' | 'FAIL';
+export type Usp81PlateOrientation = 'upright' | 'inverted';
 
 export interface Usp81WellSpec {
   id: Usp81WellId;
   labelAr: string;
   labelEn: string;
-  /** Concentration in µg/mL (or labeled concentration for U) */
+  /** Concentration in µg/mL (nominal concentration for U1/U2) */
   concUgPerMl: number;
-  /** Default guide coordinates in mm relative to plate center (plate Ø 90 mm, radius 45 mm) */
+  doseLevel: 'low' | 'high';
+  /** Balanced diagonal coordinates in mm relative to plate center (plate Ø 90 mm, radius 45 mm) */
   guideXMm: number;
   guideYMm: number;
   accentHex: string;
@@ -32,7 +42,7 @@ export interface Usp81AssayProfile {
   drugEn: string;
   organismAr: string;
   organismEn: string;
-  /** Official USP <81> ATCC reference strain code */
+  /** Official compendial ATCC reference strain code */
   atccStrain: string;
   mediumAr: string;
   mediumEn: string;
@@ -46,24 +56,33 @@ export interface Usp81AssayProfile {
   agarFillTop: string;
   agarFillMid: string;
   agarFillEdge: string;
+  /** Recommended melted agar cooling temp before inoculation (°C) */
+  seedAgarTempRangeLabel: string;
   /** Official compendial incubation range text */
   incubationRangeLabel: string;
   incubationTempC: number;
   incubationHours: number;
   batchCode: string;
-  /** Reference Standard certified potency (µg/mg) */
+  /** Reference Standard certified as-is potency (µg/mg), accounting for purity & LOD moisture */
   certifiedPotencyUgPerMg: number;
+  /** Typical Loss on Drying / moisture content (%) on RS certificate */
+  moisturePct: number;
+  /** Purity / assay on dried basis (%) */
+  purityDriedPct: number;
   /** Target analytical mass (mg) for 100 mL volumetric flask -> 400 µg/mL stock */
   targetWeightMg: number;
   weightToleranceMg: number;
   stockVolumeMl: number;
   targetStockConcUgPerMl: number;
-  labeledConcUgPerMl: number;
-  /** Exact 1:1 mm inhibition zone diameters after incubation */
+  /** Dose ratio R = D_H / D_L for balanced 2+2 design */
+  doseRatioR: number;
+  labeledLowConcUgPerMl: number;
+  labeledHighConcUgPerMl: number;
+  /** Exact 0.1 mm inhibition zone diameters after incubation (strictly monotonic S1 < S2) */
   trueZoneMm: Record<Usp81WellId, number>;
-  /** Exact expected potency (%) from exact diameters */
+  /** Exact expected potency (%) from Ph. Eur. 2.7.2 2+2 parallel-line formula */
   expectedPotencyPct: number;
-  /** Expected USP <81> QC verdict (90.0%–115.0% PASS, otherwise OOS FAIL) */
+  /** Expected release QC verdict (typical 90.0%–115.0% PASS, otherwise OOS FAIL) */
   expectedVerdict: Usp81VerdictChoice;
   /** Four realistic % potency MCQ options (includes expectedPotencyPct) */
   potencyChoices: readonly number[];
@@ -77,13 +96,49 @@ export interface PunchedWell {
   filledFromVial: Usp81WellId | null;
 }
 
-export interface LinearRegressionResult {
+export interface ParallelLine2Plus2Result {
   valid: boolean;
-  slope: number;
-  intercept: number;
-  rSquared: number;
-  calcConcUgPerMl: number | null;
-  calcPotencyPct: number | null;
+  /** V = (U1 + U2) - (S1 + S2)  [Preparation / Potency difference] */
+  V: number;
+  /** W = (U2 - U1) + (S2 - S1)  [Common slope contrast] */
+  W: number;
+  /** P = (U2 - U1) - (S2 - S1)  [Parallelism contrast — ideal ≈ 0] */
+  P: number;
+  /** I = log10(D_H / D_L) = log10(R) */
+  I: number;
+  /** M = (V / W) * I */
+  M: number;
+  /** % Potency = 10^M * 100 */
+  potencyPct: number | null;
+  /** Measured high-dose equivalent concentration (µg/mL) */
+  calcHighConcUgPerMl: number | null;
+  /** True if |P| <= 1.0 mm (acceptable visual parallelism in single-plate simulation) */
+  parallelismOk: boolean;
+  /** True if both standard and sample show positive dose response (S2 > S1 && U2 > U1) */
+  monotonicSlopeOk: boolean;
+}
+
+export interface ParallelLine3Plus3Result {
+  valid: boolean;
+  V: number;
+  W: number;
+  /** Curvature check: (U1 - 2*U2 + U3) + (S1 - 2*S2 + S3) ≈ 0 */
+  curvature: number;
+  /** Parallelism check: (U3 - U1) - (S3 - S1) ≈ 0 */
+  parallelism: number;
+  I: number;
+  M: number;
+  potencyPct: number | null;
+}
+
+export interface Usp81FivePointResult {
+  valid: boolean;
+  L: number;
+  H: number;
+  y0: number;
+  logRatio: number;
+  potencyRatioPct: number;
+  calcPotency: number;
 }
 
 export interface WellPunchValidation {
@@ -97,7 +152,7 @@ export interface WellPunchValidation {
 export interface Usp81State {
   mode: Usp81AssayMode;
   scene: Usp81Scene;
-  /** Scene 1 — Analytical Weighing & 100 mL Stock Solution (400 µg/mL) */
+  /** Scene 1 — Analytical Weighing & 100 mL Stock Solution (400 µg/mL, corrected for RS potency/LOD) */
   boatOnPan: boolean;
   tared: boolean;
   boatTareOffsetMg: number;
@@ -107,30 +162,34 @@ export interface Usp81State {
   swirlProgress: number; // 0..100
   stockReady: boolean;
   stockConcUgPerMl: number;
-  /** Scene 2 — 1:2 Serial Dilution Series (Stock 400 -> S3 40 -> S2 20 -> S1 10 µg/mL) */
+  /** Scene 2 — Serial Dilution Series (RS Stock 400 -> S2 20 -> S1 10; Sample U2 20 -> U1 10 µg/mL) */
   dilutionTipAttached: boolean;
   dilutionTipUsedFor: Usp81DilutionSource | null;
   dilutionLoadedSource: Usp81DilutionSource | null;
   preparedStandards: Record<Usp81DilutionTarget, boolean>;
   dilutionCarryoverCount: number;
   dilutionWrongOrderCount: number;
-  /** Scene 3A — Cork borer punching */
+  /** Scene 3A — Cork borer punching + melted seed agar temp check (48–50 °C) */
+  agarInocTempC: number;
+  agarOverheatedPenalty: boolean;
   punchedWells: PunchedWell[];
   borerCarryingPlugFor: Usp81WellId | null;
   discardedPlugsCount: number;
   spacingViolations: number;
-  /** Scene 3B — Plate Pipetting & Incubation */
+  /** Scene 3B — Plate Pipetting & Upright Incubation */
   tipAttached: boolean;
   tipUsedForVial: Usp81WellId | null;
   loadedVial: Usp81WellId | null;
   tipsUsedCount: number;
   crossContaminationCount: number;
   misDispenseCount: number;
+  plateOrientation: Usp81PlateOrientation;
+  invertedPlateHazardCount: number;
   plateInIncubator: boolean;
   incubationStarted: boolean;
   incubationHours: number;
   incubationComplete: boolean;
-  /** Scene 4 — Millimeter ruler measurement, potency calculation & QC verdict */
+  /** Scene 4 — 0.1 mm caliper measurement, 2+2 parallel-line potency & QC verdict */
   loggedMm: Record<Usp81WellId, number | null>;
   selectedPotencyPct: number | null;
   selectedVerdict: Usp81VerdictChoice | null;
@@ -151,13 +210,15 @@ export interface Usp81Evaluation {
   wellRows: Usp81WellEvaluationRow[];
   weighingOk: boolean;
   dilutionAsepticOk: boolean;
+  agarTempOk: boolean;
+  plateOrientationOk: boolean;
   allMeasurementsOk: boolean;
   potencyChoiceOk: boolean;
   verdictOk: boolean;
   spacingOk: boolean;
   asepticTipsOk: boolean;
   totalCarryoverCount: number;
-  regression: LinearRegressionResult;
+  parallelLine: ParallelLine2Plus2Result;
   expectedPotencyPct: number;
   expectedVerdict: Usp81VerdictChoice;
 }
@@ -167,21 +228,31 @@ export const USP81_WELL_DIAMETER_MM = 8;
 export const USP81_DISPENSE_VOL_UL = 100;
 export const USP81_MIN_WELL_SPACING_MM = 22;
 export const USP81_MIN_RIM_CLEARANCE_MM = 14;
-export const USP81_ZONE_TOLERANCE_MM = 1;
+export const USP81_ZONE_TOLERANCE_MM = 0.5;
+export const USP81_SEED_AGAR_MIN_C = 48;
+export const USP81_SEED_AGAR_MAX_C = 50;
+export const USP81_SEED_AGAR_OVERHEAT_C = 52;
 export const USP81_POTENCY_MIN_PCT = 90.0;
 export const USP81_POTENCY_MAX_PCT = 115.0;
-export const USP81_TARGET_WEIGHT_MG = 40.0;
+export const USP81_DOSE_RATIO_R = 2;
 export const USP81_WEIGHT_TOLERANCE_MG = 0.5;
 export const USP81_STOCK_VOLUME_ML = 100;
 export const USP81_TARGET_STOCK_CONC = 400;
 export const USP81_BOAT_TARE_MG = 1245.6;
 
+/**
+ * Balanced Ph. Eur. 2.7.2 2+2 Latin-square diagonal layout on Ø 90 mm plate:
+ * Top-Left S1 (Std Low)  |  Top-Right U2 (Sample High)
+ * Bot-Left U1 (Sample Low) | Bot-Right S2 (Std High)
+ * Center-to-center adjacent distance = 32–34 mm (≥ 22 mm), rim clearance ≈ 21.7 mm (≥ 14 mm).
+ */
 export const USP81_WELL_SPECS: readonly Usp81WellSpec[] = [
   {
     id: 'S1',
-    labelAr: 'معيار S1',
-    labelEn: 'Standard S1',
+    labelAr: 'معيار S1 (منخفض)',
+    labelEn: 'Standard S1 (Low)',
     concUgPerMl: 10,
+    doseLevel: 'low',
     guideXMm: -17,
     guideYMm: -16,
     accentHex: '#0284C7',
@@ -189,31 +260,34 @@ export const USP81_WELL_SPECS: readonly Usp81WellSpec[] = [
   },
   {
     id: 'S2',
-    labelAr: 'معيار S2',
-    labelEn: 'Standard S2',
+    labelAr: 'معيار S2 (مرتفع)',
+    labelEn: 'Standard S2 (High)',
     concUgPerMl: 20,
+    doseLevel: 'high',
     guideXMm: 17,
-    guideYMm: -16,
-    accentHex: '#2563EB',
-    isUnknown: false,
-  },
-  {
-    id: 'S3',
-    labelAr: 'معيار S3',
-    labelEn: 'Standard S3',
-    concUgPerMl: 40,
-    guideXMm: -17,
     guideYMm: 16,
     accentHex: '#0D9488',
     isUnknown: false,
   },
   {
-    id: 'U',
-    labelAr: 'العينة U',
-    labelEn: 'Sample U',
-    concUgPerMl: 20,
-    guideXMm: 17,
+    id: 'U1',
+    labelAr: 'عينة U1 (منخفض)',
+    labelEn: 'Sample U1 (Low)',
+    concUgPerMl: 10,
+    doseLevel: 'low',
+    guideXMm: -17,
     guideYMm: 16,
+    accentHex: '#F59E0B',
+    isUnknown: true,
+  },
+  {
+    id: 'U2',
+    labelAr: 'عينة U2 (مرتفع)',
+    labelEn: 'Sample U2 (High)',
+    concUgPerMl: 20,
+    doseLevel: 'high',
+    guideXMm: 17,
+    guideYMm: -16,
     accentHex: '#D97706',
     isUnknown: true,
   },
@@ -239,26 +313,34 @@ export const USP81_ASSAY_PROFILES: Record<Usp81AssayMode, Usp81AssayProfile> = {
     agarFillTop: '#FDF6DF',
     agarFillMid: '#F3E5B8',
     agarFillEdge: '#E6D298',
+    seedAgarTempRangeLabel: '48–50 °C',
     incubationRangeLabel: '32–35 °C · 16–18 h',
     incubationTempC: 35,
     incubationHours: 18,
-    batchCode: 'GEN-81-204',
-    certifiedPotencyUgPerMg: 1000,
-    targetWeightMg: USP81_TARGET_WEIGHT_MG,
+    batchCode: 'GEN-272-204',
+    // Certified RS as-is potency = 980 µg/mg (100% × 98.0% dried basis / moisture-adjusted)
+    // W_target = (400 µg/mL × 100 mL) / 980 µg/mg = 40.8 mg
+    certifiedPotencyUgPerMg: 980,
+    moisturePct: 2.0,
+    purityDriedPct: 100.0,
+    targetWeightMg: 40.8,
     weightToleranceMg: USP81_WEIGHT_TOLERANCE_MG,
     stockVolumeMl: USP81_STOCK_VOLUME_ML,
     targetStockConcUgPerMl: USP81_TARGET_STOCK_CONC,
-    labeledConcUgPerMl: 20,
-    // D = 19.9316 * log10(C) - 4.9316  =>  S1(10)=15, S2(20)=21, S3(40)=27; U=21 => C=20.0 => 100.0% PASS
+    doseRatioR: USP81_DOSE_RATIO_R,
+    labeledLowConcUgPerMl: 10,
+    labeledHighConcUgPerMl: 20,
+    // Ph. Eur. 2.7.2 2+2 (R=2, I=log10(2)=0.30103):
+    // S1=16.0, S2=20.0, U1=15.8, U2=19.8 => V=-0.4, W=8.0, P=0.0, M=-0.01505 => 96.6% PASS
     trueZoneMm: {
-      S1: 15,
-      S2: 21,
-      S3: 27,
-      U: 21,
+      S1: 16.0,
+      S2: 20.0,
+      U1: 15.8,
+      U2: 19.8,
     },
-    expectedPotencyPct: 100.0,
+    expectedPotencyPct: 96.6,
     expectedVerdict: 'PASS',
-    potencyChoices: [79.4, 88.2, 100.0, 118.9],
+    potencyChoices: [84.2, 96.6, 103.5, 118.4],
   },
   antifungal: {
     mode: 'antifungal',
@@ -279,42 +361,50 @@ export const USP81_ASSAY_PROFILES: Record<Usp81AssayMode, Usp81AssayProfile> = {
     agarFillTop: '#FEF7E7',
     agarFillMid: '#F5E4C3',
     agarFillEdge: '#E6CDA0',
+    seedAgarTempRangeLabel: '48–50 °C',
     incubationRangeLabel: '29–31 °C · 18–24 h',
     incubationTempC: 30,
     incubationHours: 24,
-    batchCode: 'NYS-81-519',
-    certifiedPotencyUgPerMg: 1000,
-    targetWeightMg: USP81_TARGET_WEIGHT_MG,
+    batchCode: 'NYS-272-519',
+    // Certified RS as-is potency = 950 µg/mg (96.5% dried basis, 1.5% LOD ≈ 950 µg/mg active equiv.)
+    // W_target = (400 µg/mL × 100 mL) / 950 µg/mg = 42.1 mg
+    certifiedPotencyUgPerMg: 950,
+    moisturePct: 1.5,
+    purityDriedPct: 96.5,
+    targetWeightMg: 42.1,
     weightToleranceMg: USP81_WEIGHT_TOLERANCE_MG,
     stockVolumeMl: USP81_STOCK_VOLUME_ML,
     targetStockConcUgPerMl: USP81_TARGET_STOCK_CONC,
-    labeledConcUgPerMl: 20,
-    // D = 19.9316 * log10(C) - 5.9316  =>  S1(10)=14, S2(20)=20, S3(40)=26; U=18 => C=15.87 => 79.4% OOS FAIL
+    doseRatioR: USP81_DOSE_RATIO_R,
+    labeledLowConcUgPerMl: 10,
+    labeledHighConcUgPerMl: 20,
+    // Ph. Eur. 2.7.2 2+2 (R=2, I=log10(2)=0.30103):
+    // S1=15.0, S2=19.0, U1=13.6, U2=17.6 => V=-2.8, W=8.0, P=0.0, M=-0.10536 => 78.5% OOS FAIL
     trueZoneMm: {
-      S1: 14,
-      S2: 20,
-      S3: 26,
-      U: 18,
+      S1: 15.0,
+      S2: 19.0,
+      U1: 13.6,
+      U2: 17.6,
     },
-    expectedPotencyPct: 79.4,
+    expectedPotencyPct: 78.5,
     expectedVerdict: 'FAIL',
-    potencyChoices: [79.4, 94.5, 100.0, 112.2],
+    potencyChoices: [78.5, 92.4, 100.0, 114.2],
   },
 };
 
 export const USP81_COMPENDIAL_REFERENCE: CompendialReferenceInfo = {
-  standardCode: 'USP <81> · Antibiotics — Microbial Assays',
+  standardCode: 'Ph. Eur. 2.7.2 (Agar Wells) · USP <81> (Cylinder-Plate)',
   standardTitle: {
-    ar: 'USP <81> — المعايرة الميكروبيولوجية للمضادات الحيوية ومضادات الفطريات (انتشار آبار الآغار)',
-    en: 'USP <81> — Microbiological Assay of Antibiotics & Antifungals (Agar Well Diffusion)',
+    ar: 'المعايرة الميكروبيولوجية للمضادات (Ph. Eur. 2.7.2 آبار آغار / USP <81> أسطوانات معدنية)',
+    en: 'Microbiological Assay of Antibiotics (Ph. Eur. 2.7.2 Agar Wells / USP <81> Cylinder-Plate)',
   },
   summary: {
-    ar: 'تبدأ المعايرة الدستورية بالوزن التحليلي الدقيق للمعيار المرجعي (40.0 mg في 100 mL → محلول أم 400 µg/mL) وإعداد سلسلة التخفيفات القياسية (S3→S2→S1) في المحلول المنظم الدستوري، تليها مقايسة انتشار آبار الآغار (Ø 8 مم) ضد السلالة المرجعية ATCC، ثم حساب الفعالية البيولوجية عبر المنحنى نصف اللوغاريتمي (حدود القبول 90.0%–115.0%).',
-    en: 'Compendial USP <81> workflow spans analytical weighing of the Reference Standard (40.0 mg in 100 mL → 400 µg/mL stock), 1:10 and 1:2 serial dilutions in official USP buffers, Ø 8 mm agar well diffusion against certified ATCC strains, and semi-log potency quantification (90.0%–115.0% PASS).',
+    ar: 'ملاحظة دستورانية: يعتمد دستور USP <81> رسمياً على الأسطوانات المعدنية أو الخزفية (Cylinder-Plate)، بينما يعترف دستور Ph. Eur. 2.7.2 وطرق QC المكيفة صراحةً بحفر آبار الآغار (Ø 8 مم). تطبق هذه المحاكاة التصميم المتوازن 2+2 (S1, S2, U1, U2) بنسبة جرعة R = 2 مع تصحيح فعالية ورطوبة المعيار المرجعي (LOD)، تبريد الآغار إلى 48–50 °C قبل التلقيح، الحضن مستوياً للأعلى (غير مقلوب)، وقياس الأقطار بدقة 0.1 مم.',
+    en: 'Compendial note: USP <81> formally specifies stainless-steel/porcelain cylinders (Cylinder-Plate), whereas Ph. Eur. 2.7.2 and adapted QC protocols explicitly recognize punched agar wells/cavities (Ø 8 mm). This simulation runs a balanced 2+2 parallel-line layout (S1, S2, U1, U2; dose ratio R = 2) with RS potency/moisture (LOD) correction, 48–50 °C seed agar cooling, flat upright incubation (non-inverted), and 0.1 mm zone reading.',
   },
   whyWeTest: {
     ar: 'يُثبت هذا الاختبار الفعالية البيولوجية الحقيقية للمضادات الحيوية ومضادات الفطريات (مثل جنتاميسين ضد ATCC 12228 ونيستاتين ضد ATCC 2601)، لأن التحليل الكيميائي وحده قد لا يكشف فقدان النشاط الحيوي الناتج عن التدهور أو الشوائب أو اختلاف التركيب الفراغي.',
-    en: 'Biological agar-diffusion assays verify true antimicrobial potency of Gentamicin (ATCC 12228) and Nystatin (ATCC 2601) against living reference strains, detecting biological potency loss that purely chemical assays may miss.',
+    en: 'Biological diffusion assays verify true antimicrobial potency of Gentamicin (ATCC 12228) and Nystatin (ATCC 2601) against living reference strains, detecting potency loss that purely chemical assays may miss.',
   },
   industries: {
     ar: 'رقابة الجودة الصيدلانية (QC) · تصنيع المضادات الحيوية ومضادات الفطريات · مختبرات الإفراج عن التشغيلات ومطابقة الدساتير الدوائية',
@@ -347,30 +437,35 @@ export function createInitialUsp81State(
     swirlProgress: 0,
     stockReady: false,
     stockConcUgPerMl: 0,
-    // Scene 2: 1:2 Serial Dilution
+    // Scene 2: Balanced 2+2 Serial Dilution (RS Stock -> S2 -> S1; Sample U2 -> U1)
     dilutionTipAttached: false,
     dilutionTipUsedFor: null,
     dilutionLoadedSource: null,
-    preparedStandards: { S3: false, S2: false, S1: false },
+    preparedStandards: { S2: false, S1: false, U1: false },
     dilutionCarryoverCount: 0,
     dilutionWrongOrderCount: 0,
-    // Scene 3: Well Punching, Pipetting & Incubation
+    // Scene 3A: Seed Agar Temp Check (48–50 °C) & Well Punching
+    agarInocTempC: 49,
+    agarOverheatedPenalty: false,
     punchedWells: [],
     borerCarryingPlugFor: null,
     discardedPlugsCount: 0,
     spacingViolations: 0,
+    // Scene 3B: Plate Pipetting & Flat Upright Incubation
     tipAttached: false,
     tipUsedForVial: null,
     loadedVial: null,
     tipsUsedCount: 0,
     crossContaminationCount: 0,
     misDispenseCount: 0,
+    plateOrientation: 'upright',
+    invertedPlateHazardCount: 0,
     plateInIncubator: false,
     incubationStarted: false,
     incubationHours: 0,
     incubationComplete: false,
-    // Scene 4: Ruler, Curve & Potency Verdict
-    loggedMm: { S1: null, S2: null, S3: null, U: null },
+    // Scene 4: 0.1 mm Caliper, 2+2 Parallel-Line Potency & QC Verdict
+    loggedMm: { S1: null, S2: null, U1: null, U2: null },
     selectedPotencyPct: null,
     selectedVerdict: null,
     submitted: false,
@@ -391,10 +486,12 @@ export function computeBalanceDisplayGrams(state: Usp81State): number {
   return Math.round((rawMg / 1000) * 10000) / 10000;
 }
 
-export function isWeightInSpec(weighedMg: number): boolean {
-  return (
-    Math.abs(weighedMg - USP81_TARGET_WEIGHT_MG) <= USP81_WEIGHT_TOLERANCE_MG
-  );
+export function isWeightInSpec(
+  weighedMg: number,
+  mode: Usp81AssayMode = 'antibacterial'
+): boolean {
+  const profile = getUsp81Profile(mode);
+  return Math.abs(weighedMg - profile.targetWeightMg) <= profile.weightToleranceMg;
 }
 
 export function placeBoatOnBalance(state: Usp81State): Usp81State {
@@ -409,7 +506,6 @@ export function placeBoatOnBalance(state: Usp81State): Usp81State {
 
 export function tareAnalyticalBalance(state: Usp81State): Usp81State {
   if (!state.boatOnPan) return state;
-  // Hardware TARE zeros current pan load (if boat was empty, readies it; if over-weighed, resets boat powder cleanly)
   return {
     ...state,
     tared: true,
@@ -419,7 +515,7 @@ export function tareAnalyticalBalance(state: Usp81State): Usp81State {
 
 /**
  * Dispenses Reference Standard powder incrementally onto the tared weighing boat.
- * Automatically steps finer near the 40.0 mg target so tactile shaking/tapping feels realistic & controllable.
+ * Uses mode-specific target mass corrected for RS certified potency & moisture (LOD).
  */
 export function dispensePowderIncrement(
   state: Usp81State,
@@ -438,18 +534,20 @@ export function dispensePowderIncrement(
     return { nextState: state, status: 'not-tared' };
   }
 
+  const profile = getUsp81Profile(state.mode);
   let step = deltaMg;
   if (step === undefined) {
-    const remaining = USP81_TARGET_WEIGHT_MG - state.weighedMg;
+    const remaining = profile.targetWeightMg - state.weighedMg;
     if (remaining > 12) step = 8.0;
     else if (remaining > 4) step = 4.0;
     else if (remaining > 1) step = 2.0;
     else if (remaining > 0.25) step = 0.5;
-    else step = 0.4;
+    else step = 0.3;
   }
 
-  const nextMg = Math.min(48.0, Math.round((state.weighedMg + step) * 10) / 10);
-  const overLimit = nextMg > USP81_TARGET_WEIGHT_MG + USP81_WEIGHT_TOLERANCE_MG;
+  const maxCap = Math.round((profile.targetWeightMg + 8) * 10) / 10;
+  const nextMg = Math.min(maxCap, Math.round((state.weighedMg + step) * 10) / 10);
+  const overLimit = nextMg > profile.targetWeightMg + profile.weightToleranceMg;
   return {
     nextState: {
       ...state,
@@ -466,7 +564,7 @@ export function transferPowderToFlask(state: Usp81State): {
   if (state.powderInFlask) {
     return { nextState: state, status: 'already-transferred' };
   }
-  if (!isWeightInSpec(state.weighedMg)) {
+  if (!isWeightInSpec(state.weighedMg, state.mode)) {
     return { nextState: state, status: 'weight-out-of-spec' };
   }
   return {
@@ -512,11 +610,12 @@ export function swirlVolumetricFlask(
   if (!state.powderInFlask || state.diluentVolMl < USP81_STOCK_VOLUME_ML || state.stockReady) {
     return state;
   }
+  const profile = getUsp81Profile(state.mode);
   const nextProgress = Math.min(100, Math.round(state.swirlProgress + deltaProgress));
   const ready = nextProgress >= 100;
-  // C_stock (µg/mL) = (weighedMg * 1000 µg/mg) / 100 mL
+  // Potency-corrected concentration: C_stock (µg/mL) = (W_mg × P_RS_µg/mg) / V_mL
   const stockConc = ready
-    ? Math.round(((state.weighedMg * 1000) / USP81_STOCK_VOLUME_ML) * 10) / 10
+    ? Math.round(((state.weighedMg * profile.certifiedPotencyUgPerMg) / USP81_STOCK_VOLUME_ML) * 10) / 10
     : state.stockConcUgPerMl;
   return {
     ...state,
@@ -531,7 +630,7 @@ export function isStockSolutionReady(state: Usp81State): boolean {
     state.powderInFlask &&
     state.diluentVolMl >= USP81_STOCK_VOLUME_ML &&
     state.stockReady &&
-    isWeightInSpec(state.weighedMg)
+    isWeightInSpec(state.weighedMg, state.mode)
   );
 }
 
@@ -540,7 +639,7 @@ export function advanceToSerialDilutionScene(state: Usp81State): Usp81State {
   return { ...state, scene: 'serial-dilution' };
 }
 
-// ==================== SCENE 2: 1:2 SERIAL DILUTION SERIES ====================
+// ==================== SCENE 2: 2+2 SERIAL DILUTION SERIES (S2/S1 & U2/U1) ====================
 
 export function attachDilutionTip(state: Usp81State): Usp81State {
   if (state.dilutionTipAttached) return state;
@@ -566,9 +665,9 @@ export function ejectDilutionTip(state: Usp81State): Usp81State {
 export function getExpectedDilutionTargetForSource(
   source: Usp81DilutionSource
 ): Usp81DilutionTarget {
-  if (source === 'STOCK') return 'S3';
-  if (source === 'S3') return 'S2';
-  return 'S1';
+  if (source === 'STOCK') return 'S2';
+  if (source === 'S2') return 'S1';
+  return 'U1';
 }
 
 export function aspirateDilutionSource(
@@ -588,15 +687,6 @@ export function aspirateDilutionSource(
   }
   if (state.dilutionLoadedSource !== null) {
     return { nextState: state, status: 'already-loaded' };
-  }
-  if (source === 'S3' && !state.preparedStandards.S3) {
-    return {
-      nextState: {
-        ...state,
-        dilutionWrongOrderCount: state.dilutionWrongOrderCount + 1,
-      },
-      status: 'source-not-ready',
-    };
   }
   if (source === 'S2' && !state.preparedStandards.S2) {
     return {
@@ -665,9 +755,9 @@ export function dispenseDilutionTarget(
 
 export function areAllDilutionsPrepared(state: Usp81State): boolean {
   return (
-    state.preparedStandards.S3 &&
     state.preparedStandards.S2 &&
-    state.preparedStandards.S1
+    state.preparedStandards.S1 &&
+    state.preparedStandards.U1
   );
 }
 
@@ -676,10 +766,24 @@ export function advanceToPunchingScene(state: Usp81State): Usp81State {
   return { ...state, scene: 'punching' };
 }
 
-// ==================== SCENE 3A: CORK BORER WELL PUNCHING ====================
+// ==================== SCENE 3A: SEED AGAR TEMP CHECK & CORK BORER WELL PUNCHING ====================
+
+export function setSeedAgarTempC(state: Usp81State, tempC: number): Usp81State {
+  const clamped = Math.max(42, Math.min(60, Math.round(tempC * 10) / 10));
+  return {
+    ...state,
+    agarInocTempC: clamped,
+    agarOverheatedPenalty:
+      state.agarOverheatedPenalty || clamped > USP81_SEED_AGAR_OVERHEAT_C,
+  };
+}
+
+export function isSeedAgarTempInSpec(tempC: number): boolean {
+  return tempC >= USP81_SEED_AGAR_MIN_C && tempC <= USP81_SEED_AGAR_MAX_C;
+}
 
 /**
- * Validates whether a new Ø 8 mm well at (xMm, yMm) respects USP <81> plate geometry:
+ * Validates whether a new Ø 8 mm well at (xMm, yMm) respects compendial plate geometry:
  * - >= 14 mm from plate rim (r <= 31 mm)
  * - >= 22 mm center-to-center from any already-punched well
  */
@@ -837,7 +941,7 @@ export function advanceToPipettingScene(state: Usp81State): Usp81State {
   return { ...state, scene: 'pipetting-incubation' };
 }
 
-// ==================== SCENE 3B: PLATE PIPETTING & INCUBATION ====================
+// ==================== SCENE 3B: PLATE PIPETTING & UPRIGHT INCUBATION ====================
 
 export function attachSterileTip(state: Usp81State): Usp81State {
   if (state.tipAttached) return state;
@@ -941,14 +1045,29 @@ export function areAllWellsFilled(state: Usp81State): boolean {
   );
 }
 
+export function setPlateOrientation(
+  state: Usp81State,
+  orientation: Usp81PlateOrientation
+): Usp81State {
+  if (state.plateInIncubator) return state;
+  return {
+    ...state,
+    plateOrientation: orientation,
+  };
+}
+
 export function startUsp81Incubation(state: Usp81State): Usp81State {
   if (!areAllWellsFilled(state)) return state;
+  const invertedHazard = state.plateOrientation === 'inverted';
   return {
     ...state,
     plateInIncubator: true,
     incubationStarted: true,
     incubationHours: 0,
     incubationComplete: false,
+    invertedPlateHazardCount: invertedHazard
+      ? state.invertedPlateHazardCount + 1
+      : state.invertedPlateHazardCount,
   };
 }
 
@@ -971,14 +1090,15 @@ export function advanceToPotencyScene(state: Usp81State): Usp81State {
   return { ...state, scene: 'potency' };
 }
 
-// ==================== SCENE 4: SEMI-LOG LINEAR REGRESSION & POTENCY ====================
+// ==================== SCENE 4: 0.1 mm CALIPER & Ph. Eur. 2.7.2 (2+2) POTENCY ====================
 
 export function logUsp81ZoneMm(
   state: Usp81State,
   wellId: Usp81WellId,
   mm: number
 ): Usp81State {
-  const clamped = Math.max(8, Math.min(44, Math.round(mm)));
+  // 0.1 mm perpendicular caliper precision
+  const clamped = Math.max(8, Math.min(44, Math.round(mm * 10) / 10));
   return {
     ...state,
     loggedMm: {
@@ -1002,81 +1122,161 @@ export function selectUsp81Verdict(
   return { ...state, selectedVerdict: verdict };
 }
 
-export function computeSemiLogRegression(
-  loggedMm: Record<Usp81WellId, number | null>,
-  labeledConcUgPerMl = 20
-): LinearRegressionResult {
-  const stdIds: readonly ('S1' | 'S2' | 'S3')[] = ['S1', 'S2', 'S3'];
-  const pts: Array<{ x: number; y: number }> = [];
-  for (const id of stdIds) {
-    const d = loggedMm[id];
-    if (d === null || !Number.isFinite(d)) {
-      return {
-        valid: false,
-        slope: 0,
-        intercept: 0,
-        rSquared: 0,
-        calcConcUgPerMl: null,
-        calcPotencyPct: null,
-      };
-    }
-    const spec = getUsp81WellSpec(id);
-    pts.push({ x: Math.log10(spec.concUgPerMl), y: d });
-  }
-
-  const n = pts.length;
-  const meanX = pts.reduce((acc, p) => acc + p.x, 0) / n;
-  const meanY = pts.reduce((acc, p) => acc + p.y, 0) / n;
-
-  let sxx = 0;
-  let sxy = 0;
-  let syy = 0;
-  for (const p of pts) {
-    const dx = p.x - meanX;
-    const dy = p.y - meanY;
-    sxx += dx * dx;
-    sxy += dx * dy;
-    syy += dy * dy;
-  }
-
-  if (sxx <= 1e-9 || sxy <= 0) {
+/**
+ * Exact Ph. Eur. 2.7.2 Parallel-Line 2+2 Bioassay Engine (used by this simulation):
+ * - V = (U1 + U2) - (S1 + S2)     [Preparation / Potency difference]
+ * - W = (U2 - U1) + (S2 - S1)     [Common slope contrast]
+ * - P = (U2 - U1) - (S2 - S1)     [Parallelism contrast — ideal ≈ 0]
+ * - I = log10(D_H / D_L)          [Log dose ratio]
+ * - M = (V / W) * I
+ * - % Potency = 10^M * 100
+ */
+export function computeParallelLine2Plus2(
+  zones: Record<Usp81WellId, number | null>,
+  doseRatioR = USP81_DOSE_RATIO_R,
+  labeledHighConcUgPerMl = 20
+): ParallelLine2Plus2Result {
+  const { S1, S2, U1, U2 } = zones;
+  if (
+    S1 === null ||
+    S2 === null ||
+    U1 === null ||
+    U2 === null ||
+    !Number.isFinite(S1) ||
+    !Number.isFinite(S2) ||
+    !Number.isFinite(U1) ||
+    !Number.isFinite(U2) ||
+    doseRatioR <= 1
+  ) {
     return {
       valid: false,
-      slope: 0,
-      intercept: meanY,
-      rSquared: 0,
-      calcConcUgPerMl: null,
-      calcPotencyPct: null,
+      V: 0,
+      W: 0,
+      P: 0,
+      I: Math.log10(Math.max(doseRatioR, 1.0001)),
+      M: 0,
+      potencyPct: null,
+      calcHighConcUgPerMl: null,
+      parallelismOk: false,
+      monotonicSlopeOk: false,
     };
   }
 
-  const slope = sxy / sxx;
-  const intercept = meanY - slope * meanX;
+  const V = Math.round((U1 + U2 - (S1 + S2)) * 1000) / 1000;
+  const W = Math.round((U2 - U1 + (S2 - S1)) * 1000) / 1000;
+  const P = Math.round((U2 - U1 - (S2 - S1)) * 1000) / 1000;
+  const I = Math.log10(doseRatioR);
+  const monotonicSlopeOk = S2 > S1 && U2 > U1;
+  const parallelismOk = Math.abs(P) <= 1.0;
 
-  let ssRes = 0;
-  for (const p of pts) {
-    const pred = slope * p.x + intercept;
-    ssRes += (p.y - pred) * (p.y - pred);
+  if (Math.abs(W) <= 1e-9 || W <= 0) {
+    return {
+      valid: false,
+      V,
+      W,
+      P,
+      I: Math.round(I * 100000) / 100000,
+      M: 0,
+      potencyPct: null,
+      calcHighConcUgPerMl: null,
+      parallelismOk,
+      monotonicSlopeOk,
+    };
   }
-  const rSquared = syy <= 1e-9 ? 1 : Math.max(0, Math.min(1, 1 - ssRes / syy));
 
-  let calcConcUgPerMl: number | null = null;
-  let calcPotencyPct: number | null = null;
-  const dU = loggedMm.U;
-  if (dU !== null && Number.isFinite(dU) && slope > 0.1) {
-    const logConc = (dU - intercept) / slope;
-    const rawConc = Math.pow(10, logConc);
-    calcConcUgPerMl = Math.round(rawConc * 100) / 100;
-    calcPotencyPct = Math.round((rawConc / labeledConcUgPerMl) * 1000) / 10;
-  }
+  const rawM = (V / W) * I;
+  const potencyRatio = Math.pow(10, rawM);
+  const potencyPct = Math.round(potencyRatio * 1000) / 10;
+  const calcHighConcUgPerMl = Math.round(potencyRatio * labeledHighConcUgPerMl * 100) / 100;
 
   return {
     valid: true,
-    slope: Math.round(slope * 1000) / 1000,
-    intercept: Math.round(intercept * 1000) / 1000,
-    rSquared: Math.round(rSquared * 10000) / 10000,
-    calcConcUgPerMl,
-    calcPotencyPct,
+    V,
+    W,
+    P,
+    I: Math.round(I * 100000) / 100000,
+    M: Math.round(rawM * 100000) / 100000,
+    potencyPct,
+    calcHighConcUgPerMl,
+    parallelismOk,
+    monotonicSlopeOk,
+  };
+}
+
+/**
+ * Compendial reference helper for Ph. Eur. 2.7.2 Parallel-Line 3+3 design:
+ * - V = (U1 + U2 + U3) - (S1 + S2 + S3)
+ * - W = (U3 - U1) + (S3 - S1)
+ * - M = (4/3) * (V / W) * log10(r)
+ */
+export function computeParallelLine3Plus3(
+  s: readonly [number, number, number],
+  u: readonly [number, number, number],
+  doseRatioR: number
+): ParallelLine3Plus3Result {
+  const [S1, S2, S3] = s;
+  const [U1, U2, U3] = u;
+  const V = Math.round((U1 + U2 + U3 - (S1 + S2 + S3)) * 1000) / 1000;
+  const W = Math.round((U3 - U1 + (S3 - S1)) * 1000) / 1000;
+  const curvature = Math.round((U1 - 2 * U2 + U3 + (S1 - 2 * S2 + S3)) * 1000) / 1000;
+  const parallelism = Math.round((U3 - U1 - (S3 - S1)) * 1000) / 1000;
+  const I = Math.log10(doseRatioR);
+  if (W <= 0 || doseRatioR <= 1) {
+    return { valid: false, V, W, curvature, parallelism, I, M: 0, potencyPct: null };
+  }
+  const rawM = (4 / 3) * (V / W) * I;
+  return {
+    valid: true,
+    V,
+    W,
+    curvature,
+    parallelism,
+    I: Math.round(I * 100000) / 100000,
+    M: Math.round(rawM * 100000) / 100000,
+    potencyPct: Math.round(Math.pow(10, rawM) * 1000) / 10,
+  };
+}
+
+/**
+ * Compendial reference helper for USP <81> 5-Point Standard Curve (S1–S5, median S3):
+ * - L = (3a + 2b + c - e) / 5
+ * - H = (3e + 2d + c - a) / 5
+ * - y0 = (L + H) / 2
+ * - log10(C_U / C_S3) = ((U_corr - y0) / (H - L)) * 4 * log10(r)
+ */
+export function computeUsp81FivePointCurve(
+  stdZones: readonly [number, number, number, number, number],
+  uCorrMm: number,
+  doseRatioR: number,
+  cS3 = 1,
+  dfU = 1
+): Usp81FivePointResult {
+  const [a, b, c, d, e] = stdZones;
+  const L = (3 * a + 2 * b + c - e) / 5;
+  const H = (3 * e + 2 * d + c - a) / 5;
+  const y0 = (L + H) / 2;
+  const span = H - L;
+  if (span <= 1e-9 || doseRatioR <= 1) {
+    return {
+      valid: false,
+      L,
+      H,
+      y0,
+      logRatio: 0,
+      potencyRatioPct: 0,
+      calcPotency: 0,
+    };
+  }
+  const logRatio = ((uCorrMm - y0) / span) * 4 * Math.log10(doseRatioR);
+  const ratio = Math.pow(10, logRatio);
+  return {
+    valid: true,
+    L: Math.round(L * 1000) / 1000,
+    H: Math.round(H * 1000) / 1000,
+    y0: Math.round(y0 * 1000) / 1000,
+    logRatio: Math.round(logRatio * 100000) / 100000,
+    potencyRatioPct: Math.round(ratio * 10000) / 100,
+    calcPotency: Math.round(cS3 * ratio * dfU * 1000) / 1000,
   };
 }
 
@@ -1091,7 +1291,11 @@ export function isReadyToSubmitUsp81(state: Usp81State): boolean {
 
 export function evaluateUsp81Run(state: Usp81State): Usp81Evaluation {
   const profile = getUsp81Profile(state.mode);
-  const regression = computeSemiLogRegression(state.loggedMm, profile.labeledConcUgPerMl);
+  const parallelLine = computeParallelLine2Plus2(
+    state.loggedMm,
+    profile.doseRatioR,
+    profile.labeledHighConcUgPerMl
+  );
 
   const wellRows: Usp81WellEvaluationRow[] = USP81_WELL_SPECS.map((spec) => {
     const trueZoneMm = profile.trueZoneMm[spec.id];
@@ -1110,6 +1314,9 @@ export function evaluateUsp81Run(state: Usp81State): Usp81Evaluation {
   const weighingOk = isStockSolutionReady(state);
   const dilutionAsepticOk =
     areAllDilutionsPrepared(state) && state.dilutionCarryoverCount === 0;
+  const agarTempOk = !state.agarOverheatedPenalty && isSeedAgarTempInSpec(state.agarInocTempC);
+  const plateOrientationOk =
+    state.invertedPlateHazardCount === 0 && state.plateOrientation === 'upright';
   const allMeasurementsOk = wellRows.every((r) => r.measurementOk);
   const potencyChoiceOk =
     state.selectedPotencyPct !== null &&
@@ -1121,20 +1328,25 @@ export function evaluateUsp81Run(state: Usp81State): Usp81Evaluation {
   const totalCarryoverCount =
     state.dilutionCarryoverCount + state.crossContaminationCount;
 
+  // Total 100 pts with realistic penalties for agar overheating & inverted liquid wells
   let score = 0;
   if (weighingOk) score += 12;
-  if (dilutionAsepticOk) score += 12;
+  if (dilutionAsepticOk) score += 10;
+  if (agarTempOk) score += 6;
+  if (plateOrientationOk) score += 6;
   for (const r of wellRows) {
-    if (r.measurementOk) score += 10; // 40 pts total for 4 measurements
+    if (r.measurementOk) score += 8; // 32 pts total for 4 measurements (±0.5 mm)
   }
   if (potencyChoiceOk) score += 14;
-  if (verdictOk) score += 12;
+  if (verdictOk) score += 10;
   if (spacingOk) score += 5;
   if (asepticTipsOk) score += 5;
 
   const accuracyScore = Math.max(0, Math.min(100, score));
   const passed =
     weighingOk &&
+    agarTempOk &&
+    plateOrientationOk &&
     allMeasurementsOk &&
     potencyChoiceOk &&
     verdictOk &&
@@ -1146,13 +1358,15 @@ export function evaluateUsp81Run(state: Usp81State): Usp81Evaluation {
     wellRows,
     weighingOk,
     dilutionAsepticOk,
+    agarTempOk,
+    plateOrientationOk,
     allMeasurementsOk,
     potencyChoiceOk,
     verdictOk,
     spacingOk,
     asepticTipsOk,
     totalCarryoverCount,
-    regression,
+    parallelLine,
     expectedPotencyPct: profile.expectedPotencyPct,
     expectedVerdict: profile.expectedVerdict,
   };

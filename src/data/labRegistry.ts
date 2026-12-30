@@ -147,6 +147,20 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     readinessTier: 'release-ready',
   },
   {
+    id: 'tlc-rf-chromatography',
+    slug: 'tlc-rf-chromatography',
+    title: {
+      ar: 'كروماتوغرافيا الطبقة الرقيقة (TLC) وحساب Rf',
+      en: 'Thin-Layer Chromatography (TLC) & Rf Determination',
+    },
+    domain: 'analytical-chemistry',
+    standards: ['USP <621>', 'Ph. Eur. 2.2.27', 'Silica Gel 60 F₂₅₄'],
+    hasMediaGuide: false,
+    hasCalculator: true,
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
+  },
+  {
     id: 'plasmid-genetic-circuits',
     slug: 'plasmid-genetic-circuits',
     title: {
@@ -442,11 +456,11 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     id: 'usp81-well-diffusion',
     slug: 'usp81-well-diffusion',
     title: {
-      ar: 'المعايرة الميكروبيولوجية للمضادات الحيوية والفطرية — انتشار آبار الآغار (USP <81>)',
-      en: 'Microbiological Assay of Antibiotics & Antifungals — Agar Well Diffusion (USP <81>)',
+      ar: 'المعايرة الميكروبيولوجية للمضادات الحيوية والفطرية — آبار الآغار (Ph. Eur. 2.7.2 / USP <81>)',
+      en: 'Microbiological Assay of Antibiotics & Antifungals — Agar Wells (Ph. Eur. 2.7.2) / Cylinder-Plate (USP <81>)',
     },
     domain: 'pharmaceutical-qc',
-    standards: ['USP <81>'],
+    standards: ['USP <81>', 'Ph. Eur. 2.7.2'],
     hasMediaGuide: true,
     hasCalculator: true,
     hasFullExamPhysics: false,

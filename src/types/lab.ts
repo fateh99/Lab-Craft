@@ -80,6 +80,7 @@ export type ThumbnailKey =
   | 'uv-vis-beer-lambert'
   | 'biomolecules-qualitative-tests'
   | 'bradford-protein-assay'
+  | 'tlc-rf-chromatography'
   | 'plasmid-genetic-circuits'
   | 'patient-diagnostic-journey';
 

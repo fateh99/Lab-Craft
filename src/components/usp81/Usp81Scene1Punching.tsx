@@ -8,6 +8,8 @@ import {
   USP81_MIN_RIM_CLEARANCE_MM,
   USP81_MIN_WELL_SPACING_MM,
   USP81_PLATE_RADIUS_MM,
+  USP81_SEED_AGAR_MAX_C,
+  USP81_SEED_AGAR_MIN_C,
   USP81_WELL_DIAMETER_MM,
   USP81_WELL_SPECS,
   Usp81State,
@@ -15,9 +17,11 @@ import {
   WellPunchValidation,
   areAllWellsPunchedAndCleared,
   getUsp81Profile,
+  isSeedAgarTempInSpec,
   validateWellPunchMm,
 } from '../../engine/usp81Engine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { labAudio } from '../../utils/audio';
 import {
@@ -32,6 +36,7 @@ import { BilingualMessage } from '../../utils/bilingualToast';
 
 export interface Usp81Scene1PunchingProps {
   state: Usp81State;
+  onChangeAgarTemp: (tempC: number) => void;
   onPunchWell: (xMm: number, yMm: number) => {
     validation: WellPunchValidation;
     punchedId: Usp81WellId | null;
@@ -62,6 +67,7 @@ const PUNCH_HOLD_MS = 380;
  */
 export function Usp81Scene1Punching({
   state,
+  onChangeAgarTemp,
   onPunchWell,
   onDiscardPlug,
   onProceedToScene2,
@@ -71,6 +77,9 @@ export function Usp81Scene1Punching({
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
   const isPortrait = useIsPortraitBench();
+  const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
+  const agarTempOk = isSeedAgarTempInSpec(state.agarInocTempC);
 
   const profile = getUsp81Profile(state.mode);
   const vbW = isPortrait ? PORTRAIT_BENCH_VB.width : DESKTOP_VB.width;
@@ -353,6 +362,61 @@ export function Usp81Scene1Punching({
       data-tour="usp81-punch"
       className="flex-1 min-h-0 w-full max-w-5xl mx-auto flex flex-col items-center justify-between gap-1.5 overflow-hidden select-none touch-none"
     >
+      {/* Compact Seeded Agar Cooling Temp Check (48–50 °C) */}
+      <div className="shrink-0 w-full max-w-2xl px-2">
+        <div
+          className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-1 text-[11px] font-bold ${
+            state.agarInocTempC > 52
+              ? 'bg-rose-50 border-rose-300 text-rose-900'
+              : !isExamMode && agarTempOk
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-white border-slate-200 text-slate-800'
+          }`}
+        >
+          <span className="truncate">
+            {isAr
+              ? isExamMode
+                ? 'حرارة تبريد الآغار قبل التلقيح:'
+                : `تبريد الآغار المنصهر (${USP81_SEED_AGAR_MIN_C}–${USP81_SEED_AGAR_MAX_C} °C):`
+              : isExamMode
+                ? 'Melted seed agar temp:'
+                : `Seed agar temp (${USP81_SEED_AGAR_MIN_C}–${USP81_SEED_AGAR_MAX_C} °C):`}
+          </span>
+          <div dir="ltr" className="flex items-center gap-1 shrink-0">
+            <button
+              type="button"
+              data-testid="usp81-agar-temp-minus"
+              onClick={() => {
+                labAudio.playClick();
+                onChangeAgarTemp(state.agarInocTempC - 1);
+              }}
+              aria-label="Decrease seed agar temperature"
+              className="w-6 h-6 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-900 font-lab-mono text-xs font-extrabold cursor-pointer"
+            >
+              −
+            </button>
+            <span
+              data-testid="usp81-agar-temp-value"
+              className="min-w-[46px] text-center font-lab-mono text-xs font-extrabold tabular-nums"
+            >
+              {state.agarInocTempC.toFixed(0)} °C
+            </span>
+            <button
+              type="button"
+              data-testid="usp81-agar-temp-plus"
+              onClick={() => {
+                labAudio.playClick();
+                onChangeAgarTemp(state.agarInocTempC + 1);
+              }}
+              aria-label="Increase seed agar temperature"
+              className="w-6 h-6 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-900 font-lab-mono text-xs font-extrabold cursor-pointer"
+            >
+              +
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div
         dir="ltr"
         className="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden touch-none"
@@ -465,8 +529,8 @@ export function Usp81Scene1Punching({
             {`${profile.mode === 'antibacterial' ? 'S. epidermidis' : 'S. cerevisiae'} · ${profile.atccStrain}`}
           </text>
 
-          {/* Subtle Valid Punching Perimeter Ring ONLY while holding unloaded cork borer */}
-          {holdingBorer && !carryingPlug && state.punchedWells.length < 4 && (
+          {/* Subtle Valid Punching Perimeter Ring ONLY in Training mode while holding unloaded cork borer */}
+          {!isExamMode && holdingBorer && !carryingPlug && state.punchedWells.length < 4 && (
             <circle
               cx={layout.plate.cx}
               cy={layout.plate.cy}
@@ -480,8 +544,8 @@ export function Usp81Scene1Punching({
             />
           )}
 
-          {/* 4 Symmetry Guide Crosshairs for Unpunched Wells (S1, S2, S3, U) */}
-          {USP81_WELL_SPECS.map((spec) => {
+          {/* 4 Balanced 2+2 Guide Crosshairs for Unpunched Wells (S1, S2, U1, U2) — hidden in Exam mode */}
+          {!isExamMode && USP81_WELL_SPECS.map((spec) => {
             if (punchedIds.has(spec.id)) return null;
             const gPt = mmToPlatePx(spec.guideXMm, spec.guideYMm);
             const highlight = holdingBorer && !carryingPlug;

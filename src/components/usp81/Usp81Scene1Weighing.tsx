@@ -6,8 +6,6 @@ import {
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import {
   USP81_STOCK_VOLUME_ML,
-  USP81_TARGET_WEIGHT_MG,
-  USP81_WEIGHT_TOLERANCE_MG,
   Usp81State,
   computeBalanceDisplayGrams,
   getUsp81Profile,
@@ -15,6 +13,7 @@ import {
   isWeightInSpec,
 } from '../../engine/usp81Engine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { labAudio } from '../../utils/audio';
 import {
   Point2D,
@@ -72,6 +71,8 @@ export function Usp81Scene1Weighing({
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
   const isPortrait = useIsPortraitBench();
+  const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
 
   const profile = getUsp81Profile(state.mode);
   const vbW = isPortrait ? PORTRAIT_BENCH_VB.width : DESKTOP_VB.width;
@@ -92,8 +93,8 @@ export function Usp81Scene1Weighing({
   const lastSwirlPtRef = useRef<Point2D | null>(null);
   const warnThrottleRef = useRef(0);
 
-  const weightInSpec = isWeightInSpec(state.weighedMg);
-  const overWeighed = state.weighedMg > USP81_TARGET_WEIGHT_MG + USP81_WEIGHT_TOLERANCE_MG;
+  const weightInSpec = isWeightInSpec(state.weighedMg, state.mode);
+  const overWeighed = state.weighedMg > profile.targetWeightMg + profile.weightToleranceMg;
   const stockReady = isStockSolutionReady(state);
   const needsSwirl =
     state.powderInFlask && state.diluentVolMl >= USP81_STOCK_VOLUME_ML && !state.stockReady;
@@ -170,7 +171,7 @@ export function Usp81Scene1Weighing({
 
     if (drag.kind === 'spatula' && spatulaLoaded && state.boatOnPan && state.tared && !state.powderInFlask) {
       const overPan = isPointInRect(drag.pos, layout.panDropZone);
-      const reachedTarget = state.weighedMg >= USP81_TARGET_WEIGHT_MG;
+      const reachedTarget = state.weighedMg >= profile.targetWeightMg;
       setPowderFalling(overPan && !overWeighed && !reachedTarget);
       if (!overPan || reachedTarget) return;
 
@@ -186,7 +187,10 @@ export function Usp81Scene1Weighing({
           labAudio.playClick();
         } else if (status === 'over-limit') {
           safeWarn(
-            { ar: 'تجاوزت الوزن المستهدف (40.0 ± 0.5 mg) — اضغط زر TARE على الميزان لإعادة التصفير والوزن بدقة.', en: 'Exceeded target mass (40.0 ± 0.5 mg) — press TARE on the balance to re-zero cleanly.' }
+            {
+              ar: `تجاوزت الوزن المستهدف (${profile.targetWeightMg.toFixed(1)} ± ${profile.weightToleranceMg} mg) — اضغط زر TARE لإعادة التصفير.`,
+              en: `Exceeded target mass (${profile.targetWeightMg.toFixed(1)} ± ${profile.weightToleranceMg} mg) — press TARE to re-zero.`,
+            }
           );
         }
       }, 130);
@@ -229,6 +233,8 @@ export function Usp81Scene1Weighing({
     onDispensePowder,
     onPourDiluent,
     safeWarn,
+    profile.targetWeightMg,
+    profile.weightToleranceMg,
     isAr,
   ]);
 
@@ -269,7 +275,7 @@ export function Usp81Scene1Weighing({
       if (!spatulaLoaded && distance2D(pt, layout.vialCenter) <= (isPortrait ? 52 : 58)) {
         setSpatulaLoaded(true);
         labAudio.playClick();
-      } else if (spatulaLoaded && isPointInRect(pt, layout.panDropZone) && state.weighedMg < USP81_TARGET_WEIGHT_MG) {
+      } else if (spatulaLoaded && isPointInRect(pt, layout.panDropZone) && state.weighedMg < profile.targetWeightMg) {
         // Shake/oscillate over boat also triggers responsive dispensing
         const moveDist = distance2D(pt, cur.pos);
         const now = Date.now();
@@ -288,7 +294,10 @@ export function Usp81Scene1Weighing({
             );
           } else if (status === 'over-limit') {
             safeWarn(
-              { ar: 'تجاوزت 40.5 mg — اضغط TARE على الميزان لإعادة التصفير.', en: 'Over 40.5 mg — press TARE on the balance to reset.' }
+              {
+                ar: `تجاوزت ${(profile.targetWeightMg + profile.weightToleranceMg).toFixed(1)} mg — اضغط TARE على الميزان لإعادة التصفير.`,
+                en: `Over ${(profile.targetWeightMg + profile.weightToleranceMg).toFixed(1)} mg — press TARE on the balance to reset.`,
+              }
             );
           }
         }
@@ -382,20 +391,22 @@ export function Usp81Scene1Weighing({
   const powderColor = state.mode === 'antifungal' ? '#FDE68A' : '#F8FAFC';
   const stockLiquidColor = state.mode === 'antifungal' ? '#F59E0B' : '#0284C7';
 
-  // Next active target cue for clear visual affordance
-  const stepCue = !state.boatOnPan && !state.powderInFlask
-    ? 'place-boat'
-    : state.boatOnPan && !state.tared
-      ? 'tare'
-      : state.boatOnPan && !weightInSpec
-        ? 'weigh'
-        : state.boatOnPan && weightInSpec
-          ? 'transfer'
-          : state.diluentVolMl < USP81_STOCK_VOLUME_ML
-            ? 'pour'
-            : !state.stockReady
-              ? 'swirl'
-              : 'done';
+  // Next active target cue for clear visual affordance (hidden strictly in Exam mode)
+  const stepCue = isExamMode
+    ? 'none'
+    : !state.boatOnPan && !state.powderInFlask
+      ? 'place-boat'
+      : state.boatOnPan && !state.tared
+        ? 'tare'
+        : state.boatOnPan && !weightInSpec
+          ? 'weigh'
+          : state.boatOnPan && weightInSpec
+            ? 'transfer'
+            : state.diluentVolMl < USP81_STOCK_VOLUME_ML
+              ? 'pour'
+              : !state.stockReady
+                ? 'swirl'
+                : 'done';
 
   return (
     <div
@@ -574,16 +585,20 @@ export function Usp81Scene1Weighing({
               fontWeight="700"
             >
               {state.tared
-                ? `${state.weighedMg.toFixed(1)} / 40.0 mg`
+                ? isExamMode
+                  ? `${state.weighedMg.toFixed(1)} mg`
+                  : `${state.weighedMg.toFixed(1)} / ${profile.targetWeightMg.toFixed(1)} mg`
                 : state.boatOnPan
                   ? isAr
                     ? isPortrait
                       ? 'اضغط TARE'
                       : 'اضغط TARE للتصفير'
                     : 'Press TARE → 0.0000'
-                  : isPortrait
-                    ? '40.0 ±0.5 mg'
-                    : 'Target: 40.0 ±0.5 mg'}
+                  : isExamMode
+                    ? '0.0000 g'
+                    : isPortrait
+                      ? `${profile.targetWeightMg.toFixed(1)} ±${profile.weightToleranceMg} mg`
+                      : `Target: ${profile.targetWeightMg.toFixed(1)} ±${profile.weightToleranceMg} mg`}
             </text>
 
             {/* Real Hardware TARE Switch (Allowed Hardware Switch per tactilePolicy.ts) */}
@@ -833,8 +848,8 @@ export function Usp81Scene1Weighing({
             >
               {state.stockReady
                 ? isAr
-                  ? 'C = 40 mg / 100 mL = 400 µg/mL'
-                  : 'Stock Solution: 400 µg/mL ✓'
+                  ? `C = (${state.weighedMg.toFixed(1)}×${profile.certifiedPotencyUgPerMg})/100 = ${state.stockConcUgPerMl.toFixed(0)} µg/mL`
+                  : `Stock Solution: ${state.stockConcUgPerMl.toFixed(0)} µg/mL ✓`
                 : needsSwirl
                   ? isAr
                     ? 'اسحب الدورق يميناً ويساراً للإذابة'
@@ -843,9 +858,13 @@ export function Usp81Scene1Weighing({
                     ? isAr
                       ? 'اسحب عبوة المنظم واملأ حتى 100 mL'
                       : 'Hold Buffer Bottle here to 100 mL'
-                    : isAr
-                      ? 'انقل المسحوق الموزون هنا'
-                      : 'Transfer weighed 40.0 mg here'}
+                    : isExamMode
+                      ? isAr
+                        ? 'دورق حجمي للتحضير'
+                        : 'Prepare stock solution'
+                      : isAr
+                        ? `انقل المسحوق (${profile.targetWeightMg.toFixed(1)} mg) هنا`
+                        : `Transfer weighed ${profile.targetWeightMg.toFixed(1)} mg here`}
             </text>
           </g>
 
@@ -983,7 +1002,7 @@ export function Usp81Scene1Weighing({
               fontFamily="JetBrains Mono, monospace"
               fontWeight="800"
             >
-              {`${profile.certifiedPotencyUgPerMg} µg/mg`}
+              {`${profile.certifiedPotencyUgPerMg} µg/mg · LOD ${profile.moisturePct}%`}
             </text>
           </g>
 

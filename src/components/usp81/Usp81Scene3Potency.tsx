@@ -15,19 +15,21 @@ import {
   X,
 } from 'lucide-react';
 import {
-  LinearRegressionResult,
+  ParallelLine2Plus2Result,
   USP81_PLATE_RADIUS_MM,
   USP81_WELL_DIAMETER_MM,
   USP81_WELL_SPECS,
+  USP81_ZONE_TOLERANCE_MM,
   Usp81State,
   Usp81VerdictChoice,
   Usp81WellId,
-  computeSemiLogRegression,
+  computeParallelLine2Plus2,
   getUsp81Profile,
   getUsp81WellSpec,
   isReadyToSubmitUsp81,
 } from '../../engine/usp81Engine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { labAudio } from '../../utils/audio';
 import { Point2D, clientToSvgPoint } from '../../utils/kineticPointer';
@@ -52,11 +54,6 @@ type RulerDrag =
 
 const RULER_MAX_MM = 42;
 
-/**
- * Interactive Dark-Field Incubated Agar Well Plate + Translucent Draggable & Rotatable Millimeter Ruler.
- * - Zero auto-fill: student measures S1, S2, S3, and U zone diameters directly.
- * - Live 2x optical magnifier loupe appears ONLY while actively dragging/rotating so all 4 halos stay unobstructed at rest.
- */
 function InteractiveWellPlateWithRuler({
   state,
   isAr,
@@ -167,7 +164,7 @@ function InteractiveWellPlateWithRuler({
     >
       <div className="absolute top-2 left-2.5 z-10 pointer-events-none flex items-center gap-1.5 text-[11px] font-lab-mono font-bold text-slate-300 bg-slate-900/85 border border-slate-700/80 rounded-lg px-2 py-0.5">
         <Ruler className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
-        <span>1:1 mm · Ø 90 mm · {profile.atccStrain}</span>
+        <span>0.1 mm · 2+2 · {profile.atccStrain}</span>
       </div>
 
       {!zoomed && onOpenZoom && (
@@ -200,8 +197,8 @@ function InteractiveWellPlateWithRuler({
         role="img"
         aria-label={
           isAr
-            ? 'طبق الآغار بعد الحضن مع 4 آبار وهالات التثبيط ومسطرة مليمترية شفافة قابلة للسحب والتدوير'
-            : 'Incubated USP <81> agar well plate with inhibition halos and draggable rotatable millimeter ruler'
+            ? 'طبق الآغار بتصميم 2+2 المتوازن مع 4 هالات تثبيط ومسطرة مليمترية بدقة 0.1 مم'
+            : 'Incubated balanced 2+2 agar well plate with inhibition halos and rotatable 0.1 mm ruler'
         }
       >
         <defs>
@@ -212,7 +209,6 @@ function InteractiveWellPlateWithRuler({
           </radialGradient>
         </defs>
 
-        {/* Dark-Field Petri Rim & Microbial Growth Lawn */}
         <circle
           cx={plateCx}
           cy={plateCy}
@@ -230,7 +226,6 @@ function InteractiveWellPlateWithRuler({
           strokeWidth="1.5"
         />
 
-        {/* Clear Dark-Field Inhibition Halos + Punched Ø 8 mm Agar Wells */}
         {wellsToRender.map((well) => {
           const spec = getUsp81WellSpec(well.id);
           const cx = plateCx + well.xMm * pxPerMm;
@@ -238,7 +233,6 @@ function InteractiveWellPlateWithRuler({
           const zoneRadiusPx = (profile.trueZoneMm[well.id] / 2) * pxPerMm;
           return (
             <g key={`halo-${well.id}`}>
-              {/* Exact 1:1 mm Clear Inhibition Halo */}
               <circle
                 cx={cx}
                 cy={cy}
@@ -256,7 +250,6 @@ function InteractiveWellPlateWithRuler({
                 fill="#334155"
                 fillOpacity="0.32"
               />
-              {/* Ø 8 mm Cut Agar Well Center */}
               <circle
                 cx={cx}
                 cy={cy}
@@ -280,7 +273,6 @@ function InteractiveWellPlateWithRuler({
           );
         })}
 
-        {/* ================= TRANSLUCENT DRAGGABLE & ROTATABLE MILLIMETER RULER ================= */}
         <g
           data-testid={zoomed ? 'usp81-zoom-ruler' : 'usp81-mm-ruler'}
           transform={`translate(${ruler.x}, ${ruler.y}) rotate(${ruler.angleDeg})`}
@@ -307,7 +299,6 @@ function InteractiveWellPlateWithRuler({
               stroke="#0284C7"
               strokeWidth="1.8"
             />
-            {/* Red Alignment Hairline at 0 mm */}
             <line
               x1="0"
               y1="-8"
@@ -360,7 +351,6 @@ function InteractiveWellPlateWithRuler({
             </text>
           </g>
 
-          {/* Circular Rotate Handle Knob */}
           <g
             data-testid={zoomed ? 'usp81-zoom-ruler-rotate' : 'usp81-mm-ruler-rotate'}
             transform={`translate(${rulerLengthPx + 38}, ${rulerHeightPx / 2})`}
@@ -417,9 +407,9 @@ function InteractiveWellPlateWithRuler({
               pointerEvents="none"
             >
               <rect
-                x="-42"
+                x="-46"
                 y="-19"
-                width="84"
+                width="92"
                 height="34"
                 rx="17"
                 fill="#0F172A"
@@ -431,7 +421,7 @@ function InteractiveWellPlateWithRuler({
                 const mmVal = centerTickMm - 4 + idx;
                 if (mmVal < 0 || mmVal > RULER_MAX_MM) return null;
                 const offsetX = (mmVal - focusMm) * loupeScalePx;
-                if (Math.abs(offsetX) > 33) return null;
+                if (Math.abs(offsetX) > 36) return null;
                 const isFive = mmVal % 5 === 0;
                 const isTen = mmVal % 10 === 0;
                 return (
@@ -468,7 +458,7 @@ function InteractiveWellPlateWithRuler({
                 stroke="#F43F5E"
                 strokeWidth="1"
                 strokeDasharray="2 2"
-                strokeOpacity="0.8"
+                strokeOpacity="0.85"
               />
             </g>
           );
@@ -479,56 +469,46 @@ function InteractiveWellPlateWithRuler({
 }
 
 /**
- * Live Interactive Semi-Log Standard Curve SVG:
- * Plots Zone Diameter D (mm) vs. log10(Concentration) for S1 (10), S2 (20), S3 (40 µg/mL),
- * draws the real-time linear regression line D = m*log10(C) + b, and projects Sample U.
+ * Live Parallel-Line 2+2 Response Plot (Ph. Eur. 2.7.2):
+ * Plots Reference Standard line (S1 -> S2) and Test Sample line (U1 -> U2) vs. log10(Dose)
+ * so learners immediately visualize slope (W) and parallelism (P ≈ 0).
  */
-function SemiLogStandardCurveSvg({
+function ParallelLine2Plus2CurveSvg({
   loggedMm,
-  regression,
+  parallelLine,
+  isExamMode,
   isAr,
 }: {
   loggedMm: Record<Usp81WellId, number | null>;
-  regression: LinearRegressionResult;
+  parallelLine: ParallelLine2Plus2Result;
+  isExamMode: boolean;
   isAr: boolean;
 }) {
   const vbW = 380;
-  const vbH = 192;
+  const vbH = 184;
   const padL = 44;
-  const padR = 18;
+  const padR = 24;
   const padT = 18;
   const padB = 34;
   const plotW = vbW - padL - padR;
   const plotH = vbH - padT - padB;
 
-  const xMin = 0.85; // log10(7)
-  const xMax = 1.75; // log10(56)
+  const xLow = 1.0; // log10(10)
+  const xHigh = Math.log10(20); // ~1.3010
+  const xMin = 0.9;
+  const xMax = 1.4;
   const yMin = 10;
-  const yMax = 32;
+  const yMax = 24;
 
   const mapX = (logC: number) =>
     padL + ((Math.max(xMin, Math.min(xMax, logC)) - xMin) / (xMax - xMin)) * plotW;
   const mapY = (dMm: number) =>
     padT + plotH - ((Math.max(yMin, Math.min(yMax, dMm)) - yMin) / (yMax - yMin)) * plotH;
 
-  const stdPoints = (['S1', 'S2', 'S3'] as const)
-    .map((id) => {
-      const spec = getUsp81WellSpec(id);
-      const val = loggedMm[id];
-      return {
-        id,
-        logC: Math.log10(spec.concUgPerMl),
-        val,
-        color: spec.accentHex,
-      };
-    })
-    .filter((p): p is { id: 'S1' | 'S2' | 'S3'; logC: number; val: number; color: string } => p.val !== null);
-
-  const uVal = loggedMm.U;
-  const uLogC =
-    regression.valid && regression.calcConcUgPerMl !== null && regression.calcConcUgPerMl > 0
-      ? Math.log10(regression.calcConcUgPerMl)
-      : null;
+  const s1 = loggedMm.S1;
+  const s2 = loggedMm.S2;
+  const u1 = loggedMm.U1;
+  const u2 = loggedMm.U2;
 
   return (
     <div
@@ -544,12 +524,11 @@ function SemiLogStandardCurveSvg({
         role="img"
         aria-label={
           isAr
-            ? 'المنحنى القياسي نصف اللوغاريتمي: قطر هالة التثبيط مقابل لوغاريتم التركيز'
-            : 'Semi-log standard curve: Zone Diameter (mm) versus log10(Concentration)'
+            ? 'منحنى الخطوط المتوازية 2+2: القياسي (S1–S2) مقابل العينة (U1–U2)'
+            : 'Parallel-line 2+2 plot: Standard (S1–S2) vs Sample (U1–U2)'
         }
       >
-        {/* Horizontal Gridlines (12, 16, 20, 24, 28, 32 mm) */}
-        {[12, 16, 20, 24, 28, 32].map((d) => {
+        {[12, 14, 16, 18, 20, 22].map((d) => {
           const y = mapY(d);
           return (
             <g key={`gy-${d}`}>
@@ -569,15 +548,13 @@ function SemiLogStandardCurveSvg({
           );
         })}
 
-        {/* Vertical Reference Ticks at log10(10)=1.00, log10(20)=1.30, log10(40)=1.60 */}
         {[
-          { conc: 10, logC: Math.log10(10), label: '1.00 (10)' },
-          { conc: 20, logC: Math.log10(20), label: '1.30 (20)' },
-          { conc: 40, logC: Math.log10(40), label: '1.60 (40)' },
+          { logC: xLow, label: 'Low: 10 (log 1.00)' },
+          { logC: xHigh, label: 'High: 20 (log 1.30)' },
         ].map((tick) => {
           const x = mapX(tick.logC);
           return (
-            <g key={`gx-${tick.conc}`}>
+            <g key={tick.label}>
               <line
                 x1={x}
                 y1={padT}
@@ -602,7 +579,6 @@ function SemiLogStandardCurveSvg({
           );
         })}
 
-        {/* Axes */}
         <line x1={padL} y1={padT} x2={padL} y2={padT + plotH} stroke="#334155" strokeWidth="1.6" />
         <line
           x1={padL}
@@ -613,14 +589,13 @@ function SemiLogStandardCurveSvg({
           strokeWidth="1.6"
         />
 
-        {/* Axis Titles */}
         <text
           x="12"
           y={padT + plotH / 2}
           textAnchor="middle"
           transform={`rotate(-90, 12, ${padT + plotH / 2})`}
           fill="#0F172A"
-          fontSize="10.5"
+          fontSize="10"
           fontWeight="800"
         >
           D (mm)
@@ -630,134 +605,122 @@ function SemiLogStandardCurveSvg({
           y={vbH - 4}
           textAnchor="middle"
           fill="#0F172A"
-          fontSize="10.5"
+          fontSize="10"
           fontFamily="JetBrains Mono, monospace"
           fontWeight="800"
         >
-          log₁₀(C, µg/mL)
+          log₁₀(Dose, µg/mL) · R = 2
         </text>
 
-        {/* Regression Best-Fit Line D = m * log10(C) + b */}
-        {regression.valid && (
+        {/* Reference Standard Line (S1 -> S2) */}
+        {s1 !== null && s2 !== null && (
           <line
-            x1={mapX(0.92)}
-            y1={mapY(regression.slope * 0.92 + regression.intercept)}
-            x2={mapX(1.68)}
-            y2={mapY(regression.slope * 1.68 + regression.intercept)}
+            x1={mapX(xLow)}
+            y1={mapY(s1)}
+            x2={mapX(xHigh)}
+            y2={mapY(s2)}
             stroke="#0284C7"
-            strokeWidth="2.4"
+            strokeWidth="2.6"
           />
         )}
 
-        {/* Sample U Projection Drop-Lines */}
-        {regression.valid && uVal !== null && uLogC !== null && (
+        {/* Test Sample Line (U1 -> U2) */}
+        {u1 !== null && u2 !== null && (
+          <line
+            x1={mapX(xLow)}
+            y1={mapY(u1)}
+            x2={mapX(xHigh)}
+            y2={mapY(u2)}
+            stroke="#D97706"
+            strokeWidth="2.4"
+            strokeDasharray="6 3"
+          />
+        )}
+
+        {/* Standard Points */}
+        {s1 !== null && (
           <g>
-            <line
-              x1={padL}
-              y1={mapY(uVal)}
-              x2={mapX(uLogC)}
-              y2={mapY(uVal)}
-              stroke="#D97706"
-              strokeWidth="1.6"
-              strokeDasharray="4 3"
-            />
-            <line
-              x1={mapX(uLogC)}
-              y1={mapY(uVal)}
-              x2={mapX(uLogC)}
-              y2={padT + plotH}
-              stroke="#D97706"
-              strokeWidth="1.6"
-              strokeDasharray="4 3"
-            />
-            <circle
-              cx={mapX(uLogC)}
-              cy={mapY(uVal)}
-              r="5.5"
-              fill="#F59E0B"
-              stroke="#78350F"
-              strokeWidth="1.8"
-            />
-            <text
-              x={mapX(uLogC) + 8}
-              y={mapY(uVal) - 6}
-              fill="#B45309"
-              fontSize="10.5"
-              fontFamily="JetBrains Mono, monospace"
-              fontWeight="800"
-            >
-              U
+            <circle cx={mapX(xLow)} cy={mapY(s1)} r="5" fill="#0284C7" stroke="#FFFFFF" strokeWidth="1.6" />
+            <text x={mapX(xLow) - 10} y={mapY(s1) - 8} fill="#0369A1" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="800">
+              S1
+            </text>
+          </g>
+        )}
+        {s2 !== null && (
+          <g>
+            <circle cx={mapX(xHigh)} cy={mapY(s2)} r="5" fill="#0D9488" stroke="#FFFFFF" strokeWidth="1.6" />
+            <text x={mapX(xHigh) + 7} y={mapY(s2) - 6} fill="#0F766E" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="800">
+              S2
             </text>
           </g>
         )}
 
-        {/* Standard Data Points S1, S2, S3 */}
-        {stdPoints.map((pt) => (
-          <g key={`pt-${pt.id}`}>
-            <circle
-              cx={mapX(pt.logC)}
-              cy={mapY(pt.val)}
-              r="5"
-              fill={pt.color}
-              stroke="#FFFFFF"
-              strokeWidth="1.8"
-            />
-            <text
-              x={mapX(pt.logC) - 8}
-              y={mapY(pt.val) - 7}
-              fill="#0F172A"
-              fontSize="10"
-              fontFamily="JetBrains Mono, monospace"
-              fontWeight="800"
-            >
-              {pt.id}
+        {/* Sample Points */}
+        {u1 !== null && (
+          <g>
+            <circle cx={mapX(xLow)} cy={mapY(u1)} r="5" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="1.6" />
+            <text x={mapX(xLow) - 10} y={mapY(u1) + 14} fill="#B45309" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="800">
+              U1
             </text>
           </g>
-        ))}
+        )}
+        {u2 !== null && (
+          <g>
+            <circle cx={mapX(xHigh)} cy={mapY(u2)} r="5" fill="#D97706" stroke="#FFFFFF" strokeWidth="1.6" />
+            <text x={mapX(xHigh) + 7} y={mapY(u2) + 12} fill="#B45309" fontSize="9.5" fontFamily="JetBrains Mono, monospace" fontWeight="800">
+              U2
+            </text>
+          </g>
+        )}
 
-        {/* Empty State Hint before S1–S3 logged */}
-        {stdPoints.length < 3 && (
+        {/* Legend */}
+        <g transform={`translate(${padL + 6}, ${padT + 4})`}>
+          <line x1="0" y1="5" x2="14" y2="5" stroke="#0284C7" strokeWidth="2.5" />
+          <text x="18" y="8" fill="#0369A1" fontSize="8.8" fontFamily="JetBrains Mono, monospace" fontWeight="800">
+            S1–S2
+          </text>
+          <line x1="56" y1="5" x2="70" y2="5" stroke="#D97706" strokeWidth="2.2" strokeDasharray="4 2" />
+          <text x="74" y="8" fill="#B45309" fontSize="8.8" fontFamily="JetBrains Mono, monospace" fontWeight="800">
+            U1–U2
+          </text>
+        </g>
+
+        {(s1 === null || s2 === null || u1 === null || u2 === null) && (
           <text
             x={padL + plotW / 2}
-            y={padT + plotH / 2}
+            y={padT + plotH / 2 + 12}
             textAnchor="middle"
             direction={isAr ? 'rtl' : 'ltr'}
             unicodeBidi="isolate"
             fill="#64748B"
-            fontSize="11.5"
+            fontSize="11"
             fontWeight="700"
           >
             {isAr
-              ? 'سجّل أقطار S1 و S2 و S3 لرسم المنحنى الخطي تلقائياً'
-              : 'Log S1, S2 & S3 zone diameters to plot the linear curve'}
+              ? 'سجّل أقطار S1 و S2 و U1 و U2 لرسم الخطين المتوازيين'
+              : 'Log S1, S2, U1 & U2 diameters to plot parallel lines'}
           </text>
         )}
       </svg>
 
-      {/* Live Regression Equation Readout */}
-      {regression.valid && (
+      {parallelLine.valid && !isExamMode && (
         <div
           dir="ltr"
           data-testid="usp81-regression-eq"
-          className="mt-1.5 flex flex-wrap items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white border border-slate-200 font-lab-mono text-[11px] font-extrabold text-slate-800"
+          className="mt-1.5 flex flex-wrap items-center justify-between gap-2 px-2 py-1 rounded-lg bg-white border border-slate-200 font-lab-mono text-[10.5px] font-extrabold text-slate-800"
         >
-          <span>
-            D = {regression.slope.toFixed(2)}·log₁₀(C){' '}
-            {regression.intercept >= 0 ? '+' : '−'} {Math.abs(regression.intercept).toFixed(2)}
+          <span>V = {parallelLine.V.toFixed(1)}</span>
+          <span>W = {parallelLine.W.toFixed(1)}</span>
+          <span className={parallelLine.parallelismOk ? 'text-emerald-700' : 'text-amber-700'}>
+            P = {parallelLine.P.toFixed(1)} mm
           </span>
-          <span className={regression.rSquared >= 0.99 ? 'text-emerald-700' : 'text-amber-700'}>
-            R² = {regression.rSquared.toFixed(4)}
-          </span>
+          <span>M = {parallelLine.M.toFixed(5)}</span>
         </div>
       )}
     </div>
   );
 }
 
-/**
- * Scene 3 — Millimeter Ruler Measurement, Live Semi-Log Standard Curve & USP <81> Potency Verdict.
- * - Smooth scrollable evaluation container (`flex-1 min-h-0 overflow-y-auto pb-8`) so zero buttons ever clip on mobile.
- */
 export function Usp81Scene3Potency({
   state,
   onLogZoneMm,
@@ -768,15 +731,22 @@ export function Usp81Scene3Potency({
   const { lang } = useI18n();
   const isAr = lang === 'ar';
   const isPortrait = useIsPortraitBench();
+  const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
   const profile = getUsp81Profile(state.mode);
 
   const [ruler, setRuler] = useState<RulerPose>({ x: 112, y: 192, angleDeg: 0 });
   const [zoomOpen, setZoomOpen] = useState(false);
   const [editingWell, setEditingWell] = useState<Usp81WellId | null>(null);
 
-  const regression = useMemo(
-    () => computeSemiLogRegression(state.loggedMm, profile.labeledConcUgPerMl),
-    [state.loggedMm, profile.labeledConcUgPerMl]
+  const parallelLine = useMemo(
+    () =>
+      computeParallelLine2Plus2(
+        state.loggedMm,
+        profile.doseRatioR,
+        profile.labeledHighConcUgPerMl
+      ),
+    [state.loggedMm, profile.doseRatioR, profile.labeledHighConcUgPerMl]
   );
 
   const readyToSubmit = isReadyToSubmitUsp81(state);
@@ -786,7 +756,7 @@ export function Usp81Scene3Potency({
       data-testid="usp81-scene-3"
       className="flex-1 min-h-0 w-full max-w-6xl mx-auto flex flex-col lg:flex-row gap-2.5 overflow-hidden select-none"
     >
-      {/* LEFT / TOP STAGE: INCUBATED AGAR WELL PLATE + MILLIMETER RULER */}
+      {/* LEFT / TOP STAGE: INCUBATED 2+2 PLATE + MILLIMETER RULER */}
       <div
         data-tour="usp81-ruler"
         className={`shrink-0 lg:flex-1 lg:min-h-0 flex flex-col gap-1.5 ${
@@ -823,15 +793,17 @@ export function Usp81Scene3Potency({
         </div>
       </div>
 
-      {/* RIGHT / BOTTOM SCROLLABLE MEASUREMENT, SEMI-LOG CURVE & USP <81> VERDICT PANEL */}
+      {/* RIGHT / BOTTOM SCROLLABLE MEASUREMENT, 2+2 PLOT & VERDICT PANEL */}
       <div className="flex-1 min-h-0 lg:w-[450px] lg:flex-none overflow-y-auto pb-8 px-0.5 space-y-2.5">
-        {/* PART 1: ZONE DIAMETER LOGGING (S1, S2, S3, U) */}
+        {/* PART 1: 0.1 mm ZONE DIAMETER LOGGING (S1, S2, U1, U2) */}
         <div className="rounded-2xl bg-white border border-slate-200 p-3 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
-              {isAr ? '1. تسجيل أقطار هالات التثبيط (مم)' : '1. Log Zone Diameters (mm)'}
+              {isAr ? '1. تسجيل أقطار هالات التثبيط (0.1 مم)' : '1. Log Zone Diameters (0.1 mm)'}
             </h3>
-            <span className="font-lab-mono text-[11px] font-bold text-slate-500">±1 mm</span>
+            <span dir="ltr" className="font-lab-mono text-[11px] font-bold text-slate-500">
+              ±{USP81_ZONE_TOLERANCE_MM} mm
+            </span>
           </div>
 
           <div className="grid grid-cols-2 gap-2">
@@ -853,7 +825,7 @@ export function Usp81Scene3Potency({
                         {spec.isUnknown
                           ? isAr
                             ? `مصرح ${spec.concUgPerMl}`
-                            : `Lbl ${spec.concUgPerMl}`
+                            : `Nom. ${spec.concUgPerMl}`
                           : `${spec.concUgPerMl} µg/mL`}
                       </div>
                     </div>
@@ -862,7 +834,7 @@ export function Usp81Scene3Potency({
                       data-testid={`usp81-log-btn-${spec.id}`}
                       onClick={() => {
                         labAudio.playClick();
-                        if (logged === null) onLogZoneMm(spec.id, 18);
+                        if (logged === null) onLogZoneMm(spec.id, 18.0);
                         setEditingWell(isEditing ? null : spec.id);
                       }}
                       className={`h-8 px-2.5 rounded-lg border text-xs font-lab-mono font-extrabold shrink-0 cursor-pointer transition-colors ${
@@ -871,7 +843,7 @@ export function Usp81Scene3Potency({
                           : 'bg-white border-slate-300 text-slate-600 hover:border-sky-400'
                       }`}
                     >
-                      {logged !== null ? `${logged} mm` : isAr ? 'سجّل' : 'Log'}
+                      {logged !== null ? `${logged.toFixed(1)} mm` : isAr ? 'سجّل' : 'Log'}
                     </button>
                   </div>
 
@@ -882,9 +854,9 @@ export function Usp81Scene3Potency({
                         data-testid={`usp81-mm-minus-${spec.id}`}
                         onClick={() => {
                           labAudio.playClick();
-                          onLogZoneMm(spec.id, (logged ?? 18) - 1);
+                          onLogZoneMm(spec.id, (logged ?? 18.0) - 0.1);
                         }}
-                        aria-label={`Decrease ${spec.id} by 1 mm`}
+                        aria-label={`Decrease ${spec.id} by 0.1 mm`}
                         className="w-7 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center cursor-pointer"
                       >
                         <Minus className="w-3.5 h-3.5" />
@@ -893,24 +865,24 @@ export function Usp81Scene3Potency({
                         type="number"
                         min={8}
                         max={44}
-                        step={1}
+                        step={0.1}
                         data-testid={`usp81-mm-input-${spec.id}`}
                         aria-label={`${spec.id} zone diameter in mm`}
                         value={logged ?? ''}
                         onChange={(e) => {
-                          const v = parseInt(e.target.value, 10);
+                          const v = parseFloat(e.target.value);
                           if (Number.isFinite(v)) onLogZoneMm(spec.id, v);
                         }}
-                        className="w-12 h-7 text-center font-lab-mono text-xs font-extrabold text-slate-900 bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-500"
+                        className="w-14 h-7 text-center font-lab-mono text-xs font-extrabold text-slate-900 bg-slate-50 border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-500"
                       />
                       <button
                         type="button"
                         data-testid={`usp81-mm-plus-${spec.id}`}
                         onClick={() => {
                           labAudio.playClick();
-                          onLogZoneMm(spec.id, (logged ?? 18) + 1);
+                          onLogZoneMm(spec.id, (logged ?? 18.0) + 0.1);
                         }}
-                        aria-label={`Increase ${spec.id} by 1 mm`}
+                        aria-label={`Increase ${spec.id} by 0.1 mm`}
                         className="w-7 h-7 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center cursor-pointer"
                       >
                         <Plus className="w-3.5 h-3.5" />
@@ -923,51 +895,50 @@ export function Usp81Scene3Potency({
           </div>
         </div>
 
-        {/* PART 2: LIVE SEMI-LOG STANDARD CURVE */}
+        {/* PART 2: LIVE PARALLEL-LINE 2+2 PLOT */}
         <div className="rounded-2xl bg-white border border-slate-200 p-3 space-y-2">
           <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
             {isAr
-              ? '2. المنحنى القياسي نصف اللوغاريتمي (D مقابل log₁₀ C)'
-              : '2. Live Semi-Log Standard Curve (D vs. log₁₀ C)'}
+              ? '2. منحنى الخطوط المتوازية 2+2 (D مقابل log₁₀ C)'
+              : '2. Live 2+2 Parallel-Line Plot (D vs. log₁₀ C)'}
           </h3>
-          <SemiLogStandardCurveSvg
+          <ParallelLine2Plus2CurveSvg
             loggedMm={state.loggedMm}
-            regression={regression}
+            parallelLine={parallelLine}
+            isExamMode={isExamMode}
             isAr={isAr}
           />
         </div>
 
-        {/* PART 3: STEP-BY-STEP POTENCY FORMULA, % POTENCY CHOICE & USP <81> VERDICT */}
+        {/* PART 3: Ph. Eur. 2.7.2 2+2 FORMULA, % POTENCY CHOICE & VERDICT */}
         <div className="rounded-2xl bg-white border border-slate-200 p-3 space-y-2.5">
           <h3 className="text-xs sm:text-sm font-extrabold text-slate-900">
             {isAr
-              ? '3. حساب الفعالية (%) والقرار الدوائي USP <81>'
-              : '3. Potency (%) Calculation & USP <81> QC Verdict'}
+              ? '3. حساب الفعالية (%) والقرار الدوائي'
+              : '3. Potency (%) Calculation & QC Verdict'}
           </h3>
 
-          {/* Clear Formula Reference Card (Stock Concentration C = W/V + Semi-Log Potency) */}
-          <div
-            dir="ltr"
-            data-testid="usp81-formula-card"
-            className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 font-lab-mono text-[11px] sm:text-xs text-slate-800 space-y-1"
-          >
-            <div className="font-bold text-slate-700">
-              C_stock = W / V = {state.weighedMg > 0 ? state.weighedMg.toFixed(1) : '40.0'} mg / 100 mL ={' '}
-              {(state.stockConcUgPerMl > 0 ? state.stockConcUgPerMl : 400).toFixed(1)} µg/mL
-            </div>
-            <div className="font-bold">C_calc = 10 ^ ((D_U − b) / m)</div>
-            <div className="font-bold">Potency (%) = (C_calc / C_labeled) × 100</div>
-            {regression.valid && regression.calcConcUgPerMl !== null && (
-              <div className="pt-1 border-t border-slate-200 text-sky-800 font-extrabold flex flex-wrap justify-between gap-2">
-                <span>
-                  C_labeled = {profile.labeledConcUgPerMl} µg/mL
-                </span>
-                <span>
-                  C_calc = {regression.calcConcUgPerMl.toFixed(2)} µg/mL
-                </span>
+          {/* Formula Reference Card strictly hidden in Exam Mode (no formula/answer spoilers!) */}
+          {!isExamMode && (
+            <div
+              dir="ltr"
+              data-testid="usp81-formula-card"
+              className="rounded-xl bg-slate-50 border border-slate-200 p-2.5 font-lab-mono text-[10.5px] sm:text-xs text-slate-800 space-y-1"
+            >
+              <div className="font-bold text-slate-700">
+                C_stock = (W × P_RS) / V = ({state.weighedMg > 0 ? state.weighedMg.toFixed(1) : profile.targetWeightMg.toFixed(1)} × {profile.certifiedPotencyUgPerMg}) / 100 ={' '}
+                {(state.stockConcUgPerMl > 0 ? state.stockConcUgPerMl : 400).toFixed(1)} µg/mL
               </div>
-            )}
-          </div>
+              <div className="font-bold">V = (U1 + U2) − (S1 + S2) · W = (U2 − U1) + (S2 − S1)</div>
+              <div className="font-bold">M = (V / W) × log₁₀(R) · %P = 10^M × 100%</div>
+              {parallelLine.valid && parallelLine.potencyPct !== null && (
+                <div className="pt-1 border-t border-slate-200 text-sky-800 font-extrabold flex flex-wrap justify-between gap-2">
+                  <span>I = log₁₀(2) ≈ 0.3010</span>
+                  <span>%P = {parallelLine.potencyPct.toFixed(1)}%</span>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Realistic % Potency Choice Buttons */}
           <div className="space-y-1.5">
@@ -1001,12 +972,16 @@ export function Usp81Scene3Potency({
             </div>
           </div>
 
-          {/* USP <81> QC Verdict Buttons (PASS 90–115% vs OOS FAIL) */}
+          {/* QC Verdict Buttons */}
           <div className="space-y-1.5">
             <div className="text-[11px] font-extrabold text-slate-600">
               {isAr
-                ? 'حكم مطابقة الجودة الدوائية (USP <81>: 90.0%–115.0%):'
-                : 'USP <81> QC Release Verdict (Spec: 90.0%–115.0%):'}
+                ? isExamMode
+                  ? 'حكم مطابقة الجودة الدوائية:'
+                  : 'حكم مطابقة الجودة الدوائية (مثال دوائي: 90.0%–115.0%):'
+                : isExamMode
+                  ? 'QC Batch Release Verdict:'
+                  : 'QC Batch Release Verdict (Typical spec: 90.0%–115.0%):'}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <button
@@ -1023,7 +998,7 @@ export function Usp81Scene3Potency({
                 }`}
               >
                 <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{isAr ? 'مطابق 90.0%–115.0% · PASS' : 'In Spec (90.0%–115.0%) · PASS'}</span>
+                <span>{isAr ? 'مطابق · PASS' : 'In Spec · PASS'}</span>
               </button>
               <button
                 type="button"
@@ -1045,7 +1020,6 @@ export function Usp81Scene3Potency({
           </div>
         </div>
 
-        {/* FINAL SUBMIT VERDICT BUTTON (With generous pb-8 container margin so never clipped on mobile) */}
         <button
           type="button"
           data-testid="usp81-submit-verdict-btn"
@@ -1064,8 +1038,8 @@ export function Usp81Scene3Potency({
           <span>
             {readyToSubmit
               ? isAr
-                ? 'اعتماد تقرير المعايرة الميكروبيولوجية (USP <81>)'
-                : 'Submit USP <81> Potency QC Report'
+                ? 'اعتماد تقرير المعايرة الميكروبيولوجية'
+                : 'Submit Microbial Potency QC Report'
               : isAr
                 ? 'سجّل الأقطار الأربعة واختر الفعالية والحكم أولاً'
                 : 'Log All 4 Zones, % Potency & Verdict First'}
@@ -1073,7 +1047,6 @@ export function Usp81Scene3Potency({
         </button>
       </div>
 
-      {/* FULL-SCREEN MAGNIFIED DARK-FIELD ZONE MEASUREMENT MODAL */}
       {zoomOpen && (
         <div
           role="dialog"
@@ -1085,8 +1058,8 @@ export function Usp81Scene3Potency({
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-extrabold truncate">
                 {isAr
-                  ? 'قياس هالات التثبيط المكبّر — USP <81> آبار الآغار'
-                  : 'Magnified Zone Measurement — USP <81> Agar Wells'}
+                  ? 'قياس هالات التثبيط المكبّر — تصميم 2+2 (0.1 مم)'
+                  : 'Magnified Zone Measurement — 2+2 Agar Wells (0.1 mm)'}
               </h2>
               <p className="text-[11px] text-slate-300 font-semibold truncate">
                 {isAr

@@ -9,6 +9,7 @@ import {
   USP81_PLATE_RADIUS_MM,
   USP81_WELL_DIAMETER_MM,
   USP81_WELL_SPECS,
+  Usp81PlateOrientation,
   Usp81State,
   Usp81WellId,
   areAllWellsFilled,
@@ -16,6 +17,7 @@ import {
   getUsp81WellSpec,
 } from '../../engine/usp81Engine';
 import { useI18n } from '../../i18n/I18nContext';
+import { useLabDiagnosticsOptional } from '../../context/LabDiagnosticsContext';
 import { useIsPortraitBench } from '../../hooks/useIsPortraitBench';
 import { labAudio } from '../../utils/audio';
 import {
@@ -34,6 +36,7 @@ export interface Usp81Scene2PipettingProps {
   onEjectTip: () => void;
   onAspirateVial: (vialId: Usp81WellId) => 'aspirated' | 'no-tip' | 'already-loaded' | 'cross-contamination';
   onDispenseWell: (wellId: Usp81WellId) => 'dispensed' | 'empty-pipette' | 'already-filled' | 'wrong-well';
+  onChangePlateOrientation: (orientation: Usp81PlateOrientation) => void;
   onLoadPlateIntoIncubator: () => void;
   onProceedToScene3: () => void;
   onWarn: (msg: BilingualMessage) => void;
@@ -58,6 +61,7 @@ export function Usp81Scene2Pipetting({
   onEjectTip,
   onAspirateVial,
   onDispenseWell,
+  onChangePlateOrientation,
   onLoadPlateIntoIncubator,
   onProceedToScene3,
   onWarn,
@@ -66,6 +70,8 @@ export function Usp81Scene2Pipetting({
   const isAr = lang === 'ar';
   const ForwardIcon = isRtl ? ArrowLeft : ArrowRight;
   const isPortrait = useIsPortraitBench();
+  const diagnostics = useLabDiagnosticsOptional();
+  const isExamMode = diagnostics?.mode === 'realistic';
 
   const profile = getUsp81Profile(state.mode);
   const vbW = isPortrait ? PORTRAIT_BENCH_VB.width : DESKTOP_VB.width;
@@ -91,8 +97,8 @@ export function Usp81Scene2Pipetting({
         vials: {
           S1: { x: 64, y: 472 },
           S2: { x: 161, y: 472 },
-          S3: { x: 259, y: 472 },
-          U: { x: 356, y: 472 },
+          U1: { x: 259, y: 472 },
+          U2: { x: 356, y: 472 },
         } as Record<Usp81WellId, Point2D>,
         incubator: { x: 32, y: 306, width: 356, height: 224 } as Rect2D,
       };
@@ -106,8 +112,8 @@ export function Usp81Scene2Pipetting({
       vials: {
         S1: { x: 312, y: 346 },
         S2: { x: 404, y: 346 },
-        S3: { x: 496, y: 346 },
-        U: { x: 588, y: 346 },
+        U1: { x: 496, y: 346 },
+        U2: { x: 588, y: 346 },
       } as Record<Usp81WellId, Point2D>,
       incubator: { x: 468, y: 32, width: 326, height: 240 } as Rect2D,
     };
@@ -297,11 +303,12 @@ export function Usp81Scene2Pipetting({
   const filledCount = state.punchedWells.filter((w) => w.filledVolUl >= USP81_DISPENSE_VOL_UL).length;
 
   const needsEject =
+    !isExamMode &&
     state.tipAttached &&
     state.loadedVial === null &&
     state.tipUsedForVial !== null &&
     !allFilled;
-  const needsFreshTip = !state.tipAttached && !allFilled;
+  const needsFreshTip = !isExamMode && !state.tipAttached && !allFilled;
 
   const renderPlateVisual = (cx: number, cy: number, scale = 1, showZones = false) => {
     const r = layout.plate.r * scale;
@@ -349,7 +356,8 @@ export function Usp81Scene2Pipetting({
           const wx = cx + well.xMm * localPxPerMm;
           const wy = cy + well.yMm * localPxPerMm;
           const isFilled = well.filledVolUl >= USP81_DISPENSE_VOL_UL;
-          const isTargetHighlight = holdingPipette && state.loadedVial === well.id && !isFilled;
+          const isTargetHighlight =
+            !isExamMode && holdingPipette && state.loadedVial === well.id && !isFilled;
           return (
             <g key={`s2-well-${well.id}`} data-testid={`usp81-s2-well-${well.id}`}>
               {isTargetHighlight && (
@@ -420,6 +428,49 @@ export function Usp81Scene2Pipetting({
       data-tour="usp81-pipette"
       className="flex-1 min-h-0 w-full max-w-5xl mx-auto flex flex-col items-center justify-between gap-1.5 overflow-hidden select-none touch-none"
     >
+      {/* Flat Upright vs Inverted Plate Placement Toggle (shown when ready to incubate) */}
+      {allFilled && !state.plateInIncubator && (
+        <div className="shrink-0 w-full max-w-lg px-2">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold">
+            <span className="text-slate-700 truncate">
+              {isAr ? 'وضعية الطبق داخل الحاضنة:' : 'Plate orientation:'}
+            </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                data-testid="usp81-orient-upright"
+                onClick={() => {
+                  labAudio.playClick();
+                  onChangePlateOrientation('upright');
+                }}
+                className={`h-6 px-2 rounded-md text-[10.5px] font-extrabold border cursor-pointer ${
+                  state.plateOrientation === 'upright'
+                    ? 'bg-sky-600 border-sky-700 text-white'
+                    : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                {isAr ? 'مستوٍ للأعلى' : 'Flat Upright'}
+              </button>
+              <button
+                type="button"
+                data-testid="usp81-orient-inverted"
+                onClick={() => {
+                  labAudio.playClick();
+                  onChangePlateOrientation('inverted');
+                }}
+                className={`h-6 px-2 rounded-md text-[10.5px] font-extrabold border cursor-pointer ${
+                  state.plateOrientation === 'inverted'
+                    ? 'bg-amber-500 border-amber-600 text-slate-950'
+                    : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                {isAr ? 'مقلوب' : 'Inverted'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div
         dir="ltr"
         className="flex-1 min-h-0 w-full flex items-center justify-center overflow-hidden touch-none"
@@ -805,6 +856,7 @@ export function Usp81Scene2Pipetting({
                 const cardW = isPortrait ? 86 : 84;
                 const cardH = isPortrait ? 122 : 84;
                 const highlightVial =
+                  !isExamMode &&
                   holdingPipette &&
                   state.tipAttached &&
                   state.loadedVial === null &&

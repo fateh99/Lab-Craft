@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useLabDiagnosticsOptional } from '../context/LabDiagnosticsContext';
 import { getLabPadContentSafe } from '../data/labPadRegistry';
+import { getConcentrationGuide } from '../data/labPad/concentrationGuides';
 import { getLabById, resolveLabId } from '../data/labRegistry';
 import { useI18n } from '../i18n/I18nContext';
 import type {
@@ -616,6 +617,74 @@ export function UnifiedLabPadModal({
                       </ul>
                     </section>
                   )}
+
+                  {(() => {
+                    const guide = getConcentrationGuide(resolvedPadKey);
+                    if (!guide) return null;
+                    return (
+                      <section
+                        data-testid="labpad-concentration-guide"
+                        className="rounded-2xl border border-indigo-200 bg-indigo-50/55 p-3.5 space-y-2.5"
+                      >
+                        <h3 className="text-xs sm:text-sm font-extrabold text-indigo-950">
+                          {isAr
+                            ? 'كيفية حساب التراكيز خطوة بخطوة'
+                            : 'Concentration Calculations — Step by Step'}
+                        </h3>
+
+                        <div
+                          dir="ltr"
+                          className="rounded-xl bg-slate-900 text-emerald-300 px-3 py-2 font-lab-mono text-[11px] leading-relaxed overflow-x-auto [unicode-bidi:isolate] space-y-0.5"
+                        >
+                          {guide.formulas.map((formula, idx) => (
+                            <div key={idx} className="whitespace-nowrap">
+                              {formula}
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+                          {guide.variables.map((v, idx) => (
+                            <div
+                              key={idx}
+                              className="rounded-lg bg-white border border-indigo-100 px-2.5 py-1 flex items-center gap-1.5"
+                            >
+                              <span
+                                dir="ltr"
+                                className="font-lab-mono font-extrabold text-indigo-800 shrink-0 [unicode-bidi:isolate]"
+                              >
+                                {v.symbol}
+                              </span>
+                              <span className="text-slate-600 font-medium leading-snug">
+                                {v.meaning[lang]}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+
+                        <div className="rounded-xl bg-white border border-slate-200 p-2.5 space-y-1.5">
+                          <div className="text-[11px] font-extrabold text-slate-900">
+                            {guide.exampleTitle[lang]}
+                          </div>
+                          <div
+                            dir="ltr"
+                            className="rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 font-lab-mono text-[11px] text-slate-800 leading-relaxed overflow-x-auto [unicode-bidi:isolate] space-y-0.5"
+                          >
+                            {guide.exampleSteps.map((step, idx) => (
+                              <div key={idx}>{step}</div>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="rounded-xl bg-amber-50 border border-amber-200 px-2.5 py-2 text-[11px] font-semibold text-amber-950 leading-relaxed">
+                          <span className="font-extrabold">
+                            {isAr ? 'تنبيه الوحدات والأخطاء الشائعة: ' : 'Unit Conversion & Error Tip: '}
+                          </span>
+                          <span>{guide.commonErrorTip[lang]}</span>
+                        </div>
+                      </section>
+                    );
+                  })()}
 
                   {extraTheorySlot}
                 </div>

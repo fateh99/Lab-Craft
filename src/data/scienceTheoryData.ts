@@ -729,17 +729,17 @@ export function getMissionScienceSpec(
         ar: 'الانتشار الشعاعي للمضاد في آبار الآغار (\u2066Gentamicin / Nystatin\u2069)',
         en: 'Radial Diffusion in Agar Wells (Gentamicin / Nystatin)',
       },
-      chemicalFormula: 'D = m·log₁₀(C) + b · 90%–115%',
+      chemicalFormula: 'M = (V/W)·log₁₀(R) · %P = 10^M × 100%',
       moleculeRole: {
-        ar: 'تُظهر أقطار الهالات حول آبار \u2066Ø 8 mm\u2069 علاقة خطية مع \u2066log₁₀(C)\u2069 للمعايير (\u206610, 20, 40 µg/mL\u2069)، مما يتيح استنباط فعالية العينة \u2066U\u2069 بنسبة مئوية دقيقة.',
-        en: 'Zone diameters around Ø 8 mm wells scale linearly with log₁₀(C) across S1–S3 (10, 20, 40 µg/mL), enabling exact % potency interpolation for Sample U.',
+        ar: 'تُقارَن أقطار الهالات حول \u20664\u2069 آبار متقابلة (\u2066S1, S2, U1, U2 · R = 2\u2069) بحجم \u2066100 µL\u2069 لتقدير الفعالية بتصميم الخطوط المتوازية (\u2066Ph. Eur. 2.7.2\u2069؛ يعتمد \u2066USP <81>\u2069 رسمياً على الأسطوانات).',
+        en: 'Opposite well zones (S1, S2, U1, U2 · R = 2 · 100 µL) estimate bioactivity via Ph. Eur. 2.7.2 2+2 parallel lines (USP <81> formally uses cylinders).',
       },
       sdf: SDF_PYOCYANIN,
       equationLatex:
-        '\\begin{gathered}D = m\\,\\log_{10}(C) + b \\;\\Rightarrow\\; C_U = 10^{(D_U - b)/m}\\\\ \\%\\,\\mathrm{Potency} = \\frac{C_U}{C_{\\text{label}}} \\times 100\\in [90\\%,\\,115\\%]\\end{gathered}',
+        '\\begin{gathered}V = (U_1+U_2)-(S_1+S_2),\\quad W = (U_2-U_1)+(S_2-S_1)\\\\ M = \\frac{V}{W}\\log_{10}(R),\\quad \\%\\,\\mathrm{Potency} = 10^{M}\\times 100\\end{gathered}',
       equationCaption: {
-        ar: 'المنحنى نصف اللوغاريتمي وحساب نسبة الفعالية وحدود القبول وفق \u2066USP <81>\u2069',
-        en: 'Semi-log standard curve, % potency interpolation & 90%–115% acceptance per USP <81>',
+        ar: 'معادلة الخطوط المتوازية \u20662+2\u2069 وفق \u2066Ph. Eur. 2.7.2\u2069 مع الإشارة لتصميم أسطوانات \u2066USP <81>\u2069',
+        en: 'Ph. Eur. 2.7.2 2+2 parallel-line potency formula (with USP <81> cylinder-plate reference note)',
       },
     };
   }
