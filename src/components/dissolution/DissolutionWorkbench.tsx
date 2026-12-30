@@ -849,8 +849,9 @@ export function DissolutionWorkbench({
         if (state.solventVolumeMl < 900) {
           return {
             stepKey: 'diss-pour-water',
-            fromSelector: '[data-testid="diss-pour-btn"]',
-            actionType: 'tap',
+            fromSelector: '[data-testid="diss-upw-bottle"]',
+            toSelector: '[data-testid="diss-stirrer-chassis"]',
+            actionType: 'drag',
             label: isAr ? 'اسكب الماء' : 'Pour UPW',
           };
         }
@@ -858,7 +859,7 @@ export function DissolutionWorkbench({
           return {
             stepKey: 'diss-drop-stirbar',
             fromSelector: '[data-testid="diss-stirbar-tool"]',
-            toSelector: '[data-testid="diss-beaker-drop-zone"]',
+            toSelector: '[data-testid="diss-stirrer-chassis"]',
             actionType: 'drag',
             label: isAr ? 'أسقط قضيب التحريك' : 'Drop stir bar',
           };
@@ -866,26 +867,27 @@ export function DissolutionWorkbench({
         if ((state.dissolutionPct ?? 0) < 95) {
           return {
             stepKey: 'diss-stir-rpm',
-            fromSelector: '[data-testid="diss-stir-rpm-slider"]',
+            fromSelector: '[data-testid="diss-stir-rpm-dial"]',
             actionType: 'tap',
-            label: isAr ? 'شغّل التحريك' : 'Set RPM',
+            label: isAr ? 'أدر قرص RPM' : 'Turn RPM knob',
           };
         }
         if (!state.phProbeInBeaker) {
           return {
             stepKey: 'diss-ph-probe',
-            fromSelector: '[data-testid="diss-ph-probe-btn"]',
-            toSelector: '[data-testid="diss-beaker-drop-zone"]',
+            fromSelector: '[data-testid="diss-ph-probe-tool"]',
+            toSelector: '[data-testid="diss-stirrer-chassis"]',
             actionType: 'drag',
-            label: isAr ? 'أدخل إلكترود pH' : 'Insert pH probe',
+            label: isAr ? 'اسحب قطب pH' : 'Drag pH probe',
           };
         }
         if (state.bufferPh < 5.75) {
           return {
             stepKey: 'diss-base-drop',
             fromSelector: '[data-testid="diss-base-dropper-btn"]',
-            actionType: 'tap',
-            label: isAr ? 'أضف NaOH' : 'Add NaOH',
+            toSelector: '[data-testid="diss-stirrer-chassis"]',
+            actionType: 'drag',
+            label: isAr ? 'قطّر NaOH' : 'Drip NaOH',
           };
         }
         if (state.bufferPh > 5.85) {
@@ -1286,11 +1288,8 @@ export function DissolutionWorkbench({
               >
                 <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
                 {id === 'profile' ? (
-                  <span>
-                    {'4. '}
-                    <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
-                      {'<711>'}
-                    </span>
+                  <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                    {'4. <711>'}
                   </span>
                 ) : (
                   <span>{label}</span>

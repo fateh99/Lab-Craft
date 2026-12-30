@@ -40,10 +40,9 @@ import {
 } from '../../utils/svgInteraction';
 import { ChemText } from '../common/ChemText';
 import { DissolutionBathSvg } from './DissolutionBathSvg';
-import {
-  DissolutionPhCurveMini,
-  DissolutionPrepBeakerSvg,
-} from './DissolutionPrepBeakerSvg';
+import { DissolutionPhCurveMini } from './DissolutionPrepBeakerSvg';
+import { DissolutionTactileBenchSvg } from './DissolutionTactileBenchSvg';
+import { DissolutionTransferBenchSvg } from './DissolutionTransferBenchSvg';
 import { DissolutionWeighStep } from './DissolutionWeighStep';
 
 export type MediaPrepStepId = 'salt' | 'water' | 'ph' | 'degas' | 'temp';
@@ -474,163 +473,45 @@ export function DissolutionMediaScene({
         : 'Single API'
   }`;
 
-  const renderPrepBeakerStage = (showPhTools: boolean) => (
-    <div
-      ref={beakerDropRef}
-      data-testid="diss-beaker-drop-zone"
-      className={`w-full h-full flex flex-col items-center justify-center rounded-2xl border transition-all p-1.5 ${
-        benchDrag &&
-        benchDrag.kind !== 'degas_flask' &&
-        benchDrag.overTarget
-          ? 'bg-sky-50/90 border-sky-400 ring-4 ring-sky-200/70'
-          : 'bg-white/90 border-slate-200'
-      }`}
-    >
-      <DissolutionPrepBeakerSvg
-        waterMl={state.solventVolumeMl}
-        saltAdded={state.saltAddedToVessel}
-        dissolutionPct={dissolutionPct}
-        stirBarInBeaker={stirBarInBeaker}
-        stirRpm={stirRpm}
-        pouringWater={pouringWater}
-        phProbeInBeaker={showPhTools ? phProbeInBeaker : false}
-        dropRippleKind={dropRipple}
-        phValue={displayedPh}
-        phInSpec={!isExamMode && phInSpec && dissolutionPct >= 90}
-      />
-      <div className="w-full flex items-center justify-between gap-2 px-1.5 pt-0.5 text-[10px] font-bold">
-        <span dir="ltr" className="font-lab-mono text-sky-700 [unicode-bidi:isolate]">
-          {Math.round(state.solventVolumeMl)} / {DISSOLUTION_PREP_FLASK_VOLUME_ML} mL
-        </span>
-        <span
-          className={`font-extrabold ${
-            dissolutionPct >= 95 ? 'text-emerald-600' : 'text-slate-600'
-          }`}
-        >
-          {isAr ? `الذوبان: ` : 'Clarity: '}
-          <span dir="ltr" className="font-lab-mono [unicode-bidi:isolate]">
-            {Math.round(dissolutionPct)}%
-          </span>
-        </span>
-      </div>
-    </div>
-  );
-
-  const renderWaterDissolveControls = () => (
-    <div className="flex flex-col gap-2">
-      {/* Hold-to-Pour UPW */}
-      <button
-        type="button"
-        data-testid="diss-pour-btn"
-        onPointerDown={(e) => {
-          safeSetPointerCapture(e.currentTarget, e.pointerId);
-          startWaterPour();
-        }}
-        onPointerUp={(e) => {
-          safeReleasePointerCapture(e.currentTarget, e.pointerId);
-          stopWaterPour();
-        }}
-        onPointerCancel={(e) => {
-          safeReleasePointerCapture(e.currentTarget, e.pointerId);
-          stopWaterPour();
-        }}
-        onLostPointerCapture={stopWaterPour}
-        className={`w-full rounded-xl border-2 px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold transition-all select-none touch-none cursor-pointer ${
-          pouringWater
-            ? 'bg-sky-500 border-sky-600 text-white shadow-sm'
-            : state.solventVolumeMl >= 900
-              ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-              : 'bg-sky-50 border-sky-300 text-sky-900 hover:bg-sky-100'
-        }`}
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <Droplets className="w-4 h-4 shrink-0" />
-          <span>
-            {pouringWater
-              ? isAr
-                ? 'جارٍ سكب الماء...'
-                : 'Pouring UPW...'
-              : isAr
-                ? 'اضغط مطولاً لسكب الماء'
-                : 'Hold to pour UPW'}
-          </span>
-        </span>
-        <span dir="ltr" className="font-lab-mono text-[11px] [unicode-bidi:isolate]">
-          {Math.round(state.solventVolumeMl)}/1000 mL
-        </span>
-      </button>
-
-      {/* Draggable PTFE Magnetic Stir Bar */}
-      <button
-        type="button"
-        data-testid="diss-stirbar-tool"
-        disabled={stirBarInBeaker}
-        onPointerDown={(e) => {
-          if (!stirBarInBeaker) handleBenchPointerDown('stirbar', e);
-        }}
-        onPointerMove={handleBenchPointerMove}
-        onPointerUp={handleBenchPointerUp}
-        onPointerCancel={handleBenchPointerCancel}
-        onLostPointerCapture={handleBenchPointerCancel}
-        className={`w-full rounded-xl border-2 px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold transition-all touch-none select-none ${
-          stirBarInBeaker
-            ? 'bg-emerald-50 border-emerald-300 text-emerald-800 cursor-default'
-            : 'bg-white border-indigo-300 text-indigo-900 hover:bg-indigo-50 cursor-grab active:cursor-grabbing'
-        }`}
-      >
-        <span className="inline-flex items-center gap-2">
-          <span className="inline-block w-6 h-2 rounded-full bg-white border-2 border-slate-400 shadow-xs" />
-          <span>
-            {stirBarInBeaker
-              ? isAr
-                ? 'قضيب التحريك داخل الكأس ✓'
-                : 'Stir bar in beaker ✓'
-              : isAr
-                ? 'اسحب/اضغط لإسقاط قضيب التحريك'
-                : 'Drag/tap magnetic stir bar'}
-          </span>
-        </span>
-      </button>
-
-      {/* Magnetic Stirrer RPM Dial/Slider */}
-      <div className="rounded-xl border border-slate-200 bg-slate-50/90 px-3 py-2 flex flex-col gap-1">
-        <div className="flex items-center justify-between text-[11px] font-extrabold text-slate-700">
-          <span>{isAr ? 'سرعة التحريك المغناطيسي' : 'Magnetic Stirrer'}</span>
-          <span dir="ltr" className="font-lab-mono text-sky-700 [unicode-bidi:isolate]">
-            {stirRpm} RPM
-          </span>
+  const renderWaterDissolveStatus = () => (
+    <div className="w-full flex flex-col gap-1.5">
+      {!isExamMode && (
+        <div className="px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[10.5px] font-bold text-slate-600 text-center leading-snug">
+          {state.solventVolumeMl < 900 ? (
+            isAr ? (
+              <>
+                اسحب عبوة <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">UPW</span> فوق الكأس وأمسك للسكب حتى{' '}
+                <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">1000 mL</span>
+              </>
+            ) : (
+              'Drag the UPW bottle over the beaker and hold to pour to 1000 mL.'
+            )
+          ) : !stirBarInBeaker ? (
+            isAr ? (
+              'اسحب قضيب التحريك الأبيض وأسقطه داخل الكأس.'
+            ) : (
+              'Drag the white PTFE stir bar into the beaker.'
+            )
+          ) : dissolutionPct < 95 ? (
+            isAr ? (
+              <>
+                أدر قرص <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">RPM</span> لتذويب بلورات{' '}
+                <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">KH₂PO₄</span> (
+                <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">{Math.round(dissolutionPct)}%</span>)
+              </>
+            ) : (
+              `Rotate the RPM knob to dissolve KH₂PO₄ crystals (${Math.round(dissolutionPct)}%).`
+            )
+          ) : isAr ? (
+            <>
+              المحلول صافٍ تماماً ✓ — انتقل إلى{' '}
+              <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">3. pH</span>
+            </>
+          ) : (
+            'Solution clear ✓ — proceed to 3. pH.'
+          )}
         </div>
-        <input
-          type="range"
-          min={0}
-          max={600}
-          step={50}
-          value={stirRpm}
-          data-testid="diss-stir-rpm-slider"
-          aria-label="Magnetic Stirrer RPM"
-          onChange={(e) => {
-            const val = Number(e.target.value);
-            onSetStirRpm(val);
-            if (val > 0 && !stirBarInBeaker) labAudio.playClick();
-          }}
-          className="w-full accent-sky-600 cursor-pointer"
-        />
-        {!isExamMode && (
-          <div className="text-[10px] font-bold text-slate-500">
-            {!stirBarInBeaker
-              ? isAr
-                ? 'أسقط قضيب التحريك ثم ارفع السرعة لتذويب البلورات.'
-                : 'Drop the stir bar, then turn RPM up to dissolve crystals.'
-              : dissolutionPct < 95
-                ? isAr
-                  ? `جارٍ الذوبان: ${Math.round(dissolutionPct)}% — انتظر حتى يصفو المحلول.`
-                  : `Dissolving: ${Math.round(dissolutionPct)}% — wait until clear.`
-                : isAr
-                  ? 'المحلول صافٍ تماماً ✓ — انتقل إلى خطوة pH.'
-                  : 'Solution clear ✓ — proceed to pH step.'}
-          </div>
-        )}
-      </div>
+      )}
 
       {waterDone && (
         <button
@@ -640,77 +521,41 @@ export function DissolutionMediaScene({
             labAudio.playClick();
             setActiveStep('ph');
           }}
-          className="w-full h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+          className="w-full h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
         >
-          <span dir="ltr" className="[unicode-bidi:isolate]">
-            {isAr ? 'التالي: 3. pH' : 'Next: 3. pH'}
+          <span>{isAr ? 'التالي:' : 'Next:'}</span>
+          <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">
+            3. pH
           </span>
-          <NextIcon className="w-3.5 h-3.5" />
+          <NextIcon className="w-3.5 h-3.5 shrink-0" />
         </button>
       )}
     </div>
   );
 
-  const renderPhControls = () => {
+  const renderPhStripAndNote = () => {
     const isOvershot = state.bufferPh > 5.85;
     const undissolved = dissolutionPct < 90;
 
     return (
-      <div className="flex flex-col gap-1.5">
-        {/* Draggable / Tappable Glass pH Electrode */}
-        <button
-          type="button"
-          data-testid="diss-ph-probe-btn"
-          onPointerDown={(e) => handleBenchPointerDown('probe', e)}
-          onPointerMove={handleBenchPointerMove}
-          onPointerUp={handleBenchPointerUp}
-          onPointerCancel={handleBenchPointerCancel}
-          onLostPointerCapture={handleBenchPointerCancel}
-          className={`w-full rounded-xl border-2 px-3 py-1.5 flex items-center justify-between gap-2 text-xs font-extrabold transition-all touch-none select-none cursor-grab active:cursor-grabbing ${
-            phProbeInBeaker
-              ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-              : 'bg-white border-sky-400 text-sky-900 hover:bg-sky-50'
-          }`}
-        >
-          <span>
-            {phProbeInBeaker
-              ? isAr
-                ? 'إلكترود pH داخل الكأس ✓'
-                : 'pH Probe in Beaker ✓'
-              : isAr
-                ? 'أدخل إلكترود pH للقياس'
-                : 'Insert glass pH electrode'}
-          </span>
-          <span
-            dir="ltr"
-            data-testid="diss-ph-readout"
-            className={`font-lab-mono text-sm font-extrabold [unicode-bidi:isolate] ${
-              !isExamMode && phInSpec && !undissolved
-                ? 'text-emerald-600'
-                : !isExamMode && isOvershot
-                  ? 'text-amber-600'
-                  : 'text-sky-700'
-            }`}
-          >
-            pH {displayedPh.toFixed(2)}
-            {!isExamMode && phInSpec && !undissolved ? ' ✓' : ''}
-          </span>
-        </button>
-
-        {/* Undissolved warning nudge in Training */}
+      <div className="w-full flex flex-col gap-1.5">
+        {/* Undissolved warning nudge */}
         {phProbeInBeaker && undissolved && (
-          <div className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-[10px] font-bold text-amber-900">
-            {isExamMode
-              ? isAr
-                ? 'قراءة غير مستقرة!'
-                : 'Unstable reading!'
-              : isAr
-                ? 'أذب بلورات KH₂PO₄ أولاً في خطوة 2 لتستقر قراءة pH!'
-                : 'Dissolve KH₂PO₄ crystals first in Step 2 for a stable pH!'}
+          <div className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-[10px] font-bold text-amber-900 text-center">
+            {isExamMode ? (
+              isAr ? 'قراءة غير مستقرة!' : 'Unstable reading!'
+            ) : isAr ? (
+              <>
+                أذب بلورات <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">KH₂PO₄</span> أولاً في خطوة 2 لتستقر قراءة{' '}
+                <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">pH</span>!
+              </>
+            ) : (
+              'Dissolve KH₂PO₄ crystals first in Step 2 for a stable pH!'
+            )}
           </div>
         )}
 
-        {/* Henderson-Hasselbalch Buffering Curve Mini Plot (target band hidden in Exam!) */}
+        {/* Upgraded Henderson-Hasselbalch Buffering Curve Strip (~78px, target band hidden in Exam!) */}
         <DissolutionPhCurveMini
           currentBaseDrops={baseDrops}
           currentAcidDrops={rescueAcidDrops}
@@ -718,99 +563,60 @@ export function DissolutionMediaScene({
           showTargetBand={!isExamMode}
         />
 
-        {/* Two Draggable/Tappable Dropper Bottles: NaOH 0.2 M (cyan) & H₃PO₄/HCl rescue (amber) */}
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            data-testid="diss-base-dropper-btn"
-            onPointerDown={(e) => handleBenchPointerDown('base_dropper', e)}
-            onPointerMove={handleBenchPointerMove}
-            onPointerUp={handleBenchPointerUp}
-            onPointerCancel={handleBenchPointerCancel}
-            onLostPointerCapture={handleBenchPointerCancel}
-            className="rounded-xl border-2 border-cyan-400 bg-cyan-50/90 hover:bg-cyan-100 px-2 py-2 flex flex-col items-center gap-0.5 cursor-grab active:cursor-grabbing touch-none select-none"
-          >
-            <div className="w-6 h-2 rounded-t-full bg-cyan-600" />
-            <span dir="ltr" className="font-lab-mono text-[11px] font-extrabold text-cyan-950 [unicode-bidi:isolate]">
-              NaOH 0.2 M
-            </span>
-            <span className="text-[9.5px] font-bold text-cyan-800">
-              {isAr ? `↑ رفع pH (${baseDrops})` : `↑ Raise pH (${baseDrops})`}
-            </span>
-          </button>
-
-          <div className="rounded-xl border-2 border-amber-400 bg-amber-50/90 px-1.5 py-1 flex flex-col items-center gap-0.5">
-            <div className="flex items-center gap-1">
-              {(['H3PO4', 'HCl'] as DissolutionAcidChoice[]).map((ac) => (
-                <button
-                  key={ac}
-                  type="button"
-                  onClick={() => {
-                    labAudio.playClick();
-                    onSelectAcid(ac);
-                  }}
-                  className={`px-1.5 py-0.5 rounded text-[8.5px] font-lab-mono font-extrabold cursor-pointer ${
-                    state.acidChoice === ac
-                      ? 'bg-amber-600 text-white'
-                      : 'bg-white/80 text-amber-900 border border-amber-300'
-                  }`}
-                >
-                  {ac === 'H3PO4' ? 'H₃PO₄' : 'HCl'}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              data-testid="diss-acid-dropper-btn"
-              onPointerDown={(e) => handleBenchPointerDown('acid_dropper', e)}
-              onPointerMove={handleBenchPointerMove}
-              onPointerUp={handleBenchPointerUp}
-              onPointerCancel={handleBenchPointerCancel}
-              onLostPointerCapture={handleBenchPointerCancel}
-              className="w-full py-0.5 text-center cursor-grab active:cursor-grabbing touch-none select-none"
-            >
-              <span className="text-[9.5px] font-extrabold text-amber-900">
-                {isAr
-                  ? `↓ خفض/إنقاذ (${rescueAcidDrops})`
-                  : `↓ Lower/Rescue (${rescueAcidDrops})`}
-              </span>
-            </button>
-          </div>
-        </div>
-
-        {/* Training-only overshoot & target coaching */}
+        {/* Training-only Bidi-safe coaching line */}
         {!isExamMode && (
-          <div className="text-[10px] font-bold text-slate-600 px-1">
-            {isOvershot ? (
+          <div className="text-[10.5px] font-bold text-slate-600 px-1 text-center leading-snug">
+            {!phProbeInBeaker ? (
+              isAr ? (
+                <>
+                  اسحب قطب <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">pH</span> الزجاجي من الحامل إلى داخل الكأس لبدء القياس.
+                </>
+              ) : (
+                'Drag the glass pH electrode from its stand into the beaker.'
+              )
+            ) : isOvershot ? (
               <span className="text-amber-700">
                 {isAr ? (
                   <>
-                    تجاوزت <span dir="ltr" className="font-lab-mono [unicode-bidi:isolate]">pH 5.80</span> — أضف قطرة حمض لإرجاعه!
+                    تجاوزت <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">pH 5.80</span> — اسحب عبوة{' '}
+                    <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">H₃PO₄</span> لإضافة قطرة إنقاذ!
                   </>
                 ) : (
-                  'Overshot pH 5.80 — add acid rescue drops!'
+                  'Overshot pH 5.80 — tilt H₃PO₄ bottle over beaker for rescue drops!'
                 )}
               </span>
             ) : phDone ? (
               <span className="text-emerald-700">
                 {isAr ? (
                   <>
-                    مثالي! <span dir="ltr" className="font-lab-mono [unicode-bidi:isolate]">pH {DISSOLUTION_BUFFER_TARGET_PH.toFixed(2)} ✓</span>
+                    مثالي! <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">pH {DISSOLUTION_BUFFER_TARGET_PH.toFixed(2)} ✓</span>
                   </>
                 ) : (
                   `Perfect! pH ${DISSOLUTION_BUFFER_TARGET_PH.toFixed(2)} ✓`
                 )}
               </span>
+            ) : isAr ? (
+              <>
+                الهدف:{' '}
+                <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">
+                  5.80 ± 0.05
+                </span>{' '}
+                (يبدأ{' '}
+                <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">
+                  KH₂PO₄
+                </span>{' '}
+                عند{' '}
+                <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">
+                  4.58
+                </span>
+                ) — اسحب{' '}
+                <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">
+                  NaOH
+                </span>{' '}
+                فوق الكأس للتقطير.
+              </>
             ) : (
-              <span>
-                {isAr ? (
-                  <>
-                    الهدف: <span dir="ltr" className="font-lab-mono [unicode-bidi:isolate]">5.80 ± 0.05</span> (KH₂PO₄ يبدأ عند <span dir="ltr" className="font-lab-mono [unicode-bidi:isolate]">4.58</span>).
-                  </>
-                ) : (
-                  'Target: 5.80 ± 0.05 (native KH₂PO₄ starts at 4.58).'
-                )}
-              </span>
+              'Target: 5.80 ± 0.05 (native KH₂PO₄ starts at 4.58) — drag NaOH bottle over beaker.'
             )}
           </div>
         )}
@@ -823,10 +629,10 @@ export function DissolutionMediaScene({
               labAudio.playClick();
               setActiveStep('degas');
             }}
-            className="w-full h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            className="w-full h-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
           >
             <span>{isAr ? 'التالي: 4. تفريغ الغازات' : 'Next: 4. Degas'}</span>
-            <NextIcon className="w-3.5 h-3.5" />
+            <NextIcon className="w-3.5 h-3.5 shrink-0" />
           </button>
         )}
       </div>
@@ -938,53 +744,80 @@ export function DissolutionMediaScene({
     </div>
   );
 
-  const renderTransferAndTempControls = () => (
+  const renderTransferAndTempControls = (compactForTactile = false) => (
     <div className="flex flex-col gap-2">
-      {/* Hold to Transfer 900 mL Degassed Buffer into USP Vessel */}
-      <button
-        type="button"
-        data-testid="diss-transfer-900-btn"
-        onPointerDown={(e) => {
-          safeSetPointerCapture(e.currentTarget, e.pointerId);
-          startTransferPour();
-        }}
-        onPointerUp={(e) => {
-          safeReleasePointerCapture(e.currentTarget, e.pointerId);
-          stopTransferPour();
-        }}
-        onPointerCancel={(e) => {
-          safeReleasePointerCapture(e.currentTarget, e.pointerId);
-          stopTransferPour();
-        }}
-        onLostPointerCapture={stopTransferPour}
-        className={`w-full rounded-xl border-2 px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold transition-all select-none touch-none cursor-pointer ${
-          pouringTransfer
-            ? 'bg-sky-500 border-sky-600 text-white'
-            : volumeInSpec
-              ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
-              : 'bg-sky-50 border-sky-300 text-sky-900 hover:bg-sky-100'
-        }`}
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <Droplets className="w-4 h-4 shrink-0" />
+      {/* Status readout badge (tactile Step 5 uses drag-to-pour flask SVG!) */}
+      {compactForTactile ? (
+        <div
+          className={`w-full rounded-xl border px-3 py-1.5 flex items-center justify-between gap-2 text-xs font-extrabold ${
+            volumeInSpec
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-900'
+              : 'bg-sky-50 border-sky-200 text-sky-900'
+          }`}
+        >
           <span>
             {volumeInSpec
               ? isAr
-                ? 'تم نقل 900 mL ✓'
-                : '900 mL Transferred ✓'
+                ? 'تم نقل الحجم القياسي ✓'
+                : 'Target Volume Reached ✓'
               : isAr
-                ? 'اضغط مطولاً لسكب 900 mL'
-                : 'Hold to pour 900 mL'}
+                ? 'اسحب دورق المحلول فوق الوعاء للسكب'
+                : 'Drag buffer flask over vessel to pour'}
           </span>
-        </span>
-        <span
-          dir="ltr"
-          data-testid="diss-vol-readout"
-          className="font-lab-mono text-[11px] [unicode-bidi:isolate]"
+          <span
+            dir="ltr"
+            data-testid="diss-vol-readout"
+            className="inline-block font-lab-mono text-[11px] [unicode-bidi:isolate]"
+          >
+            {Math.round(state.mediaVolumeMl)}/900 mL
+          </span>
+        </div>
+      ) : (
+        <button
+          type="button"
+          data-testid="diss-transfer-900-btn"
+          onPointerDown={(e) => {
+            safeSetPointerCapture(e.currentTarget, e.pointerId);
+            startTransferPour();
+          }}
+          onPointerUp={(e) => {
+            safeReleasePointerCapture(e.currentTarget, e.pointerId);
+            stopTransferPour();
+          }}
+          onPointerCancel={(e) => {
+            safeReleasePointerCapture(e.currentTarget, e.pointerId);
+            stopTransferPour();
+          }}
+          onLostPointerCapture={stopTransferPour}
+          className={`w-full rounded-xl border-2 px-3 py-2 flex items-center justify-between gap-2 text-xs font-extrabold transition-all select-none touch-none cursor-pointer ${
+            pouringTransfer
+              ? 'bg-sky-500 border-sky-600 text-white'
+              : volumeInSpec
+                ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+                : 'bg-sky-50 border-sky-300 text-sky-900 hover:bg-sky-100'
+          }`}
         >
-          {Math.round(state.mediaVolumeMl)}/900 mL
-        </span>
-      </button>
+          <span className="inline-flex items-center gap-1.5">
+            <Droplets className="w-4 h-4 shrink-0" />
+            <span>
+              {volumeInSpec
+                ? isAr
+                  ? 'تم نقل 900 mL ✓'
+                  : '900 mL Transferred ✓'
+                : isAr
+                  ? 'اضغط مطولاً لسكب 900 mL'
+                  : 'Hold to pour 900 mL'}
+            </span>
+          </span>
+          <span
+            dir="ltr"
+            data-testid="diss-vol-readout"
+            className="inline-block font-lab-mono text-[11px] [unicode-bidi:isolate]"
+          >
+            {Math.round(state.mediaVolumeMl)}/900 mL
+          </span>
+        </button>
+      )}
 
       {/* Water Bath Heater Dial / ±0.5 °C Steppers */}
       <div
@@ -1413,24 +1246,44 @@ export function DissolutionMediaScene({
           )}
 
           {activeStep === 'water' && (
-            <div className="h-full min-h-[300px] grid grid-cols-1 md:grid-cols-[1.15fr_1fr] gap-2 items-center max-w-4xl mx-auto">
-              <div className="h-[220px] md:h-full md:max-h-[320px]">
-                {renderPrepBeakerStage(false)}
+            <div className="h-full max-w-xl md:max-w-3xl mx-auto flex flex-col justify-center gap-1.5">
+              <div className="rounded-2xl border border-slate-200 bg-white/95 shadow-2xs p-1.5">
+                <DissolutionTactileBenchSvg
+                  mode="water"
+                  state={state}
+                  isExamMode={isExamMode}
+                  displayedPh={displayedPh}
+                  onPourPrepWaterStep={onPourPrepWaterStep}
+                  onDropStirBar={onDropStirBar}
+                  onSetStirRpm={onSetStirRpm}
+                  onTogglePhProbe={onTogglePhProbe}
+                  onAddBaseDrop={onAddBaseDrop}
+                  onAddRescueAcidDrop={onAddRescueAcidDrop}
+                  onAcidWarnTraining={() => setShowTrainingAcidWarning(true)}
+                />
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white/92 p-2.5">
-                {renderWaterDissolveControls()}
-              </div>
+              {renderWaterDissolveStatus()}
             </div>
           )}
 
           {activeStep === 'ph' && (
-            <div className="h-full min-h-[300px] grid grid-cols-1 md:grid-cols-[1.15fr_1fr] gap-2 items-center max-w-4xl mx-auto">
-              <div className="h-[205px] md:h-full md:max-h-[320px]">
-                {renderPrepBeakerStage(true)}
+            <div className="h-full max-w-xl md:max-w-3xl mx-auto flex flex-col justify-center gap-1.5">
+              <div className="rounded-2xl border border-slate-200 bg-white/95 shadow-2xs p-1.5">
+                <DissolutionTactileBenchSvg
+                  mode="ph"
+                  state={state}
+                  isExamMode={isExamMode}
+                  displayedPh={displayedPh}
+                  onPourPrepWaterStep={onPourPrepWaterStep}
+                  onDropStirBar={onDropStirBar}
+                  onSetStirRpm={onSetStirRpm}
+                  onTogglePhProbe={onTogglePhProbe}
+                  onAddBaseDrop={onAddBaseDrop}
+                  onAddRescueAcidDrop={onAddRescueAcidDrop}
+                  onAcidWarnTraining={() => setShowTrainingAcidWarning(true)}
+                />
               </div>
-              <div className="rounded-2xl border border-slate-200 bg-white/92 p-2.5">
-                {renderPhControls()}
-              </div>
+              {renderPhStripAndNote()}
             </div>
           )}
 
@@ -1473,22 +1326,19 @@ export function DissolutionMediaScene({
           )}
 
           {activeStep === 'temp' && (
-            <div className="h-full min-h-[300px] grid grid-cols-1 md:grid-cols-[1.15fr_1fr] gap-2 items-center max-w-4xl mx-auto">
-              <div className="h-[220px] md:h-full md:max-h-[320px] rounded-2xl border border-slate-200 bg-white/90 p-2 flex items-center justify-center">
-                <DissolutionBathSvg
+            <div className="h-full min-h-[300px] grid grid-cols-1 md:grid-cols-[1.2fr_1fr] gap-2 items-center max-w-4xl mx-auto">
+              <div className="h-[235px] md:h-full md:max-h-[310px] rounded-2xl border border-slate-200 bg-white/95 p-1.5 flex items-center justify-center">
+                <DissolutionTransferBenchSvg
                   mediaVolumeMl={state.mediaVolumeMl}
                   bathTempC={state.bathTempC}
                   degasProgress={state.degasProgress}
                   degassed={state.degassed}
-                  degassingActive={degassingActive}
-                  pouring={pouringTransfer}
-                  saltAddedToVessel={state.saltAddedToVessel}
-                  acidInVesselFirst={state.acidInVesselFirst}
-                  waterOnAcidVaporActive={state.waterOnAcidVaporActive}
+                  isExamMode={isExamMode}
+                  onTransferStep={onTransferToVesselStep}
                 />
               </div>
               <div className="rounded-2xl border border-slate-200 bg-white/92 p-2.5">
-                {renderTransferAndTempControls()}
+                {renderTransferAndTempControls(true)}
               </div>
             </div>
           )}
