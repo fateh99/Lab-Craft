@@ -4,8 +4,15 @@ import {
   doc,
   getDocFromServer,
   initializeFirestore,
+  setLogLevel as setFirestoreLogLevel,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
+
+// Suppress @firebase/firestore's internal transport retry logs (e.g. transient
+// auth/network-request-failed when offline or behind a restricted network).
+// Real Firestore errors (permission-denied, quota, query/schema errors) are
+// still surfaced via handleFirestoreError and onSnapshot error callbacks below.
+setFirestoreLogLevel('silent');
 
 const app = initializeApp(firebaseConfig);
 export const db = initializeFirestore(

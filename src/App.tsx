@@ -12,6 +12,7 @@ import { LabDiagnosticsProvider } from './context/LabDiagnosticsContext';
 import { I18nProvider, useI18n } from './i18n/I18nContext';
 import { FirebaseProvider, useFirebase } from './firebase/FirebaseContext';
 import { mergePlayerProgress } from './firebase/payloadGuards';
+import { FeedbackProvider } from './components/feedback/FeedbackContext';
 import { parseInitialUrlParams } from './engine/streakEngine';
 import { labAudio } from './utils/audio';
 import { soundEngine } from './utils/soundEngine';
@@ -2164,6 +2165,18 @@ function LabCraftShell({
         : null;
 
   const activeLabMode = missionMode === 'exam' ? 'exam' : 'training';
+  const activeFeedbackLabId =
+    activeMission?.id ?? activeInstrumentSimulatorId ?? resolvedDiagnosticsLabId ?? 'catalog';
+  const activeFeedbackLabTitle = activeMission
+    ? lang === 'ar'
+      ? activeMission.title.ar
+      : activeMission.title.en
+    : activeInstrumentSimulatorId
+      ? findInstrumentById(activeInstrumentSimulatorId)?.[lang === 'ar' ? 'name_ar' : 'name_en'] ??
+        activeInstrumentSimulatorId
+      : lang === 'ar'
+        ? 'فهرس مختبرات LabCraft'
+        : 'LabCraft Catalog';
 
   return (
     <TestGuideProvider
@@ -2179,15 +2192,21 @@ function LabCraftShell({
         }
       >
         <GhostGuideProvider mode={activeLabMode} isAr={lang === 'ar'}>
-          <div
-            data-lab-mode={activeLabMode}
-            data-testid="lab-workspace-mode-shell"
-            className="contents"
+          <FeedbackProvider
+            activeLabId={activeFeedbackLabId}
+            activeLabTitle={activeFeedbackLabTitle}
+            activeLabMode={activeLabMode}
           >
-            <Suspense fallback={<WorkbenchLoadingFallback />}>
-              {renderActiveView()}
-            </Suspense>
-          </div>
+            <div
+              data-lab-mode={activeLabMode}
+              data-testid="lab-workspace-mode-shell"
+              className="contents"
+            >
+              <Suspense fallback={<WorkbenchLoadingFallback />}>
+                {renderActiveView()}
+              </Suspense>
+            </div>
+          </FeedbackProvider>
         </GhostGuideProvider>
       </LabDiagnosticsProvider>
       <PwaUpdateBanner

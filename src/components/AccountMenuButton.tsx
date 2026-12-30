@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   Award,
+  Bug,
   Check,
   CheckCircle2,
   Cloud,
   Eye,
+  Inbox,
   LogIn,
   LogOut,
   RotateCw,
@@ -17,6 +19,7 @@ import { useFirebase } from '../firebase/FirebaseContext';
 import { labAudio } from '../utils/audio';
 import { PlayerProgress } from '../types/lab';
 import { getMissionById } from '../data/missions';
+import { useFeedbackOptional } from './feedback/FeedbackContext';
 
 interface AccountMenuButtonProps {
   progress: PlayerProgress;
@@ -43,6 +46,7 @@ export function AccountMenuButton({
 }: AccountMenuButtonProps) {
   const { lang, t } = useI18n();
   const isAr = lang === 'ar';
+  const feedback = useFeedbackOptional();
   const {
     user,
     authReady,
@@ -521,6 +525,50 @@ export function AccountMenuButton({
                 </button>
               )}
             </div>
+
+            {/* Feedback & Admin-Only Reports Inbox (all breakpoints) */}
+            {feedback && (
+              <div className="mt-2.5 pt-2 border-t border-slate-200/80 space-y-1">
+                <button
+                  type="button"
+                  role="menuitem"
+                  data-testid="menu-feedback-btn"
+                  onClick={() => {
+                    labAudio.playClick();
+                    setMenuOpen(false);
+                    feedback.openFeedback();
+                  }}
+                  className="w-full px-2.5 py-2 rounded-xl text-xs font-extrabold text-slate-700 hover:bg-rose-50 hover:text-rose-700 flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Bug className="w-4 h-4 text-rose-500 shrink-0" aria-hidden="true" />
+                  <span>{isAr ? 'إبلاغ عن مشكلة' : 'Report an issue'}</span>
+                </button>
+
+                {feedback.isFeedbackAdmin && (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="menu-admin-reports-btn"
+                    onClick={() => {
+                      labAudio.playClick();
+                      setMenuOpen(false);
+                      feedback.openInbox();
+                    }}
+                    className="w-full px-2.5 py-2 rounded-xl text-xs font-extrabold text-slate-900 bg-slate-100 hover:bg-slate-200 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Inbox className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
+                      <span>{isAr ? 'لوحة البلاغات' : 'Reports Inbox'}</span>
+                    </span>
+                    {feedback.unreadCount > 0 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white font-lab-mono text-[10px] font-extrabold">
+                        {feedback.unreadCount > 99 ? '99+' : feedback.unreadCount}
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+            )}
 
             {/* Google Account Sign Out Row (when signed in) */}
             {user && (

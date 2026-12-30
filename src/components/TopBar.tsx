@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Bug,
   Check,
   Cpu,
   Eye,
   FlaskConical,
+  Inbox,
   Languages,
   LogOut,
   ShieldCheck,
@@ -19,6 +21,7 @@ import { LabCraftLogo } from './LabCraftLogo';
 import { VoiceNarratorIndicator } from './studio/VoiceNarratorIndicator';
 import { useSlidingIndicator } from '../hooks/useSlidingIndicator';
 import { shouldShowMediaGuide } from '../data/labRegistry';
+import { useFeedbackOptional } from './feedback/FeedbackContext';
 
 interface TopBarProps {
   muted: boolean;
@@ -62,6 +65,7 @@ export function TopBar({
   const showMediaGuide =
     activeView === 'dashboard' || shouldShowMediaGuide(activeLabId);
   const { lang, setLang, t } = useI18n();
+  const feedback = useFeedbackOptional();
   const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const adminMenuRef = useRef<HTMLDivElement>(null);
   const categoryIndicator = useSlidingIndicator<MissionCategory>(
@@ -228,6 +232,54 @@ export function TopBar({
               onRequestExit={onRequestExit}
             />
           </div>
+
+          {/* Compact Feedback Trigger (Desktop inline; Mobile also available in Account Menu) */}
+          {feedback && (
+            <button
+              type="button"
+              data-testid="feedback-open-btn"
+              onClick={() => {
+                labAudio.playClick();
+                feedback.openFeedback();
+              }}
+              aria-label={lang === 'ar' ? 'إبلاغ عن مشكلة' : 'Report an issue'}
+              title={lang === 'ar' ? 'إبلاغ عن مشكلة' : 'Report an issue'}
+              className="hidden sm:inline-flex tactile-btn h-8 sm:h-10 px-2 sm:px-2.5 rounded-xl bg-white border-slate-200 text-slate-600 hover:text-rose-600 hover:border-rose-300 hover:bg-rose-50/60 items-center justify-center gap-1 shrink-0 transition-[color,transform] duration-150 active:scale-95 cursor-pointer"
+            >
+              <Bug className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline text-xs font-extrabold whitespace-nowrap">
+                {lang === 'ar' ? 'إبلاغ' : 'Report'}
+              </span>
+            </button>
+          )}
+
+          {/* Admin-Only Reports Inbox Button with Live Unread Badge */}
+          {feedback?.isFeedbackAdmin && (
+            <button
+              type="button"
+              data-testid="admin-reports-btn"
+              onClick={() => {
+                labAudio.playClick();
+                feedback.openInbox();
+              }}
+              aria-label={lang === 'ar' ? 'لوحة البلاغات' : 'Reports Inbox'}
+              title={lang === 'ar' ? 'لوحة البلاغات' : 'Reports Inbox'}
+              className="hidden sm:inline-flex relative tactile-btn h-8 sm:h-10 px-2 sm:px-2.5 rounded-xl bg-slate-900 border-slate-900 text-white hover:bg-slate-800 items-center justify-center gap-1 shrink-0 transition-[color,transform] duration-150 active:scale-95 cursor-pointer"
+            >
+              <Inbox className="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline text-xs font-extrabold whitespace-nowrap">
+                {lang === 'ar' ? 'البلاغات' : 'Inbox'}
+              </span>
+              {feedback.unreadCount > 0 && (
+                <span
+                  data-testid="admin-reports-unread-badge"
+                  className="absolute -top-1.5 -end-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white border-2 border-white font-lab-mono text-[10px] font-extrabold flex items-center justify-center"
+                >
+                  {feedback.unreadCount > 99 ? '99+' : feedback.unreadCount}
+                </span>
+              )}
+            </button>
+          )}
 
           {/* Admin Trigger or Active ADMIN Badge + Quick Dropdown (Desktop inline only; Mobile lives in Profile Popover) */}
           <div className="hidden sm:block relative" ref={adminMenuRef}>

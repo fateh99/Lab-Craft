@@ -41,6 +41,16 @@ service cloud.firestore {
       );
     }
 
+    // Replace 'REPLACE_WITH_ADMIN_UID' with your real Firebase Auth UID from
+    // Firebase Console -> Authentication -> Users before publishing rules.
+    function isFeedbackAdmin() {
+      return (isSignedIn() && request.auth.uid == 'REPLACE_WITH_ADMIN_UID') || isAdmin();
+    }
+
+    function isValidNullableString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
     // -------------------------------------------------------------------------
     // Pillar 2: Validation Blueprints (synchronized with firebase-blueprint.json)
     // -------------------------------------------------------------------------
@@ -140,6 +150,84 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidFeedbackReport(data) {
+      return data.keys().hasAll([
+          'type',
+          'message',
+          'contact',
+          'status',
+          'userUid',
+          'userEmail',
+          'userName',
+          'isGuest',
+          'labId',
+          'labTitle',
+          'stageIndex',
+          'labMode',
+          'lang',
+          'viewport',
+          'orientation',
+          'userAgent',
+          'urlPath',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'type',
+          'message',
+          'contact',
+          'status',
+          'userUid',
+          'userEmail',
+          'userName',
+          'isGuest',
+          'labId',
+          'labTitle',
+          'stageIndex',
+          'labMode',
+          'lang',
+          'viewport',
+          'orientation',
+          'userAgent',
+          'urlPath',
+          'createdAt'
+        ])
+        && data.type is string
+        && data.type in ['technical', 'scientific', 'design', 'suggestion']
+        && data.message is string
+        && data.message.size() >= 5
+        && data.message.size() <= 1500
+        && isValidNullableString(data.contact, 120)
+        && data.status is string
+        && data.status in ['new', 'in_progress', 'resolved']
+        && isValidNullableString(data.userUid, 128)
+        && isValidNullableString(data.userEmail, 160)
+        && isValidNullableString(data.userName, 80)
+        && data.isGuest is bool
+        && data.labId is string
+        && data.labId.size() >= 1
+        && data.labId.size() <= 80
+        && data.labTitle is string
+        && data.labTitle.size() >= 1
+        && data.labTitle.size() <= 120
+        && isValidNullableString(data.stageIndex, 80)
+        && data.labMode is string
+        && data.labMode in ['training', 'exam']
+        && data.lang is string
+        && data.lang in ['ar', 'en']
+        && data.viewport is string
+        && data.viewport.size() >= 1
+        && data.viewport.size() <= 32
+        && data.orientation is string
+        && data.orientation in ['portrait', 'landscape']
+        && data.userAgent is string
+        && data.userAgent.size() >= 1
+        && data.userAgent.size() <= 300
+        && data.urlPath is string
+        && data.urlPath.size() >= 1
+        && data.urlPath.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
     // -------------------------------------------------------------------------
     // Collection: /admins/{userId} (System-only allowlist)
     // -------------------------------------------------------------------------
@@ -221,6 +309,43 @@ service cloud.firestore {
           && isValidId(runId)
           && (isOwner(userId) || isAdmin());
       }
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /feedback_reports/{reportId} (Admin-Only Inbox, Validated Create)
+    // -------------------------------------------------------------------------
+    match /feedback_reports/{reportId} {
+      allow get: if isFeedbackAdmin() && isValidId(reportId);
+      allow list: if isFeedbackAdmin();
+
+      allow create: if isValidId(reportId)
+        && isValidFeedbackReport(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && (
+          (request.auth == null
+            && incoming().isGuest == true
+            && incoming().userUid == null
+            && incoming().userEmail == null
+            && incoming().userName == null)
+          ||
+          (request.auth != null
+            && incoming().isGuest == false
+            && incoming().userUid == request.auth.uid
+            && (incoming().userEmail == null
+              || (request.auth.token.email is string
+                && incoming().userEmail.lower() == request.auth.token.email.lower())))
+        );
+
+      allow update: if isFeedbackAdmin()
+        && isValidId(reportId)
+        && incoming().status is string
+        && incoming().status in ['new', 'in_progress', 'resolved']
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isFeedbackAdmin() && isValidId(reportId);
     }
   }
 }

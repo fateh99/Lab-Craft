@@ -67,8 +67,9 @@
 }
 
 /* Global short-landscape safety guard (phone-landscape: width > height && height <= 560px)
-   NEVER set min-height on all `svg` elements — that stretches Lucide button icons to 280px+!
-   Instead, lock ResponsiveLabShell strictly to 100dvh and guard legacy wrappers against min-h traps. */
+   Unlocks cramped legacy h-[100dvh]/overflow-hidden lab wrappers to natural smooth vertical scroll,
+   tightens chrome padding, and enforces a readable height floor ONLY on large bench <svg>s.
+   Leaves phone portrait, tablets/desktop (height > 560px), and all UI/icon SVGs untouched. */
 @media (orientation: landscape) and (max-height: 560px) {
   .lab-shell-landscape-locked {
     height: 100dvh !important;
@@ -77,21 +78,68 @@
     overflow: hidden !important;
   }
 
-  /* Legacy non-shell labs: allow outer vertical scroll only when needed, never crush main bench SVG */
-  .lab-safe-scroll-landscape {
+  /* 1. Unlock active legacy lab outer wrappers from crushed fixed 100dvh / overflow-hidden */
+  #root > div:is(.h-dvh, .h-screen, [class*="h-[100dvh]"]):not(.lab-shell-landscape-locked):not(.fixed),
+  #root > div > div:is(.h-dvh, .h-screen, [class*="h-[100dvh]"]):not(.lab-shell-landscape-locked):not(.fixed),
+  .lab-safe-scroll-landscape,
+  [data-testid$="-workbench"]:not(.lab-shell-landscape-locked),
+  [data-testid$="-lab"]:not(.lab-shell-landscape-locked) {
     height: auto !important;
     min-height: 100dvh;
+    max-height: none !important;
     overflow-y: auto !important;
     overflow-x: hidden !important;
   }
 
-  .lab-safe-scroll-landscape main > svg,
-  .lab-safe-scroll-landscape [data-testid*="-bench-svg"] {
-    max-height: calc(100dvh - 88px);
-    min-height: 220px;
+  /* Allow main stage inside unlocked scrollable wrappers to grow naturally with the bench SVG */
+  :is(
+    #root > div:is(.h-dvh, .h-screen, [class*="h-[100dvh]"]):not(.lab-shell-landscape-locked):not(.fixed),
+    #root > div > div:is(.h-dvh, .h-screen, [class*="h-[100dvh]"]):not(.lab-shell-landscape-locked):not(.fixed),
+    .lab-safe-scroll-landscape,
+    [data-testid$="-workbench"]:not(.lab-shell-landscape-locked),
+    [data-testid$="-lab"]:not(.lab-shell-landscape-locked)
+  ) main {
+    height: auto !important;
+    min-height: 0;
+    max-height: none !important;
+    overflow-y: visible !important;
+    overflow-x: clip;
   }
 
-  /* Prevent legacy phone-only max-width or tall min-height traps inside short landscape */
+  /* 2. Tighten chrome padding/gaps inside stacked lab headers & tab rows */
+  :where(
+    #root > div:not(.lab-shell-landscape-locked),
+    .lab-safe-scroll-landscape,
+    [data-testid$="-workbench"]:not(.lab-shell-landscape-locked),
+    [data-testid$="-lab"]:not(.lab-shell-landscape-locked)
+  ) :is(header, [role="tablist"], .studio-landscape-goal-row):not(.lab-shell-landscape-locked *) {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+    gap: 0.25rem !important;
+  }
+
+  /* 3. Readable height floor ONLY for large interactive workbench SVGs (NEVER icons/buttons/headers) */
+  :is(
+    #root > div:not(.lab-shell-landscape-locked),
+    .lab-safe-scroll-landscape,
+    [data-testid$="-workbench"]:not(.lab-shell-landscape-locked),
+    [data-testid$="-lab"]:not(.lab-shell-landscape-locked)
+  ) main svg[viewBox]:is(
+    .w-full,
+    [data-testid*="-bench-svg"],
+    [data-testid*="stage-svg"],
+    [data-testid*="canvas-svg"]
+  ):not(.lucide):not([aria-hidden="true"]):not(.lab-shell-landscape-locked svg):not(button svg):not(header svg):not(nav svg):not(a svg):not([role="tablist"] svg):not([data-testid*="badge"] svg):not([data-testid*="logo"] svg),
+  .lab-safe-scroll-landscape main > svg[viewBox]:not(.lucide):not([aria-hidden="true"]) {
+    min-height: 250px;
+    height: clamp(250px, 72dvh, 380px);
+    max-height: none;
+    width: 100%;
+    max-width: 100%;
+    touch-action: none;
+  }
+
+  /* Prevent legacy phone-only tall min-height traps inside short landscape */
   .lab-safe-scroll-landscape .min-h-\[480px\],
   .lab-safe-scroll-landscape .min-h-\[500px\],
   .lab-safe-scroll-landscape .min-h-\[560px\] {

@@ -136,6 +136,138 @@
         }
       },
       "required": ["role"]
+    },
+    "FeedbackReport": {
+      "title": "FeedbackReport",
+      "description": "User-submitted bug report, scientific error, design issue, or suggestion with auto-captured lab metadata. Create is allowed for guests and signed-in learners with strict validation; read/update/delete are strictly admin-only.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["technical", "scientific", "design", "suggestion"],
+          "maxLength": 24,
+          "description": "Report category."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500,
+          "description": "User feedback description (5..1500 characters)."
+        },
+        "contact": {
+          "type": ["string", "null"],
+          "maxLength": 120,
+          "description": "Optional reporter contact handle, email, or name."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "in_progress", "resolved"],
+          "maxLength": 24,
+          "description": "Triage status (must be 'new' on creation; mutable by admin only)."
+        },
+        "userUid": {
+          "type": ["string", "null"],
+          "maxLength": 128,
+          "description": "Firebase Auth UID for signed-in users, or null for guests."
+        },
+        "userEmail": {
+          "type": ["string", "null"],
+          "maxLength": 160,
+          "description": "Reporter email for signed-in users, or null for guests."
+        },
+        "userName": {
+          "type": ["string", "null"],
+          "maxLength": 80,
+          "description": "Reporter display name for signed-in users, or null for guests."
+        },
+        "isGuest": {
+          "type": "boolean",
+          "description": "True when submitted without Firebase Authentication."
+        },
+        "labId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Active LabCraft simulation ID or 'catalog'."
+        },
+        "labTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display title of the active lab or catalog."
+        },
+        "stageIndex": {
+          "type": ["string", "null"],
+          "maxLength": 80,
+          "description": "Optional active scene or stage label auto-captured from the UI."
+        },
+        "labMode": {
+          "type": "string",
+          "enum": ["training", "exam"],
+          "maxLength": 16,
+          "description": "Active simulation mode."
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["ar", "en"],
+          "maxLength": 2,
+          "description": "Active UI language."
+        },
+        "viewport": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Viewport dimensions (e.g. 844×390)."
+        },
+        "orientation": {
+          "type": "string",
+          "enum": ["portrait", "landscape"],
+          "maxLength": 16,
+          "description": "Screen orientation."
+        },
+        "userAgent": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Truncated browser user agent string."
+        },
+        "urlPath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Relative URL pathname and query string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the report was submitted (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional server timestamp set only on admin status updates."
+        }
+      },
+      "required": [
+        "type",
+        "message",
+        "contact",
+        "status",
+        "userUid",
+        "userEmail",
+        "userName",
+        "isGuest",
+        "labId",
+        "labTitle",
+        "stageIndex",
+        "labMode",
+        "lang",
+        "viewport",
+        "orientation",
+        "userAgent",
+        "urlPath",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
@@ -150,6 +282,10 @@
     "/admins/{userId}": {
       "schema": { "$ref": "#/entities/AdminRecord" },
       "description": "Read-only admin role registry managed outside client SDKs."
+    },
+    "/feedback_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/FeedbackReport" },
+      "description": "In-app bug reports and suggestions. Validated create for guests/learners; read/update/delete strictly admin-only."
     }
   }
 }

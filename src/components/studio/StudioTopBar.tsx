@@ -2,9 +2,11 @@ import React from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Bug,
   Calculator,
   Eye,
   HelpCircle,
+  Inbox,
   RotateCcw,
   Tablet,
   Volume2,
@@ -19,6 +21,7 @@ import { useTestGuide } from './TestGuideContext';
 import { useGhostGuideTrigger } from '../common/GhostGuideContext';
 import { VoiceNarratorIndicator } from './VoiceNarratorIndicator';
 import { renderChemBidi } from '../common/ChemText';
+import { useFeedbackOptional } from '../feedback/FeedbackContext';
 
 export interface StudioTopBarProps {
   backLabel: string;
@@ -85,6 +88,7 @@ export function StudioTopBar({
   const isShortLandscape = vp.isShortLandscape;
   const { canOpenGuide, openGuide } = useTestGuide();
   const diagCtx = useLabDiagnosticsOptional();
+  const feedback = useFeedbackOptional();
   const { triggerShowMe } = useGhostGuideTrigger();
   const isTrainingMode = (diagCtx?.labMode ?? 'training') === 'training';
   const BackIcon = lang === 'ar' ? ArrowRight : ArrowLeft;
@@ -287,6 +291,47 @@ export function StudioTopBar({
               <HelpCircle className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
               {!isShortLandscape && (
                 <span className="hidden lg:inline">{guideLabel}</span>
+              )}
+            </button>
+          )}
+
+          {feedback && (
+            <button
+              type="button"
+              data-testid="studio-feedback-btn"
+              onClick={() => {
+                labAudio.playClick();
+                feedback.openFeedback();
+              }}
+              aria-label={lang === 'ar' ? 'إبلاغ عن مشكلة' : 'Report an issue'}
+              title={lang === 'ar' ? 'إبلاغ عن مشكلة' : 'Report an issue'}
+              className={`${
+                isShortLandscape ? 'w-8 h-8' : 'w-8 h-8 sm:w-9 sm:h-9'
+              } rounded-xl bg-white border border-slate-200 hover:border-rose-300 text-slate-500 hover:text-rose-600 flex items-center justify-center cursor-pointer transition-colors shrink-0`}
+            >
+              <Bug className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            </button>
+          )}
+
+          {feedback?.isFeedbackAdmin && (
+            <button
+              type="button"
+              data-testid="studio-admin-reports-btn"
+              onClick={() => {
+                labAudio.playClick();
+                feedback.openInbox();
+              }}
+              aria-label={lang === 'ar' ? 'لوحة البلاغات' : 'Reports Inbox'}
+              title={lang === 'ar' ? 'لوحة البلاغات' : 'Reports Inbox'}
+              className={`relative ${
+                isShortLandscape ? 'w-8 h-8' : 'w-8 h-8 sm:w-9 sm:h-9'
+              } rounded-xl bg-slate-900 border border-slate-900 text-sky-400 hover:bg-slate-800 flex items-center justify-center cursor-pointer transition-colors shrink-0`}
+            >
+              <Inbox className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              {feedback.unreadCount > 0 && (
+                <span className="absolute -top-1 -end-1 min-w-[16px] h-[16px] px-0.5 rounded-full bg-rose-500 text-white border border-white font-lab-mono text-[9px] font-extrabold flex items-center justify-center">
+                  {feedback.unreadCount > 99 ? '99+' : feedback.unreadCount}
+                </span>
               )}
             </button>
           )}
