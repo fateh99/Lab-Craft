@@ -6,11 +6,13 @@ import {
   calculateRf,
   checkSpotGeometry,
   computeEffectiveRf,
+  computeNextSolventPourMl,
   computePlateBands,
   createInitialTlcState,
   evaluateEluentRatio,
   evaluateTlcRun,
   getChamberDepthCm,
+  getCylinderTotalMl,
   getTrueFrontMm,
   pickRandomExamCase,
 } from './tlcEngine.ts';
@@ -46,6 +48,38 @@ test('Mobile phase ratio evaluation validates 70:28:2 v/v/v and flags missing ac
   });
   assert.equal(noAcid.ok, false);
   assert.equal(noAcid.missingAceticAcid, true);
+});
+
+test('AcOH (0.2 mL) pours cleanly at 9.8 mL to reach exact 10.0 mL with zero floating-point rejection', () => {
+  const vols = {
+    ethyl_acetate: 7.0,
+    n_hexane: 2.8,
+    acetic_acid: 0.0,
+  };
+  assert.equal(getCylinderTotalMl(vols), 9.8);
+
+  // Pulse-by-pulse micro-pour (0.04 mL pulses) in training mode
+  let current = vols.acetic_acid;
+  for (let i = 0; i < 8; i++) {
+    current = computeNextSolventPourMl(
+      { ...vols, acetic_acid: current },
+      'acetic_acid',
+      0.04,
+      'training'
+    );
+  }
+  assert.equal(current, 0.2);
+
+  const finalVols = { ...vols, acetic_acid: current };
+  assert.equal(getCylinderTotalMl(finalVols), 10.0);
+  const ratio = evaluateEluentRatio(finalVols);
+  assert.equal(ratio.ok, true);
+  assert.equal(ratio.missingAceticAcid, false);
+
+  // Also confirm Exam Mode allows pouring AcOH cleanly beyond 9.8 mL without capping prematurely
+  const examNext = computeNextSolventPourMl(vols, 'acetic_acid', 0.2, 'exam');
+  assert.equal(examNext, 0.2);
+  assert.equal(getCylinderTotalMl({ ...vols, acetic_acid: examNext }), 10.0);
 });
 
 test('Ink pen baseline triggers critical INK_PEN_BASELINE autopsy failure', () => {

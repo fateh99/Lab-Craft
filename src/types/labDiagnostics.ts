@@ -48,6 +48,7 @@ export const ALL_LAB_IDS = [
   'biomolecules-qualitative-tests',
   'bradford-protein-assay',
   'tlc-rf-chromatography',
+  'aspirin-synthesis-lab',
   'anatomy-cardiac-ecg',
   'clinical-elisa-diagnostics',
   'clinical-pcr-electrophoresis',

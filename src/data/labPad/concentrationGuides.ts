@@ -288,6 +288,40 @@ export const CONCENTRATION_GUIDES: Readonly<Record<string, ConcentrationGuideEnt
       en: 'Never mix mm and cm (44.0 / 8.0 = 5.5 is wrong!), always zero the ruler at the pencil origin line (not the plate edge), and note that solid reference standard weighing follows Standard A (HPLC analytical balance).',
     },
   },
+  'aspirin-synthesis-lab': {
+    labId: 'aspirin-synthesis-lab',
+    formulas: [
+      'n = m / MW   |   m(AA) = V(AA) × d(AA)   (d = 1.08 g/mL)',
+      'm_theo = n_limiting × MW_aspirin   (MW_ASA = 180.16 g/mol)',
+      '% Yield = (m_dry / m_theo) × 100   |   % w/v = (g solute / mL solution) × 100',
+    ],
+    variables: [
+      { symbol: 'MW_SA = 138.12 g/mol', meaning: { ar: 'الكتلة المولية لحمض الساليسيليك', en: 'Molar mass of salicylic acid (C₇H₆O₃)' } },
+      { symbol: 'MW_AA = 102.09 g/mol', meaning: { ar: 'الكتلة المولية لانهيدريد الأسيتيك (الكثافة 1.08 g/mL)', en: 'Molar mass of acetic anhydride (C₄H₆O₃, d = 1.08 g/mL)' } },
+      { symbol: 'MW_ASA = 180.16 g/mol', meaning: { ar: 'الكتلة المولية للأسبرين (حمض أسيتيل الساليسيليك)', en: 'Molar mass of aspirin (C₉H₈O₄)' } },
+      { symbol: 'n_limiting (mol)', meaning: { ar: 'عدد مولات الكاشف المحدّ (الأقل مولياً في نسبة 1:1)', en: 'Moles of limiting reagent (smallest mole amount in 1:1 stoichiometry)' } },
+      { symbol: 'm_dry (g)', meaning: { ar: 'كتلة بلورات الأسبرين المجففة تماماً (ليس الرطبة)', en: 'Mass of fully dried recrystallized aspirin crystals' } },
+    ],
+    exampleTitle: {
+      ar: 'مثالان قياسيان عامان (مستقلان عن قيم الامتحان): الكاشف المحدّ/% المردود + تحضير 1.0% w/v FeCl₃',
+      en: 'Generic Textbook Examples (Independent of Exam Case): Limiting Reagent / % Yield & 1.0% w/v FeCl₃',
+    },
+    exampleSteps: [
+      '— Calculation 1 (Limiting Reagent, Theoretical Yield & % Yield):',
+      'Given: 3.00 g SA (MW 138.12) + 6.0 mL AA (d = 1.08 g/mL, MW 102.09), dry isolated = 3.13 g',
+      'Step 1: n_SA = 3.00 / 138.12 = 0.02172 mol   (LIMITING reagent, 1:1)',
+      'Step 2: m_AA = 6.0 × 1.08 = 6.48 g  →  n_AA = 6.48 / 102.09 = 0.06347 mol   (EXCESS ~2.9×)',
+      'Step 3: m_theo = 0.02172 × 180.16 = 3.913 g ASA',
+      'Step 4: % Yield = (3.13 / 3.913) × 100 = 80.0%',
+      '— Calculation 2 (Preparing 100 mL of 1.0% w/v FeCl₃ Reagent):',
+      'Step 1: Mass(anhydrous FeCl₃) = (1.0 / 100) × 100 mL = 1.00 g in 100 mL total solution',
+      'Step 2: Note basis! If using hexahydrate FeCl₃·6H₂O (MW 270.30 vs 162.20): 1.00 × (270.30 / 162.20) = 1.67 g in 100 mL to match 1.0% w/v anhydrous FeCl₃ basis (or 1.00 g on the as-is hydrate salt basis — always check your SOP!)',
+    ],
+    commonErrorTip: {
+      ar: 'لا تحسب كتلة انهيدريد الأسيتيك كأن كثافته 1.00 g/mL (بل 1.08 g/mL)، ولا تستخدم وزن بلورات رطبة قد يعطي مردوداً كاذباً >100%؛ وتذكّر أن وزن المواد الصلبة في هذا المختبر يطبّق المعيار A (ميزان HPLC التحليلي + TARE).',
+      en: 'Do not assume acetic anhydride density is 1.00 g/mL (use 1.08 g/mL), never weigh wet crystals (false >100% yield!), and note that both SA and dry Aspirin weighings follow Standard A (HPLC analytical balance + explicit TARE).',
+    },
+  },
 };
 
 export function getConcentrationGuide(labId: string | null | undefined): ConcentrationGuideEntry | null {

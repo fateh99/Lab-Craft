@@ -38,6 +38,7 @@ import simUvVisBeerLambert from '../assets/images/uv_vis_beer_lambert_thumb_1798
 import simBiomoleculesQualitative from '../assets/images/biomolecules_qualitative_thumb.svg';
 import simBradfordProtein from '../assets/images/bradford_protein_thumb.svg';
 import simTlcChromatography from '../assets/images/tlc_rf_chromatography_thumb.svg';
+import simAspirinSynthesis from '../assets/images/aspirin_synthesis_thumb.svg';
 import simPlasmidGeneticCircuits from '../assets/images/plasmid_genetic_circuits_thumb.svg';
 import simPatientDiagnosticJourney from '../assets/images/patient_diagnostic_journey_thumb.svg';
 import { ThumbnailKey } from '../types/lab';
@@ -205,6 +206,10 @@ export const SIMULATION_THUMBNAILS: Record<
   'tlc-rf-chromatography': {
     src: simTlcChromatography,
     fallbackGradient: 'from-emerald-950 via-slate-900 to-slate-800',
+  },
+  'aspirin-synthesis-lab': {
+    src: simAspirinSynthesis,
+    fallbackGradient: 'from-slate-950 via-purple-950 to-amber-900',
   },
   'plasmid-genetic-circuits': {
     src: simPlasmidGeneticCircuits,

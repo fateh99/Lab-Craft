@@ -2192,6 +2192,135 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
     },
   },
+  'aspirin-synthesis-lab': {
+    labId: 'aspirin-synthesis-lab',
+    title: {
+      ar: 'تخليق الأسبرين وإعادة التبلور ونقطة الانصهار',
+      en: 'Aspirin Synthesis, Recrystallization & Melting Point',
+    },
+    trackLabel: {
+      ar: 'الكيمياء العضوية والرقابة الدوائية',
+      en: 'Organic Synthesis & Pharma QC',
+    },
+    standardCode: 'Organic Synthesis · FeCl₃ Test · M.P. 135–136 °C',
+    overview: {
+      objective: {
+        ar: 'تحضير حمض أسيتيل الساليسيليك (الأسبرين) بأستلة حمض الساليسيليك بانهيدريد الأسيتيك، إعادة تبلوره، حساب المردود المئوي، والتحقق من نقاوته عبر اختبار FeCl₃ ونقطة الانصهار الشعرية.',
+        en: 'Synthesize acetylsalicylic acid (Aspirin) via acid-catalyzed acetylation, recrystallize from EtOH/water, quantify % yield, and verify purity by FeCl₃ and capillary melting point.',
+      },
+      importance: {
+        ar: 'تطبيق عملي متكامل يربط القياس الستوكيومتري والكاشف المحدّ بفصل البلورات والتحليل النوعي والفيزيائي للنقاوة، ويجسّر مباشرةً إلى فحص الشوائب بمختبر #10 TLC (كشف حمض الساليسيليك غير المتفاعل عند UV 365 nm).',
+        en: 'End-to-end QC synthesis bridging stoichiometry, crystallization purity, FeCl₃ phenolic screening, and melting-point depression — directly linking to Lab #10 TLC (Salicylic acid impurity detection under UV 365 nm).',
+      },
+      specimenContext: {
+        ar: 'يطبّق المختبر المعيار A (الميزان التحليلي مع زر TARE وملعقة دقيقة) لوزن حمض الساليسيليك في المرحلة 1 والأسبرين الجاف في المرحلة 4، والمعيار B (إمالة وسكب المذيبات وأقراص الحرارة الدوّارة) في جميع مراحل التفاعل والتسخين.',
+        en: 'Enforces Standard A (HPLC analytical balance with explicit TARE & fine spatula) for both Stage 1 Salicylic acid and Stage 4 dried Aspirin, plus Standard B (continuous tilt-and-pour bottles & anodized rotary temp dials).',
+      },
+      keyEquipment: [
+        { ar: 'ميزان تحليلي بواقي هواء وزر \u2066TARE\u2069 وملعقة ستانلس (\u2066Standard A\u2069)', en: 'Draft-shield analytical balance with TARE & spatula (Standard A)' },
+        { ar: 'حمّام مائي وقرص حرارة دوّار + قمع \u2066Büchner\u2069 ودورق تفريغ', en: 'Water bath with rotary temp dial + Büchner funnel & vacuum flask' },
+        { ar: 'أنابيب اختبار \u20661% FeCl₃\u2069 ومجهر نقطة الانصهار الشعرية', en: '1% FeCl₃ test tubes & capillary melting-point apparatus' },
+      ],
+    },
+    missions: [
+      {
+        id: 'asa-1',
+        order: 1,
+        guidedTitle: { ar: 'الأستلة: الوزن التحليلي والمزج والتسخين', en: 'Acetylation: Weigh, Pour & Heat' },
+        realisticTitle: { ar: 'تطبيق TARE وقياس انهيدريد الأسيتيك وحفّاز H₃PO₄', en: 'Apply TARE, AA volume, H₃PO₄ catalyst & bath temp' },
+        guidedHint: {
+          ar: 'اضغط \u2066TARE\u2069 قبل وزن \u2066Salicylic acid\u2069، اسكب \u20665.0 mL AA\u2069 ثم \u20665 drops 85% H₃PO₄\u2069 واضبط الحمّام على \u206675–85 °C\u2069.',
+          en: 'Press TARE before weighing Salicylic acid, pour 5.0 mL AA + 5 drops 85% H₃PO₄, and set water bath to 75–85 °C.',
+        },
+      },
+      {
+        id: 'asa-2',
+        order: 2,
+        guidedTitle: { ar: 'الإخماد المثلج والترشيح التفريغي', en: 'Ice Quench & Büchner Filtration' },
+        realisticTitle: { ar: 'تبريد متدرج، ترطيب الورقة، وغسل بماء مثلج', en: 'Quench carefully, wet paper, wash ice-cold & prevent suck-back' },
+        guidedHint: {
+          ar: 'رطّب ورقة الترشيح قبل التفريغ، اغسل بـ \u2066ICE DI (0–4 °C)\u2069 لا بالماء الساخن، وفُكّ الصمام قبل إيقاف المضخة.',
+          en: 'Pre-wet filter paper before vacuum, rinse with ICE DI (0–4 °C) — never hot water — and vent before pump-off.',
+        },
+      },
+      {
+        id: 'asa-3',
+        order: 3,
+        guidedTitle: { ar: 'إعادة التبلور بـ 95% EtOH / الماء الدافئ', en: 'Recrystallization (95% EtOH / Warm DI)' },
+        realisticTitle: { ar: 'أقل كمية إيثانول دافئ ثم تبريد بطيء فالثلج', en: 'Minimum hot EtOH, slow room cooling before ice bath' },
+        guidedHint: {
+          ar: 'أضف أقل حجم كافٍ من \u206695% EtOH\u2069 وأضف ماءً دافئاً برفق؛ لا تبرّد بالثلج فجأة لتجنّب حبس الشوائب.',
+          en: 'Use minimum 95% EtOH + warm DI anti-solvent; cool slowly at room temperature before placing in ice.',
+        },
+      },
+      {
+        id: 'asa-4',
+        order: 4,
+        guidedTitle: { ar: 'التجفيف، حساب % المردود، واختبار FeCl₃', en: 'Drying, % Yield & FeCl₃ Purity Test' },
+        realisticTitle: { ar: 'منع المردود الكاذب >100% وكشف الفينول غير المتفاعل', en: 'Avoid wet >100% yield & detect residual phenol' },
+        guidedHint: {
+          ar: 'جفّف البلورات جيداً عند \u206650–60 °C\u2069 قبل وزنها؛ اللون الأصفر الباهت مع \u2066FeCl₃\u2069 يؤكد غياب الفينول الحر.',
+          en: 'Dry thoroughly at 50–60 °C before weighing; pale yellow FeCl₃ confirms low free phenolic impurity.',
+        },
+      },
+      {
+        id: 'asa-5',
+        order: 5,
+        guidedTitle: { ar: 'نقطة الانصهار الشعرية والحكم النهائي', en: 'Capillary Melting Point & Verdict' },
+        realisticTitle: { ar: 'تعبئة 2–3 mm ومعدل تسخين بطيء ≤2 °C/min', en: 'Pack 2–3 mm & ramp slowly ≤2 °C/min' },
+        guidedHint: {
+          ar: 'اضبط معدل التسخين عند \u20661–2 °C/min\u2069 قرب الانصهار؛ الأسبرين النقي ينصهر حادّاً عند \u2066135–136 °C\u2069.',
+          en: 'Keep ramp rate at 1–2 °C/min near melt; pure Aspirin melts sharply at 135–136 °C.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'تُجرى أستلة مجموعة الفينول في حمض الساليسيليك (\u2066-OH\u2069) باستخدام انهيدريد الأسيتيك بوجود حفّاز حمضي (\u206685% H₃PO₄\u2069) بدل حمض الخليك لأن الانهيدريد أكثر تفاعلاً ويجعل التفاعل غير عكوس عملياً دون تكوين ماء يُحلّل الإستر. أما إعادة التبلور فتستفيد من انخفاض قطبية الأسبرين وذائبيته العالية في الإيثانول الدافئ وقليلتها في الماء المثلج.',
+        en: 'Phenolic acetylation of salicylic acid uses acetic anhydride (with 85% H₃PO₄ acid catalyst) instead of acetic acid because the anhydride is far more electrophilic and drives the reaction irreversibly without liberating water that hydrolyzes the ester. Recrystallization exploits solubility difference: soluble in warm 95% EtOH, sparingly soluble in ice-cold water (unlike polar impurities).',
+      },
+      mechanism: {
+        ar: 'في اختبار \u20661% w/v FeCl₃\u2069، يرتبط أيون \u2066Fe³⁺\u2069 بمجموعة الفينول الحرّة (\u2066-OH\u2069) في حمض الساليسيليك غير المتفاعل معطياً معقداً بنفسجياً داكناً (\u2066#581C87\u2069)، بينما تحجب مجموعة الأسيتيل في الأسبرين النقي الفينول فيبقى اللون أصفر باهتاً (\u2066#EAB308\u2069). وجود شوائب أو رطوبة يخفض بداية الانصهار (\u2066T_onset\u2069) ويوسّع المدى (\u2066ΔT > 3 °C\u2069)؛ ويمكن تأكيد الشوائب بتتبع بقعة الساليسيليك المتألقة بالأزرق عند \u2066UV 365 nm\u2069 في مختبر \u2066#10 TLC\u2069.',
+        en: 'In the 1% w/v FeCl₃ test, Fe³⁺ complexes free phenolic -OH on unreacted salicylic acid to yield deep violet (#581C87); esterified pure Aspirin lacks free phenol and stays pale yellow (#EAB308). Impurities or trapped moisture depress melting onset and broaden ΔT (>3 °C). Confirm residual salicylic acid directly with Lab #10 TLC (blue fluorescence under UV 365 nm).',
+      },
+      equations: [
+        {
+          formula: 'C₇H₆O₃ (SA) + C₄H₆O₃ (AA) →[H₃PO₄, Δ] C₉H₈O₄ (ASA) + CH₃COOH',
+          description: {
+            ar: 'معادلة الأستلة المتوازنة بنسبة مولية 1:1 (عادةً يُضاف AA بزيادة ~3× لضمان تحوّل SA كاملاً).',
+            en: 'Balanced 1:1 acetylation reaction (AA is added ~3× excess so SA is the limiting reagent).',
+          },
+        },
+        {
+          formula: 'm_theo = (m_SA / 138.12) × 180.16   |   % Yield = (m_dry / m_theo) × 100',
+          description: {
+            ar: 'حساب المردود النظري والمردود المئوي انطلاقاً من كتلة الكاشف المحدّ وكتلة البلورات الجافة تماماً.',
+            en: 'Theoretical and percentage yield from limiting SA mass and fully dried recrystallized product mass.',
+          },
+        },
+        {
+          formula: '% w/v = (g FeCl₃ / mL solution) × 100',
+          description: {
+            ar: 'تحضير كاشف 1.0% w/v FeCl₃ (1.00 g لا مائي / 100 mL أو 1.67 g سداسي الهيدرات حسب قاعدة SOP).',
+            en: '1.0% w/v FeCl₃ reagent prep (1.00 g anhydrous / 100 mL, or 1.67 g hexahydrate if matched to anhydrous basis).',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        { parameter: { ar: 'حرارة الحمّام المائي', en: 'Water Bath Temp' }, limit: '75–85 °C (15 min)' },
+        { parameter: { ar: 'اختبار نقاوة 1% FeCl₃', en: '1% FeCl₃ Test' }, limit: 'Pale yellow (no violet)' },
+        { parameter: { ar: 'نقطة الانصهار (الأسبرين النقي)', en: 'Pure Aspirin M.P.' }, limit: '135–136 °C (ΔT ≤ 2 °C)' },
+      ],
+      pitfalls: [
+        { ar: 'نسيان زر \u2066TARE\u2069 قبل الوزن يضيف كتلة قارب الوزن ويُخطئ حساب المردود المئوي.', en: 'Skipping TARE includes weigh-boat mass and systematically distorts % yield.' },
+        { ar: 'نسيان قطرات حفّاز \u206685% H₃PO₄\u2069 أو التبريد تحت \u206665 °C\u2069 يبقي جزءاً كبيراً من \u2066SA\u2069 غير متفاعل (بنفسجي داكن مع \u2066FeCl₃\u2069).', en: 'Missing 85% H₃PO₄ catalyst or bath <65 °C leaves unreacted SA (deep violet FeCl₃).' },
+        { ar: 'زيادة الماء أثناء التسخين (>90 °C) تحلّل الأسبرين مائياً إلى حمض الساليسيليك من جديد.', en: 'Excess heat (>90 °C) or premature water causes ester hydrolysis back to SA.' },
+        { ar: 'عدم ترطيب ورقة الترشيح يسرّب البلورات، والغسل بماء ساخن يذيب الأسبرين ويهدر المردود، وإغلاق المضخة قبل فكّ التفريغ يسبب ارتداد الماء (Suck-back).', en: 'Dry filter paper leaks crystals, hot-water washing destroys yield, and shutting vacuum off before venting causes suck-back.' },
+        { ar: 'زيادة الإيثانول (\u206695% EtOH\u2069) تمنع تبلور الأسبرين، والصدمة الثلجية المباشرة تحبس الشوائب داخل البلورات.', en: 'Excess 95% EtOH keeps Aspirin dissolved; shock-chilling traps impurities via occlusion.' },
+        { ar: 'وزن البلورات الرطبة يعطي مردوداً كاذباً \u2066>100%\u2069 وانخفاضاً حادّاً في \u2066M.P.\u2069؛ والتسخين السريع (\u2066>5 °C/min\u2069) يضيف تأخراً حرارياً وهمياً في قراءة الانصهار.', en: 'Weighing damp crystals yields a false >100% yield and depressed M.P.; ramping >5 °C/min causes thermal lag error.' },
+      ],
+    },
+  },
 } satisfies Record<
   | 'chem-hplc-paracetamol-assay'
   | 'pharma-hplc-assay'
@@ -2211,6 +2340,7 @@ export const PHARMA_CHEM_LAB_PAD = {
   | 'biomolecules-qualitative-tests'
   | 'bradford-protein-assay'
   | 'tlc-rf-chromatography'
+  | 'aspirin-synthesis-lab'
   | 'plasmid-genetic-circuits',
   LabPadContent
 >;

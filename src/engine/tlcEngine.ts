@@ -142,7 +142,7 @@ export const TLC_SOLVENTS: Readonly<Record<TlcSolventId, TlcSolventSpec>> = {
     shortLabel: 'AcOH',
     targetMl: 0.2,
     maxBottleMl: 2.0,
-    flowRateMlPerSec: 0.14,
+    flowRateMlPerSec: 0.34,
     color: '#E0E7FF',
     accent: '#4F46E5',
   },
@@ -498,9 +498,38 @@ export function createInitialTlcState(
   };
 }
 
-/** Total volume inside the graduated cylinder (mL) */
+/** Total volume inside the graduated cylinder (mL) using integer-hundredths rounding */
 export function getCylinderTotalMl(vols: Record<TlcSolventId, number>): number {
-  return Number((vols.ethyl_acetate + vols.n_hexane + vols.acetic_acid).toFixed(2));
+  const totalHundredths =
+    Math.round(vols.ethyl_acetate * 100) +
+    Math.round(vols.n_hexane * 100) +
+    Math.round(vols.acetic_acid * 100);
+  return totalHundredths / 100;
+}
+
+/**
+ * Pure solvent pour stepper using integer hundredths to prevent floating-point
+ * stalls/rejections (e.g., 9.8 + 0.2000000000000001 > 10.0) and sub-0.01 rounding deadlocks.
+ */
+export function computeNextSolventPourMl(
+  vols: Record<TlcSolventId, number>,
+  solventId: TlcSolventId,
+  deltaMl: number,
+  mode: TlcMode
+): number {
+  const spec = TLC_SOLVENTS[solventId];
+  const currentH = Math.round(vols[solventId] * 100);
+  const totalH =
+    Math.round(vols.ethyl_acetate * 100) +
+    Math.round(vols.n_hexane * 100) +
+    Math.round(vols.acetic_acid * 100);
+  const maxCylH = Math.round(TLC_CYLINDER_MAX_ML * 100);
+  const roomH = Math.max(0, maxCylH - totalH);
+  const ceilingH = Math.round((mode === 'training' ? spec.targetMl : spec.maxBottleMl) * 100);
+  const rawStepH = Math.round(deltaMl * 100);
+  const stepH = Math.min(roomH, Math.max(0, rawStepH));
+  const nextH = Math.min(ceilingH, currentH + stepH);
+  return nextH / 100;
 }
 
 /** Approximate liquid pool depth in developing chamber (cm) */

@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="60%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#312e81"/>
+    </linearGradient>
+    <linearGradient id="liquid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#bae6fd" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.55"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="640" height="360" fill="url(#bg)"/>
+  <rect x="0" y="294" width="640" height="66" fill="#0b1220"/>
+  <line x1="0" y1="294" x2="640" y2="294" stroke="#334155" stroke-width="2"/>
+
+  <!-- Erlenmeyer flask with growing white aspirin needles -->
+  <g transform="translate(132, 72)">
+    <path d="M74,0 L122,0 L122,68 L188,200 C193,212 184,224 170,224 L26,224 C12,224 3,212 8,200 L74,68 Z" fill="#f8fafc" fill-opacity="0.12" stroke="#cbd5e1" stroke-width="3.5"/>
+    <path d="M38,144 L158,144 L184,198 C188,208 180,218 168,218 L28,218 C16,218 8,208 12,198 Z" fill="url(#liquid)"/>
+    <!-- Crisp white needle-like crystals -->
+    <g stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" opacity="0.95">
+      <line x1="56" y1="205" x2="88" y2="180"/>
+      <line x1="78" y1="210" x2="112" y2="186"/>
+      <line x1="102" y1="206" x2="140" y2="188"/>
+      <line x1="66" y1="192" x2="96" y2="168"/>
+      <line x1="118" y1="200" x2="152" y2="196"/>
+    </g>
+    <rect x="64" y="-8" width="68" height="12" rx="4" fill="#94a3b8"/>
+  </g>
+
+  <!-- FeCl3 Comparison Test Tubes (Positive Violet vs Pure Pale Yellow) -->
+  <g transform="translate(384, 96)">
+    <!-- Rack base -->
+    <rect x="0" y="182" width="178" height="18" rx="6" fill="#475569"/>
+    <!-- Tube 1: Positive Salicylic acid (Deep Violet) -->
+    <g transform="translate(26, 0)">
+      <rect x="0" y="0" width="42" height="186" rx="21" fill="#ffffff" fill-opacity="0.14" stroke="#cbd5e1" stroke-width="3"/>
+      <path d="M3,86 L39,86 L39,165 C39,176 31,183 21,183 C11,183 3,176 3,165 Z" fill="#7e22ce" fill-opacity="0.9"/>
+      <text x="21" y="-12" fill="#e9d5ff" font-family="monospace" font-size="11" font-weight="800" text-anchor="middle">SA (+)</text>
+    </g>
+    <!-- Tube 2: Pure Aspirin (Pale Yellow) -->
+    <g transform="translate(106, 0)">
+      <rect x="0" y="0" width="42" height="186" rx="21" fill="#ffffff" fill-opacity="0.14" stroke="#cbd5e1" stroke-width="3"/>
+      <path d="M3,86 L39,86 L39,165 C39,176 31,183 21,183 C11,183 3,176 3,165 Z" fill="#eab308" fill-opacity="0.88"/>
+      <text x="21" y="-12" fill="#fef08a" font-family="monospace" font-size="11" font-weight="800" text-anchor="middle">ASA (−)</text>
+    </g>
+  </g>
+
+  <!-- Crisp corner badge -->
+  <g transform="translate(38, 34)">
+    <rect x="0" y="0" width="142" height="36" rx="10" fill="#0f172a" fill-opacity="0.78" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.5"/>
+    <text x="71" y="22.5" fill="#bae6fd" font-family="monospace" font-size="12" font-weight="800" text-anchor="middle">C₉H₈O₄ • 135 °C</text>
+  </g>
+</svg>

@@ -81,6 +81,7 @@ export type ThumbnailKey =
   | 'biomolecules-qualitative-tests'
   | 'bradford-protein-assay'
   | 'tlc-rf-chromatography'
+  | 'aspirin-synthesis-lab'
   | 'plasmid-genetic-circuits'
   | 'patient-diagnostic-journey';
 

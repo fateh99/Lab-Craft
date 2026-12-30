@@ -161,6 +161,20 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     readinessTier: 'release-ready',
   },
   {
+    id: 'aspirin-synthesis-lab',
+    slug: 'aspirin-synthesis-lab',
+    title: {
+      ar: 'تخليق الأسبرين وإعادة التبلور ونقطة الانصهار',
+      en: 'Aspirin Synthesis, Recrystallization & Melting Point',
+    },
+    domain: 'analytical-chemistry',
+    standards: ['Organic Synthesis', 'FeCl₃ Test', 'M.P. 135–136 °C'],
+    hasMediaGuide: false,
+    hasCalculator: true,
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
+  },
+  {
     id: 'plasmid-genetic-circuits',
     slug: 'plasmid-genetic-circuits',
     title: {

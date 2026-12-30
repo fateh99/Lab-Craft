@@ -143,6 +143,9 @@ const BradfordProteinLab = lazy(() =>
 const TlcWorkbench = lazy(() =>
   import('./components/tlc/TlcWorkbench').then((m) => ({ default: m.TlcWorkbench }))
 );
+const AspirinWorkbench = lazy(() =>
+  import('./components/aspirin/AspirinWorkbench').then((m) => ({ default: m.AspirinWorkbench }))
+);
 const PlasmidGeneticCircuitsLab = lazy(() =>
   import('./components/labs/PlasmidGeneticCircuitsLab').then((m) => ({ default: m.PlasmidGeneticCircuitsLab }))
 );
@@ -484,6 +487,7 @@ function LabCraftShell({
       activeMission?.id === 'biomolecules-qualitative-tests' ||
       activeMission?.id === 'bradford-protein-assay' ||
       activeMission?.id === 'tlc-rf-chromatography' ||
+      activeMission?.id === 'aspirin-synthesis-lab' ||
       activeMission?.id === 'plasmid-genetic-circuits' ||
       activeMission?.id === 'clinical-elisa-diagnostics' ||
       activeMission?.id === 'clinical-pcr-electrophoresis' ||
@@ -612,6 +616,7 @@ function LabCraftShell({
       mission.id !== 'biomolecules-qualitative-tests' &&
       mission.id !== 'bradford-protein-assay' &&
       mission.id !== 'tlc-rf-chromatography' &&
+      mission.id !== 'aspirin-synthesis-lab' &&
       mission.id !== 'plasmid-genetic-circuits' &&
       mission.id !== 'clinical-elisa-diagnostics' &&
       mission.id !== 'clinical-pcr-electrophoresis' &&
@@ -1856,6 +1861,32 @@ function LabCraftShell({
             onExit={exitTlc}
             onCompleted={(score, passed) => {
               recordCompletedMission('tlc-rf-chromatography', score, passed, 620);
+            }}
+          />
+        </Suspense>
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'aspirin-synthesis-lab') {
+    const exitAspirin = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="aspirin-synthesis-lab"
+        onBack={exitAspirin}
+      >
+        <Suspense fallback={<div className="min-h-[100dvh] bg-slate-100" />}>
+          <AspirinWorkbench
+            mode={missionMode === 'exam' ? 'exam' : 'training'}
+            muted={muted}
+            onToggleMute={handleToggleMute}
+            onExit={exitAspirin}
+            onCompleted={(score, passed) => {
+              recordCompletedMission('aspirin-synthesis-lab', score, passed, 680);
             }}
           />
         </Suspense>

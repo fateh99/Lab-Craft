@@ -2186,6 +2186,56 @@ export const MISSIONS: MissionDefinition[] = [
     ],
   },
   {
+    id: 'aspirin-synthesis-lab',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['analytical-chemistry', 'pharma-qc'],
+    level: 'university',
+    secondaryLevels: ['beginner', 'professional'],
+    thumbnailKey: 'aspirin-synthesis-lab',
+    techniques: [
+      { ar: 'وزن تحليلي بـ \u2066TARE\u2069 وملعقة (\u2066Standard A\u2069) وإمالة سكب المذيبات', en: 'Analytical Weighing w/ TARE & Spatula (Standard A) + Tilt-Pouring' },
+      { ar: 'الأستلة، الترشيح التفريغي، وإعادة التبلور بـ \u206695% EtOH / DI\u2069', en: 'Acetylation, Vacuum Filtration & EtOH/Water Recrystallization' },
+      { ar: 'اختبار نقاوة \u2066FeCl₃\u2069 ونقطة الانصهار الشعرية \u2066135–136 °C\u2069', en: 'FeCl₃ Purity Test & Capillary Melting Point (135–136 °C)' },
+    ],
+    order: 51,
+    title: {
+      ar: 'تخليق الأسبرين وإعادة التبلور ونقطة الانصهار',
+      en: 'Aspirin Synthesis, Recrystallization & Melting Point',
+    },
+    subtitle: {
+      ar: 'اصطناع حمض أسيتيل الساليسيليك من حمض الساليسيليك وانهيدريد الأسيتيك، التنقية، التحقق بـ FeCl₃ والانصهار',
+      en: 'Synthesize acetylsalicylic acid, recrystallize, quantify % yield, and verify purity by FeCl₃ & capillary M.P.',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 680,
+    estimatedMinutes: 12,
+    storyCase: {
+      ar: 'انطلاقاً من فحص \u2066TLC (#10)\u2069، كلّفك المختبر بتخليق دفعة جديدة من الأسبرين النقي: زن \u2066Salicylic acid\u2069 على الميزان التحليلي، أجرِ الأستلة بالحفّاز \u206685% H₃PO₄\u2069، رشّح وأعد البلورة، ثم أثبت النقاوة عبر \u2066FeCl₃\u2069 ونقطة الانصهار الشعرية.',
+      en: 'Bridging from TLC (#10), synthesize a pure Aspirin batch: weigh salicylic acid on the analytical balance, acetylate with 85% H₃PO₄ catalyst, filter & recrystallize, calculate % yield, and verify purity by FeCl₃ & capillary melting point.',
+    },
+    scientificBrief: {
+      ar: 'خمس مراحل تفاعلية حقيقية: وزن تحليلي ومزج حامضي مع تسخين مائي، إخماد بالماء المثلج وترشيح تفريغي، إعادة بلورة بالإيثانول الدافئ والتبريد المتدرج، تجفيف واختبار \u2066FeCl₃\u2069، ثم تعبئة أنبوب شعري ومراقبة الانصهار.',
+      en: 'Five tactile stages: analytical weighing & catalyzed acetylation, ice quench & Büchner vacuum filtration, EtOH/water recrystallization, oven drying + dry weighing + FeCl₃ test, and capillary melting point ramp.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تحديد الكاشف المحدّ وحساب المردود النظري والنسبة المئوية \u2066% Yield\u2069 بعد تجفيف البلورات',
+        en: 'Identify the limiting reagent and compute theoretical yield & % Yield from dried crystals',
+      },
+      {
+        ar: 'تفسير أخطاء إعادة التبلور (الماء الساخن، زيادة الإيثانول، الصدمة الثلجية، الترشيح السطحي)',
+        en: 'Diagnose recrystallization traps (hot-water wash loss, excess EtOH, shock-chill occlusion, suck-back)',
+      },
+      {
+        ar: 'استخدام اختبار \u20661% FeCl₃\u2069 ونقطة الانصهار الشعرية (\u2066135–136 °C\u2069) للحكم على نقاوة الأسبرين',
+        en: 'Verify product purity using 1% FeCl₃ phenol test and slow-ramp capillary melting point (135–136 °C)',
+      },
+    ],
+  },
+  {
     id: 'plasmid-genetic-circuits',
     category: 'tests',
     track: 'medical',

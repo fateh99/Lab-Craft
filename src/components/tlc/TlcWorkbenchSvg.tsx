@@ -19,6 +19,7 @@ import {
   type TlcVialId,
   type TlcWritingTool,
   checkSpotGeometry,
+  computeNextSolventPourMl,
   computePlateBands,
   evaluateEluentRatio,
   getChamberDepthCm,
@@ -69,9 +70,9 @@ type DragItem =
   | { kind: 'ruler' };
 
 const BOTTLE_HOMES: Record<TlcSolventId, { x: number; y: number }> = {
-  ethyl_acetate: { x: 86, y: 152 },
-  n_hexane: { x: 162, y: 152 },
-  acetic_acid: { x: 234, y: 162 },
+  ethyl_acetate: { x: 80, y: 150 },
+  n_hexane: { x: 162, y: 150 },
+  acetic_acid: { x: 242, y: 156 },
 };
 
 const VIAL_POSITIONS: Record<TlcVialId, { x: number; y: number; color: string }> = {
@@ -332,8 +333,12 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
   // Continuous pour animation state (Stage 1 — Standard B!)
   const [activePourSolvent, setActivePourSolvent] = useState<TlcSolventId | null>(null);
   const [pouringCylinder, setPouringCylinder] = useState<boolean>(false);
+  const [pourPulseSolvent, setPourPulseSolvent] = useState<TlcSolventId | null>(null);
+  const [dropPhase, setDropPhase] = useState<number>(0);
   const pourRafRef = useRef<number | null>(null);
   const lastPourTsRef = useRef<number | null>(null);
+  const pourAccumRef = useRef<number>(0);
+  const pourPulseTimerRef = useRef<number | null>(null);
   const stateRef = useRef<TlcState>(state);
   stateRef.current = state;
 
@@ -368,6 +373,7 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
       pourRafRef.current = null;
     }
     lastPourTsRef.current = null;
+    pourAccumRef.current = 0;
     setActivePourSolvent(null);
     setPouringCylinder(false);
   }, []);
@@ -385,55 +391,117 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
     return () => {
       stopPourLoop();
       stopHoldSpot();
+      if (pourPulseTimerRef.current !== null) {
+        window.clearTimeout(pourPulseTimerRef.current);
+      }
     };
   }, [stopPourLoop, stopHoldSpot, state.stage]);
 
+  const triggerPourCompletePulse = useCallback((solventId: TlcSolventId) => {
+    setPourPulseSolvent(solventId);
+    if (pourPulseTimerRef.current !== null) window.clearTimeout(pourPulseTimerRef.current);
+    pourPulseTimerRef.current = window.setTimeout(() => setPourPulseSolvent(null), 900);
+  }, []);
+
   // Start continuous rAF bottle pour into graduated cylinder (Standard B!)
+  // Uses float accumulator + integer-hundredths helper so micro-volumes (0.2 mL AcOH)
+  // never stall at 0.00 on 60Hz/120Hz displays!
   const startBottlePour = useCallback(
     (solventId: TlcSolventId) => {
       if (pourRafRef.current !== null) return;
       setActivePourSolvent(solventId);
+      pourAccumRef.current = 0;
+      lastPourTsRef.current = null;
+
+      // Crisp immediate first drop pulse on entering cylinder rim
+      {
+        const s0 = stateRef.current;
+        const spec0 = TLC_SOLVENTS[solventId];
+        const firstPulseMl = solventId === 'acetic_acid' ? 0.04 : 0.05;
+        const cur0 = s0.cylinderVolumesMl[solventId];
+        const next0 = computeNextSolventPourMl(s0.cylinderVolumesMl, solventId, firstPulseMl, s0.mode);
+        if (next0 > cur0) {
+          stateRef.current = {
+            ...s0,
+            cylinderVolumesMl: { ...s0.cylinderVolumesMl, [solventId]: next0 },
+          };
+          onPourSolvent(solventId, next0);
+          if (s0.mode === 'training' && next0 >= spec0.targetMl) {
+            triggerPourCompletePulse(solventId);
+          }
+        }
+      }
+
       const tick = (ts: number) => {
         if (lastPourTsRef.current === null) lastPourTsRef.current = ts;
         const dtSec = Math.min(0.08, Math.max(0, (ts - lastPourTsRef.current) / 1000));
         lastPourTsRef.current = ts;
+        setDropPhase((p) => (p + dtSec * 3.8) % 1);
+
         const s = stateRef.current;
         const spec = TLC_SOLVENTS[solventId];
-        const current = s.cylinderVolumesMl[solventId];
-        const total = getCylinderTotalMl(s.cylinderVolumesMl);
-        const target = spec.targetMl;
-        const roomInCyl = Math.max(0, TLC_CYLINDER_MAX_ML - total);
-        if (roomInCyl <= 0) {
+        pourAccumRef.current += spec.flowRateMlPerSec * dtSec;
+
+        const minChunkMl = solventId === 'acetic_acid' ? 0.02 : 0.02;
+        if (pourAccumRef.current >= minChunkMl) {
+          const flushMl = Math.floor(pourAccumRef.current * 100) / 100;
+          pourAccumRef.current = Math.max(0, pourAccumRef.current - flushMl);
+          const current = s.cylinderVolumesMl[solventId];
+          const next = computeNextSolventPourMl(s.cylinderVolumesMl, solventId, flushMl, s.mode);
+          if (next > current) {
+            // Keep stateRef immediately synchronized so consecutive high-Hz frames never revert
+            stateRef.current = {
+              ...s,
+              cylinderVolumesMl: { ...s.cylinderVolumesMl, [solventId]: next },
+            };
+            onPourSolvent(solventId, next);
+            if (s.mode === 'training' && next >= spec.targetMl && current < spec.targetMl) {
+              triggerPourCompletePulse(solventId);
+            }
+          }
+        }
+
+        const total = getCylinderTotalMl(stateRef.current.cylinderVolumesMl);
+        const curFinal = stateRef.current.cylinderVolumesMl[solventId];
+        const doneTraining = s.mode === 'training' && curFinal >= spec.targetMl;
+        const fullCyl = total >= TLC_CYLINDER_MAX_ML;
+        if (doneTraining || fullCyl) {
           stopPourLoop();
           return;
-        }
-        const delta = Math.min(roomInCyl, spec.flowRateMlPerSec * dtSec);
-        const ceiling = s.mode === 'training' ? target : spec.maxBottleMl;
-        const next = Math.min(ceiling, current + delta);
-        if (next > current + 0.0005) {
-          onPourSolvent(solventId, Number(next.toFixed(2)));
         }
         pourRafRef.current = requestAnimationFrame(tick);
       };
       pourRafRef.current = requestAnimationFrame(tick);
     },
-    [onPourSolvent, stopPourLoop]
+    [onPourSolvent, stopPourLoop, triggerPourCompletePulse]
   );
 
   // Start continuous rAF graduated-cylinder pour into chamber
   const startCylinderPour = useCallback(() => {
     if (pourRafRef.current !== null) return;
     setPouringCylinder(true);
+    pourAccumRef.current = 0;
+    lastPourTsRef.current = null;
     const tick = (ts: number) => {
       if (lastPourTsRef.current === null) lastPourTsRef.current = ts;
       const dtSec = Math.min(0.08, Math.max(0, (ts - lastPourTsRef.current) / 1000));
       lastPourTsRef.current = ts;
       const s = stateRef.current;
       const avail = getCylinderTotalMl(s.cylinderVolumesMl);
-      const maxChamber = s.mode === 'training' ? Math.min(avail, 10.5) : 18.5;
-      const next = Math.min(maxChamber, s.chamberVolumeMl + 3.2 * dtSec);
-      if (next > s.chamberVolumeMl + 0.001) {
-        onPourCylinderToChamber(Number(next.toFixed(2)));
+      const maxChamber = s.mode === 'training' ? Math.min(avail, 10.5) : Math.min(18.5, Math.max(avail, 18.5));
+      pourAccumRef.current += 3.4 * dtSec;
+      if (pourAccumRef.current >= 0.05) {
+        const flushMl = Math.floor(pourAccumRef.current * 100) / 100;
+        pourAccumRef.current = Math.max(0, pourAccumRef.current - flushMl);
+        const nextH = Math.min(
+          Math.round(maxChamber * 100),
+          Math.round(s.chamberVolumeMl * 100) + Math.round(flushMl * 100)
+        );
+        const next = nextH / 100;
+        if (next > s.chamberVolumeMl) {
+          stateRef.current = { ...s, chamberVolumeMl: next };
+          onPourCylinderToChamber(next);
+        }
       }
       pourRafRef.current = requestAnimationFrame(tick);
     };
@@ -468,16 +536,16 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
       const y = pt.y - grabOffsetRef.current.dy + touchLift;
       setDragPos({ x, y });
 
-      // Live Stage 1 continuous pouring zones
+      // Live Stage 1 continuous pouring zones (generous rim target for all 3 bottles including AcOH!)
       if (dragItem.kind === 'bottle') {
-        const overCylinder = Math.abs(x - 332) < 58 && y < 228;
+        const overCylinder = Math.abs(x - 332) < 76 && y < 248;
         if (overCylinder) {
           startBottlePour(dragItem.solventId);
         } else if (activePourSolvent) {
           stopPourLoop();
         }
       } else if (dragItem.kind === 'cylinder') {
-        const overChamber = Math.abs(x - 468) < 78 && y < 245;
+        const overChamber = Math.abs(x - 468) < 88 && y < 258;
         if (overChamber) {
           startCylinderPour();
         } else if (pouringCylinder) {
@@ -698,20 +766,21 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
           transform={`rotate(${(Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI}, ${x2}, ${y2})`}
         />
         <rect
-          x={(x1 + x2) / 2 - 52}
-          y={(y1 + y2) / 2 - 22}
-          width={104}
-          height={18}
-          rx={9}
+          x={(x1 + x2) / 2 - 58}
+          y={(y1 + y2) / 2 - 24}
+          width={116}
+          height={22}
+          rx={11}
           fill="#0F766E"
         />
         <text
           x={(x1 + x2) / 2}
-          y={(y1 + y2) / 2 - 9.5}
+          y={(y1 + y2) / 2 - 9}
           textAnchor="middle"
-          fontSize={9.5}
+          fontSize={11.5}
           fontWeight={800}
           fill="#FFFFFF"
+          unicodeBidi="isolate"
         >
           {label}
         </text>
@@ -746,58 +815,86 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
         ? { x: 468, y: 132 }
         : { x: 468, y: 80 };
 
+    const bottleOverRim =
+      dragItem?.kind === 'bottle' && Math.abs(dragPos.x - 332) < 76 && dragPos.y < 248;
+
     return (
       <g>
         {/* Fume hood enclosure backdrop */}
-        <rect x={14} y={14} width={572} height={362} rx={14} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={1.5} />
-        <rect x={14} y={14} width={572} height={34} rx={14} fill="#1E293B" />
-        <rect x={14} y={32} width={572} height={16} fill="#1E293B" />
-        <text x={300} y={36} textAnchor="middle" fontSize={11.5} fontWeight={800} fill="#E2E8F0">
+        <rect x={16} y={16} width={568} height={350} rx={14} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={1.5} />
+        <rect x={16} y={16} width={568} height={36} rx={14} fill="#1E293B" />
+        <rect x={16} y={36} width={568} height={16} fill="#1E293B" />
+        <text x={300} y={39} textAnchor="middle" fontSize={13.5} fontWeight={800} fill="#F1F5F9">
           {isAr ? 'خزانة سحب الأبخرة — ' : 'Fume Hood — '}
           <tspan direction="ltr" unicodeBidi="isolate">EtOAc : n-Hexane : AcOH (70:28:2)</tspan>
         </text>
 
         {/* Shelf & Bench surface */}
-        <rect x={28} y={280} width={544} height={82} rx={8} fill="#E2E8F0" stroke="#CBD5E1" strokeWidth={1} />
-        <rect x={36} y={222} width={226} height={10} rx={4} fill="#CBD5E1" />
+        <rect x={28} y={278} width={544} height={78} rx={10} fill="#E2E8F0" stroke="#CBD5E1" strokeWidth={1.2} />
+        <rect x={34} y={222} width={250} height={11} rx={4} fill="#CBD5E1" />
 
-        {/* Solvent pouring stream from bottle -> graduated cylinder */}
-        {activePourSolvent && dragItem?.kind === 'bottle' && (
+        {/* Solvent pouring stream + animated micro-drops from bottle -> graduated cylinder */}
+        {activePourSolvent && dragItem?.kind === 'bottle' && (() => {
+          const sx = dragPos.x + 28;
+          const sy = dragPos.y + 18;
+          const ex = 332;
+          const ey = 272 - cylLiquidH;
+          const isAcid = activePourSolvent === 'acetic_acid';
+          return (
+            <g pointerEvents="none">
+              <path
+                d={`M ${sx} ${sy} Q ${(sx + ex) / 2 + 12} ${sy + 26} ${ex} ${ey}`}
+                fill="none"
+                stroke={TLC_SOLVENTS[activePourSolvent].accent}
+                strokeWidth={isAcid ? 4 : 6}
+                strokeLinecap="round"
+                strokeDasharray={isAcid ? '6 8' : undefined}
+                opacity={0.88}
+              />
+              {[0, 0.33, 0.66].map((offset, idx) => {
+                const t = (dropPhase + offset) % 1;
+                const cx = (1 - t) * sx + t * ex;
+                const cy = (1 - t) * sy + t * ey + Math.sin(t * Math.PI) * 8;
+                return (
+                  <circle
+                    key={`drop-${idx}`}
+                    cx={cx}
+                    cy={cy}
+                    r={isAcid ? 4.2 : 3.4}
+                    fill={TLC_SOLVENTS[activePourSolvent].accent}
+                    opacity={0.95}
+                  />
+                );
+              })}
+            </g>
+          );
+        })()}
+
+        {/* Pouring stream from cylinder -> developing chamber */}
+        {pouringCylinder && (
           <path
-            d={`M ${dragPos.x + 28} ${dragPos.y + 18} Q ${332} ${dragPos.y + 38} ${332} ${275 - cylLiquidH}`}
+            d={`M ${cylPos.x + 24} ${cylPos.y - 36} Q ${468} ${cylPos.y - 20} ${468} ${294 - chDepthPx}`}
             fill="none"
-            stroke={TLC_SOLVENTS[activePourSolvent].accent}
-            strokeWidth={5}
+            stroke="#0284C7"
+            strokeWidth={6}
             strokeLinecap="round"
             opacity={0.78}
           />
         )}
 
-        {/* Pouring stream from cylinder -> developing chamber */}
-        {pouringCylinder && (
-          <path
-            d={`M ${cylPos.x + 24} ${cylPos.y - 36} Q ${468} ${cylPos.y - 20} ${468} ${296 - chDepthPx}`}
-            fill="none"
-            stroke="#0284C7"
-            strokeWidth={5.5}
-            strokeLinecap="round"
-            opacity={0.72}
-          />
-        )}
-
         {/* Developing Glass Chamber (back wall + wick + solvent pool) */}
         <g>
-          <rect x={410} y={136} width={116} height={162} rx={8} fill="#FFFFFF" fillOpacity={0.78} stroke="#64748B" strokeWidth={2.5} />
+          <rect x={410} y={132} width={118} height={162} rx={9} fill="#FFFFFF" fillOpacity={0.82} stroke="#475569" strokeWidth={2.6} />
           {/* Saturation vapor mist */}
           {state.lidOnChamber && state.wickInstalled && state.saturationPct > 0 && (
             <rect
               x={414}
-              y={140}
-              width={108}
+              y={136}
+              width={110}
               height={154}
-              rx={5}
+              rx={6}
               fill="#38BDF8"
-              opacity={0.05 + (state.saturationPct / 100) * 0.14}
+              opacity={0.05 + (state.saturationPct / 100) * 0.16}
             />
           )}
           {/* Filter paper wick (draggable until installed) */}
@@ -809,19 +906,19 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             }}
           >
             <rect
-              x={state.wickInstalled ? -48 : -20}
-              y={state.wickInstalled ? -56 : -38}
-              width={state.wickInstalled ? 96 : 40}
-              height={state.wickInstalled ? 142 : 76}
-              rx={3}
+              x={state.wickInstalled ? -48 : -22}
+              y={state.wickInstalled ? -56 : -40}
+              width={state.wickInstalled ? 96 : 44}
+              height={state.wickInstalled ? 140 : 80}
+              rx={4}
               fill="#FEFCE8"
               stroke="#CA8A04"
-              strokeWidth={1.3}
+              strokeWidth={1.6}
               strokeDasharray={state.wickInstalled ? undefined : '4 2'}
               opacity={state.wickInstalled ? 0.72 : 1}
             />
             {!state.wickInstalled && (
-              <text x={0} y={48} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="#854D0E">
+              <text x={0} y={53} textAnchor="middle" fontSize={11.5} fontWeight={800} fill="#854D0E">
                 {isAr ? 'ورقة ترشيح' : 'Wick'}
               </text>
             )}
@@ -832,20 +929,20 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             <>
               <rect
                 x={413}
-                y={295 - chDepthPx}
-                width={110}
+                y={292 - chDepthPx}
+                width={112}
                 height={chDepthPx}
                 rx={2}
                 fill={submergedRisk ? '#FB7185' : '#7DD3FC'}
-                fillOpacity={0.72}
+                fillOpacity={0.76}
               />
               <line
                 x1={413}
-                y1={295 - chDepthPx}
-                x2={523}
-                y2={295 - chDepthPx}
+                y1={292 - chDepthPx}
+                x2={525}
+                y2={292 - chDepthPx}
                 stroke={submergedRisk ? '#BE123C' : '#0284C7'}
-                strokeWidth={2}
+                strokeWidth={2.2}
               />
             </>
           )}
@@ -855,37 +952,50 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             <>
               <line
                 x1={408}
-                y1={295 - 48}
-                x2={528}
-                y2={295 - 48}
+                y1={292 - 48}
+                x2={530}
+                y2={292 - 48}
                 stroke="#DC2626"
-                strokeWidth={1}
-                strokeDasharray="3 3"
-                opacity={0.65}
+                strokeWidth={1.4}
+                strokeDasharray="4 3"
+                opacity={0.85}
               />
-              <text x={402} y={249} textAnchor="end" fontSize={8.5} fontWeight={700} fill="#DC2626" direction="ltr">
+              <rect x={364} y={235} width={42} height={17} rx={4} fill="#FEF2F2" stroke="#FECACA" strokeWidth={0.8} />
+              <text x={385} y={247} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#DC2626" direction="ltr">
                 1.0 cm
               </text>
             </>
           )}
 
-          {/* Chamber front specular shine & readout */}
-          <rect x={410} y={136} width={116} height={162} rx={8} fill="none" stroke="#475569" strokeWidth={2.5} />
-          <text x={468} y={316} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
-            {isAr ? 'حجرة التطوير' : 'Chamber'}{' '}
-            <tspan direction="ltr" unicodeBidi="isolate">({chamberDepthCm.toFixed(2)} cm)</tspan>
+          {/* Chamber front specular shine & CLEAN isolated Bidi readout */}
+          <rect x={410} y={132} width={118} height={162} rx={9} fill="none" stroke="#334155" strokeWidth={2.6} />
+          <text x={469} y={313} textAnchor="middle" fontSize={12.5} fontWeight={800} fill="#0F172A">
+            {isAr ? 'حجرة التطوير' : 'Chamber'}
+          </text>
+          <text
+            x={469}
+            y={329}
+            textAnchor="middle"
+            fontSize={12}
+            fontWeight={800}
+            fill={submergedRisk ? '#BE123C' : '#0369A1'}
+            direction="ltr"
+            unicodeBidi="isolate"
+          >
+            {chamberDepthCm.toFixed(2)} cm
           </text>
           {state.lidOnChamber && (
             <text
-              x={468}
-              y={332}
+              x={469}
+              y={346}
               textAnchor="middle"
-              fontSize={9.5}
+              fontSize={11.5}
               fontWeight={800}
-              fill={state.saturationPct >= 95 ? '#047857' : '#0369A1'}
+              fill={eluentRatio.missingAceticAcid ? '#B45309' : state.saturationPct >= 95 ? '#047857' : '#0369A1'}
               direction="ltr"
+              unicodeBidi="isolate"
             >
-              Vapor: {Math.round(state.saturationPct)}%
+              Vapor: {Math.round(state.saturationPct)}%{eluentRatio.missingAceticAcid ? ' !AcOH' : ''}
             </text>
           )}
           {/* Subtle click-to-swirl affordance when sealed */}
@@ -897,9 +1007,9 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
                 onSwirlChamber();
               }}
             >
-              <rect x={432} y={339} width={72} height={20} rx={10} fill="#E0F2FE" stroke="#0284C7" strokeWidth={1} />
-              <text x={468} y={352.5} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="#0369A1">
-                {isAr ? 'رجّ لطيف' : 'Swirl'}
+              <rect x={534} y={248} width={44} height={36} rx={10} fill="#E0F2FE" stroke="#0284C7" strokeWidth={1.3} />
+              <text x={556} y={270} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0369A1">
+                {isAr ? 'رجّ' : 'Swirl'}
               </text>
             </g>
           )}
@@ -911,9 +1021,9 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
           style={{ cursor: 'grab' }}
           onPointerDown={(e) => beginDrag(e, { kind: 'lid' }, lidPos.x, lidPos.y)}
         >
-          <rect x={-64} y={-8} width={128} height={14} rx={5} fill="#CBD5E1" fillOpacity={0.92} stroke="#475569" strokeWidth={1.8} />
-          <rect x={-16} y={-16} width={32} height={9} rx={4} fill="#94A3B8" stroke="#475569" strokeWidth={1.2} />
-          <text x={0} y={-22} textAnchor="middle" fontSize={9} fontWeight={800} fill="#334155">
+          <rect x={-64} y={-8} width={128} height={15} rx={5} fill="#CBD5E1" fillOpacity={0.94} stroke="#475569" strokeWidth={1.8} />
+          <rect x={-16} y={-17} width={32} height={10} rx={4} fill="#94A3B8" stroke="#475569" strokeWidth={1.2} />
+          <text x={0} y={-23} textAnchor="middle" fontSize={11.5} fontWeight={800} fill="#1E293B">
             {isAr ? 'غطاء زجاجي' : 'Glass lid'}
           </text>
         </g>
@@ -926,56 +1036,77 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             if (cylinderTotalMl > 0) beginDrag(e, { kind: 'cylinder' }, cylPos.x, cylPos.y);
           }}
         >
-          <rect x={-22} y={-70} width={44} height={146} rx={4} fill="#FFFFFF" fillOpacity={0.86} stroke="#475569" strokeWidth={2} />
-          <rect x={-32} y={76} width={64} height={10} rx={3} fill="#94A3B8" stroke="#475569" strokeWidth={1.5} />
+          {/* Glow ring when a bottle is held over the cylinder rim */}
+          {bottleOverRim && (
+            <ellipse cx={0} cy={-70} rx={34} ry={10} fill="none" stroke="#0284C7" strokeWidth={3} strokeDasharray="5 3" opacity={0.9} />
+          )}
+          <rect x={-24} y={-70} width={48} height={146} rx={5} fill="#FFFFFF" fillOpacity={0.9} stroke="#334155" strokeWidth={2.2} />
+          <rect x={-34} y={76} width={68} height={11} rx={4} fill="#94A3B8" stroke="#334155" strokeWidth={1.5} />
           {/* Liquid fill */}
           {cylLiquidH > 0 && (
             <>
               <rect
-                x={-20}
+                x={-22}
                 y={74 - cylLiquidH}
-                width={40}
+                width={44}
                 height={cylLiquidH}
                 fill={eluentRatio.missingAceticAcid ? '#FDE68A' : '#7DD3FC'}
-                fillOpacity={0.78}
+                fillOpacity={0.82}
               />
-              <line x1={-20} y1={74 - cylLiquidH} x2={20} y2={74 - cylLiquidH} stroke="#0284C7" strokeWidth={1.8} />
+              <line x1={-22} y1={74 - cylLiquidH} x2={22} y2={74 - cylLiquidH} stroke="#0284C7" strokeWidth={2.2} />
             </>
           )}
-          {/* Graduation ticks (5, 10, 15, 20 mL) */}
+          {/* Training target meniscus line at 10.0 mL — rendered BELOW pill label so it NEVER crosses "10"! */}
+          {state.mode === 'training' && (
+            <line
+              x1={-28}
+              y1={74 - (TLC_MOBILE_PHASE_TARGET_ML / TLC_CYLINDER_MAX_ML) * 140}
+              x2={28}
+              y2={74 - (TLC_MOBILE_PHASE_TARGET_ML / TLC_CYLINDER_MAX_ML) * 140}
+              stroke="#059669"
+              strokeWidth={2.2}
+              strokeDasharray="4 2"
+            />
+          )}
+          {/* Graduation ticks (5, 10, 15, 20 mL) with crisp white pill halo on 10 */}
           {[5, 10, 15, 20].map((ml) => {
             const ty = 74 - (ml / TLC_CYLINDER_MAX_ML) * 140;
             return (
               <g key={ml}>
-                <line x1={-20} y1={ty} x2={ml === 10 ? 0 : -10} y2={ty} stroke="#334155" strokeWidth={1.2} />
-                <text x={18} y={ty + 3} textAnchor="end" fontSize={8} fontWeight={700} fill="#334155" direction="ltr">
+                <line x1={-22} y1={ty} x2={ml === 10 ? -6 : -11} y2={ty} stroke="#1E293B" strokeWidth={1.4} />
+                <rect
+                  x={ml === 10 ? 0 : 1}
+                  y={ty - 7}
+                  width={20}
+                  height={13}
+                  rx={3}
+                  fill="#FFFFFF"
+                  fillOpacity={0.94}
+                />
+                <text
+                  x={19}
+                  y={ty + 3.5}
+                  textAnchor="end"
+                  fontSize={10.5}
+                  fontWeight={900}
+                  fill={ml === 10 && state.mode === 'training' ? '#047857' : '#0F172A'}
+                  direction="ltr"
+                >
                   {ml}
                 </text>
               </g>
             );
           })}
-          {/* Training target meniscus line at 10.0 mL */}
-          {state.mode === 'training' && (
-            <line
-              x1={-25}
-              y1={74 - (TLC_MOBILE_PHASE_TARGET_ML / TLC_CYLINDER_MAX_ML) * 140}
-              x2={25}
-              y2={74 - (TLC_MOBILE_PHASE_TARGET_ML / TLC_CYLINDER_MAX_ML) * 140}
-              stroke="#059669"
-              strokeWidth={1.8}
-              strokeDasharray="3 2"
-            />
-          )}
         </g>
-        <text x={332} y={314} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A" direction="ltr">
+        <text x={332} y={316} textAnchor="middle" fontSize={12.5} fontWeight={900} fill="#0F172A" direction="ltr" unicodeBidi="isolate">
           {cylinderTotalMl.toFixed(1)}
           {state.mode === 'training' ? ' / 10.0 mL' : ' mL'}
         </text>
-        <text x={332} y={329} textAnchor="middle" fontSize={9.5} fontWeight={700} fill="#475569">
+        <text x={332} y={334} textAnchor="middle" fontSize={11.5} fontWeight={700} fill="#334155">
           {isAr ? 'أسطوانة مدرجة' : 'Grad. cylinder'}
         </text>
 
-        {/* 3 Tilt-and-Pour Reagent Bottles */}
+        {/* 3 Tilt-and-Pour Reagent Bottles (Enlarged & crisp labels) */}
         {(['ethyl_acetate', 'n_hexane', 'acetic_acid'] as TlcSolventId[]).map((sid) => {
           const spec = TLC_SOLVENTS[sid];
           const home = BOTTLE_HOMES[sid];
@@ -985,69 +1116,86 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
           const rot = isDraggingThis && activePourSolvent === sid ? 62 : 0;
           const capped = state.bottleCapped[sid] && !isDraggingThis;
           const vol = state.cylinderVolumesMl[sid];
+          const complete = state.mode === 'training' && Math.round(vol * 100) >= Math.round(spec.targetMl * 100);
+          const isPulsing = pourPulseSolvent === sid;
 
           return (
             <g
               key={sid}
               transform={`translate(${bx}, ${by}) rotate(${rot})`}
               style={{ cursor: 'grab' }}
+              data-testid={`tlc-bottle-${sid}`}
               onPointerDown={(e) => beginDrag(e, { kind: 'bottle', solventId: sid }, bx, by)}
             >
+              {/* Gentle completion check pulse */}
+              {isPulsing && (
+                <rect x={-35} y={-30} width={70} height={100} rx={12} fill="none" stroke="#10B981" strokeWidth={3.5} opacity={0.85} />
+              )}
+              {/* Generous invisible hit pad for easy touch dragging */}
+              <rect x={-34} y={-54} width={68} height={122} fill="transparent" />
               {/* Bottle body */}
-              <rect x={-26} y={-22} width={52} height={82} rx={8} fill="#FFFFFF" stroke="#475569" strokeWidth={2} />
-              <rect x={-24} y={6} width={48} height={52} rx={6} fill={spec.color} opacity={0.82} />
-              <rect x={-11} y={-40} width={22} height={20} rx={3} fill="#E2E8F0" stroke="#475569" strokeWidth={1.8} />
-              {/* Cap (click to toggle cap) */}
+              <rect
+                x={-30}
+                y={-22}
+                width={60}
+                height={86}
+                rx={9}
+                fill="#FFFFFF"
+                stroke={complete ? '#059669' : '#334155'}
+                strokeWidth={complete ? 2.5 : 2.1}
+              />
+              <rect x={-27} y={6} width={54} height={55} rx={6} fill={spec.color} opacity={0.88} />
+              <rect x={-12} y={-40} width={24} height={20} rx={4} fill="#E2E8F0" stroke="#334155" strokeWidth={1.8} />
+              {/* Cap (drag anywhere on bottle or cap directly without blocking!) */}
               {capped && (
                 <rect
-                  x={-14}
-                  y={-50}
-                  width={28}
-                  height={12}
-                  rx={3}
+                  x={-15}
+                  y={-51}
+                  width={30}
+                  height={13}
+                  rx={4}
                   fill={spec.accent}
                   stroke="#0F172A"
-                  strokeWidth={1.1}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onToggleBottleCap(sid);
-                  }}
+                  strokeWidth={1.2}
                 />
               )}
-              <text x={0} y={24} textAnchor="middle" fontSize={10} fontWeight={900} fill="#0F172A" direction="ltr">
+              {/* Done checkmark badge */}
+              {complete && (
+                <g>
+                  <circle cx={22} cy={-16} r={9} fill="#059669" stroke="#FFFFFF" strokeWidth={1.5} />
+                  <text x={22} y={-12} textAnchor="middle" fontSize={10} fontWeight={900} fill="#FFFFFF">✓</text>
+                </g>
+              )}
+              <text x={0} y={28} textAnchor="middle" fontSize={12.5} fontWeight={900} fill="#0F172A" direction="ltr" unicodeBidi="isolate">
                 {spec.shortLabel}
               </text>
-              <text x={0} y={39} textAnchor="middle" fontSize={9} fontWeight={800} fill="#334155" direction="ltr">
-                {vol.toFixed(1)}
-                {state.mode === 'training' ? `/${spec.targetMl}` : ''} mL
+              <text x={0} y={46} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#1E293B" direction="ltr" unicodeBidi="isolate">
+                {vol.toFixed(sid === 'acetic_acid' ? 2 : 1)}
+                {state.mode === 'training' ? `/${spec.targetMl}` : ''}
+              </text>
+              <text x={0} y={58} textAnchor="middle" fontSize={9.5} fontWeight={700} fill="#475569" direction="ltr">
+                mL
               </text>
             </g>
           );
         })}
 
-        {/* Compact solvent status legend along bottom bench */}
-        <text x={150} y={356} textAnchor="middle" fontSize={9.5} fontWeight={700} fill="#475569">
-          {isAr
-            ? 'اسحب وأمل القناني فوق الأسطوانة ثم اسكب داخل الحجرة'
-            : 'Drag & hold bottles over cylinder, then pour into chamber'}
-        </text>
-
         {/* Training Mode Ghost Cues */}
         {state.cylinderVolumesMl.ethyl_acetate < 6.8 &&
-          renderGhostCue(86, 120, 316, 128, isAr ? 'اسكب 7.0 mL' : 'Pour 7.0 mL')}
+          renderGhostCue(80, 118, 316, 128, isAr ? 'اسكب 7.0 mL' : 'Pour 7.0 mL')}
         {state.cylinderVolumesMl.ethyl_acetate >= 6.8 &&
           state.cylinderVolumesMl.n_hexane < 2.6 &&
-          renderGhostCue(162, 120, 318, 128, isAr ? 'اسكب 2.8 mL' : 'Pour 2.8 mL')}
+          renderGhostCue(162, 118, 318, 128, isAr ? 'اسكب 2.8 mL' : 'Pour 2.8 mL')}
         {state.cylinderVolumesMl.ethyl_acetate >= 6.8 &&
           state.cylinderVolumesMl.n_hexane >= 2.6 &&
-          state.cylinderVolumesMl.acetic_acid < 0.15 &&
-          renderGhostCue(234, 130, 322, 128, isAr ? 'أضف 0.2 mL' : 'Add 0.2 mL')}
-        {cylinderTotalMl >= 9.0 &&
+          state.cylinderVolumesMl.acetic_acid < 0.19 &&
+          renderGhostCue(242, 124, 322, 128, isAr ? 'أضف 0.2 mL' : 'Add 0.2 mL')}
+        {cylinderTotalMl >= 9.9 &&
           state.chamberVolumeMl < 5.0 &&
-          renderGhostCue(332, 145, 456, 136, isAr ? 'اسكب في الحجرة' : 'Pour to chamber')}
+          renderGhostCue(332, 145, 456, 136, isAr ? 'اسكب بالحجرة' : 'Pour to chamber')}
         {state.chamberVolumeMl >= 5.0 &&
           !state.wickInstalled &&
-          renderGhostCue(546, 120, 476, 185, isAr ? 'ثبّت ورقة الترشيح' : 'Install wick')}
+          renderGhostCue(546, 120, 476, 185, isAr ? 'ثبّت الورقة' : 'Install wick')}
         {state.wickInstalled &&
           !state.lidOnChamber &&
           renderGhostCue(468, 72, 468, 130, isAr ? 'أغلق الغطاء' : 'Seal lid')}
@@ -1076,8 +1224,8 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
 
         {/* Left Tool Tray: Handling & Writing tools */}
         <g>
-          <rect x={28} y={32} width={152} height={224} rx={12} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={1.5} />
-          <text x={104} y={54} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
+          <rect x={26} y={30} width={154} height={228} rx={12} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={1.6} />
+          <text x={103} y={54} textAnchor="middle" fontSize={12.5} fontWeight={900} fill="#0F172A">
             {isAr ? 'أدوات الصفيحة' : 'Plate Tools'}
           </text>
 
@@ -1087,17 +1235,17 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             onClick={() => onSelectHandlingTool('tweezers')}
           >
             <rect
-              x={38}
+              x={36}
               y={66}
-              width={64}
-              height={46}
-              rx={8}
+              width={65}
+              height={48}
+              rx={9}
               fill={state.handlingTool === 'tweezers' ? '#E0F2FE' : '#F1F5F9'}
               stroke={state.handlingTool === 'tweezers' ? '#0284C7' : '#CBD5E1'}
               strokeWidth={1.8}
             />
-            <text x={70} y={88} textAnchor="middle" fontSize={14}>🔧</text>
-            <text x={70} y={104} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="#0F172A">
+            <text x={68.5} y={88} textAnchor="middle" fontSize={15}>🔧</text>
+            <text x={68.5} y={106} textAnchor="middle" fontSize={11} fontWeight={800} fill="#0F172A">
               {isAr ? 'ملقط' : 'Tweezers'}
             </text>
           </g>
@@ -1106,17 +1254,17 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             onClick={() => onSelectHandlingTool('bare_hand')}
           >
             <rect
-              x={108}
+              x={106}
               y={66}
-              width={64}
-              height={46}
-              rx={8}
+              width={65}
+              height={48}
+              rx={9}
               fill={state.handlingTool === 'bare_hand' ? '#FEE2E2' : '#F1F5F9'}
               stroke={state.handlingTool === 'bare_hand' ? '#DC2626' : '#CBD5E1'}
               strokeWidth={1.8}
             />
-            <text x={140} y={88} textAnchor="middle" fontSize={14}>✋</text>
-            <text x={140} y={104} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="#0F172A">
+            <text x={138.5} y={88} textAnchor="middle" fontSize={15}>✋</text>
+            <text x={138.5} y={106} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
               {isAr ? 'يد عارية' : 'Bare hand'}
             </text>
           </g>
@@ -1127,17 +1275,17 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             onClick={() => onSelectWritingTool('pencil')}
           >
             <rect
-              x={38}
-              y={122}
-              width={64}
+              x={36}
+              y={124}
+              width={65}
               height={48}
-              rx={8}
+              rx={9}
               fill={state.writingTool === 'pencil' ? '#DCFCE7' : '#F1F5F9'}
               stroke={state.writingTool === 'pencil' ? '#16A34A' : '#CBD5E1'}
               strokeWidth={1.8}
             />
-            <text x={70} y={145} textAnchor="middle" fontSize={14}>✏️</text>
-            <text x={70} y={161} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="#0F172A">
+            <text x={68.5} y={146} textAnchor="middle" fontSize={15}>✏️</text>
+            <text x={68.5} y={164} textAnchor="middle" fontSize={11} fontWeight={800} fill="#0F172A">
               {isAr ? 'رصاص' : 'Pencil'}
             </text>
           </g>
@@ -1146,17 +1294,17 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             onClick={() => onSelectWritingTool('ink_pen')}
           >
             <rect
-              x={108}
-              y={122}
-              width={64}
+              x={106}
+              y={124}
+              width={65}
               height={48}
-              rx={8}
+              rx={9}
               fill={state.writingTool === 'ink_pen' ? '#FEE2E2' : '#F1F5F9'}
               stroke={state.writingTool === 'ink_pen' ? '#DC2626' : '#CBD5E1'}
               strokeWidth={1.8}
             />
-            <text x={140} y={145} textAnchor="middle" fontSize={14}>🖊️</text>
-            <text x={140} y={161} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="#0F172A">
+            <text x={138.5} y={146} textAnchor="middle" fontSize={15}>🖊️</text>
+            <text x={138.5} y={164} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
               {isAr ? 'قلم حبر' : 'Ink pen'}
             </text>
           </g>
@@ -1169,19 +1317,19 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
                 onNotifyHint?.('ضع الصفيحة على البساط أولاً.', 'Place the plate onto the mat first.');
                 return;
               }
-              beginDrag(e, { kind: 'origin_writer' }, 104, 212);
+              beginDrag(e, { kind: 'origin_writer' }, 103, 212);
             }}
           >
-            <rect x={44} y={184} width={120} height={52} rx={10} fill="#0F172A" />
-            <text x={104} y={206} textAnchor="middle" fontSize={10} fontWeight={800} fill="#FFFFFF">
+            <rect x={40} y={184} width={126} height={58} rx={10} fill="#0F172A" />
+            <text x={103} y={209} textAnchor="middle" fontSize={11.5} fontWeight={800} fill="#FFFFFF">
               {state.writingTool === 'pencil'
                 ? isAr ? 'اسحب لرسم الخط' : 'Drag to draw line'
                 : isAr ? 'اسحب قلم الحبر' : 'Drag ink pen'}
             </text>
-            <text x={104} y={222} textAnchor="middle" fontSize={9} fontWeight={700} fill="#94A3B8" direction="ltr">
+            <text x={103} y={228} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#7DD3FC" direction="ltr" unicodeBidi="isolate">
               {state.originLineDrawn
                 ? `${state.originLineCm.toFixed(1)} cm`
-                : 'Origin 1.0–1.5 cm'}
+                : '1.0–1.5 cm'}
             </text>
           </g>
         </g>
@@ -1193,11 +1341,11 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             style={{ cursor: 'grab' }}
             onPointerDown={(e) => beginDrag(e, { kind: 'plate_to_mat' }, 348, 150)}
           >
-            <rect x={286} y={96} width={124} height={106} rx={6} fill="#FFFFFF" stroke="#64748B" strokeWidth={2} strokeDasharray="5 3" />
-            <text x={348} y={142} textAnchor="middle" fontSize={11} fontWeight={800} fill="#0F172A">
+            <rect x={274} y={88} width={148} height={120} rx={8} fill="#FFFFFF" stroke="#475569" strokeWidth={2.2} strokeDasharray="6 3" />
+            <text x={348} y={138} textAnchor="middle" fontSize={13.5} fontWeight={900} fill="#0F172A" direction="ltr" unicodeBidi="isolate">
               Silica 60 F₂₅₄
             </text>
-            <text x={348} y={160} textAnchor="middle" fontSize={9.5} fontWeight={700} fill="#0369A1">
+            <text x={348} y={162} textAnchor="middle" fontSize={12} fontWeight={800} fill="#0369A1">
               {isAr ? 'اسحب للبساط' : 'Drag onto mat'}
             </text>
           </g>
@@ -1282,11 +1430,11 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
                         strokeWidth={1.2}
                       />
                     )}
-                    <text x={lx} y={plateY + plateH - 5} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="#0F172A" direction="ltr">
+                    <text x={lx} y={plateY + plateH - 5} textAnchor="middle" fontSize={11.5} fontWeight={900} fill="#0F172A" direction="ltr">
                       {lane.label}
                     </text>
                     {geom?.nearEdge && (
-                      <text x={lx} y={originY - 11} textAnchor="middle" fontSize={8} fontWeight={800} fill="#DC2626">
+                      <text x={lx} y={originY - 12} textAnchor="middle" fontSize={10} fontWeight={900} fill="#DC2626">
                         !
                       </text>
                     )}
@@ -1328,41 +1476,41 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
 
         {/* Right Info Card: Active Capillary + Waste Bin */}
         <g>
-          <rect x={512} y={32} width={62} height={224} rx={10} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={1.5} />
+          <rect x={510} y={30} width={66} height={228} rx={11} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={1.6} />
           <g
             style={{ cursor: 'pointer' }}
             onClick={() => onPickFreshCapillary()}
           >
             <rect
-              x={520}
-              y={48}
-              width={46}
-              height={76}
-              rx={8}
+              x={517}
+              y={46}
+              width={52}
+              height={84}
+              rx={9}
               fill={state.capillaryFresh ? '#ECFDF5' : '#F1F5F9'}
               stroke={state.capillaryFresh ? '#059669' : '#94A3B8'}
-              strokeWidth={1.6}
+              strokeWidth={1.8}
             />
-            <line x1={534} y1={62} x2={534} y2={98} stroke="#475569" strokeWidth={2} />
-            <line x1={543} y1={62} x2={543} y2={98} stroke="#475569" strokeWidth={2} />
-            <line x1={552} y1={62} x2={552} y2={98} stroke="#475569" strokeWidth={2} />
-            <text x={543} y={115} textAnchor="middle" fontSize={8.5} fontWeight={800} fill="#0F172A">
+            <line x1={533} y1={60} x2={533} y2={98} stroke="#475569" strokeWidth={2.2} />
+            <line x1={543} y1={60} x2={543} y2={98} stroke="#475569" strokeWidth={2.2} />
+            <line x1={553} y1={60} x2={553} y2={98} stroke="#475569" strokeWidth={2.2} />
+            <text x={543} y={118} textAnchor="middle" fontSize={10} fontWeight={800} fill="#0F172A">
               {isAr ? 'شعري جديد' : 'Fresh cap.'}
             </text>
           </g>
-          <text x={543} y={154} textAnchor="middle" fontSize={8.5} fontWeight={800} fill="#475569">
+          <text x={543} y={158} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#475569">
             {isAr ? 'المحمّل:' : 'Loaded:'}
           </text>
-          <text x={543} y={170} textAnchor="middle" fontSize={11} fontWeight={900} fill="#0284C7" direction="ltr">
+          <text x={543} y={178} textAnchor="middle" fontSize={14} fontWeight={900} fill="#0284C7" direction="ltr">
             {state.capillaryLoadedVial ?? '—'}
           </text>
-          <text x={543} y={196} textAnchor="middle" fontSize={8.5} fontWeight={700} fill="#64748B" direction="ltr">
+          <text x={543} y={208} textAnchor="middle" fontSize={11.5} fontWeight={800} fill="#334155" direction="ltr">
             {state.spots.length}/6
           </text>
         </g>
 
         {/* Bottom Vial Rack */}
-        <rect x={28} y={288} width={374} height={74} rx={12} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.2} />
+        <rect x={26} y={286} width={376} height={74} rx={12} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.3} />
         {(Object.keys(VIAL_POSITIONS) as TlcVialId[]).map((vid) => {
           const vp = VIAL_POSITIONS[vid];
           const isLoaded = state.capillaryLoadedVial === vid;
@@ -1373,20 +1521,20 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
               onClick={() => onDipCapillary(vid)}
             >
               <rect
-                x={vp.x - 18}
-                y={vp.y - 30}
-                width={36}
-                height={48}
-                rx={6}
+                x={vp.x - 20}
+                y={vp.y - 32}
+                width={40}
+                height={52}
+                rx={7}
                 fill="#FFFFFF"
-                stroke={isLoaded ? vp.color : '#64748B'}
-                strokeWidth={isLoaded ? 2.5 : 1.5}
+                stroke={isLoaded ? vp.color : '#475569'}
+                strokeWidth={isLoaded ? 2.6 : 1.6}
               />
-              <rect x={vp.x - 15} y={vp.y - 6} width={30} height={22} rx={4} fill={vp.color} fillOpacity={0.28} />
-              <text x={vp.x} y={vp.y - 12} textAnchor="middle" fontSize={10} fontWeight={900} fill="#0F172A" direction="ltr">
+              <rect x={vp.x - 17} y={vp.y - 6} width={34} height={23} rx={4} fill={vp.color} fillOpacity={0.28} />
+              <text x={vp.x} y={vp.y - 12} textAnchor="middle" fontSize={12} fontWeight={900} fill="#0F172A" direction="ltr">
                 {vid}
               </text>
-              <text x={vp.x} y={vp.y + 11} textAnchor="middle" fontSize={7.5} fontWeight={800} fill="#334155" direction="ltr">
+              <text x={vp.x} y={vp.y + 11} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="#1E293B" direction="ltr">
                 {vid === 'U' ? '10' : vid === 'Lim' ? '0.1' : '1.0'}
               </text>
             </g>
@@ -1399,12 +1547,12 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
           style={{ cursor: 'grab' }}
           onPointerDown={(e) => beginDrag(e, { kind: 'capillary' }, capPos.x, capPos.y)}
         >
-          <rect x={-30} y={-24} width={60} height={48} rx={10} fill="#FFFFFF" stroke="#0284C7" strokeWidth={1.6} />
-          <line x1={0} y1={-16} x2={0} y2={14} stroke="#475569" strokeWidth={3} strokeLinecap="round" />
+          <rect x={-32} y={-26} width={64} height={52} rx={10} fill="#FFFFFF" stroke="#0284C7" strokeWidth={2} />
+          <line x1={0} y1={-17} x2={0} y2={11} stroke="#475569" strokeWidth={3.2} strokeLinecap="round" />
           {state.capillaryLoadedVial && (
-            <line x1={0} y1={2} x2={0} y2={14} stroke="#0284C7" strokeWidth={2.4} />
+            <line x1={0} y1={0} x2={0} y2={11} stroke="#0284C7" strokeWidth={2.6} />
           )}
-          <text x={0} y={20} textAnchor="middle" fontSize={7.5} fontWeight={800} fill="#0369A1" direction="ltr">
+          <text x={0} y={22} textAnchor="middle" fontSize={9.5} fontWeight={900} fill="#0369A1" direction="ltr">
             {state.capillaryLoadedVial ?? (state.capillaryFresh ? 'CLEAN' : 'EMPTY')}
           </text>
         </g>
@@ -1414,9 +1562,9 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
           style={{ cursor: 'pointer' }}
           onClick={() => onDiscardCapillary()}
         >
-          <rect x={510} y={288} width={64} height={74} rx={10} fill="#FEF2F2" stroke="#DC2626" strokeWidth={1.8} />
-          <text x={542} y={322} textAnchor="middle" fontSize={18}>🗑</text>
-          <text x={542} y={346} textAnchor="middle" fontSize={8.5} fontWeight={800} fill="#991B1B">
+          <rect x={508} y={286} width={68} height={74} rx={11} fill="#FEF2F2" stroke="#DC2626" strokeWidth={2} />
+          <text x={542} y={322} textAnchor="middle" fontSize={20}>🗑</text>
+          <text x={542} y={348} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#991B1B">
             {isAr ? 'سلة الزجاج' : 'Glass bin'}
           </text>
         </g>
@@ -1525,10 +1673,10 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
               strokeWidth={1.2}
             />
           </g>
-          <text x={180} y={326} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
+          <text x={180} y={324} textAnchor="middle" fontSize={12.5} fontWeight={900} fill="#0F172A">
             {isAr ? 'حجرة التطوير' : 'Developing Chamber'}
           </text>
-          <text x={180} y={342} textAnchor="middle" fontSize={9.5} fontWeight={700} fill="#475569" direction="ltr">
+          <text x={180} y={343} textAnchor="middle" fontSize={11.5} fontWeight={800} fill="#334155" direction="ltr" unicodeBidi="isolate">
             Lid: {state.lidOnChamber ? 'SEALED' : 'OPEN'} • Front: {state.frontPct.toFixed(0)}%
           </text>
         </g>
@@ -1536,11 +1684,11 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
         {/* Right: Fume Hood Drying Mat */}
         <g>
           <rect x={338} y={76} width={220} height={228} rx={12} fill="#FFFFFF" stroke="#94A3B8" strokeWidth={1.8} strokeDasharray="6 3" />
-          <text x={448} y={326} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
+          <text x={448} y={324} textAnchor="middle" fontSize={12.5} fontWeight={900} fill="#0F172A">
             {isAr ? 'بساط التجفيف والتحديد' : 'Drying & Marking Mat'}
           </text>
           {state.developmentStopped && !state.wetFrontMarked && !state.frontFadedFailure && (
-            <text x={448} y={342} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="#DC2626" direction="ltr">
+            <text x={448} y={343} textAnchor="middle" fontSize={11.5} fontWeight={800} fill="#DC2626" direction="ltr" unicodeBidi="isolate">
               Fade timer: {Math.ceil(state.wetFrontFadeSecRemaining)} s
             </text>
           )}
@@ -1695,7 +1843,7 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
         {/* Left: Enclosed UV Viewing Cabinet */}
         <g>
           <rect x={42} y={42} width={316} height={272} rx={14} fill={cabinetBg} stroke="#334155" strokeWidth={3} />
-          <text x={200} y={66} textAnchor="middle" fontSize={11} fontWeight={800} fill={uvActive ? '#E2E8F0' : '#0F172A'}>
+          <text x={200} y={67} textAnchor="middle" fontSize={13} fontWeight={900} fill={uvActive ? '#E2E8F0' : '#0F172A'}>
             {isAr ? 'خزانة الكشف بـ ' : 'UV Viewing Cabinet — '}
             <tspan direction="ltr" unicodeBidi="isolate">
               {state.detectMode === 'uv254'
@@ -1712,14 +1860,14 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             onClick={() => onToggleUvShield()}
           >
             <rect
-              x={58}
-              y={326}
-              width={132}
-              height={32}
+              x={52}
+              y={324}
+              width={142}
+              height={34}
               rx={10}
               fill={state.uvShieldOn ? '#059669' : '#DC2626'}
             />
-            <text x={124} y={346} textAnchor="middle" fontSize={10} fontWeight={800} fill="#FFFFFF">
+            <text x={123} y={345} textAnchor="middle" fontSize={11.5} fontWeight={800} fill="#FFFFFF">
               {state.uvShieldOn
                 ? isAr ? '🛡 درع UV مغلق' : '🛡 UV Shield ON'
                 : isAr ? '⚠️ درع UV مفتوح' : '⚠️ UV Shield OFF'}
@@ -1735,20 +1883,20 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             >
               <rect
                 x={200 + idx * 54}
-                y={326}
+                y={324}
                 width={50}
-                height={32}
+                height={34}
                 rx={8}
                 fill={state.detectMode === m && !inIodine ? '#0284C7' : '#FFFFFF'}
-                stroke="#94A3B8"
-                strokeWidth={1.2}
+                stroke="#64748B"
+                strokeWidth={1.4}
               />
               <text
                 x={225 + idx * 54}
                 y={346}
                 textAnchor="middle"
-                fontSize={9}
-                fontWeight={800}
+                fontSize={11.5}
+                fontWeight={900}
                 fill={state.detectMode === m && !inIodine ? '#FFFFFF' : '#0F172A'}
                 direction="ltr"
               >
@@ -1770,12 +1918,12 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
             <circle cx={512} cy={303} r={4.5} />
             <circle cx={536} cy={302} r={4} />
           </g>
-          <text x={479} y={336} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#78350F">
+          <text x={479} y={335} textAnchor="middle" fontSize={12.5} fontWeight={900} fill="#78350F">
             {isAr ? 'حجرة بخار اليود ' : 'Iodine Vapor '}
             <tspan direction="ltr" unicodeBidi="isolate">I₂</tspan>
           </text>
-          <text x={479} y={352} textAnchor="middle" fontSize={9} fontWeight={700} fill="#92400E" direction="ltr">
-            Stain: {Math.round(state.iodineStainIntensity * 100)}% (reversible)
+          <text x={479} y={353} textAnchor="middle" fontSize={11} fontWeight={800} fill="#92400E" direction="ltr" unicodeBidi="isolate">
+            Stain: {Math.round(state.iodineStainIntensity * 100)}%
           </text>
         </g>
 
@@ -1826,8 +1974,8 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
                 x={lx}
                 y={py + plateH - 4}
                 textAnchor="middle"
-                fontSize={8.5}
-                fontWeight={800}
+                fontSize={10.5}
+                fontWeight={900}
                 fill={activeViewMode === 'uv365' ? '#E0E7FF' : '#0F172A'}
                 direction="ltr"
               >
@@ -2097,15 +2245,30 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
     );
   };
 
+  const stageViewBox =
+    state.stage === 'chamber'
+      ? '12 12 576 356'
+      : state.stage === 'spot'
+      ? '12 14 576 358'
+      : state.stage === 'develop'
+      ? '42 14 528 344'
+      : state.stage === 'detect'
+      ? '24 28 552 340'
+      : '0 0 600 390';
+
   return (
     <svg
       ref={svgRef}
-      viewBox="0 0 600 390"
+      viewBox={stageViewBox}
       preserveAspectRatio="xMidYMid meet"
       direction="ltr"
       data-testid="tlc-workbench-svg"
       style={{ touchAction: 'none' }}
-      className="w-full h-full min-h-[250px] max-h-[620px] select-none block"
+      className={
+        state.stage === 'rf'
+          ? 'w-full h-full min-h-[250px] max-h-[620px] select-none block'
+          : 'w-full h-full select-none block'
+      }
       onPointerMove={handleSvgPointerMove}
       onPointerUp={finishDrag}
       onPointerCancel={finishDrag}

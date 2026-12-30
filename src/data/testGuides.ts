@@ -23,6 +23,7 @@ export type TestStartGuideId =
   | 'biomolecules-qualitative-tests'
   | 'bradford-protein-assay'
   | 'tlc-rf-chromatography'
+  | 'aspirin-synthesis-lab'
   | 'plasmid-genetic-circuits'
   | 'rapid-biochem-id'
   | 'imvic-tsi-id'
@@ -820,6 +821,48 @@ export const TEST_START_GUIDES: Readonly<
     labTip: {
       ar: 'لا تستخدم قلم الحبر أبداً، ولا تلمس السيليكا بيد عارية، وتجنب غمر خط الأساس في المذيب!',
       en: 'Never use ink pen, avoid bare hands on silica, and keep solvent depth below the origin line!',
+    },
+  },
+  'aspirin-synthesis-lab': {
+    id: 'aspirin-synthesis-lab',
+    title: {
+      ar: 'تخليق الأسبرين وإعادة التبلور ونقطة الانصهار',
+      en: 'Aspirin Synthesis, Recrystallization & M.P.',
+    },
+    objective: {
+      ar: 'اصطناع الأسبرين من حمض الساليسيليك وانهيدريد الأسيتيك، إعادة تبلوره، والتحقق من نقاوته عبر FeCl₃ والانصهار الشعري.',
+      en: 'Synthesize Aspirin, recrystallize from EtOH/water, compute % yield, and verify purity via FeCl₃ & M.P.',
+    },
+    steps: [
+      {
+        icon: 'flask',
+        ar: 'اضغط \u2066TARE\u2069، زن \u2066Salicylic acid\u2069 بالملعقة، اسكب \u20665.0 mL AA\u2069 + \u20665 drops H₃PO₄\u2069 وسخّن عند \u206675–85 °C\u2069.',
+        en: 'Press TARE, weigh SA with spatula, pour 5.0 mL AA + 5 drops H₃PO₄, and heat at 75–85 °C.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'اخمد بماء مثلج، رطّب ورقة \u2066Büchner\u2069، رشّح واغسل بـ \u2066ICE DI\u2069، ثم فُكّ الصمام قبل إيقاف المضخة.',
+        en: 'Quench in ice, pre-wet Büchner paper, wash with ICE DI, and vent vacuum before pump-off.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'أعد التبلور بأقل \u206695% EtOH\u2069 مع ماء دافئ وبرد ببطء، ثم جفّف البلورات وزنها وأجرِ اختبار \u2066FeCl₃\u2069.',
+        en: 'Recrystallize with minimal 95% EtOH + warm DI, cool slowly, dry, weigh, and run FeCl₃ test.',
+      },
+      {
+        icon: 'check',
+        ar: 'عبّئ أنبوباً شعرياً \u20662–3 mm\u2069، ارفع الحرارة ببطء (\u20661–2 °C/min\u2069)، وقدّم التقرير والنقاوة.',
+        en: 'Pack capillary 2–3 mm, ramp slowly (1–2 °C/min), and submit purity verdict & % yield.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'الميزان التحليلي والملعقة وقارب الوزن', en: 'Analytical Balance, Spatula & Boat' },
+      { id: 'drag-drop', ar: 'قناني السكب والقطّارة والأنبوب الشعري', en: 'Tilt-Pour Bottles, Dropper & Capillary' },
+      { id: 'tap-equip', ar: 'أقراص الحرارة الدوّارة وزر التفريغ', en: 'Rotary Temp Dials & Vacuum Controls' },
+    ],
+    labTip: {
+      ar: 'لا تنسَ \u2066TARE\u2069، لا تغسل البلورات بماء ساخن، ولا ترفع حرارة الانصهار بسرعة حتى لا تحصل على تأخر حراري!',
+      en: 'Never skip TARE, never wash crystals with hot water, and keep M.P. ramp ≤2 °C/min to avoid thermal lag!',
     },
   },
   'plasmid-genetic-circuits': {
@@ -2001,6 +2044,7 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'biomolecules-qualitative-tests': 'biomolecules-qualitative-tests',
   'bradford-protein-assay': 'bradford-protein-assay',
   'tlc-rf-chromatography': 'tlc-rf-chromatography',
+  'aspirin-synthesis-lab': 'aspirin-synthesis-lab',
   'plasmid-genetic-circuits': 'plasmid-genetic-circuits',
   'rapid-biochem-id': 'rapid-biochem-id',
   'imvic-tsi-id': 'imvic-tsi-id',

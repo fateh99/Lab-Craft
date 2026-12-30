@@ -93,12 +93,14 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
 
   // Switch between Training & Exam cleanly (re-initializes case & clears leaks)
   const switchMode = useCallback((nextMode: TlcMode) => {
+    warnedMissingAcidRef.current = false;
     setEvaluation(null);
     setCueActive(nextMode === 'training');
     setState(createInitialTlcState(nextMode));
   }, []);
 
   const resetLab = useCallback(() => {
+    warnedMissingAcidRef.current = false;
     setEvaluation(null);
     setCueActive(state.mode === 'training');
     setState(createInitialTlcState(state.mode));
@@ -185,12 +187,27 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
     }));
   }, []);
 
-  const handlePourCylinderToChamber = useCallback((nextChamberMl: number) => {
-    setState((prev) => ({
-      ...prev,
-      chamberVolumeMl: nextChamberMl,
-    }));
-  }, []);
+  const warnedMissingAcidRef = useRef(false);
+  const handlePourCylinderToChamber = useCallback(
+    (nextChamberMl: number) => {
+      setState((prev) => {
+        const missingAcid = evaluateEluentRatio(prev.cylinderVolumesMl).missingAceticAcid;
+        if (missingAcid && nextChamberMl >= 1.5 && !warnedMissingAcidRef.current) {
+          warnedMissingAcidRef.current = true;
+          showToast(
+            isAr
+              ? '⚠️ لم يُضَف حمض الخليك AcOH (0.2 mL) بعد — سيحدث تذيّل للبقع، ويمكنك إضافته الآن!'
+              : 'AcOH (0.2 mL) not poured yet — carboxylic acids will tail. You can still add it now!'
+          );
+        }
+        return {
+          ...prev,
+          chamberVolumeMl: nextChamberMl,
+        };
+      });
+    },
+    [isAr, showToast]
+  );
 
   const handleInstallWick = useCallback(() => {
     setState((prev) => ({ ...prev, wickInstalled: true }));
@@ -543,13 +560,15 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
     if (state.stage === 'chamber') {
       const total = getCylinderTotalMl(state.cylinderVolumesMl);
       return state.mode === 'training'
-        ? `${total.toFixed(1)}/10.0 mL`
-        : `${total.toFixed(1)} mL`;
+        ? `\u2066${total.toFixed(1)}/10.0 mL\u2069`
+        : `\u2066${total.toFixed(1)} mL\u2069`;
     }
-    if (state.stage === 'spot') return `${state.spots.length}/6 spots`;
-    if (state.stage === 'develop') return `${Math.round(state.frontPct)}% front`;
-    if (state.stage === 'detect') return state.uvShieldOn ? 'UV Shield ON' : 'Shield OFF';
-    return evaluation ? `${evaluation.score}/100` : `0=${state.rulerZeroMmFromBottom.toFixed(0)} mm`;
+    if (state.stage === 'spot') return `\u2066${state.spots.length}/6 spots\u2069`;
+    if (state.stage === 'develop') return `\u2066${Math.round(state.frontPct)}% front\u2069`;
+    if (state.stage === 'detect') return state.uvShieldOn ? '\u2066UV Shield ON\u2069' : '\u2066Shield OFF\u2069';
+    return evaluation
+      ? `\u2066${evaluation.score}/100\u2069`
+      : `\u20660=${state.rulerZeroMmFromBottom.toFixed(0)} mm\u2069`;
   }, [evaluation, state]);
 
   const ratioSummary = useMemo(() => evaluateEluentRatio(state.cylinderVolumesMl), [state.cylinderVolumesMl]);
@@ -581,8 +600,13 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
                 'Thin-Layer Chromatography (TLC) & Rf'
               )}
             </h1>
-            <p className="text-[10.5px] text-slate-400 font-semibold truncate">
-              <ChemText>USP &lt;621&gt; · Ph. Eur. 2.2.27 · Silica 60 F₂₅₄</ChemText>
+            <p
+              dir="ltr"
+              className={`text-[9.5px] sm:text-[10.5px] text-slate-300 font-semibold leading-tight whitespace-normal [unicode-bidi:isolate] ${
+                isAr ? 'text-right' : 'text-left'
+              }`}
+            >
+              USP &lt;621&gt; · Ph. Eur. 2.2.27 · Silica 60 F₂₅₄
             </p>
           </div>
         </div>
@@ -665,7 +689,15 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
-                {isAr ? st.label.ar : st.label.en}
+                {st.id === 'rf' ? (
+                  <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                    5. Rf
+                  </span>
+                ) : isAr ? (
+                  st.label.ar
+                ) : (
+                  st.label.en
+                )}
               </button>
             );
           })}
@@ -694,8 +726,14 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
       {/* Main Scrollable Content Area (landscape 844×390 friendly!) */}
       <main className="flex-1 w-full max-w-6xl mx-auto p-2 sm:p-4 flex flex-col gap-3">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-          {/* Interactive SVG Bench */}
-          <div className={`${state.stage === 'rf' ? 'lg:col-span-7' : 'lg:col-span-9'} bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden p-1.5 sm:p-2`}>
+          {/* Interactive SVG Bench (Generous portrait floor for Stages 1-4; Stage 5 Rf unchanged!) */}
+          <div
+            className={`${
+              state.stage === 'rf'
+                ? 'lg:col-span-7 p-1.5 sm:p-2'
+                : 'lg:col-span-9 p-1 sm:p-1.5 min-h-[360px] h-[clamp(350px,50dvh,490px)] [@media(max-height:560px)]:min-h-[260px] [@media(max-height:560px)]:h-auto'
+            } bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex items-center justify-center`}
+          >
             <TlcWorkbenchSvg
               state={state}
               isAr={isAr}
@@ -727,72 +765,183 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
 
           {/* Right/Side Contextual Telemetry & Stage Controls */}
           <aside className={`${state.stage === 'rf' ? 'lg:col-span-5' : 'lg:col-span-3'} flex flex-col gap-2.5`}>
-            {/* Stage 1 Readout Card */}
+            {/* Stage 1 Compact High-Readability Grid Card */}
             {state.stage === 'chamber' && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2 text-xs">
-                <div className="flex items-center justify-between font-extrabold text-slate-900">
-                  <span>{isAr ? 'الطور المتحرك' : 'Mobile Phase'}</span>
-                  <ChemText className="text-sky-700">{ratioSummary.totalMl.toFixed(1)} mL</ChemText>
+              <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-extrabold text-slate-900">
+                    {isAr ? 'الطور المتحرك' : 'Mobile Phase'}
+                  </span>
+                  <span
+                    dir="ltr"
+                    className={`px-2 py-0.5 rounded-lg text-xs font-black font-mono [unicode-bidi:isolate] ${
+                      ratioSummary.ok
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-sky-100 text-sky-900'
+                    }`}
+                  >
+                    {ratioSummary.totalMl.toFixed(1)}
+                    {state.mode === 'training' ? ' / 10.0 mL' : ' mL'}
+                  </span>
                 </div>
-                <div className="space-y-1 text-[11.5px] font-semibold text-slate-700">
-                  <div className="flex justify-between">
-                    <span><ChemText>EtOAc</ChemText></span>
-                    <ChemText>{state.cylinderVolumesMl.ethyl_acetate.toFixed(1)} mL</ChemText>
-                  </div>
-                  <div className="flex justify-between">
-                    <span><ChemText>n-Hexane</ChemText></span>
-                    <ChemText>{state.cylinderVolumesMl.n_hexane.toFixed(1)} mL</ChemText>
-                  </div>
-                  <div className="flex justify-between">
-                    <span><ChemText>AcOH</ChemText></span>
-                    <ChemText>{state.cylinderVolumesMl.acetic_acid.toFixed(2)} mL</ChemText>
-                  </div>
+
+                {/* 3-Column Solvent Mini-Cards */}
+                <div className="grid grid-cols-3 gap-1.5">
+                  {([
+                    {
+                      id: 'ethyl_acetate' as TlcSolventId,
+                      name: 'EtOAc',
+                      val: state.cylinderVolumesMl.ethyl_acetate,
+                      target: 7.0,
+                      digits: 1,
+                      barPending: 'bg-sky-500',
+                    },
+                    {
+                      id: 'n_hexane' as TlcSolventId,
+                      name: 'n-Hex',
+                      val: state.cylinderVolumesMl.n_hexane,
+                      target: 2.8,
+                      digits: 1,
+                      barPending: 'bg-amber-500',
+                    },
+                    {
+                      id: 'acetic_acid' as TlcSolventId,
+                      name: 'AcOH',
+                      val: state.cylinderVolumesMl.acetic_acid,
+                      target: 0.2,
+                      digits: 2,
+                      barPending: 'bg-indigo-500',
+                    },
+                  ]).map((item) => {
+                    const pct = Math.min(100, Math.round((item.val / item.target) * 100));
+                    const done = Math.round(item.val * 100) >= Math.round(item.target * 100);
+                    return (
+                      <div
+                        key={item.id}
+                        className={`rounded-xl border p-2 flex flex-col gap-1 ${
+                          done
+                            ? 'bg-emerald-50 border-emerald-200'
+                            : 'bg-slate-50 border-slate-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-0.5">
+                          <ChemText className="text-xs font-black text-slate-900">{item.name}</ChemText>
+                          {done && <span className="text-[10px] font-black text-emerald-700">✓</span>}
+                        </div>
+                        <div dir="ltr" className="text-[11px] font-mono font-extrabold text-slate-800 [unicode-bidi:isolate] whitespace-nowrap">
+                          {item.val.toFixed(item.digits)}
+                          {state.mode === 'training' ? `/${item.target.toFixed(1)}` : ''} mL
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              done ? 'bg-emerald-500' : item.barPending
+                            }`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-                <div className="pt-2 border-t border-slate-100 flex justify-between text-[11.5px] font-bold">
-                  <span>{isAr ? 'عمق الحجرة:' : 'Depth:'}</span>
-                  <ChemText>{getChamberDepthCm(state.chamberVolumeMl).toFixed(2)} cm</ChemText>
-                </div>
-                <div className="flex justify-between text-[11.5px] font-bold">
-                  <span>{isAr ? 'إشباع البخار:' : 'Vapor:'}</span>
-                  <ChemText>{Math.round(state.saturationPct)}%</ChemText>
+
+                {/* 2-Column Chamber Stat Tiles */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 flex flex-col">
+                    <span className="text-[11px] font-bold text-slate-600">
+                      {isAr ? 'عمق الحجرة' : 'Chamber Depth'}
+                    </span>
+                    <ChemText className="text-base sm:text-lg font-black font-mono text-slate-900 leading-tight mt-0.5">
+                      {getChamberDepthCm(state.chamberVolumeMl).toFixed(2)} cm
+                    </ChemText>
+                  </div>
+                  <div
+                    className={`rounded-xl border px-2.5 py-2 flex flex-col ${
+                      ratioSummary.missingAceticAcid && state.chamberVolumeMl > 0
+                        ? 'border-amber-300 bg-amber-50'
+                        : 'border-slate-200 bg-slate-50'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-[11px] font-bold text-slate-600">
+                        {isAr ? 'إشباع البخار' : 'Vapor Sat.'}
+                      </span>
+                      {ratioSummary.missingAceticAcid && state.chamberVolumeMl > 0 && (
+                        <ChemText className="text-[9.5px] font-black text-amber-800 bg-amber-200/70 px-1 rounded">
+                          !AcOH
+                        </ChemText>
+                      )}
+                    </div>
+                    <ChemText className="text-base sm:text-lg font-black font-mono text-slate-900 leading-tight mt-0.5">
+                      {Math.round(state.saturationPct)}%
+                    </ChemText>
+                  </div>
                 </div>
               </div>
             )}
 
-            {/* Stage 2 Readout Card */}
+            {/* Stage 2 Compact 2-Column Vial Grid */}
             {state.stage === 'spot' && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2 text-xs">
-                <h2 className="font-extrabold text-slate-900">
-                  {isAr ? 'القناني القياسية الجاهزة' : 'Certified Vial Rack'}
-                </h2>
-                <ul className="space-y-1 text-[11px] font-semibold text-slate-700">
-                  <li><ChemText className="font-bold text-sky-700">S1</ChemText> — {isAr ? 'أسبرين' : 'Aspirin'} <ChemText>(1.0 mg/mL)</ChemText></li>
-                  <li><ChemText className="font-bold text-teal-700">S2</ChemText> — {isAr ? 'باراسيتامول' : 'Paracetamol'} <ChemText>(1.0 mg/mL)</ChemText></li>
-                  <li><ChemText className="font-bold text-purple-700">S3</ChemText> — {isAr ? 'كافيين' : 'Caffeine'} <ChemText>(1.0 mg/mL)</ChemText></li>
-                  <li><ChemText className="font-bold text-pink-700">S4</ChemText> — {isAr ? 'ساليسيليك' : 'Salicylic acid'} <ChemText>(1.0 mg/mL)</ChemText></li>
-                  <li><ChemText className="font-bold text-amber-700">U</ChemText> — {isAr ? 'مستخلص مجهول' : 'Unknown Extract'} <ChemText>(10.0 mg/mL)</ChemText></li>
-                  <li><ChemText className="font-bold text-emerald-700">Lim</ChemText> — {isAr ? 'حد الشائبة 1%' : '1% SA Limit'} <ChemText>(0.10 mg/mL)</ChemText></li>
-                </ul>
-                <p className="text-[10.5px] text-slate-500 font-semibold pt-1 border-t border-slate-100">
-                  {isAr
-                    ? 'اضغط مطولاً قليلاً على علامة المسار لعمل بقعة دقيقة؛ الإطالة تفرط التحميل!'
-                    : 'Tap briefly on lane tick for crisp spot; holding > 720 ms overloads it!'}
-                </p>
+              <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-sm font-extrabold text-slate-900">
+                    {isAr ? 'القناني القياسية الجاهزة' : 'Certified Vial Rack'}
+                  </h2>
+                  <ChemText className="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-900 font-black font-mono">
+                    {state.spots.length}/6
+                  </ChemText>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {([
+                    ['S1', 'text-sky-700 bg-sky-50 border-sky-200', isAr ? 'أسبرين' : 'Aspirin', '1.0 mg/mL'],
+                    ['S2', 'text-teal-700 bg-teal-50 border-teal-200', isAr ? 'باراسيتامول' : 'Paracetamol', '1.0 mg/mL'],
+                    ['S3', 'text-purple-700 bg-purple-50 border-purple-200', isAr ? 'كافيين' : 'Caffeine', '1.0 mg/mL'],
+                    ['S4', 'text-pink-700 bg-pink-50 border-pink-200', isAr ? 'ساليسيليك' : 'Salicylic', '1.0 mg/mL'],
+                    ['U', 'text-amber-800 bg-amber-50 border-amber-200', isAr ? 'مجهول' : 'Unknown', '10.0 mg/mL'],
+                    ['Lim', 'text-emerald-800 bg-emerald-50 border-emerald-200', isAr ? 'حد 1%' : '1% Limit', '0.10 mg/mL'],
+                  ] as const).map(([code, cls, label, conc]) => (
+                    <div key={code} className={`rounded-xl border px-2 py-1.5 ${cls}`}>
+                      <div className="flex items-center justify-between gap-1">
+                        <ChemText className="font-black text-xs">{code}</ChemText>
+                        <ChemText className="text-[10.5px] font-mono font-bold text-slate-700">{conc}</ChemText>
+                      </div>
+                      <div className="text-[11px] font-bold text-slate-800 truncate">{label}</div>
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-2 gap-2 pt-1">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5">
+                    <span className="block text-[10.5px] font-bold text-slate-500">
+                      {isAr ? 'الأنبوب الشعري' : 'Capillary'}
+                    </span>
+                    <ChemText className="text-sm font-black text-slate-900">
+                      {state.capillaryLoadedVial ?? (state.capillaryFresh ? 'CLEAN' : 'EMPTY')}
+                    </ChemText>
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5">
+                    <span className="block text-[10.5px] font-bold text-slate-500">
+                      {isAr ? 'خط الأساس' : 'Origin Line'}
+                    </span>
+                    <ChemText className="text-sm font-black text-slate-900">
+                      {state.originLineDrawn ? `${state.originLineCm.toFixed(1)} cm` : '—'}
+                    </ChemText>
+                  </div>
+                </div>
               </div>
             )}
 
-            {/* Stage 3 Playback Speed Toggle (1× / 5×) */}
+            {/* Stage 3 Compact Playback & Front Status Card */}
             {state.stage === 'develop' && (
               <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5 text-xs">
                 <div className="flex items-center justify-between font-extrabold text-slate-900">
-                  <span>{isAr ? 'سرعة التطوير' : 'Run Speed'}</span>
-                  <div className="flex gap-1 bg-slate-100 p-0.5 rounded-lg">
+                  <span className="text-sm">{isAr ? 'سرعة التطوير' : 'Run Speed'}</span>
+                  <div className="flex gap-1 bg-slate-100 p-0.5 rounded-xl">
                     {([1, 5] as const).map((sp) => (
                       <button
                         key={sp}
                         type="button"
                         onClick={() => setState((prev) => ({ ...prev, developmentSpeed: sp }))}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-extrabold cursor-pointer ${
+                        className={`px-3 py-1 rounded-lg text-xs font-black cursor-pointer ${
                           state.developmentSpeed === sp ? 'bg-slate-900 text-white' : 'text-slate-600'
                         }`}
                       >
@@ -801,18 +950,26 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
                     ))}
                   </div>
                 </div>
-                <div className="space-y-1 text-[11.5px] font-semibold text-slate-700">
-                  <div className="flex justify-between">
-                    <span>{isAr ? 'ارتفاع الجبهة:' : 'Front height:'}</span>
-                    <ChemText>{Math.round(state.frontPct)}%</ChemText>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2">
+                    <span className="block text-[11px] font-bold text-slate-600">
+                      {isAr ? 'ارتفاع الجبهة' : 'Front height'}
+                    </span>
+                    <ChemText className="text-lg font-black font-mono text-slate-900 leading-tight mt-0.5">
+                      {Math.round(state.frontPct)}%
+                    </ChemText>
                   </div>
-                  <div className="flex justify-between">
-                    <span>{isAr ? 'حالة التعليم:' : 'Front mark:'}</span>
-                    <span>{state.wetFrontMarked ? (isAr ? 'تم ✓' : 'Marked ✓') : (isAr ? 'بانتظار القلم' : 'Pending')}</span>
+                  <div className={`rounded-xl border px-2.5 py-2 ${state.wetFrontMarked ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50'}`}>
+                    <span className="block text-[11px] font-bold text-slate-600">
+                      {isAr ? 'حالة التعليم' : 'Front mark'}
+                    </span>
+                    <span className="block text-sm font-black text-slate-900 mt-0.5">
+                      {state.wetFrontMarked ? (isAr ? 'تم ✓' : 'Marked ✓') : (isAr ? 'بانتظار القلم' : 'Pending')}
+                    </span>
                   </div>
                 </div>
                 {state.mode === 'training' && (
-                  <p className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg p-2">
+                  <p className="text-xs font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 text-center">
                     {isAr ? (
                       <>
                         نافذة الإيقاف المثالية: <ChemText>{TLC_OPTIMAL_FRONT_MIN_PCT}–{TLC_OPTIMAL_FRONT_MAX_PCT}%</ChemText>
@@ -825,16 +982,16 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
               </div>
             )}
 
-            {/* Stage 4 Detection Mode Quick Switcher */}
+            {/* Stage 4 Bold Detection & UV Safety Grid */}
             {state.stage === 'detect' && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2 text-xs">
-                <h2 className="font-extrabold text-slate-900">
+              <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5 text-xs">
+                <h2 className="text-sm font-extrabold text-slate-900">
                   {isAr ? 'أوضاع الكشف والأمان' : 'Detection & UV Safety'}
                 </h2>
                 <button
                   type="button"
                   onClick={handleToggleUvShield}
-                  className={`w-full py-2 px-3 rounded-xl font-extrabold text-xs flex items-center justify-center gap-1.5 cursor-pointer ${
+                  className={`w-full py-2.5 px-3 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer ${
                     state.uvShieldOn
                       ? 'bg-emerald-600 text-white'
                       : 'bg-rose-600 text-white'
@@ -847,24 +1004,27 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
                       : isAr ? 'إغلاق درع الوقاية UV' : 'Engage UV Safety Shield'}
                   </span>
                 </button>
-                <div className="grid grid-cols-2 gap-1.5">
+                <div className="grid grid-cols-2 gap-2">
                   {([
-                    ['visible', isAr ? 'ضوء مرئي' : 'Visible'],
-                    ['uv254', 'UV 254 nm'],
-                    ['uv365', 'UV 365 nm'],
-                    ['iodine', isAr ? 'بخار I₂' : 'I₂ Vapor'],
-                  ] as [TlcDetectMode, string][]).map(([m, label]) => (
+                    ['visible', isAr ? 'ضوء مرئي' : 'Visible', true],
+                    ['uv254', 'UV 254 nm', state.visitedUv254],
+                    ['uv365', 'UV 365 nm', state.visitedUv365],
+                    ['iodine', isAr ? 'بخار I₂' : 'I₂ Vapor', state.visitedIodine],
+                  ] as [TlcDetectMode, string, boolean][]).map(([m, label, visited]) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => handleSetDetectMode(m)}
-                      className={`py-2 px-2 rounded-xl border text-[11px] font-extrabold cursor-pointer ${
+                      className={`py-2.5 px-2.5 rounded-xl border text-xs sm:text-[13px] font-black cursor-pointer flex items-center justify-between gap-1 ${
                         state.detectMode === m
                           ? 'bg-slate-900 text-white border-slate-900'
                           : 'bg-slate-50 text-slate-800 border-slate-200'
                       }`}
                     >
                       <ChemText>{label}</ChemText>
+                      {visited && m !== 'visible' && (
+                        <span className={state.detectMode === m ? 'text-emerald-300' : 'text-emerald-600'}>✓</span>
+                      )}
                     </button>
                   ))}
                 </div>
