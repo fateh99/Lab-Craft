@@ -45,7 +45,7 @@ import {
   StudioResultModal,
 } from '../studio/StudioResultModal';
 import { BeakerVortexCanvas } from './BeakerVortexCanvas';
-import { RotaryRpmDial } from './RotaryRpmDial';
+import { MagneticStirrerBeaker } from '../bench/MagneticStirrerBeaker';
 
 interface MobilePhaseWorkbenchProps {
   muted: boolean;
@@ -806,127 +806,62 @@ export function MobilePhaseWorkbench({
           </section>
 
           {/* COLUMN 2: HERO 100 mL BEAKER SEATED ON MAGNETIC STIRRER */}
-          <div
-            data-tour="mp-stirrer-hero"
-            className="relative flex flex-col items-center justify-end min-w-0 min-h-0 h-full"
-          >
-            {/* OVER-RPM Warning Toast */}
-            <AnimatePresence>
-              {isOverRpm && shouldShowAlert && (
-                <motion.div
-                  data-testid="mp-high-rpm-warning"
-                  initial={{ opacity: 0, y: -6, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -4, scale: 0.96 }}
-                  transition={{ duration: 0.16 }}
-                  className="absolute top-1 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-xl bg-rose-600 text-white shadow-lg border border-rose-400 flex items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap"
-                >
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-200" />
-                  <span>{t('mobilePhase.highRpmWarning')}</span>
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {/* Beaker Canvas — flex-1 min-h-0 ensures ZERO overlap with top strip or stirrer */}
-            <div
-              ref={beakerZoneRef}
-              data-testid="mp-beaker-dropzone"
-              className="relative flex-1 min-h-0 w-full max-w-[270px] -mb-2 z-10"
+          <div data-tour="mp-stirrer-hero" className="min-w-0 min-h-0 h-full">
+            <MagneticStirrerBeaker
+              compact
+              volumeMl={totalMl}
+              maxVolumeMl={MOBILE_PHASE_TARGETS.maxBeakerCapacityMl}
+              rpm={lab.rpm}
+              maxRpm={MOBILE_PHASE_TARGETS.maxDialRpm}
+              maxSafeRpm={MOBILE_PHASE_TARGETS.maxSafeRpm}
+              onChangeRpm={(nextRpm) =>
+                setLab((prev) => setStirrerRpm(prev, nextRpm))
+              }
+              homogeneityPct={mixPct}
+              mixedThresholdPct={MOBILE_PHASE_TARGETS.minHomogeneityForMixed * 100}
+              hasStirBar={lab.stirBarInBeaker}
+              beakerDropRef={beakerZoneRef}
+              labels={{
+                stirrerTitle: t('mobilePhase.stirrerTitle'),
+                rpmLabel: t('mobilePhase.rpmLabel'),
+                volLabel: t('mobilePhase.volLabel'),
+                mixLabel: t('mobilePhase.mixLabel'),
+              }}
+              testIds={{
+                chassis: 'mp-stirrer-chassis',
+                beaker: 'mp-beaker-dropzone',
+                rpmReadout: 'mp-rpm-readout',
+                volReadout: 'mp-total-vol-readout',
+                mixReadout: 'mp-mix-readout',
+              }}
+              customCanvas={
+                <BeakerVortexCanvas
+                  state={lab}
+                  activePour={activePour}
+                  dropHighlight={
+                    floatingDrag?.overBeaker ? floatingDrag.kind : null
+                  }
+                  stirBarDropTrigger={stirBarDropTrigger}
+                />
+              }
             >
-              <BeakerVortexCanvas
-                state={lab}
-                activePour={activePour}
-                dropHighlight={
-                  floatingDrag?.overBeaker ? floatingDrag.kind : null
-                }
-                stirBarDropTrigger={stirBarDropTrigger}
-              />
-            </div>
-
-            {/* White Ceramic Stirrer Top Plate */}
-            <div
-              className="w-[184px] h-3.5 rounded-xl bg-gradient-to-b from-white via-slate-50 to-slate-200 border border-slate-300/80 shadow-xs relative z-[5] flex items-center justify-center shrink-0"
-              aria-hidden="true"
-            >
-              <div className="w-24 h-1 rounded-full bg-slate-200/80" />
-            </div>
-
-            {/* Compact Digital Magnetic Stirrer Chassis */}
-            <div
-              data-testid="mp-stirrer-chassis"
-              className="w-full max-w-[296px] -mt-1 rounded-2xl bg-gradient-to-b from-slate-700 via-slate-800 to-slate-900 border border-slate-600/80 px-2.5 py-2 shadow-xl relative z-[6] shrink-0"
-            >
-              <div className="flex items-center justify-between text-[9px] font-bold text-slate-400 mb-1 px-0.5">
-                <span className="truncate">{t('mobilePhase.stirrerTitle')}</span>
-                <span dir="ltr" className="font-lab-mono text-sky-400 shrink-0 ms-1">
-                  MAGNETIC STIRRER
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex-1 min-w-0 rounded-xl bg-slate-950 border border-slate-700/90 px-2 py-1.5 shadow-inner space-y-1">
-                  <div className="flex items-baseline justify-between gap-1">
-                    <span className="text-[9px] font-bold text-slate-400 shrink-0">
-                      {t('mobilePhase.rpmLabel')}
-                    </span>
-                    <div
-                      dir="ltr"
-                      data-testid="mp-rpm-readout"
-                      className={`font-lab-mono text-sm font-extrabold tabular-nums leading-none whitespace-nowrap ${
-                        isOverRpm
-                          ? 'text-rose-400'
-                          : lab.rpm > 0
-                            ? 'text-sky-400'
-                            : 'text-slate-300'
-                      }`}
-                    >
-                      {lab.rpm}{' '}
-                      <span className="text-[8.5px] font-bold text-slate-400">
-                        RPM
-                      </span>
-                    </div>
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5 pt-1 border-t border-slate-800">
-                    <div className="min-w-0">
-                      <div className="text-[8px] font-bold text-slate-500 truncate">
-                        {t('mobilePhase.volLabel')}
-                      </div>
-                      <div
-                        dir="ltr"
-                        data-testid="mp-total-vol-readout"
-                        className="font-lab-mono text-[10.5px] font-extrabold text-emerald-400 tabular-nums whitespace-nowrap"
-                      >
-                        {totalMl.toFixed(1)} mL
-                      </div>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[8px] font-bold text-slate-500 truncate">
-                        {t('mobilePhase.mixLabel')}
-                      </div>
-                      <div
-                        dir="ltr"
-                        data-testid="mp-mix-readout"
-                        className={`font-lab-mono text-[10.5px] font-extrabold tabular-nums whitespace-nowrap ${
-                          isMixed ? 'text-emerald-400' : 'text-amber-300'
-                        }`}
-                      >
-                        {mixPct}%
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col items-center shrink-0 scale-[0.82] -my-2">
-                  <RotaryRpmDial
-                    rpm={lab.rpm}
-                    onChangeRpm={(nextRpm) =>
-                      setLab((prev) => setStirrerRpm(prev, nextRpm))
-                    }
-                    ariaLabel={t('mobilePhase.rpmLabel')}
-                  />
-                </div>
-              </div>
-            </div>
+              {/* OVER-RPM Warning Toast */}
+              <AnimatePresence>
+                {isOverRpm && shouldShowAlert && (
+                  <motion.div
+                    data-testid="mp-high-rpm-warning"
+                    initial={{ opacity: 0, y: -6, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: -4, scale: 0.96 }}
+                    transition={{ duration: 0.16 }}
+                    className="absolute top-1 left-1/2 -translate-x-1/2 z-30 px-3 py-1 rounded-xl bg-rose-600 text-white shadow-lg border border-rose-400 flex items-center gap-1.5 text-[11px] font-extrabold whitespace-nowrap"
+                  >
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-200" />
+                    <span>{t('mobilePhase.highRpmWarning')}</span>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </MagneticStirrerBeaker>
           </div>
 
           {/* COLUMN 3: FULL pH METER + GLASS ELECTRODE + PTFE STIR BAR */}
@@ -1176,124 +1111,44 @@ export function MobilePhaseWorkbench({
           </div>
 
           {/* SINGLE HERO CENTERPIECE: BOROSILICATE BEAKER + DIGITAL MAGNETIC STIRRER HOTPLATE */}
-          <div
-            data-tour="mp-stirrer-hero"
-            className="relative flex flex-col items-center justify-end shrink-0 h-full"
-          >
-            {/* Hero Borosilicate Glass Beaker Drop Zone */}
-            <div
-              ref={beakerZoneRef}
-              data-testid="mp-beaker-dropzone"
-              className="relative flex-1 min-h-[185px] max-h-[255px] sm:max-h-[385px] w-[198px] sm:w-[365px] -mb-3 z-10"
-            >
-              <BeakerVortexCanvas
-                state={lab}
-                activePour={activePour}
-                dropHighlight={
-                  floatingDrag?.overBeaker ? floatingDrag.kind : null
-                }
-                stirBarDropTrigger={stirBarDropTrigger}
-              />
-            </div>
-
-            {/* White Ceramic Stirrer Top Plate */}
-            <div
-              className="w-[186px] sm:w-[322px] h-5 sm:h-7 rounded-2xl bg-gradient-to-b from-white via-slate-50 to-slate-200 border border-slate-300/80 shadow-[0_6px_16px_rgba(15,23,42,0.12)] relative z-[5] flex items-center justify-center"
-              aria-hidden="true"
-            >
-              <div className="w-28 sm:w-48 h-1.5 rounded-full bg-slate-200/80" />
-            </div>
-
-            {/* Sleek Digital Magnetic Stirrer Chassis (Single-Hero Studio Aesthetic) */}
-            <div
-              data-testid="mp-stirrer-chassis"
-              className="w-[214px] sm:w-[364px] -mt-1.5 rounded-3xl bg-gradient-to-b from-slate-700 via-slate-800 to-slate-900 border border-slate-600/80 px-2.5 sm:px-5 pt-2.5 sm:pt-3.5 pb-2.5 sm:pb-3.5 shadow-[0_24px_45px_-12px_rgba(15,23,42,0.38),0_8px_18px_-6px_rgba(15,23,42,0.22)] relative z-[6]"
-            >
-              {/* Subtle top metallic trim */}
-              <div className="flex items-center justify-between text-[9px] sm:text-[10px] font-bold text-slate-400 mb-1.5 sm:mb-2 px-0.5">
-                <span className="truncate">{t('mobilePhase.stirrerTitle')}</span>
-                <span dir="ltr" className="font-lab-mono text-sky-400 shrink-0 ms-1">
-                  MAGNETIC STIRRER
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2 sm:gap-3">
-                {/* Digital LED Readout Console */}
-                <div className="flex-1 min-w-0 rounded-2xl bg-slate-950 border border-slate-700/90 p-2 sm:p-3 shadow-inner space-y-1.5 sm:space-y-2">
-                  {/* Live RPM Readout */}
-                  <div className="flex items-baseline justify-between gap-1.5">
-                    <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 shrink-0">
-                      {t('mobilePhase.rpmLabel')}
-                    </span>
-                    <div
-                      dir="ltr"
-                      data-testid="mp-rpm-readout"
-                      className={`font-lab-mono text-base sm:text-2xl font-extrabold tabular-nums leading-none whitespace-nowrap ${
-                        isOverRpm
-                          ? 'text-rose-400'
-                          : lab.rpm > 0
-                            ? 'text-sky-400'
-                            : 'text-slate-300'
-                      }`}
-                    >
-                      {lab.rpm}{' '}
-                      <span className="text-[9px] sm:text-[10px] font-bold text-slate-400">
-                        RPM
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Volume & Homogeneity Sub-Row */}
-                  <div className="grid grid-cols-2 gap-1.5 sm:gap-2 pt-1.5 border-t border-slate-800">
-                    <div className="min-w-0">
-                      <div className="text-[8px] sm:text-[9px] font-bold text-slate-500 truncate">
-                        {t('mobilePhase.volLabel')}
-                      </div>
-                      <div
-                        dir="ltr"
-                        data-testid="mp-total-vol-readout"
-                        className="font-lab-mono text-[10.5px] sm:text-sm font-extrabold text-emerald-400 tabular-nums whitespace-nowrap"
-                      >
-                        {totalMl.toFixed(1)} mL
-                      </div>
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[8px] sm:text-[9px] font-bold text-slate-500 truncate">
-                        {t('mobilePhase.mixLabel')}
-                      </div>
-                      <div
-                        dir="ltr"
-                        data-testid="mp-mix-readout"
-                        className={`font-lab-mono text-[10.5px] sm:text-sm font-extrabold tabular-nums whitespace-nowrap ${
-                          isMixed ? 'text-emerald-400' : 'text-amber-300'
-                        }`}
-                      >
-                        {mixPct}%
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Tactile Rotary RPM Dial (0–1200 RPM) */}
-                <div className="flex flex-col items-center shrink-0">
-                  <RotaryRpmDial
-                    rpm={lab.rpm}
-                    onChangeRpm={(nextRpm) =>
-                      setLab((prev) => setStirrerRpm(prev, nextRpm))
-                    }
-                    ariaLabel={t('mobilePhase.rpmLabel')}
-                  />
-                  <span className="text-[9px] font-bold text-slate-400 -mt-0.5">
-                    {t('mobilePhase.dialHint')}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Soft Studio Floor Contact Shadow directly beneath Stirrer Base */}
-            <div
-              className="w-[214px] sm:w-[392px] h-4 -mt-2 rounded-full bg-slate-900/18 blur-md pointer-events-none"
-              aria-hidden="true"
+          <div data-tour="mp-stirrer-hero" className="shrink-0 h-full">
+            <MagneticStirrerBeaker
+              volumeMl={totalMl}
+              maxVolumeMl={MOBILE_PHASE_TARGETS.maxBeakerCapacityMl}
+              rpm={lab.rpm}
+              maxRpm={MOBILE_PHASE_TARGETS.maxDialRpm}
+              maxSafeRpm={MOBILE_PHASE_TARGETS.maxSafeRpm}
+              onChangeRpm={(nextRpm) =>
+                setLab((prev) => setStirrerRpm(prev, nextRpm))
+              }
+              homogeneityPct={mixPct}
+              mixedThresholdPct={MOBILE_PHASE_TARGETS.minHomogeneityForMixed * 100}
+              hasStirBar={lab.stirBarInBeaker}
+              beakerDropRef={beakerZoneRef}
+              labels={{
+                stirrerTitle: t('mobilePhase.stirrerTitle'),
+                rpmLabel: t('mobilePhase.rpmLabel'),
+                volLabel: t('mobilePhase.volLabel'),
+                mixLabel: t('mobilePhase.mixLabel'),
+                dialHint: t('mobilePhase.dialHint'),
+              }}
+              testIds={{
+                chassis: 'mp-stirrer-chassis',
+                beaker: 'mp-beaker-dropzone',
+                rpmReadout: 'mp-rpm-readout',
+                volReadout: 'mp-total-vol-readout',
+                mixReadout: 'mp-mix-readout',
+              }}
+              customCanvas={
+                <BeakerVortexCanvas
+                  state={lab}
+                  activePour={activePour}
+                  dropHighlight={
+                    floatingDrag?.overBeaker ? floatingDrag.kind : null
+                  }
+                  stirBarDropTrigger={stirBarDropTrigger}
+                />
+              }
             />
           </div>
 

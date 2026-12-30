@@ -11,6 +11,7 @@ import {
   safeReleasePointerCapture,
   safeSetPointerCapture,
 } from '../../utils/svgInteraction';
+import { MagneticStirrerBeakerSvg } from '../bench/MagneticStirrerBeaker';
 
 interface DissolutionTactileBenchSvgProps {
   mode: 'water' | 'ph';
@@ -183,7 +184,6 @@ export function DissolutionTactileBenchSvg({
   );
   const liquidTopY = LIQUID_Y_BOTTOM - fillRatio * (LIQUID_Y_BOTTOM - LIQUID_Y_TOP_FULL);
   const spinning = stirBarInBeaker && stirRpm >= 120 && state.solventVolumeMl >= 150;
-  const vortexDepth = spinning ? Math.min(15, (stirRpm / MAX_STIR_RPM) * 15) : 0;
   const cloudOpacity =
     state.saltAddedToVessel && state.solventVolumeMl > 15
       ? Math.max(0, (1 - dissolutionPct / 100) * 0.72)
@@ -342,7 +342,7 @@ export function DissolutionTactileBenchSvg({
 
     const p = clientToSvg(svgRef.current, e.clientX, e.clientY);
     const curOrigin =
-      tool === 'probe' && phProbeInBeaker ? { x: 220, y: 112 } : REST_POS[tool];
+      tool === 'probe' && phProbeInBeaker ? { x: 149, y: 112 } : REST_POS[tool];
     const isTouch = e.pointerType === 'touch';
 
     safeSetPointerCapture(e.currentTarget, e.pointerId);
@@ -524,7 +524,7 @@ export function DissolutionTactileBenchSvg({
   // Visual coordinates for each tool
   const getToolPos = (tool: ToolId): Point => {
     if (draggingTool === tool && dragPos) return dragPos;
-    if (tool === 'probe' && phProbeInBeaker) return { x: 220, y: 112 };
+    if (tool === 'probe' && phProbeInBeaker) return { x: 149, y: 112 };
     return REST_POS[tool];
   };
 
@@ -537,14 +537,6 @@ export function DissolutionTactileBenchSvg({
   const stirPos = getToolPos('stirbar');
   const probePos = getToolPos('probe');
 
-  // Rotary knob LED arc math
-  const knobNorm = Math.max(0, Math.min(1, stirRpm / MAX_STIR_RPM));
-  const knobDeg = MIN_KNOB_DEG + knobNorm * SWEEP_KNOB_DEG;
-  const knobR = 16.5;
-  const knobCirc = 2 * Math.PI * knobR;
-  const knobTrackLen = knobCirc * (SWEEP_KNOB_DEG / 360);
-  const knobActiveLen = knobTrackLen * knobNorm;
-
   // Liquid tint reacts gently to pH target & active reagent
   const liquidTopColor =
     !isExamMode && phInSpec && !undissolved && mode === 'ph'
@@ -554,9 +546,6 @@ export function DissolutionTactileBenchSvg({
         : activeDropper === 'acid'
           ? '#F59E0B'
           : '#38BDF8';
-
-  const barScaleX = spinning ? 0.35 + 0.65 * Math.abs(Math.cos(swirlPhase)) : 1;
-  const barYPos = 183 - barBounceY * 72;
 
   const phDisplayStr = phProbeInBeaker
     ? `pH ${displayedPh.toFixed(2)}`
@@ -586,21 +575,9 @@ export function DissolutionTactileBenchSvg({
         }
       >
         <defs>
-          <clipPath id="tactileBeakerClip">
-            <rect x={BEAKER_X_LEFT} y={BEAKER_Y_TOP} width={124} height={126} rx="6" />
-          </clipPath>
           <linearGradient id="tactileBenchGrad" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="#E2E8F0" />
             <stop offset="100%" stopColor="#CBD5E1" />
-          </linearGradient>
-          <linearGradient id="tactileLiquidGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={liquidTopColor} stopOpacity="0.34" />
-            <stop offset="100%" stopColor={liquidTopColor} stopOpacity="0.62" />
-          </linearGradient>
-          <linearGradient id="tactileChassisGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#475569" />
-            <stop offset="45%" stopColor="#1E293B" />
-            <stop offset="100%" stopColor="#0F172A" />
           </linearGradient>
           <linearGradient id="tactileBottleGlass" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#F8FAFC" stopOpacity="0.95" />
@@ -737,130 +714,47 @@ export function DissolutionTactileBenchSvg({
           </>
         )}
 
-        {/* ========== LAYER 2: BEAKER BACK + STIRRER CERAMIC PLATE ========== */}
-        <rect
-          x="108"
-          y="194"
-          width="144"
-          height="9"
-          rx="4"
-          fill="#F8FAFC"
-          stroke="#CBD5E1"
-          strokeWidth="1.2"
-        />
-        <rect
-          x={BEAKER_X_LEFT}
-          y={BEAKER_Y_TOP}
-          width={124}
-          height={128}
-          rx="6"
-          fill="#FFFFFF"
-          fillOpacity="0.55"
-        />
-
-        {/* Training-only glowing rim drop highlight while dragging */}
-        {!isExamMode && draggingTool && (
-          <rect
-            x={BEAKER_X_LEFT - 6}
-            y={BEAKER_Y_TOP - 8}
-            width={136}
-            height={138}
-            rx="10"
-            fill="none"
-            stroke="#0EA5E9"
-            strokeWidth="2.2"
-            strokeDasharray="6 4"
-            opacity="0.72"
-            className="pointer-events-none"
-          />
-        )}
-
-        {/* ========== LAYER 3: LIQUID / VORTEX / CRYSTALS / STIR BAR ========== */}
-        <g clipPath="url(#tactileBeakerClip)">
-          {state.solventVolumeMl > 0 && (
-            <>
-              <path
-                d={`M ${BEAKER_X_LEFT - 2} ${liquidTopY} Q ${BEAKER_CX} ${liquidTopY + vortexDepth} ${BEAKER_X_RIGHT + 2} ${liquidTopY} L ${BEAKER_X_RIGHT + 2} ${BEAKER_Y_BOTTOM + 4} L ${BEAKER_X_LEFT - 2} ${BEAKER_Y_BOTTOM + 4} Z`}
-                fill="url(#tactileLiquidGrad)"
-              />
-              {/* Animated Meniscus Shine */}
-              <path
-                d={`M ${BEAKER_X_LEFT} ${liquidTopY} Q ${BEAKER_CX} ${liquidTopY + vortexDepth} ${BEAKER_X_RIGHT} ${liquidTopY}`}
-                fill="none"
-                stroke="#E0F2FE"
-                strokeWidth="2.6"
-                opacity="0.92"
-              />
-              {/* Swirling Vortex Ribbons */}
-              {spinning && (
-                <g opacity="0.55">
-                  <ellipse
-                    cx={BEAKER_CX}
-                    cy={Math.min(176, liquidTopY + 20)}
-                    rx={30 + Math.sin(swirlPhase) * 3}
-                    ry={4.5}
-                    fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth="1.5"
-                    strokeDasharray="16 8"
-                    transform={`rotate(${(swirlPhase * 40) % 360} ${BEAKER_CX} ${Math.min(176, liquidTopY + 20)})`}
-                  />
-                  <ellipse
-                    cx={BEAKER_CX}
-                    cy={Math.min(178, liquidTopY + 46)}
-                    rx={20}
-                    ry={3.2}
-                    fill="none"
-                    stroke="#E0F2FE"
-                    strokeWidth="1.3"
-                    strokeDasharray="10 6"
-                  />
-                </g>
-              )}
-            </>
-          )}
-
-          {/* Cloudy KH₂PO₄ Crystals Dissolving (0% -> 100% clarity) */}
-          {cloudOpacity > 0.04 && (
-            <g opacity={cloudOpacity}>
-              {[
-                [136, 182], [150, 185], [165, 180], [182, 185], [198, 181], [216, 184],
-                [146, 168], [168, 162], [192, 166], [210, 160], [156, 148], [184, 146],
-              ].map(([cx, cy], idx) => {
-                const driftX = spinning ? Math.sin(swirlPhase + idx) * 14 : 0;
-                const driftY = spinning ? -((dissolutionPct / 100) * 16 + Math.cos(swirlPhase + idx) * 5) : 0;
-                return (
-                  <circle
-                    key={idx}
-                    cx={cx + driftX}
-                    cy={cy + driftY}
-                    r={state.solventVolumeMl < 60 ? 3.2 : 2.5}
-                    fill="#FFFFFF"
-                    stroke="#CBD5E1"
-                    strokeWidth="0.7"
-                  />
-                );
-              })}
-            </g>
-          )}
-
-          {/* Spinning White PTFE Stir Bar seated on beaker bottom */}
-          {stirBarInBeaker && (
-            <g transform={`translate(${BEAKER_CX}, ${barYPos}) scale(${barScaleX}, 1)`}>
-              <rect
-                x="-16"
-                y="-4"
-                width="32"
-                height="8"
-                rx="4"
-                fill="#FFFFFF"
-                stroke="#64748B"
-                strokeWidth="1.2"
-              />
-              <line x1="0" y1="-3.5" x2="0" y2="3.5" stroke="#CBD5E1" strokeWidth="1.4" />
-            </g>
-          )}
-
+        {/* ========== LAYERS 2-6: CANONICAL MAGNETIC STIRRER + BEAKER + CONICAL VORTEX ========== */}
+        <MagneticStirrerBeakerSvg
+          cx={BEAKER_CX}
+          plateTopY={BEAKER_Y_BOTTOM}
+          beakerWidth={124}
+          beakerHeight={128}
+          vesselShape="beaker"
+          volumeMl={state.solventVolumeMl}
+          maxVolumeMl={DISSOLUTION_PREP_FLASK_VOLUME_ML}
+          rpm={stirRpm}
+          maxRpm={MAX_STIR_RPM}
+          minSpinRpm={120}
+          homogeneityPct={dissolutionPct}
+          hasStirBar={stirBarInBeaker}
+          stirBarDropBounce={barBounceY}
+          swirlPhase={swirlPhase}
+          liquidColor={liquidTopColor}
+          cloudOpacity={cloudOpacity}
+          showElectrode={phProbeInBeaker && draggingTool !== 'probe'}
+          electrodeBulbColor={!isExamMode && phInSpec && !undissolved ? '#34D399' : '#38BDF8'}
+          isAr={isAr}
+          highlightDropZone={!isExamMode && Boolean(draggingTool)}
+          knobDragging={knobDragging}
+          onKnobPointerDown={handleKnobDown}
+          onKnobPointerMove={handleKnobMove}
+          onKnobPointerUp={handleKnobUp}
+          onKnobPointerCancel={handleKnobUp}
+          onKnobLostPointerCapture={handleKnobUp}
+          onKnobKeyDown={handleKnobKeyDown}
+          onElectrodePointerDown={(e) => handleToolDown('probe', e)}
+          onElectrodePointerMove={handleToolMove}
+          onElectrodePointerUp={(e) => finishToolDrag(e, false)}
+          onElectrodePointerCancel={(e) => finishToolDrag(e, true)}
+          onElectrodeLostPointerCapture={(e) => finishToolDrag(e, true)}
+          testIds={{
+            chassis: 'diss-stirrer-chassis',
+            rpmReadout: 'diss-stir-rpm-readout',
+            dial: 'diss-stir-rpm-dial',
+            electrode: 'diss-ph-probe-tool',
+          }}
+        >
           {/* Concentric Surface Ripples from Water Stream / Reagent Drops */}
           {ripples.map((r) => (
             <ellipse
@@ -881,211 +775,19 @@ export function DissolutionTactileBenchSvg({
               opacity={Math.max(0, 1 - r.progress)}
             />
           ))}
-        </g>
+        </MagneticStirrerBeakerSvg>
 
-        {/* ========== LAYER 4: IMMERSED GLASS pH ELECTRODE (when docked) ========== */}
+        {/* Electrode Cable arching smoothly from left-center docked probe (149, 52) to pH Meter (260, 56) */}
         {phProbeInBeaker && draggingTool !== 'probe' && (
-          <g
-            data-testid="diss-ph-probe-tool"
-            style={{ cursor: 'grab' }}
-            onPointerDown={(e) => handleToolDown('probe', e)}
-            onPointerMove={handleToolMove}
-            onPointerUp={(e) => finishToolDrag(e, false)}
-            onPointerCancel={(e) => finishToolDrag(e, true)}
-            onLostPointerCapture={(e) => finishToolDrag(e, true)}
-          >
-            {/* Rim clamp clip */}
-            <rect x="212" y="61" width="16" height="10" rx="3" fill="#475569" stroke="#1E293B" strokeWidth="1" />
-            {/* Electrode glass body dipping into liquid */}
-            <rect x="216" y="54" width="8" height="104" rx="3.5" fill="#E2E8F0" stroke="#334155" strokeWidth="1.1" />
-            <rect x="218.2" y="66" width="3.6" height="76" fill="#0F172A" opacity="0.22" />
-            {/* Cable arching toward pH meter */}
-            <path d="M 220 54 Q 232 34 260 56" fill="none" stroke="#334155" strokeWidth="2.2" strokeLinecap="round" />
-            {/* Sensing bulb */}
-            <circle
-              cx="220"
-              cy="161"
-              r="5.2"
-              fill={!isExamMode && phInSpec && !undissolved ? '#34D399' : '#38BDF8'}
-              stroke="#0F172A"
-              strokeWidth="1"
-            />
-          </g>
-        )}
-
-        {/* ========== LAYER 5: BEAKER FRONT GLASS & GRADUATION TICKS ========== */}
-        <path
-          d={`M ${BEAKER_X_LEFT - 6} ${BEAKER_Y_TOP - 2} L ${BEAKER_X_LEFT} ${BEAKER_Y_TOP + 2} L ${BEAKER_X_LEFT} ${BEAKER_Y_BOTTOM - 6} Q ${BEAKER_X_LEFT} ${BEAKER_Y_BOTTOM} ${BEAKER_X_LEFT + 8} ${BEAKER_Y_BOTTOM} L ${BEAKER_X_RIGHT - 8} ${BEAKER_Y_BOTTOM} Q ${BEAKER_X_RIGHT} ${BEAKER_Y_BOTTOM} ${BEAKER_X_RIGHT} ${BEAKER_Y_BOTTOM - 6} L ${BEAKER_X_RIGHT} ${BEAKER_Y_TOP + 2} L ${BEAKER_X_RIGHT + 4} ${BEAKER_Y_TOP - 2}`}
-          fill="none"
-          stroke="#475569"
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-        />
-        {/* Glass Highlight */}
-        <line
-          x1={BEAKER_X_LEFT + 6}
-          y1={BEAKER_Y_TOP + 8}
-          x2={BEAKER_X_LEFT + 6}
-          y2={BEAKER_Y_BOTTOM - 10}
-          stroke="#FFFFFF"
-          strokeWidth="3.2"
-          opacity="0.65"
-          strokeLinecap="round"
-        />
-        {/* Crisp 400 / 600 / 800 / 1000 mL Ticks */}
-        {[
-          { ml: 1000, y: LIQUID_Y_TOP_FULL },
-          { ml: 800, y: LIQUID_Y_TOP_FULL + 22.4 },
-          { ml: 600, y: LIQUID_Y_TOP_FULL + 44.8 },
-          { ml: 400, y: LIQUID_Y_TOP_FULL + 67.2 },
-        ].map(({ ml, y }) => (
-          <g key={ml}>
-            <line
-              x1={BEAKER_X_RIGHT - 13}
-              y1={y}
-              x2={BEAKER_X_RIGHT - 1}
-              y2={y}
-              stroke="#475569"
-              strokeWidth="1.2"
-            />
-            <text
-              x={BEAKER_X_RIGHT - 17}
-              y={y + 2.8}
-              textAnchor="end"
-              fill="#334155"
-              fontSize="7.8"
-              fontFamily="JetBrains Mono, monospace"
-              fontWeight="800"
-            >
-              {ml}
-            </text>
-          </g>
-        ))}
-
-        {/* ========== LAYER 6: DIGITAL MAGNETIC STIRRER + DRAGGABLE ROTARY RPM KNOB ========== */}
-        <g data-testid="diss-stirrer-chassis">
-          <rect
-            x="96"
-            y="200"
-            width="168"
-            height="58"
-            rx="12"
-            fill="url(#tactileChassisGrad)"
-            stroke="#0F172A"
-            strokeWidth="1.4"
+          <path
+            d="M 149 52 Q 196 18 260 56"
+            fill="none"
+            stroke="#334155"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            className="pointer-events-none"
           />
-          <text
-            x="108"
-            y="211"
-            fill="#38BDF8"
-            fontSize="6.4"
-            fontFamily="JetBrains Mono, monospace"
-            fontWeight="800"
-          >
-            MAGNETIC STIRRER
-          </text>
-          {/* Digital LED Console */}
-          <rect x="106" y="215" width="94" height="35" rx="7" fill="#020617" stroke="#334155" strokeWidth="1" />
-          <text
-            x="194"
-            y="229"
-            textAnchor="end"
-            data-testid="diss-stir-rpm-readout"
-            fill={stirRpm > 0 ? '#38BDF8' : '#94A3B8'}
-            fontSize="11.5"
-            fontFamily="JetBrains Mono, monospace"
-            fontWeight="800"
-          >
-            {stirRpm} RPM
-          </text>
-          <text
-            x="112"
-            y="244"
-            fill="#34D399"
-            fontSize="8"
-            fontFamily="JetBrains Mono, monospace"
-            fontWeight="700"
-          >
-            {Math.round(state.solventVolumeMl)} mL
-          </text>
-          <text
-            x="194"
-            y="244"
-            textAnchor="end"
-            fill={dissolutionPct >= 95 ? '#34D399' : '#FCD34D'}
-            fontSize="8"
-            fontFamily="JetBrains Mono, monospace"
-            fontWeight="700"
-          >
-            {Math.round(dissolutionPct)}%
-          </text>
-
-          {/* Draggable Rotary RPM Knob (reuses Mobile Phase angular sweep & audio ticks!) */}
-          <g
-            transform="translate(232, 232)"
-            role="slider"
-            tabIndex={0}
-            aria-label={isAr ? 'قرص سرعة التحريك RPM' : 'Magnetic stirrer RPM knob'}
-            aria-valuemin={0}
-            aria-valuemax={MAX_STIR_RPM}
-            aria-valuenow={stirRpm}
-            aria-valuetext={`${stirRpm} RPM`}
-            data-testid="diss-stir-rpm-dial"
-            style={{ cursor: knobDragging ? 'grabbing' : 'grab' }}
-            onPointerDown={handleKnobDown}
-            onPointerMove={handleKnobMove}
-            onPointerUp={handleKnobUp}
-            onPointerCancel={handleKnobUp}
-            onLostPointerCapture={handleKnobUp}
-            onKeyDown={handleKnobKeyDown}
-          >
-            {/* Glowing LED Arc Track */}
-            <circle
-              cx="0"
-              cy="0"
-              r={knobR}
-              fill="none"
-              stroke="rgba(148,163,184,0.28)"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-              strokeDasharray={`${knobTrackLen} ${knobCirc}`}
-              transform="rotate(135)"
-            />
-            {knobActiveLen > 0.4 && (
-              <circle
-                cx="0"
-                cy="0"
-                r={knobR}
-                fill="none"
-                stroke="#38BDF8"
-                strokeWidth="3.5"
-                strokeLinecap="round"
-                strokeDasharray={`${knobActiveLen} ${knobCirc}`}
-                transform="rotate(135)"
-              />
-            )}
-            {/* Machined Hardware Knob */}
-            <circle
-              cx="0"
-              cy="0"
-              r="12.5"
-              fill="#1E293B"
-              stroke={knobDragging ? '#38BDF8' : '#64748B'}
-              strokeWidth="1.5"
-            />
-            <g transform={`rotate(${knobDeg})`}>
-              <line
-                x1="0"
-                y1="-3"
-                x2="0"
-                y2="-10"
-                stroke={stirRpm > 0 ? '#38BDF8' : '#CBD5E1'}
-                strokeWidth="2.6"
-                strokeLinecap="round"
-              />
-            </g>
-          </g>
-        </g>
+        )}
 
         {/* ========== LAYER 7: POURING WATER STREAM & FALLING REAGENT DROPS ========== */}
         {activePourWater && state.solventVolumeMl < DISSOLUTION_PREP_FLASK_VOLUME_ML && (

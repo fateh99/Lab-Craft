@@ -107,8 +107,16 @@ Every **new** or **explicitly upgraded** LabCraft simulation involving weighing,
   - `src/engine/mobilePhaseEngine.ts`
     - Types & config: `ReagentKind`, `MobilePhaseState`, `MOBILE_PHASE_TARGETS`, `REAGENT_FLOW_RATE_ML_PER_SEC`.
     - Pure physics & evaluation helpers: `createInitialMobilePhaseState`, `getTotalVolumeMl`, `computeBulkSolutionPh`, `computeLiveProbePh`, `dispenseReagentStep`, `dropStirBarInBeaker`, `setStirrerRpm`, `stepStirrerPhysics`, `setPhProbeDipped`, `computeSolutionColorStops`, `evaluateMobilePhase`.
+  - `src/components/bench/MagneticStirrerBeaker.tsx` (**MANDATORY SINGLE SOURCE OF TRUTH**)
+    - `MagneticStirrerBeaker` — canonical HTML + high-DPI `<canvas>` dark navy metallic `MAGNETIC STIRRER` chassis, glowing cyan rotary `RPM` dial, dark LCD readout (`RPM`, `التجانس %`, `الحجم (mL)`, optional `°C`), `BORO 3.3` glass beaker with auto-scaled graduations, spinning white PTFE pill stir bar, and **real parabolic conical funnel vortex (`دوامة مخروطية حقيقية`)**.
+    - `MagneticStirrerBeakerSvg` — SVG-native twin (`vesselShape: 'beaker' | 'erlenmeyer'`) for interactive 1:1 `svg.getScreenCTM().inverse()` drag-and-drop benches.
+    - `computeBeakerTicks(maxVolumeMl)` — auto-scaled graduations for `150`, `250`, `500`, `1000` mL vessels.
   - `src/hooks/useContinuousPour.ts`
     - `useContinuousPour`, `stepContinuousPourVolume` — continuous `requestAnimationFrame` hold-to-pour volume hook with Training soft-clamp vs. Exam unclamped over/under-fill behavior.
+- **Mandatory Component Rule & Explicit Bans:**
+  1. **MUST IMPORT** `src/components/bench/MagneticStirrerBeaker.tsx` (`MagneticStirrerBeaker` or `MagneticStirrerBeakerSvg`) in **every** current, upgraded, or newly created lab with magnetic liquid stirring, solid dissolution, buffer mixing, or `pH` titration.
+  2. **STRICTLY BANNED:** ad-hoc inline `<svg>` magnetic stirrers, flat gray stirrer boxes, HTML `<input type="range">` `RPM` sliders, and flat circular/oval floating swirl streaks.
+  3. **Docking Rule:** Optional glass `pH` electrode **must** dock **left-center inside liquid** so it never covers right-side graduation numbers.
 - **Mandatory UX Contract (liquids, dissolution, stirring, pH, buffers, titrations):**
   1. Drag-and-hold **tilt-and-pour bottles** with visible liquid stream / falling drops and smoothly rising meniscus driven by continuous hold physics — **never** flat `"اضغط مطولاً للسكب"` HTML buttons.
   2. Draggable **PTFE magnetic stir bar** dropped into the vessel + physical **rotary `RPM` knob** mounted on the magnetic stirrer base — **never** an HTML `<input type="range">` slider.

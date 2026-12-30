@@ -12,6 +12,7 @@ import {
   getStopcockMode,
   type LoggedPoint,
 } from './acidBaseEngine';
+import { MagneticStirrerBeakerSvg } from '../bench/MagneticStirrerBeaker';
 
 /* -------------------------------------------------------------------------- */
 /* 1. ClassABuretteSVG — 50.00 mL Burette + Bubble + Stopcock + 5× Loupe      */
@@ -606,123 +607,55 @@ export const TitrationFlaskStirrerSVG: React.FC<TitrationFlaskStirrerSVGProps> =
   isAr,
 }) => {
   const ind = getPhenolphthaleinAppearance(phTrue, indicatorDrops);
-  const liquidLevel = Math.max(0.18, Math.min(0.76, totalVolumeMl / 78));
-  const topY = -68;
-  const botY = -2;
-  const fillTopY = botY - (botY - (topY + 26)) * liquidLevel;
-  const topHalfW = 14 + (1 - liquidLevel) * 16;
-  const spinning = stirrerRpm >= 150;
-  const spinDur = spinning ? `${Math.max(0.28, 1.3 - stirrerRpm / 800).toFixed(2)}s` : '0s';
-  const dialRot = -110 + (Math.min(800, Math.max(0, stirrerRpm)) / 800) * 220;
+  const liquidHex = ind.opacity > 0 ? ind.fillHex : '#BAE6FD';
+  const liquidOp = ind.opacity > 0 ? Math.max(0.34, Math.min(0.84, ind.opacity)) : 0.54;
+  const homogeneity = stirrerRpm >= 150 ? 100 : 35;
 
   return (
     <g transform={`translate(${x}, ${y})`} data-testid="titration-flask-stirrer">
-      {/* Compact Magnetic Stirrer Plate */}
-      <rect x={-52} y={0} width={104} height={28} rx={7} fill="#334155" stroke="#0F172A" strokeWidth={1.5} />
-      <rect x={-46} y={-2} width={92} height={4} rx={2} fill="#CBD5E1" />
-      <text
-        x={-40}
-        y={18}
-        fontSize={8.5}
-        fontWeight={800}
-        fill="#E2E8F0"
-        fontFamily="ui-monospace, monospace"
-        direction="ltr"
-      >
-        {`${Math.round(stirrerRpm)} RPM`}
-      </text>
-
-      {/* Physical Rotatable RPM Dial */}
-      <g
-        transform="translate(30, 14)"
-        data-testid="stirrer-rpm-dial"
-        onPointerDown={onRpmPointerDown}
-        onClick={(e) => {
-          e.stopPropagation();
-          onRpmTapStep?.();
-        }}
-        style={{ cursor: 'grab', touchAction: 'none' }}
-      >
-        {highlightRpm && (
-          <circle r={14} fill="rgba(14,165,233,0.18)" stroke="#38BDF8" strokeWidth={1.4} strokeDasharray="3 2" />
-        )}
-        <circle r={9.5} fill="#0F172A" stroke="#94A3B8" strokeWidth={1.2} />
-        <g transform={`rotate(${dialRot})`}>
-          <line x1={0} y1={-1} x2={0} y2={-7.5} stroke="#38BDF8" strokeWidth={2.2} strokeLinecap="round" />
-        </g>
-        <rect x={-20} y={-18} width={40} height={36} fill="transparent" />
+      {/* Canonical Mobile Phase Prep Magnetic Stirrer + Erlenmeyer + Conical Funnel Vortex */}
+      <g transform="scale(0.62)">
+        <MagneticStirrerBeakerSvg
+          cx={0}
+          plateTopY={0}
+          beakerWidth={104}
+          beakerHeight={108}
+          vesselShape="erlenmeyer"
+          volumeMl={totalVolumeMl}
+          maxVolumeMl={100}
+          rpm={stirrerRpm}
+          maxRpm={800}
+          minSpinRpm={150}
+          homogeneityPct={homogeneity}
+          hasStirBar={totalVolumeMl > 0}
+          liquidColor={liquidHex}
+          liquidOpacity={liquidOp}
+          isAr={isAr}
+          highlightRpmKnob={highlightRpm}
+          onKnobPointerDown={onRpmPointerDown}
+          onKnobClick={(e) => {
+            e.stopPropagation();
+            onRpmTapStep?.();
+          }}
+          testIds={{
+            chassis: 'titration-stirrer-chassis',
+            dial: 'stirrer-rpm-dial',
+          }}
+        />
       </g>
 
-      {/* 250 mL Erlenmeyer Flask Body */}
-      {totalVolumeMl > 0 && (
-        <g>
-          {/* Base clear aqueous solution */}
-          <path
-            d={`M ${-topHalfW} ${fillTopY} L -35 ${botY} Q 0 ${botY + 3}, 35 ${botY} L ${topHalfW} ${fillTopY} Z`}
-            fill="#E0F2FE"
-            fillOpacity={0.58}
-          />
-          {/* Authentic Phenolphthalein color overlay */}
-          {ind.opacity > 0 && (
-            <path
-              d={`M ${-topHalfW} ${fillTopY} L -35 ${botY} Q 0 ${botY + 3}, 35 ${botY} L ${topHalfW} ${fillTopY} Z`}
-              fill={ind.fillHex}
-              fillOpacity={ind.opacity}
-            />
-          )}
-          {/* Dynamic Vortex Liquid Surface */}
-          <ellipse
-            cx={0}
-            cy={fillTopY}
-            rx={topHalfW}
-            ry={spinning ? 4.4 : 2.2}
-            fill={ind.opacity > 0 ? ind.fillHex : '#BAE6FD'}
-            fillOpacity={Math.max(0.32, ind.opacity * 0.7)}
-            stroke="#38BDF8"
-            strokeWidth={0.9}
-          />
-          {/* Spinning PTFE Stir Bar */}
-          <g transform={`translate(0, ${botY - 3.5})`}>
-            <rect x={-8} y={-2.2} width={16} height={4.4} rx={2.2} fill="#FFFFFF" stroke="#64748B" strokeWidth={0.8}>
-              {spinning && (
-                <animate
-                  attributeName="width"
-                  values="16;5;16"
-                  dur={spinDur}
-                  repeatCount="indefinite"
-                />
-              )}
-              {spinning && (
-                <animate
-                  attributeName="x"
-                  values="-8;-2.5;-8"
-                  dur={spinDur}
-                  repeatCount="indefinite"
-                />
-              )}
-            </rect>
-          </g>
-        </g>
-      )}
-
-      {/* Glass Outline */}
-      <path
-        d={`M -11 ${topY} L -11 ${topY + 22} L -36 ${botY} Q 0 ${botY + 4}, 36 ${botY} L 11 ${topY + 22} L 11 ${topY} Z`}
-        fill="none"
-        stroke="#475569"
-        strokeWidth={1.6}
-      />
-      <rect x={-13} y={topY - 2} width={26} height={4} rx={1.5} fill="#E2E8F0" stroke="#475569" strokeWidth={1.1} />
+      {/* Crisp volume readout centered on Erlenmeyer belly */}
       <text
         x={0}
-        y={-22}
+        y={-18}
         textAnchor="middle"
         fontSize={7.8}
         fontWeight={800}
         fill="#334155"
         fontFamily="ui-monospace, monospace"
         direction="ltr"
-        opacity={0.78}
+        opacity={0.82}
+        className="pointer-events-none"
       >
         {`${totalVolumeMl.toFixed(1)} mL`}
       </text>
