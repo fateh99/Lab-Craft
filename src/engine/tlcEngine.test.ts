@@ -9,12 +9,18 @@ import {
   computeNextSolventPourMl,
   computePlateBands,
   createInitialTlcState,
+  depositSpotState,
+  dipCapillaryState,
+  discardCapillaryState,
+  drawOriginLineState,
   evaluateEluentRatio,
   evaluateTlcRun,
   getChamberDepthCm,
   getCylinderTotalMl,
   getTrueFrontMm,
+  pickFreshCapillaryState,
   pickRandomExamCase,
+  undoOriginLineState,
 } from './tlcEngine.ts';
 
 test('Rf calculation returns dimensionless ratio and rejects zero/invalid denominators', () => {
@@ -191,3 +197,100 @@ test('UV unshielded error and randomized Exam Mode cases work reliably', () => {
   assert.equal(getTrueFrontMm(state), 70.0);
   assert.equal(TLC_UNKNOWN_CASES['apc-combo'].analytes.length, 3);
 });
+
+test('Stage 2 pure helpers cover baseline draw/undo, fresh capillary, crisp vs overloaded spot, discard, and dirty reuse', () => {
+  let st = createInitialTlcState('training', 'pure-aspirin', 0);
+  st.plateOnMat = true;
+
+  st = drawOriginLineState(st, 1.25, false, false);
+  assert.equal(st.originLineDrawn, true);
+  assert.equal(st.originLineCm, 1.25);
+
+  st = undoOriginLineState(st);
+  assert.equal(st.originLineDrawn, false);
+
+  st = drawOriginLineState(st, 1.2, false, false);
+  st = pickFreshCapillaryState(st);
+  assert.equal(st.capillaryFresh, true);
+
+  const dip1 = dipCapillaryState(st, 'S1');
+  assert.equal(dip1.reusedDirty, false);
+  st = dip1.next;
+
+  const spot1 = depositSpotState(st, 1.2, 240);
+  assert.equal(spot1.deposited, true);
+  assert.equal(spot1.overloaded, false);
+  assert.equal(spot1.ghostVial, null);
+  st = spot1.next;
+
+  // Re-dip into a different vial WITHOUT discarding => dirty carryover
+  const dirtyDip = dipCapillaryState(st, 'S2');
+  assert.equal(dirtyDip.reusedDirty, true);
+  st = dirtyDip.next;
+  const spot2 = depositSpotState(st, 2.4, 900); // > 720 ms => overloaded
+  assert.equal(spot2.overloaded, true);
+  assert.equal(spot2.ghostVial, 'S1');
+  assert.equal(spot2.next.reusedDirtyCapillary, true);
+
+  const discarded = discardCapillaryState(spot2.next);
+  assert.equal(discarded.capillaryDirtyFromVial, null);
+  assert.equal(discarded.capillaryLoadedVial, null);
+  assert.equal(discarded.capillariesDiscarded, 1);
+});
+
+test('Stage 4 UV 365 nm blue fluorescence is exclusive to salicylic acid and traced outlines persist with reversible I₂ fade', () => {
+  const st = createInitialTlcState('exam', 'aspirin-salicylic-high', 0);
+  st.cylinderVolumesMl = { ethyl_acetate: 7.0, n_hexane: 2.8, acetic_acid: 0.2 };
+  st.frontPct = 82;
+  st.spots = [
+    {
+      id: 'spot-S1',
+      laneId: 'S1',
+      xCm: 1.2,
+      depositedFromVial: 'S1',
+      ghostVial: null,
+      holdMs: 250,
+      overloaded: false,
+      diameterMm: 1.8,
+      nearEdge: false,
+      traced: true,
+    },
+    {
+      id: 'spot-S4',
+      laneId: 'S4',
+      xCm: 4.8,
+      depositedFromVial: 'S4',
+      ghostVial: null,
+      holdMs: 250,
+      overloaded: false,
+      diameterMm: 1.8,
+      nearEdge: false,
+      traced: true,
+    },
+    {
+      id: 'spot-U',
+      laneId: 'U',
+      xCm: 7.2,
+      depositedFromVial: 'U',
+      ghostVial: null,
+      holdMs: 250,
+      overloaded: false,
+      diameterMm: 1.8,
+      nearEdge: false,
+      traced: true,
+    },
+  ];
+  st.iodineStainIntensity = 0.85;
+  const bandsStained = computePlateBands(st);
+  const blueBands = bandsStained.filter((b) => b.blueFluorescence);
+  assert.ok(blueBands.length >= 2);
+  assert.ok(blueBands.every((b) => b.analyteId === 'salicylic_acid'));
+  assert.ok(bandsStained.every((b) => b.traced));
+
+  // Reversible fade-out outside I₂ vapor jar keeps traced pencil outlines intact
+  st.iodineStainIntensity = 0.0;
+  const bandsFaded = computePlateBands(st);
+  assert.equal(bandsFaded.length, bandsStained.length);
+  assert.ok(bandsFaded.every((b) => b.traced));
+});
+

@@ -36,10 +36,16 @@ import {
   type TlcWritingTool,
   checkSpotGeometry,
   createInitialTlcState,
+  depositSpotState,
+  dipCapillaryState,
+  discardCapillaryState,
+  drawOriginLineState,
   evaluateEluentRatio,
   evaluateTlcRun,
   getChamberDepthCm,
   getCylinderTotalMl,
+  pickFreshCapillaryState,
+  undoOriginLineState,
 } from '../../engine/tlcEngine';
 
 export interface TlcWorkbenchProps {
@@ -75,6 +81,7 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
   const [padOpen, setPadOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [cueActive, setCueActive] = useState(initialMode === 'training');
+  const [traceMode, setTraceMode] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [evaluation, setEvaluation] = useState<TlcEvaluationResult | null>(null);
 
@@ -275,14 +282,7 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
 
   const handleDrawOriginLine = useCallback(
     (originCm: number, usedInkPen: boolean, gouged: boolean) => {
-      setState((prev) => ({
-        ...prev,
-        originLineDrawn: true,
-        originLineCm: originCm,
-        usedInkPen: prev.usedInkPen || usedInkPen,
-        originLineGouged: prev.originLineGouged || gouged,
-        rulerZeroMmFromBottom: originCm * 10,
-      }));
+      setState((prev) => drawOriginLineState(prev, originCm, usedInkPen, gouged));
       if (usedInkPen) {
         showToast(
           isAr
@@ -294,96 +294,42 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
     [isAr, showToast]
   );
 
+  const handleUndoOriginLine = useCallback(() => {
+    setState((prev) => undoOriginLineState(prev));
+  }, []);
+
   const handlePickFreshCapillary = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      capillaryFresh: true,
-      capillaryDirtyFromVial: null,
-      capillaryLoadedVial: null,
-    }));
+    setState((prev) => pickFreshCapillaryState(prev));
   }, []);
 
   const handleDipCapillary = useCallback(
     (vialId: TlcVialId) => {
       setState((prev) => {
-        const reused =
-          !prev.capillaryFresh &&
-          prev.capillaryDirtyFromVial !== null &&
-          prev.capillaryDirtyFromVial !== vialId;
-        if (reused) {
+        const { next, reusedDirty } = dipCapillaryState(prev, vialId);
+        if (reusedDirty) {
           showToast(
             isAr
               ? '⚠️ إعادة استخدام أنبوب شعري ملوّث ستُدخل بقعة شبحية!'
               : 'Reusing a dirty capillary contaminates the next lane!'
           );
         }
-        return {
-          ...prev,
-          capillaryLoadedVial: vialId,
-          capillaryFresh: false,
-          reusedDirtyCapillary: prev.reusedDirtyCapillary || reused,
-          capillaryDirtyFromVial: prev.capillaryDirtyFromVial ?? vialId,
-        };
+        return next;
       });
     },
     [isAr, showToast]
   );
 
-  const handleDepositSpot = useCallback(
-    (xCm: number, holdMs: number) => {
-      setState((prev) => {
-        if (!prev.capillaryLoadedVial) return prev;
-        const vialId = prev.capillaryLoadedVial;
-        // Snap lightly to nearest standard lane tick if close
-        const nearest = TLC_LANES.reduce((best, lane) =>
-          Math.abs(lane.xCm - xCm) < Math.abs(best.xCm - xCm) ? lane : best
-        );
-        const snappedX = Math.abs(nearest.xCm - xCm) < 0.48 ? nearest.xCm : xCm;
-        const geom = checkSpotGeometry(snappedX, prev.spots, vialId);
-        const overloaded = holdMs > 720;
-        const ghostVial =
-          prev.capillaryDirtyFromVial && prev.capillaryDirtyFromVial !== vialId
-            ? prev.capillaryDirtyFromVial
-            : null;
-        const existingIdx = prev.spots.findIndex((s) => s.laneId === vialId);
-        const newSpot = {
-          id: `spot-${vialId}`,
-          laneId: vialId,
-          xCm: snappedX,
-          depositedFromVial: vialId,
-          ghostVial,
-          holdMs,
-          overloaded,
-          diameterMm: overloaded ? 4.2 : 1.8,
-          nearEdge: geom.nearEdge,
-          traced: false,
-        };
-        const nextSpots = [...prev.spots];
-        if (existingIdx >= 0) nextSpots[existingIdx] = newSpot;
-        else nextSpots.push(newSpot);
-
-        return {
-          ...prev,
-          spots: nextSpots,
-          capillaryUsedCount: prev.capillaryUsedCount + 1,
-          // Keep dirty source tracked until user discards into waste bin!
-          capillaryDirtyFromVial: prev.capillaryDirtyFromVial ?? vialId,
-          capillaryLoadedVial: null,
-        };
-      });
-    },
-    []
-  );
+  const handleDepositSpot = useCallback((xCm: number, holdMs: number) => {
+    setState((prev) => depositSpotState(prev, xCm, holdMs).next);
+  }, []);
 
   const handleDiscardCapillary = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      capillaryFresh: true,
-      capillaryDirtyFromVial: null,
-      capillaryLoadedVial: null,
-      capillariesDiscarded: prev.capillariesDiscarded + 1,
-    }));
-    showToast(isAr ? 'تم التخلّص من الأنبوب الشعري وسحب أنبوب نظيف.' : 'Used capillary discarded; fresh capillary ready.');
+    setState((prev) => discardCapillaryState(prev));
+    showToast(
+      isAr
+        ? 'تم التخلّص من الأنبوب الشعري في سلة الزجاج.'
+        : 'Used capillary discarded in glass waste bin.'
+    );
   }, [isAr, showToast]);
 
   const handleMovePlateInChamber = useCallback(
@@ -439,16 +385,21 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
         const unshielded = needsShield && !prev.uvShieldOn;
         if (unshielded) {
           showToast(
-            isAr
-              ? '⚠️ تحذير أمان: شغّلت UV دون إغلاق الدرع الواقي!'
-              : 'Safety error: UV lamp turned on without closing eye shield!'
+            prev.mode === 'exam'
+              ? isAr
+                ? '⚠️ تحذير أمان حرج: تشغيل مصباح UV دون إغلاق الدرع الواقي!'
+                : 'Critical safety error: UV lamp turned on without closing eye shield!'
+              : isAr
+              ? 'يُفضّل إغلاق درع الوقاية الزجاجي قبل تشغيل مصباح UV.'
+              : 'Tip: Close the UV protective visor before inspecting under UV lamps.'
           );
         }
         return {
           ...prev,
           detectMode: nextMode,
           plateInIodineJar: nextMode === 'iodine',
-          uvUnshieldedError: prev.uvUnshieldedError || unshielded,
+          uvUnshieldedError:
+            prev.uvUnshieldedError || (prev.mode === 'exam' && unshielded),
           visitedUv254: prev.visitedUv254 || nextMode === 'uv254',
           visitedUv365: prev.visitedUv365 || nextMode === 'uv365',
           visitedIodine: prev.visitedIodine || nextMode === 'iodine',
@@ -537,11 +488,11 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
       case 'detect':
         return isAr ? (
           <>
-            أغلق درع الأمان ثم قارن الصفيحة تحت <ChemText>UV 254 nm</ChemText>،{' '}
-            <ChemText>UV 365 nm</ChemText>، وبخار اليود <ChemText>I₂</ChemText>.
+            أغلق درع الوقاية، ثم قارن الصفيحة تحت <ChemText>UV 254 nm</ChemText> و
+            <ChemText>UV 365 nm</ChemText> وبخار اليود <ChemText>I₂</ChemText>.
           </>
         ) : (
-          'Engage UV safety shield, inspect under UV 254 nm, UV 365 nm, and I₂ vapor chamber.'
+          'Close UV safety shield, then compare plate under UV 254 nm, UV 365 nm, and I₂ vapor.'
         );
       case 'rf':
         return isAr ? (
@@ -563,13 +514,25 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
         ? `\u2066${total.toFixed(1)}/10.0 mL\u2069`
         : `\u2066${total.toFixed(1)} mL\u2069`;
     }
-    if (state.stage === 'spot') return `\u2066${state.spots.length}/6 spots\u2069`;
-    if (state.stage === 'develop') return `\u2066${Math.round(state.frontPct)}% front\u2069`;
-    if (state.stage === 'detect') return state.uvShieldOn ? '\u2066UV Shield ON\u2069' : '\u2066Shield OFF\u2069';
+    if (state.stage === 'spot') {
+      return isAr
+        ? `\u2067\u2066${state.spots.length}/6\u2069 بقع\u2069`
+        : `\u2066${state.spots.length}/6\u2069 spots`;
+    }
+    if (state.stage === 'develop') return `\u2066${Math.round(state.frontPct)}%\u2069`;
+    if (state.stage === 'detect') {
+      return state.uvShieldOn
+        ? isAr
+          ? 'الدرع مغلق'
+          : 'Shield ON'
+        : isAr
+        ? 'الدرع مفتوح'
+        : 'Shield OFF';
+    }
     return evaluation
       ? `\u2066${evaluation.score}/100\u2069`
       : `\u20660=${state.rulerZeroMmFromBottom.toFixed(0)} mm\u2069`;
-  }, [evaluation, state]);
+  }, [evaluation, isAr, state]);
 
   const ratioSummary = useMemo(() => evaluateEluentRatio(state.cylinderVolumesMl), [state.cylinderVolumesMl]);
 
@@ -602,11 +565,15 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
             </h1>
             <p
               dir="ltr"
-              className={`text-[9.5px] sm:text-[10.5px] text-slate-300 font-semibold leading-tight whitespace-normal [unicode-bidi:isolate] ${
-                isAr ? 'text-right' : 'text-left'
+              className={`text-[9.5px] sm:text-[10.5px] text-slate-300 font-semibold leading-tight flex flex-wrap items-center gap-x-1 [unicode-bidi:isolate] ${
+                isAr ? 'justify-start' : 'justify-start'
               }`}
             >
-              USP &lt;621&gt; · Ph. Eur. 2.2.27 · Silica 60 F₂₅₄
+              <span className="whitespace-nowrap">USP &lt;621&gt;</span>
+              <span aria-hidden="true">·</span>
+              <span className="whitespace-nowrap">Ph. Eur. 2.2.27</span>
+              <span aria-hidden="true">·</span>
+              <span className="whitespace-nowrap">Silica 60 F₂₅₄</span>
             </p>
           </div>
         </div>
@@ -731,6 +698,10 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
             className={`${
               state.stage === 'rf'
                 ? 'lg:col-span-7 p-1.5 sm:p-2'
+                : state.stage === 'spot'
+                ? 'lg:col-span-9 p-1 sm:p-1.5 min-h-[410px] h-[clamp(390px,54dvh,520px)] [@media(max-height:560px)]:min-h-[280px] [@media(max-height:560px)]:h-auto'
+                : state.stage === 'detect'
+                ? 'lg:col-span-9 p-1 sm:p-1.5 min-h-[390px] h-[clamp(390px,55dvh,520px)] [@media(max-height:560px)]:min-h-[270px] [@media(max-height:560px)]:h-auto'
                 : 'lg:col-span-9 p-1 sm:p-1.5 min-h-[360px] h-[clamp(350px,50dvh,490px)] [@media(max-height:560px)]:min-h-[260px] [@media(max-height:560px)]:h-auto'
             } bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden flex items-center justify-center`}
           >
@@ -748,6 +719,7 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
               onPlacePlateOnMat={handlePlacePlateOnMat}
               onSelectWritingTool={handleSelectWritingTool}
               onDrawOriginLine={handleDrawOriginLine}
+              onUndoOriginLine={handleUndoOriginLine}
               onPickFreshCapillary={handlePickFreshCapillary}
               onDipCapillary={handleDipCapillary}
               onDepositSpot={handleDepositSpot}
@@ -758,6 +730,8 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
               onSetDetectMode={handleSetDetectMode}
               onTogglePlateInIodine={handleTogglePlateInIodine}
               onTraceSpot={handleTraceSpot}
+              traceMode={traceMode}
+              onToggleTraceMode={() => setTraceMode((v) => !v)}
               onMoveRuler={handleMoveRuler}
               onNotifyHint={(ar, en) => showToast(isAr ? ar : en)}
             />
@@ -880,49 +854,59 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
               </div>
             )}
 
-            {/* Stage 2 Compact 2-Column Vial Grid */}
+            {/* Stage 2 Compact 3-Column Vial Chip Strip (NO duplicate 1/6 counter!) */}
             {state.stage === 'spot' && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-extrabold text-slate-900">
-                    {isAr ? 'القناني القياسية الجاهزة' : 'Certified Vial Rack'}
-                  </h2>
-                  <ChemText className="px-2 py-0.5 rounded-lg bg-sky-100 text-sky-900 font-black font-mono">
-                    {state.spots.length}/6
-                  </ChemText>
-                </div>
-                <div className="grid grid-cols-2 gap-1.5">
+              <div className="rounded-2xl border border-slate-200 bg-white p-2.5 space-y-2 text-xs">
+                <h2 className="text-xs font-extrabold text-slate-900">
+                  {isAr ? 'القناني القياسية الجاهزة' : 'Certified Vial Rack'}
+                </h2>
+                <div className="grid grid-cols-3 gap-1.5">
                   {([
-                    ['S1', 'text-sky-700 bg-sky-50 border-sky-200', isAr ? 'أسبرين' : 'Aspirin', '1.0 mg/mL'],
-                    ['S2', 'text-teal-700 bg-teal-50 border-teal-200', isAr ? 'باراسيتامول' : 'Paracetamol', '1.0 mg/mL'],
-                    ['S3', 'text-purple-700 bg-purple-50 border-purple-200', isAr ? 'كافيين' : 'Caffeine', '1.0 mg/mL'],
-                    ['S4', 'text-pink-700 bg-pink-50 border-pink-200', isAr ? 'ساليسيليك' : 'Salicylic', '1.0 mg/mL'],
-                    ['U', 'text-amber-800 bg-amber-50 border-amber-200', isAr ? 'مجهول' : 'Unknown', '10.0 mg/mL'],
-                    ['Lim', 'text-emerald-800 bg-emerald-50 border-emerald-200', isAr ? 'حد 1%' : '1% Limit', '0.10 mg/mL'],
-                  ] as const).map(([code, cls, label, conc]) => (
-                    <div key={code} className={`rounded-xl border px-2 py-1.5 ${cls}`}>
+                    ['S1', 'text-sky-700 bg-sky-50 border-sky-200', isAr ? 'أسبرين' : 'Aspirin', '1.0 mg/mL', false],
+                    ['S2', 'text-teal-700 bg-teal-50 border-teal-200', isAr ? 'باراسيتامول' : 'Paracetamol', '1.0 mg/mL', false],
+                    ['S3', 'text-purple-700 bg-purple-50 border-purple-200', isAr ? 'كافيين' : 'Caffeine', '1.0 mg/mL', false],
+                    ['S4', 'text-pink-700 bg-pink-50 border-pink-200', isAr ? 'ساليسيليك' : 'Salicylic', '1.0 mg/mL', false],
+                    ['U', 'text-amber-800 bg-amber-50 border-amber-200', isAr ? 'مجهول' : 'Unknown', '10.0 mg/mL', false],
+                    ['Lim', 'text-emerald-800 bg-emerald-50 border-emerald-200', isAr ? 'حد ' : 'Limit ', '0.10 mg/mL', true],
+                  ] as const).map(([code, cls, label, conc, hasLimitPct]) => (
+                    <div key={code} className={`rounded-xl border px-1.5 py-1.5 min-w-0 ${cls}`}>
                       <div className="flex items-center justify-between gap-1">
-                        <ChemText className="font-black text-xs">{code}</ChemText>
-                        <ChemText className="text-[10.5px] font-mono font-bold text-slate-700">{conc}</ChemText>
+                        <ChemText className="font-black text-[11px]">{code}</ChemText>
+                        <span className="text-[9.5px] font-bold text-slate-800 truncate">
+                          {label}
+                          {hasLimitPct && (
+                            <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                              1%
+                            </span>
+                          )}
+                        </span>
                       </div>
-                      <div className="text-[11px] font-bold text-slate-800 truncate">{label}</div>
+                      <ChemText className="block text-[9.5px] font-mono font-bold text-slate-700 mt-0.5 truncate">
+                        {conc}
+                      </ChemText>
                     </div>
                   ))}
                 </div>
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5">
-                    <span className="block text-[10.5px] font-bold text-slate-500">
+                <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-1">
+                    <span className="text-[10.5px] font-bold text-slate-500">
                       {isAr ? 'الأنبوب الشعري' : 'Capillary'}
                     </span>
-                    <ChemText className="text-sm font-black text-slate-900">
-                      {state.capillaryLoadedVial ?? (state.capillaryFresh ? 'CLEAN' : 'EMPTY')}
-                    </ChemText>
-                  </div>
-                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5">
-                    <span className="block text-[10.5px] font-bold text-slate-500">
-                      {isAr ? 'خط الأساس' : 'Origin Line'}
+                    <span className="text-xs font-black text-slate-900">
+                      {state.capillaryLoadedVial ? (
+                        <ChemText>{state.capillaryLoadedVial}</ChemText>
+                      ) : state.capillaryFresh ? (
+                        isAr ? 'جاهز' : 'Ready'
+                      ) : (
+                        isAr ? 'فارغ' : 'Empty'
+                      )}
                     </span>
-                    <ChemText className="text-sm font-black text-slate-900">
+                  </div>
+                  <div className="rounded-xl bg-slate-50 border border-slate-200 px-2.5 py-1.5 flex items-center justify-between gap-1">
+                    <span className="text-[10.5px] font-bold text-slate-500">
+                      {isAr ? 'خط الأساس' : 'Baseline'}
+                    </span>
+                    <ChemText className="text-xs font-black text-slate-900">
                       {state.originLineDrawn ? `${state.originLineCm.toFixed(1)} cm` : '—'}
                     </ChemText>
                   </div>
@@ -982,54 +966,100 @@ export const TlcWorkbench: React.FC<TlcWorkbenchProps> = ({
               </div>
             )}
 
-            {/* Stage 4 Bold Detection & UV Safety Grid */}
-            {state.stage === 'detect' && (
-              <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5 text-xs">
-                <h2 className="text-sm font-extrabold text-slate-900">
-                  {isAr ? 'أوضاع الكشف والأمان' : 'Detection & UV Safety'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={handleToggleUvShield}
-                  className={`w-full py-2.5 px-3 rounded-xl font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer ${
-                    state.uvShieldOn
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-rose-600 text-white'
-                  }`}
-                >
-                  <ShieldAlert className="w-4 h-4 shrink-0" />
-                  <span>
-                    {state.uvShieldOn
-                      ? isAr ? 'درع الوقاية مغلق (آمن)' : 'UV Shield Engaged'
-                      : isAr ? 'إغلاق درع الوقاية UV' : 'Engage UV Safety Shield'}
-                  </span>
-                </button>
-                <div className="grid grid-cols-2 gap-2">
-                  {([
-                    ['visible', isAr ? 'ضوء مرئي' : 'Visible', true],
-                    ['uv254', 'UV 254 nm', state.visitedUv254],
-                    ['uv365', 'UV 365 nm', state.visitedUv365],
-                    ['iodine', isAr ? 'بخار I₂' : 'I₂ Vapor', state.visitedIodine],
-                  ] as [TlcDetectMode, string, boolean][]).map(([m, label, visited]) => (
+            {/* Stage 4 Single Clean HTML Control Deck (NO duplicate SVG buttons!) */}
+            {state.stage === 'detect' && (() => {
+              const tracedCount = state.spots.filter((s) => s.traced).length;
+              const visitedAny = state.visitedUv254 || state.visitedUv365 || state.visitedIodine;
+              return (
+                <div className="rounded-2xl border border-slate-200 bg-white p-3 space-y-2.5 text-xs">
+                  {/* 1. UV Safety Shield Toggle Bar */}
+                  <button
+                    type="button"
+                    data-testid="tlc-uv-shield-toggle"
+                    onClick={handleToggleUvShield}
+                    className={`w-full py-2 px-3 rounded-xl font-black text-xs sm:text-[13px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                      state.uvShieldOn
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        : 'bg-rose-600 hover:bg-rose-700 text-white'
+                    }`}
+                  >
+                    <ShieldAlert className="w-4 h-4 shrink-0" />
+                    <span>
+                      {state.uvShieldOn
+                        ? isAr ? 'درع الوقاية مغلق ✓' : 'UV Shield Engaged ✓'
+                        : isAr ? 'إغلاق درع الوقاية UV' : 'Engage UV Safety Shield'}
+                    </span>
+                  </button>
+
+                  {/* 2. 4-Way Detection Mode Selector with crisp wavelength accents */}
+                  <div className="grid grid-cols-2 lg:grid-cols-2 gap-1.5">
+                    {([
+                      ['visible', isAr ? 'ضوء مرئي' : 'Visible', true, 'bg-slate-900 border-slate-900 text-white', 'bg-slate-50 border-slate-200 text-slate-800'],
+                      ['uv254', 'UV 254 nm', state.visitedUv254, 'bg-emerald-700 border-emerald-700 text-white', 'bg-emerald-50 border-emerald-200 text-emerald-900'],
+                      ['uv365', 'UV 365 nm', state.visitedUv365, 'bg-indigo-700 border-indigo-700 text-white', 'bg-indigo-50 border-indigo-200 text-indigo-900'],
+                      ['iodine', isAr ? 'بخار I₂' : 'I₂ Vapor', state.visitedIodine, 'bg-amber-700 border-amber-700 text-white', 'bg-amber-50 border-amber-200 text-amber-900'],
+                    ] as [TlcDetectMode, string, boolean, string, string][]).map(([m, label, visited, activeCls, idleCls]) => (
+                      <button
+                        key={m}
+                        type="button"
+                        data-testid={`tlc-detect-mode-${m}`}
+                        onClick={() => handleSetDetectMode(m)}
+                        className={`py-2 px-2.5 rounded-xl border text-xs font-black cursor-pointer flex items-center justify-between gap-1 transition-colors ${
+                          state.detectMode === m ? activeCls : idleCls
+                        }`}
+                      >
+                        <ChemText>{label}</ChemText>
+                        {visited && m !== 'visible' && (
+                          <span className={state.detectMode === m ? 'text-white/90' : 'text-emerald-700'}>✓</span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* 3. Compact Action Row: Pencil Spot-Tracing + Traced Count + Next Stage CTA */}
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1 border-t border-slate-100">
                     <button
-                      key={m}
                       type="button"
-                      onClick={() => handleSetDetectMode(m)}
-                      className={`py-2.5 px-2.5 rounded-xl border text-xs sm:text-[13px] font-black cursor-pointer flex items-center justify-between gap-1 ${
-                        state.detectMode === m
-                          ? 'bg-slate-900 text-white border-slate-900'
-                          : 'bg-slate-50 text-slate-800 border-slate-200'
+                      data-testid="tlc-trace-mode-btn"
+                      onClick={() => setTraceMode((v) => !v)}
+                      className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-extrabold cursor-pointer transition-colors ${
+                        traceMode
+                          ? 'bg-teal-700 border-teal-700 text-white'
+                          : 'bg-slate-50 border-slate-300 text-slate-800 hover:bg-slate-100'
                       }`}
                     >
-                      <ChemText>{label}</ChemText>
-                      {visited && m !== 'visible' && (
-                        <span className={state.detectMode === m ? 'text-emerald-300' : 'text-emerald-600'}>✓</span>
-                      )}
+                      {isAr ? 'تحديد البقع بالرصاص' : 'Trace Spots'}
                     </button>
-                  ))}
+
+                    <span className="px-2 py-1 rounded-lg bg-slate-100 text-[11px] font-extrabold text-slate-700 whitespace-nowrap">
+                      {isAr ? 'محدّدة: ' : 'Traced: '}
+                      <span dir="ltr" className="inline-block font-mono [unicode-bidi:isolate]">
+                        {tracedCount}/6
+                      </span>
+                    </span>
+
+                    {(visitedAny || state.mode === 'exam') && (
+                      <button
+                        type="button"
+                        data-testid="tlc-goto-rf-btn"
+                        onClick={() => setState((prev) => ({ ...prev, stage: 'rf' }))}
+                        className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-extrabold text-xs cursor-pointer transition-colors flex items-center justify-center gap-1"
+                      >
+                        {isAr ? (
+                          <>
+                            <span>التالي: حساب </span>
+                            <ChemText>Rf</ChemText>
+                            <span aria-hidden="true">←</span>
+                          </>
+                        ) : (
+                          'Next: Rf Analysis →'
+                        )}
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
-            )}
+              );
+            })()}
 
             {/* Stage 5 Quantitative Rf Entry & Diagnosis Form */}
             {state.stage === 'rf' && (

@@ -249,9 +249,39 @@ export function getSpecimenById(id: BiomoleculeSpecimenId): BiomoleculeSpecimen 
   return BIOMOLECULE_SPECIMENS.find((s) => s.id === id) ?? BIOMOLECULE_SPECIMENS[0];
 }
 
-export function selectRandomSpecimenId(rng: () => number = Math.random): BiomoleculeSpecimenId {
-  const idx = Math.floor(rng() * BIOMOLECULE_SPECIMENS.length) % BIOMOLECULE_SPECIMENS.length;
-  return BIOMOLECULE_SPECIMENS[Math.max(0, idx)].id;
+export function selectRandomSpecimenId(
+  excludeId?: BiomoleculeSpecimenId | string,
+  rng: () => number = Math.random
+): BiomoleculeSpecimenId {
+  const pool = excludeId
+    ? BIOMOLECULE_SPECIMENS.filter((s) => s.id !== excludeId)
+    : BIOMOLECULE_SPECIMENS;
+  const activePool = pool.length > 0 ? pool : BIOMOLECULE_SPECIMENS;
+  const raw = Math.max(0, Math.min(0.999999999, rng()));
+  const idx = Math.floor(raw * activePool.length);
+  return activePool[idx].id;
+}
+
+/** Pick a uniformly random biomolecule specimen, never repeating `excludeId` immediately. */
+export function pickRandomBiomoleculeSample(
+  excludeId?: BiomoleculeSpecimenId | string,
+  rng: () => number = Math.random
+): BiomoleculeSpecimen {
+  return getSpecimenById(selectRandomSpecimenId(excludeId, rng));
+}
+
+/** Non-mutating Fisher–Yates shuffle so choice order is randomized once per round. */
+export function shuffleBiomoleculeOptions<T>(
+  items: readonly T[],
+  rng: () => number = Math.random
+): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const raw = Math.max(0, Math.min(0.999999999, rng()));
+    const j = Math.floor(raw * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 export interface AssayTubeState {
@@ -294,10 +324,10 @@ export interface BiomoleculesState {
 
 export function createInitialBiomoleculesState(
   mode: LabMode = 'training',
-  specimenId: BiomoleculeSpecimenId = mode === 'exam'
-    ? selectRandomSpecimenId()
-    : TRAINING_DEFAULT_SPECIMEN_ID
+  specimenId?: BiomoleculeSpecimenId,
+  excludeSpecimenId?: BiomoleculeSpecimenId
 ): BiomoleculesState {
+  const chosenId = specimenId ?? selectRandomSpecimenId(excludeSpecimenId);
   const makeTube = (id: BiomoleculeTubeId): AssayTubeState => ({
     id,
     sampleMl: 0,
@@ -317,7 +347,7 @@ export function createInitialBiomoleculesState(
   return {
     mode,
     scene: 'scene1',
-    specimenId,
+    specimenId: chosenId,
     tubes: {
       t1: makeTube('t1'),
       t2: makeTube('t2'),

@@ -1,4 +1,4 @@
-import simMicroStreak from '../assets/images/sim_micro_streak_1795210785890.jpg';
+import simMicroStreak from '../assets/images/micro_streak_photo_1798671045519.jpg';
 import simFungalMycology from '../assets/images/sim_fungal_mycology_1795210786087.jpg';
 import simAnalyticalHplc from '../assets/images/sim_analytical_hplc_1795210786685.jpg';
 import simBiochemElisa from '../assets/images/sim_biochem_elisa_1795210786557.jpg';

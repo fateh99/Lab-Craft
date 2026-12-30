@@ -54,14 +54,14 @@ import {
   SAMPLE_UNDERFILL_ML,
   TUBE_EXPECTED_REAGENT,
   TUBE_ORDER,
-  TRAINING_DEFAULT_SPECIMEN_ID,
   computeBiomoleculesCue,
   createInitialBiomoleculesState,
   evaluateBiomoleculesLab,
   formatTimerClock,
   getSpecimenById,
+  pickRandomBiomoleculeSample,
   resolveTubeVisual,
-  selectRandomSpecimenId,
+  shuffleBiomoleculeOptions,
   type BenedictReading,
   type BinaryReading,
   type BiomoleculeReagentId,
@@ -173,10 +173,10 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
 
   const initialMode: LabMode = diag?.labMode ?? 'training';
   const [state, setState] = useState<BiomoleculesState>(() =>
-    createInitialBiomoleculesState(
-      initialMode,
-      initialMode === 'exam' ? selectRandomSpecimenId() : TRAINING_DEFAULT_SPECIMEN_ID
-    )
+    createInitialBiomoleculesState(initialMode, pickRandomBiomoleculeSample().id)
+  );
+  const [choiceOrder, setChoiceOrder] = useState<readonly BiomoleculeSpecimenId[]>(() =>
+    shuffleBiomoleculeOptions(BIOMOLECULE_SPECIMENS).map((sp) => sp.id)
   );
   const [labPadOpen, setLabPadOpen] = useState(false);
   const [activeReadTube, setActiveReadTube] = useState<BiomoleculeTubeId>('t1');
@@ -309,10 +309,12 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
     setDragPos(null);
     setPouringTarget(null);
     setActiveMotion(null);
-    setState(
+    setActiveReadTube('t1');
+    setChoiceOrder(shuffleBiomoleculeOptions(BIOMOLECULE_SPECIMENS).map((sp) => sp.id));
+    setState((prev) =>
       createInitialBiomoleculesState(
         nextMode,
-        nextMode === 'exam' ? selectRandomSpecimenId() : TRAINING_DEFAULT_SPECIMEN_ID
+        pickRandomBiomoleculeSample(prev.specimenId).id
       )
     );
     showToast(
@@ -322,8 +324,8 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
           ? 'وضع الامتحان: عيّنة مجهولة عشوائية بدون تلميحات'
           : 'Exam Mode: Random unknown specimen with zero hints'
         : isAr
-          ? 'وضع التدريب: التوجيه التفاعلي مفعّل'
-          : 'Training Mode: Guided cues enabled'
+          ? 'وضع التدريب: عيّنة مجهولة عشوائية مع التوجيه التفاعلي'
+          : 'Training Mode: Random unknown specimen with guided cues'
     );
   }, [isAr, showToast, stopAllPouring]);
 
@@ -336,10 +338,11 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
     setPouringTarget(null);
     setActiveMotion(null);
     setActiveReadTube('t1');
+    setChoiceOrder(shuffleBiomoleculeOptions(BIOMOLECULE_SPECIMENS).map((sp) => sp.id));
     setState((prev) =>
       createInitialBiomoleculesState(
         prev.mode,
-        prev.mode === 'exam' ? selectRandomSpecimenId() : TRAINING_DEFAULT_SPECIMEN_ID
+        pickRandomBiomoleculeSample(prev.specimenId).id
       )
     );
   }, [stopAllPouring]);
@@ -788,7 +791,18 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
         },
         { id: 'p1', color: '#16A34A', badge: '+', label: isAr ? 'أخضر (قليل)' : 'Green (trace)' },
         { id: 'p2', color: '#EA580C', badge: '++', label: isAr ? 'أصفر/برتقالي' : 'Yellow/Orange' },
-        { id: 'p3', color: '#DC2626', badge: '+++', label: isAr ? 'قرميدي Cu₂O' : 'Brick-red Cu₂O' },
+        {
+          id: 'p3',
+          color: '#DC2626',
+          badge: '+++',
+          label: isAr ? (
+            <>
+              قرميدي <LtrToken>Cu₂O</LtrToken>
+            </>
+          ) : (
+            'Brick-red Cu₂O'
+          ),
+        },
       ];
     }
     if (activeReagentId === 'biuret') {
@@ -886,8 +900,8 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
       }`}
     >
       {/* Compact Header */}
-      <header className="shrink-0 h-12 bg-white border-b border-slate-200 px-2 sm:px-4 flex items-center justify-between gap-1.5 z-20">
-        <div className="flex items-center gap-1.5 min-w-0">
+      <header className="shrink-0 h-12 bg-white border-b border-slate-200 px-2 sm:px-4 flex items-center justify-between gap-1.5 z-20 overflow-hidden">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
           <button
             type="button"
             onClick={onExit}
@@ -896,13 +910,13 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
           >
             {isAr ? <ArrowRight className="w-4 h-4" /> : <ArrowLeft className="w-4 h-4" />}
           </button>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1 overflow-hidden">
             <h1 className="text-xs sm:text-sm font-black truncate leading-tight">
               {isAr ? 'الجزيئات الحيوية' : 'Biomolecules'}
             </h1>
             <p
               dir="ltr"
-              className="text-[10.5px] font-bold text-slate-500 whitespace-nowrap leading-tight [unicode-bidi:isolate]"
+              className="text-[9.5px] sm:text-[10.5px] font-bold text-slate-500 truncate leading-tight [unicode-bidi:isolate]"
             >
               Benedict · Biuret · Lugol · Sudan III
             </p>
@@ -1716,7 +1730,8 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
               {isAr ? 'حدّد هوية العيّنة المجهولة:' : 'Identify the Unknown Specimen:'}
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-              {BIOMOLECULE_SPECIMENS.map((sp) => {
+              {choiceOrder.map((spId) => {
+                const sp = getSpecimenById(spId);
                 const chosen = state.selectedSpecimenGuess === sp.id;
                 return (
                   <button
@@ -1730,7 +1745,7 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
                     }`}
                   >
                     <div className="text-[11px] font-black">
-                      {isAr ? sp.name.ar : sp.name.en}
+                      {isAr ? renderChemBidi(sp.name.ar, true) : sp.name.en}
                     </div>
                   </button>
                 );
@@ -1773,7 +1788,13 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
                     : 'Report Logged — Review Diagnostic Notes'}
               </h2>
               <p className="text-xs font-semibold">
-                {isAr ? `العيّنة الفعلية: ${specimen.name.ar}` : `True Specimen: ${specimen.name.en}`}
+                {isAr ? (
+                  <>
+                    العيّنة الفعلية: {renderChemBidi(specimen.name.ar, true)}
+                  </>
+                ) : (
+                  `True Specimen: ${specimen.name.en}`
+                )}
               </p>
             </div>
             <div className="text-center shrink-0 rounded-xl bg-white/90 border border-current/15 px-3 py-2">
@@ -1849,10 +1870,12 @@ export const BiomoleculesQualitativeLab: React.FC<BiomoleculesQualitativeLabProp
           <div className="flex items-center justify-center gap-2 pb-4">
             <button
               type="button"
+              data-testid="bio-new-unknown-btn"
               onClick={handleReset}
-              className="h-10 px-4 rounded-xl bg-slate-900 text-white text-xs font-black cursor-pointer"
+              className="h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
             >
-              {isAr ? 'إعادة التجربة بعيّنة جديدة' : 'Run Again with New Specimen'}
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>{isAr ? 'جرّب عيّنة مجهولة جديدة' : 'Try New Unknown Sample'}</span>
             </button>
           </div>
         </main>

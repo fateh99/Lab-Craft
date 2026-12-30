@@ -1833,8 +1833,8 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'These four assays form the foundation of biochemistry screening for reducing sugars, proteins, starch, and lipids.',
       },
       specimenContext: {
-        ar: 'في التدريب: حليب كامل الدسم (\u2066++ | + | − | +\u2069). في الامتحان: تتغيّر العيّنة عشوائياً بين \u20667\u2069 عيّنات تشمل فخ السكروز غير المرجع (\u2066− | − | − | −\u2069).',
-        en: 'Training defaults to Whole Milk (++ | + | − | +). Exam randomizes across 7 unique specimens including non-reducing sucrose (− | − | − | −).',
+        ar: 'تُختار عيّنة مجهولة عشوائياً في كل محاولة (دون تكرار فوري) من بين \u20667\u2069 عيّنات قياسية تشمل فخ السكروز غير المرجع (\u2066− | − | − | −\u2069).',
+        en: 'Both modes pick a random unknown (no immediate repeat) from 7 unique specimens including non-reducing sucrose (− | − | − | −).',
       },
       keyEquipment: [
         { ar: 'حمام مائي حراري (\u206695.0 °C\u2069) بمؤقت رقمي وزر \u2066START\u2069 على الجهاز', en: 'Boiling water bath (95.0 °C) with digital timer & physical START pad' },
@@ -1891,6 +1891,10 @@ export const PHARMA_CHEM_LAB_PAD = {
         {
           formula: 'I₃⁻ + Amylose helix ⇌ Blue-Black Complex (Δ reverses!)',
           description: { ar: 'تداخل ثلاثي اليوديد داخل حلزون النشاء عند حرارة الغرفة.', en: 'Triiodide intercalation inside amylose at room temperature.' },
+        },
+        {
+          formula: '% w/v = (m_solute [g] / V_total [mL]) × 100  →  2% w/v = 2.0 g / 100 mL',
+          description: { ar: 'مثال حساب تركيز محلول قياسي (% وزن/حجم): إذابة 2.0 g في 100 mL محلول.', en: 'Generic % w/v prep example: dissolve 2.0 g solute to a final volume of 100 mL.' },
         },
       ],
       acceptanceCriteria: [

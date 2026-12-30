@@ -41,6 +41,7 @@ export interface TlcWorkbenchSvgProps {
   onPlacePlateOnMat: (usedBareHand: boolean, xCm?: number, yCm?: number) => void;
   onSelectWritingTool: (tool: TlcWritingTool) => void;
   onDrawOriginLine: (originCm: number, usedInkPen: boolean, gouged: boolean) => void;
+  onUndoOriginLine?: () => void;
   onPickFreshCapillary: () => void;
   onDipCapillary: (vialId: TlcVialId) => void;
   onDepositSpot: (xCm: number, holdMs: number) => void;
@@ -51,6 +52,8 @@ export interface TlcWorkbenchSvgProps {
   onSetDetectMode: (mode: TlcDetectMode) => void;
   onTogglePlateInIodine: (inJar: boolean) => void;
   onTraceSpot: (spotId: string) => void;
+  traceMode?: boolean;
+  onToggleTraceMode?: () => void;
   onMoveRuler: (zeroMmFromBottom: number, anchor: 'origin' | 'plate_bottom' | 'free') => void;
   onNotifyHint?: (msgAr: string, msgEn: string) => void;
 }
@@ -75,14 +78,25 @@ const BOTTLE_HOMES: Record<TlcSolventId, { x: number; y: number }> = {
   acetic_acid: { x: 242, y: 156 },
 };
 
-const VIAL_POSITIONS: Record<TlcVialId, { x: number; y: number; color: string }> = {
-  S1: { x: 64, y: 332, color: '#0284C7' },
-  S2: { x: 120, y: 332, color: '#0D9488' },
-  S3: { x: 176, y: 332, color: '#7C3AED' },
-  S4: { x: 232, y: 332, color: '#DB2777' },
-  U: { x: 296, y: 332, color: '#D97706' },
-  Lim: { x: 356, y: 332, color: '#059669' },
+// Stage 2 portrait-tuned geometry (viewBox="8 8 424 468")
+const S2_PLATE = { x: 62, y: 88, w: 222, h: 274 } as const; // 27.4 px/cm vertically, 26.43 px/cm horizontally
+const S2_PX_PER_CM_Y = S2_PLATE.h / 10;
+const S2_VIAL_Y = 428;
+const S2_VIAL_POSITIONS: Record<
+  TlcVialId,
+  { x: number; y: number; color: string; liquidTint: string; conc: string }
+> = {
+  S1: { x: 56, y: S2_VIAL_Y, color: '#0284C7', liquidTint: '#BAE6FD', conc: '1.0' },
+  S2: { x: 122, y: S2_VIAL_Y, color: '#0D9488', liquidTint: '#99F6E4', conc: '1.0' },
+  S3: { x: 188, y: S2_VIAL_Y, color: '#7C3AED', liquidTint: '#DDD6FE', conc: '1.0' },
+  S4: { x: 254, y: S2_VIAL_Y, color: '#DB2777', liquidTint: '#FBCFE8', conc: '1.0' },
+  U: { x: 320, y: S2_VIAL_Y, color: '#D97706', liquidTint: '#FDE68A', conc: '10' },
+  Lim: { x: 386, y: S2_VIAL_Y, color: '#059669', liquidTint: '#A7F3D0', conc: '0.1' },
 };
+const S2_RACK_CENTER = { x: 377, y: 88 } as const;
+const S2_ACTIVE_CAP_HOME = { x: 377, y: 178 } as const;
+const S2_BIN_RECT = { x: 334, y: 230, w: 86, h: 144 } as const;
+const S2_WRITER_HOME = { x: 40, y: 318 } as const;
 
 function getSvgPoint(
   svg: SVGSVGElement | null,
@@ -311,6 +325,7 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
   onPlacePlateOnMat,
   onSelectWritingTool,
   onDrawOriginLine,
+  onUndoOriginLine,
   onPickFreshCapillary,
   onDipCapillary,
   onDepositSpot,
@@ -321,12 +336,15 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
   onSetDetectMode,
   onTogglePlateInIodine,
   onTraceSpot,
+  traceMode = false,
+  onToggleTraceMode,
   onMoveRuler,
   onNotifyHint,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
   const [dragItem, setDragItem] = useState<DragItem>(null);
   const [dragPos, setDragPos] = useState<{ x: number; y: number }>({ x: 300, y: 195 });
+  const dragPosRef = useRef<{ x: number; y: number }>({ x: 300, y: 195 });
   const grabOffsetRef = useRef<{ dx: number; dy: number }>({ dx: 0, dy: 0 });
   const isTouchRef = useRef<boolean>(false);
 
@@ -342,12 +360,29 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
   const stateRef = useRef<TlcState>(state);
   stateRef.current = state;
 
-  // Stage 2 spot-dry-spot hold state
+  // Stage 2 spot-dry-spot hold & tactile drag feedback state
   const [holdingSpotLane, setHoldingSpotLane] = useState<TlcVialId | null>(null);
   const [holdElapsedMs, setHoldElapsedMs] = useState<number>(0);
-  const [evapPuff, setEvapPuff] = useState<{ x: number; y: number; key: number } | null>(null);
+  const [evapPuff, setEvapPuff] = useState<{ x: number; y: number; r: number; key: number } | null>(null);
+  const [wickVialHover, setWickVialHover] = useState<{ vialId: TlcVialId; pct: number } | null>(null);
+  const [binHover, setBinHover] = useState<boolean>(false);
+  const [binFlash, setBinFlash] = useState<number>(0);
+  const [capDragOrigin, setCapDragOrigin] = useState<'fresh' | 'active'>('active');
+  const [capOverLane, setCapOverLane] = useState<{ laneId: TlcVialId | null; x: number; y: number; xCm: number } | null>(null);
+  const [capPlateHoldMs, setCapPlateHoldMs] = useState<number>(0);
+  const [liveDraw, setLiveDraw] = useState<{ x1: number; x2: number; y: number } | null>(null);
+  const [plateMatHover, setPlateMatHover] = useState<boolean>(false);
+
   const holdTimerRef = useRef<number | null>(null);
   const holdStartRef = useRef<number>(0);
+  const wickTimerRef = useRef<number | null>(null);
+  const wickVialRef = useRef<TlcVialId | null>(null);
+  const wickDoneVialRef = useRef<TlcVialId | null>(null);
+  const capHoldStartRef = useRef<number | null>(null);
+  const capHoldTimerRef = useRef<number | null>(null);
+  const capPickedFreshRef = useRef<boolean>(false);
+  const liveDrawRef = useRef<{ x1: number; x2: number; y: number } | null>(null);
+  const evapTimerRef = useRef<number | null>(null);
 
   // Stage 5 interactive reading crosshair
   const [selectedReading, setSelectedReading] = useState<{
@@ -387,15 +422,45 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
     setHoldElapsedMs(0);
   }, []);
 
+  const stopWickAnim = useCallback(() => {
+    if (wickTimerRef.current !== null) {
+      window.clearInterval(wickTimerRef.current);
+      wickTimerRef.current = null;
+    }
+    wickVialRef.current = null;
+    setWickVialHover(null);
+  }, []);
+
+  const stopCapPlateHold = useCallback(() => {
+    if (capHoldTimerRef.current !== null) {
+      window.clearInterval(capHoldTimerRef.current);
+      capHoldTimerRef.current = null;
+    }
+    capHoldStartRef.current = null;
+    setCapPlateHoldMs(0);
+    setCapOverLane(null);
+  }, []);
+
   useEffect(() => {
     return () => {
       stopPourLoop();
       stopHoldSpot();
+      stopWickAnim();
+      stopCapPlateHold();
       if (pourPulseTimerRef.current !== null) {
         window.clearTimeout(pourPulseTimerRef.current);
       }
+      if (evapTimerRef.current !== null) {
+        window.clearTimeout(evapTimerRef.current);
+      }
     };
-  }, [stopPourLoop, stopHoldSpot, state.stage]);
+  }, [stopPourLoop, stopHoldSpot, stopWickAnim, stopCapPlateHold, state.stage]);
+
+  const triggerWetSpotDry = useCallback((x: number, y: number, r: number) => {
+    if (evapTimerRef.current !== null) window.clearTimeout(evapTimerRef.current);
+    setEvapPuff({ x, y, r, key: Date.now() });
+    evapTimerRef.current = window.setTimeout(() => setEvapPuff(null), 1450);
+  }, []);
 
   const triggerPourCompletePulse = useCallback((solventId: TlcSolventId) => {
     setPourPulseSolvent(solventId);
@@ -521,6 +586,7 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
       const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY);
       grabOffsetRef.current = { dx: pt.x - anchorX, dy: pt.y - anchorY };
       setDragItem(item);
+      dragPosRef.current = { x: anchorX, y: anchorY };
       setDragPos({ x: anchorX, y: anchorY });
       svgRef.current?.setPointerCapture?.(e.pointerId);
     },
@@ -531,9 +597,12 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
     (e: React.PointerEvent<SVGSVGElement>) => {
       if (!dragItem) return;
       const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY);
-      const touchLift = isTouchRef.current ? -20 : 0;
+      const isFineTool =
+        dragItem.kind === 'capillary' || dragItem.kind === 'origin_writer';
+      const touchLift = isTouchRef.current ? (isFineTool ? -28 : -20) : 0;
       const x = pt.x - grabOffsetRef.current.dx;
       const y = pt.y - grabOffsetRef.current.dy + touchLift;
+      dragPosRef.current = { x, y };
       setDragPos({ x, y });
 
       // Live Stage 1 continuous pouring zones (generous rim target for all 3 bottles including AcOH!)
@@ -551,6 +620,115 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
         } else if (pouringCylinder) {
           stopPourLoop();
         }
+      } else if (dragItem.kind === 'plate_to_mat') {
+        const overMat =
+          x > S2_PLATE.x - 40 &&
+          x < S2_PLATE.x + S2_PLATE.w + 40 &&
+          y > S2_PLATE.y - 30 &&
+          y < S2_PLATE.y + S2_PLATE.h + 30;
+        setPlateMatHover(overMat);
+      } else if (dragItem.kind === 'origin_writer') {
+        // Real live graphite/ink baseline drawing across lower section of plate!
+        const minY = S2_PLATE.y + S2_PLATE.h - 2.6 * S2_PX_PER_CM_Y;
+        const maxY = S2_PLATE.y + S2_PLATE.h - 0.35 * S2_PX_PER_CM_Y;
+        const insideX = x >= S2_PLATE.x + 2 && x <= S2_PLATE.x + S2_PLATE.w - 2;
+        const insideY = y >= minY && y <= maxY + 14;
+        if (insideX && insideY) {
+          const clampedX = Math.max(S2_PLATE.x + 6, Math.min(S2_PLATE.x + S2_PLATE.w - 6, x));
+          const clampedY = Math.max(minY, Math.min(S2_PLATE.y + S2_PLATE.h - 8, y));
+          const cur = liveDrawRef.current;
+          const nextLine = cur
+            ? {
+                x1: Math.min(cur.x1, clampedX),
+                x2: Math.max(cur.x2, clampedX),
+                y: clampedY,
+              }
+            : { x1: clampedX, x2: clampedX, y: clampedY };
+          liveDrawRef.current = nextLine;
+          setLiveDraw(nextLine);
+        }
+      } else if (dragItem.kind === 'capillary') {
+        // 1. Glass waste bin hover feedback (lid opens!)
+        const overBin =
+          x >= S2_BIN_RECT.x - 16 &&
+          x <= S2_BIN_RECT.x + S2_BIN_RECT.w + 16 &&
+          y >= S2_BIN_RECT.y - 24 &&
+          y <= S2_BIN_RECT.y + S2_BIN_RECT.h + 18;
+        setBinHover(overBin);
+
+        // 2. Vial mouth hover & live 250 ms liquid wicking animation
+        const hitVial = (Object.keys(S2_VIAL_POSITIONS) as TlcVialId[]).find((vid) => {
+          const vp = S2_VIAL_POSITIONS[vid];
+          return Math.abs(x - vp.x) < 30 && y >= vp.y - 68 && y <= vp.y + 38;
+        });
+        if (hitVial) {
+          stopCapPlateHold();
+          if (wickVialRef.current !== hitVial && wickDoneVialRef.current !== hitVial) {
+            stopWickAnim();
+            wickVialRef.current = hitVial;
+            const startedAt = performance.now();
+            setWickVialHover({ vialId: hitVial, pct: 18 });
+            wickTimerRef.current = window.setInterval(() => {
+              const pct = Math.min(100, Math.round(((performance.now() - startedAt) / 250) * 100));
+              setWickVialHover({ vialId: hitVial, pct });
+              if (pct >= 100) {
+                if (wickTimerRef.current !== null) {
+                  window.clearInterval(wickTimerRef.current);
+                  wickTimerRef.current = null;
+                }
+                wickDoneVialRef.current = hitVial;
+                if (capPickedFreshRef.current) {
+                  onPickFreshCapillary();
+                  capPickedFreshRef.current = false;
+                }
+                onDipCapillary(hitVial);
+              }
+            }, 25);
+          }
+        } else {
+          if (wickVialRef.current) stopWickAnim();
+          wickDoneVialRef.current = null;
+        }
+
+        // 3. Hovering a loaded capillary over the plate baseline tracks alignment & hold-to-overload!
+        const s = stateRef.current;
+        const originY = S2_PLATE.y + S2_PLATE.h - s.originLineCm * S2_PX_PER_CM_Y;
+        const overBaseline =
+          s.plateOnMat &&
+          s.originLineDrawn &&
+          Boolean(s.capillaryLoadedVial || wickDoneVialRef.current) &&
+          x >= S2_PLATE.x &&
+          x <= S2_PLATE.x + S2_PLATE.w &&
+          Math.abs(y - originY) <= 44;
+
+        if (overBaseline) {
+          const rawXCm = ((x - S2_PLATE.x) / S2_PLATE.w) * 8.4;
+          const nearest = TLC_LANES.reduce((best, lane) =>
+            Math.abs(lane.xCm - rawXCm) < Math.abs(best.xCm - rawXCm) ? lane : best
+          );
+          const snapped = Math.abs(nearest.xCm - rawXCm) < 0.52;
+          const laneId = snapped ? nearest.id : null;
+          const snappedX = snapped
+            ? S2_PLATE.x + (nearest.xCm / 8.4) * S2_PLATE.w
+            : x;
+          setCapOverLane({
+            laneId,
+            x: snappedX,
+            y: originY,
+            xCm: snapped ? nearest.xCm : Number(Math.max(0.25, Math.min(8.15, rawXCm)).toFixed(2)),
+          });
+          if (capHoldStartRef.current === null) {
+            capHoldStartRef.current = performance.now();
+            setCapPlateHoldMs(0);
+            capHoldTimerRef.current = window.setInterval(() => {
+              if (capHoldStartRef.current !== null) {
+                setCapPlateHoldMs(Math.round(performance.now() - capHoldStartRef.current));
+              }
+            }, 45);
+          }
+        } else if (capHoldStartRef.current !== null || capOverLane) {
+          stopCapPlateHold();
+        }
       } else if (dragItem.kind === 'ruler') {
         // Plate in Stage 5 sits at y=36..326 (height 290px = 100 mm -> 2.9 px/mm)
         const bottomY = 326;
@@ -558,7 +736,19 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
         setRulerPreviewZeroMm(Number(mmFromBottom.toFixed(1)));
       }
     },
-    [activePourSolvent, dragItem, pouringCylinder, startBottlePour, startCylinderPour, stopPourLoop]
+    [
+      activePourSolvent,
+      capOverLane,
+      dragItem,
+      onDipCapillary,
+      onPickFreshCapillary,
+      pouringCylinder,
+      startBottlePour,
+      startCylinderPour,
+      stopCapPlateHold,
+      stopPourLoop,
+      stopWickAnim,
+    ]
   );
 
   const finishDrag = useCallback(
@@ -570,7 +760,7 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
         // ignore release if capture lost
       }
 
-      const { x, y } = dragPos;
+      const { x, y } = dragPosRef.current;
       stopPourLoop();
 
       if (dragItem.kind === 'wick') {
@@ -586,50 +776,91 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
           else onToggleChamberLid(false);
         }
       } else if (dragItem.kind === 'plate_to_mat') {
-        if (x > 160 && x < 540 && y > 35 && y < 290) {
+        setPlateMatHover(false);
+        if (
+          x > S2_PLATE.x - 46 &&
+          x < S2_PLATE.x + S2_PLATE.w + 46 &&
+          y > S2_PLATE.y - 36 &&
+          y < S2_PLATE.y + S2_PLATE.h + 36
+        ) {
           onPlacePlateOnMat(state.handlingTool === 'bare_hand', 4.2, 5.2);
         }
       } else if (dragItem.kind === 'origin_writer') {
-        // Plate sits at x=216..480, y=38..258 (height 220px = 10 cm -> 22px/cm)
-        if (x > 180 && x < 520 && y > 165 && y < 268) {
-          const originCm = Math.max(0.4, Math.min(2.6, (258 - y) / 22));
-          const gouged = state.writingTool === 'pencil' && y > 246;
+        const drawn = liveDrawRef.current;
+        liveDrawRef.current = null;
+        setLiveDraw(null);
+        if (drawn && drawn.x2 - drawn.x1 >= 24) {
+          const originCm = Math.max(
+            0.4,
+            Math.min(2.6, (S2_PLATE.y + S2_PLATE.h - drawn.y) / S2_PX_PER_CM_Y)
+          );
+          const gouged = state.writingTool === 'pencil' && originCm < 0.65;
           onDrawOriginLine(
             Number(originCm.toFixed(2)),
             state.writingTool === 'ink_pen',
             gouged
           );
+        } else if (
+          x >= S2_PLATE.x + 6 &&
+          x <= S2_PLATE.x + S2_PLATE.w - 6 &&
+          y >= S2_PLATE.y + S2_PLATE.h - 2.6 * S2_PX_PER_CM_Y &&
+          y <= S2_PLATE.y + S2_PLATE.h - 6
+        ) {
+          // Gentle prompt so learners understand dragging horizontally draws the baseline
+          onNotifyHint?.(
+            'اسحب القلم أفقياً عبر عرض الصفيحة لرسم خط الأساس.',
+            'Drag the tool horizontally across the plate to draw the baseline.'
+          );
         }
       } else if (dragItem.kind === 'capillary') {
-        // Drop onto glass waste bin (x=540, y=318)
-        if (x > 495 && y > 250) {
+        const holdElapsed =
+          capHoldStartRef.current !== null
+            ? Math.max(150, Math.round(performance.now() - capHoldStartRef.current))
+            : 260;
+        const activeLane = capOverLane;
+        const overBin =
+          x >= S2_BIN_RECT.x - 16 &&
+          x <= S2_BIN_RECT.x + S2_BIN_RECT.w + 16 &&
+          y >= S2_BIN_RECT.y - 24 &&
+          y <= S2_BIN_RECT.y + S2_BIN_RECT.h + 18;
+        const hitVial = (Object.keys(S2_VIAL_POSITIONS) as TlcVialId[]).find((vid) => {
+          const vp = S2_VIAL_POSITIONS[vid];
+          return Math.abs(x - vp.x) < 30 && y >= vp.y - 68 && y <= vp.y + 38;
+        });
+
+        stopWickAnim();
+        stopCapPlateHold();
+        setBinHover(false);
+
+        if (overBin) {
           onDiscardCapillary();
-        } else {
-          // Check dip into any vial
-          const hitVial = (Object.keys(VIAL_POSITIONS) as TlcVialId[]).find((vid) => {
-            const vp = VIAL_POSITIONS[vid];
-            return Math.hypot(x - vp.x, y - (vp.y - 10)) < 36;
-          });
-          if (hitVial) {
-            onDipCapillary(hitVial);
-          } else if (
-            state.plateOnMat &&
-            state.originLineDrawn &&
-            state.capillaryLoadedVial &&
-            x > 210 &&
-            x < 488 &&
-            y > 165 &&
-            y < 268
-          ) {
-            // Convert X to cm along 8.4 cm wide plate
-            const xCm = Number(
-              Math.max(0.2, Math.min(8.2, ((x - 216) / 264) * 8.4)).toFixed(2)
-            );
-            const holdMs = 260;
-            onDepositSpot(xCm, holdMs);
-            setEvapPuff({ x, y: 258 - state.originLineCm * 22, key: Date.now() });
+          setBinFlash(Date.now());
+        } else if (hitVial) {
+          // Two-step drag support: releasing directly on a vial finishes wicking & docks loaded capillary!
+          if (capPickedFreshRef.current) {
+            onPickFreshCapillary();
           }
+          if (wickDoneVialRef.current !== hitVial) {
+            onDipCapillary(hitVial);
+          }
+        } else if (
+          activeLane &&
+          stateRef.current.plateOnMat &&
+          stateRef.current.originLineDrawn &&
+          stateRef.current.capillaryLoadedVial
+        ) {
+          onDepositSpot(activeLane.xCm, holdElapsed);
+          triggerWetSpotDry(
+            activeLane.x,
+            activeLane.y,
+            holdElapsed > 720 ? 12 : 7.5
+          );
+        } else if (capPickedFreshRef.current && !hitVial) {
+          // Picking up from the fresh rack and releasing anywhere picks a clean capillary
+          onPickFreshCapillary();
         }
+        wickDoneVialRef.current = null;
+        capPickedFreshRef.current = false;
       } else if (dragItem.kind === 'plate_chamber') {
         const overChamber = x < 310 && y > 55 && y < 320;
         const overMat = x > 320 && y > 100 && y < 340;
@@ -657,7 +888,8 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
           onMarkWetFront();
         }
       } else if (dragItem.kind === 'plate_iodine') {
-        if (x > 380) {
+        // Full-focus cylindrical glass I2 jar: lower plate past y=205 to insert, lift above y=185 to air-fade
+        if (y > 205) {
           onTogglePlateInIodine(true);
         } else {
           onTogglePlateInIodine(false);
@@ -678,8 +910,8 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
       setDragItem(null);
     },
     [
+      capOverLane,
       dragItem,
-      dragPos,
       onDepositSpot,
       onDipCapillary,
       onDiscardCapillary,
@@ -689,21 +921,21 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
       onMovePlateInChamber,
       onMoveRuler,
       onNotifyHint,
+      onPickFreshCapillary,
       onPlacePlateOnMat,
       onToggleChamberLid,
       onTogglePlateInIodine,
       rulerPreviewZeroMm,
-      state.capillaryLoadedVial,
       state.handlingTool,
       state.lidOnChamber,
       state.originLineCm,
-      state.originLineDrawn,
       state.plateInChamber,
-      state.plateOnMat,
-      state.rulerZeroMmFromBottom,
       state.stage,
       state.writingTool,
+      stopCapPlateHold,
       stopPourLoop,
+      stopWickAnim,
+      triggerWetSpotDry,
     ]
   );
 
@@ -724,23 +956,22 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
       holdTimerRef.current = window.setInterval(() => {
         setHoldElapsedMs(Math.round(performance.now() - holdStartRef.current));
       }, 45);
-      // Store xCm in data attribute? Capture closure on window pointerup
       const onUp = () => {
         window.removeEventListener('pointerup', onUp);
         window.removeEventListener('pointercancel', onUp);
         const elapsed = Math.max(120, Math.round(performance.now() - holdStartRef.current));
         stopHoldSpot();
         onDepositSpot(xCm, elapsed);
-        setEvapPuff({
-          x: 216 + (xCm / 8.4) * 264,
-          y: 258 - stateRef.current.originLineCm * 22,
-          key: Date.now(),
-        });
+        triggerWetSpotDry(
+          S2_PLATE.x + (xCm / 8.4) * S2_PLATE.w,
+          S2_PLATE.y + S2_PLATE.h - stateRef.current.originLineCm * S2_PX_PER_CM_Y,
+          elapsed > 720 ? 12 : 7.5
+        );
       };
       window.addEventListener('pointerup', onUp, { once: true });
       window.addEventListener('pointercancel', onUp, { once: true });
     },
-    [onDepositSpot, onNotifyHint, state.capillaryLoadedVial, state.originLineDrawn, state.plateOnMat, stopHoldSpot]
+    [onDepositSpot, onNotifyHint, state.capillaryLoadedVial, state.originLineDrawn, state.plateOnMat, stopHoldSpot, triggerWetSpotDry]
   );
 
   // Ghost drag cue arrow (Training Mode only!)
@@ -1204,237 +1435,477 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
   };
 
   /* -------------------------------------------------------------------------- */
-  /* STAGE 2: Plate Handling, Pencil Baseline & Capillary Spotting              */
+  /* STAGE 2: Portrait Plate Handling, Live Baseline Drawing & Drag Spotting    */
   /* -------------------------------------------------------------------------- */
   const renderSpotStage = () => {
-    const plateX = 216;
-    const plateY = 38;
-    const plateW = 264;
-    const plateH = 220;
-    const originY = plateY + plateH - state.originLineCm * 22;
+    const px = S2_PLATE.x;
+    const py = S2_PLATE.y;
+    const pw = S2_PLATE.w;
+    const ph = S2_PLATE.h;
+    const originY = py + ph - state.originLineCm * S2_PX_PER_CM_Y;
+    const isTraining = state.mode === 'training';
+    const loadedVial = state.capillaryLoadedVial;
+    const loadedColor = loadedVial ? S2_VIAL_POSITIONS[loadedVial].color : null;
+    const isCapDragging = dragItem?.kind === 'capillary';
+    const isWriterDragging = dragItem?.kind === 'origin_writer';
+    const isPlateDragging = dragItem?.kind === 'plate_to_mat';
 
-    const capPos =
-      dragItem?.kind === 'capillary'
-        ? { x: dragPos.x, y: dragPos.y }
-        : { x: 462, y: 318 };
+    // Determine liquid tip color & fill ratio during live wicking or loaded dock
+    const activeWickColor = wickVialHover
+      ? S2_VIAL_POSITIONS[wickVialHover.vialId].color
+      : loadedColor;
+    const activeWickRatio = wickVialHover
+      ? wickVialHover.pct / 100
+      : loadedVial
+      ? 1
+      : 0;
+
+    // Neutral styling in Exam Mode so NO tool card hints at the right answer
+    const toolCardStyle = (selected: boolean) => {
+      if (selected) {
+        return isTraining
+          ? { fill: '#E0F2FE', stroke: '#0284C7', sw: 2 }
+          : { fill: '#E2E8F0', stroke: '#334155', sw: 2 };
+      }
+      return { fill: '#FFFFFF', stroke: '#CBD5E1', sw: 1.4 };
+    };
+
+    const drawYCm = liveDraw
+      ? Math.max(0.4, Math.min(2.6, (py + ph - liveDraw.y) / S2_PX_PER_CM_Y))
+      : state.originLineCm;
+    const writerColor = state.writingTool === 'ink_pen' ? '#2563EB' : '#475569';
 
     return (
       <g>
-        <rect x={14} y={14} width={572} height={362} rx={14} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth={1.5} />
+        <defs>
+          {/* Subtle matte-white silica grain texture */}
+          <pattern id="tlc-silica-grain" width="10" height="10" patternUnits="userSpaceOnUse">
+            <rect width="10" height="10" fill="#FCFCFD" />
+            <circle cx="2" cy="3" r="0.55" fill="#E2E8F0" />
+            <circle cx="7" cy="2" r="0.45" fill="#E2E8F0" />
+            <circle cx="5" cy="8" r="0.5" fill="#CBD5E1" opacity="0.55" />
+            <circle cx="9" cy="6" r="0.4" fill="#E2E8F0" />
+          </pattern>
+          <filter id="tlc-lift-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#0F172A" floodOpacity="0.22" />
+          </filter>
+          <radialGradient id="tlc-wet-sheen">
+            <stop offset="0%" stopColor="#94A3B8" stopOpacity="0.34" />
+            <stop offset="68%" stopColor="#CBD5E1" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#64748B" stopOpacity="0.06" />
+          </radialGradient>
+        </defs>
 
-        {/* Left Tool Tray: Handling & Writing tools */}
+        {/* LAYER 1: Outer bench & mat */}
+        <rect x={12} y={12} width={416} height={460} rx={14} fill="#F8FAFC" stroke="#CBD5E1" strokeWidth={1.4} />
+
+        {/* Top 4 Tool Cards (Handling pair | Writing pair — neutral in Exam Mode!) */}
         <g>
-          <rect x={26} y={30} width={154} height={228} rx={12} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={1.6} />
-          <text x={103} y={54} textAnchor="middle" fontSize={12.5} fontWeight={900} fill="#0F172A">
-            {isAr ? 'أدوات الصفيحة' : 'Plate Tools'}
-          </text>
+          {/* Tweezers */}
+          {(() => {
+            const st = toolCardStyle(state.handlingTool === 'tweezers');
+            return (
+              <g
+                data-testid="tlc-tool-tweezers"
+                style={{ cursor: 'pointer' }}
+                onClick={() => onSelectHandlingTool('tweezers')}
+              >
+                <rect x={20} y={20} width={72} height={48} rx={10} fill={st.fill} stroke={st.stroke} strokeWidth={st.sw} />
+                <g transform="translate(56, 37)" stroke="#334155" strokeWidth={1.7} fill="none" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M -9 -6 L 8 4 M -9 6 L 8 4" />
+                  <circle cx={-9} cy={0} r={1.8} fill="#64748B" stroke="none" />
+                </g>
+                <text x={56} y={59} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
+                  {isAr ? 'ملقط' : 'Tweezers'}
+                </text>
+              </g>
+            );
+          })()}
 
-          {/* Handling toggle: Tweezers vs Bare Hand */}
-          <g
-            style={{ cursor: 'pointer' }}
-            onClick={() => onSelectHandlingTool('tweezers')}
-          >
-            <rect
-              x={36}
-              y={66}
-              width={65}
-              height={48}
-              rx={9}
-              fill={state.handlingTool === 'tweezers' ? '#E0F2FE' : '#F1F5F9'}
-              stroke={state.handlingTool === 'tweezers' ? '#0284C7' : '#CBD5E1'}
-              strokeWidth={1.8}
-            />
-            <text x={68.5} y={88} textAnchor="middle" fontSize={15}>🔧</text>
-            <text x={68.5} y={106} textAnchor="middle" fontSize={11} fontWeight={800} fill="#0F172A">
-              {isAr ? 'ملقط' : 'Tweezers'}
-            </text>
-          </g>
-          <g
-            style={{ cursor: 'pointer' }}
-            onClick={() => onSelectHandlingTool('bare_hand')}
-          >
-            <rect
-              x={106}
-              y={66}
-              width={65}
-              height={48}
-              rx={9}
-              fill={state.handlingTool === 'bare_hand' ? '#FEE2E2' : '#F1F5F9'}
-              stroke={state.handlingTool === 'bare_hand' ? '#DC2626' : '#CBD5E1'}
-              strokeWidth={1.8}
-            />
-            <text x={138.5} y={88} textAnchor="middle" fontSize={15}>✋</text>
-            <text x={138.5} y={106} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
-              {isAr ? 'يد عارية' : 'Bare hand'}
-            </text>
-          </g>
+          {/* Bare Hand */}
+          {(() => {
+            const st = toolCardStyle(state.handlingTool === 'bare_hand');
+            return (
+              <g
+                data-testid="tlc-tool-bare-hand"
+                style={{ cursor: 'pointer' }}
+                onClick={() => onSelectHandlingTool('bare_hand')}
+              >
+                <rect x={97} y={20} width={72} height={48} rx={10} fill={st.fill} stroke={st.stroke} strokeWidth={st.sw} />
+                <g transform="translate(133, 36)" fill="#F1C6A7" stroke="#64748B" strokeWidth={1.1}>
+                  <rect x={-6} y={-2} width={12} height={9} rx={3.5} />
+                  <line x1={-4.5} y1={-2} x2={-4.5} y2={-7} stroke="#64748B" strokeWidth={2.2} strokeLinecap="round" />
+                  <line x1={-1.5} y1={-2} x2={-1.5} y2={-8.5} stroke="#64748B" strokeWidth={2.2} strokeLinecap="round" />
+                  <line x1={1.5} y1={-2} x2={1.5} y2={-8} stroke="#64748B" strokeWidth={2.2} strokeLinecap="round" />
+                  <line x1={4.5} y1={-2} x2={4.5} y2={-6.5} stroke="#64748B" strokeWidth={2.2} strokeLinecap="round" />
+                </g>
+                <text x={133} y={59} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
+                  {isAr ? 'يد عارية' : 'Bare hand'}
+                </text>
+              </g>
+            );
+          })()}
 
-          {/* Writing tool toggle: Graphite Pencil vs Ballpoint Ink Pen */}
-          <g
-            style={{ cursor: 'pointer' }}
-            onClick={() => onSelectWritingTool('pencil')}
-          >
-            <rect
-              x={36}
-              y={124}
-              width={65}
-              height={48}
-              rx={9}
-              fill={state.writingTool === 'pencil' ? '#DCFCE7' : '#F1F5F9'}
-              stroke={state.writingTool === 'pencil' ? '#16A34A' : '#CBD5E1'}
-              strokeWidth={1.8}
-            />
-            <text x={68.5} y={146} textAnchor="middle" fontSize={15}>✏️</text>
-            <text x={68.5} y={164} textAnchor="middle" fontSize={11} fontWeight={800} fill="#0F172A">
-              {isAr ? 'رصاص' : 'Pencil'}
-            </text>
-          </g>
-          <g
-            style={{ cursor: 'pointer' }}
-            onClick={() => onSelectWritingTool('ink_pen')}
-          >
-            <rect
-              x={106}
-              y={124}
-              width={65}
-              height={48}
-              rx={9}
-              fill={state.writingTool === 'ink_pen' ? '#FEE2E2' : '#F1F5F9'}
-              stroke={state.writingTool === 'ink_pen' ? '#DC2626' : '#CBD5E1'}
-              strokeWidth={1.8}
-            />
-            <text x={138.5} y={146} textAnchor="middle" fontSize={15}>🖊️</text>
-            <text x={138.5} y={164} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
-              {isAr ? 'قلم حبر' : 'Ink pen'}
-            </text>
-          </g>
+          {/* Divider between handling and writing pairs */}
+          <line x1={174} y1={28} x2={174} y2={60} stroke="#CBD5E1" strokeWidth={1.2} />
 
-          {/* Draggable writer handle */}
-          <g
-            style={{ cursor: state.plateOnMat ? 'grab' : 'not-allowed' }}
-            onPointerDown={(e) => {
-              if (!state.plateOnMat) {
-                onNotifyHint?.('ضع الصفيحة على البساط أولاً.', 'Place the plate onto the mat first.');
-                return;
-              }
-              beginDrag(e, { kind: 'origin_writer' }, 103, 212);
-            }}
-          >
-            <rect x={40} y={184} width={126} height={58} rx={10} fill="#0F172A" />
-            <text x={103} y={209} textAnchor="middle" fontSize={11.5} fontWeight={800} fill="#FFFFFF">
-              {state.writingTool === 'pencil'
-                ? isAr ? 'اسحب لرسم الخط' : 'Drag to draw line'
-                : isAr ? 'اسحب قلم الحبر' : 'Drag ink pen'}
-            </text>
-            <text x={103} y={228} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#7DD3FC" direction="ltr" unicodeBidi="isolate">
-              {state.originLineDrawn
-                ? `${state.originLineCm.toFixed(1)} cm`
-                : '1.0–1.5 cm'}
-            </text>
-          </g>
+          {/* Graphite Pencil */}
+          {(() => {
+            const st = toolCardStyle(state.writingTool === 'pencil');
+            return (
+              <g
+                data-testid="tlc-tool-pencil"
+                style={{ cursor: 'pointer' }}
+                onClick={() => onSelectWritingTool('pencil')}
+              >
+                <rect x={179} y={20} width={72} height={48} rx={10} fill={st.fill} stroke={st.stroke} strokeWidth={st.sw} />
+                <g transform="translate(215, 36) rotate(-25)">
+                  <rect x={-10} y={-2.8} width={16} height={5.6} rx={1} fill="#F59E0B" stroke="#78350F" strokeWidth={0.9} />
+                  <polygon points="6,-2.8 11,0 6,2.8" fill="#FDE68A" stroke="#78350F" strokeWidth={0.8} />
+                  <polygon points="9.4,-1 11,0 9.4,1" fill="#334155" />
+                  <rect x={-13} y={-2.8} width={3} height={5.6} rx={1} fill="#F472B6" stroke="#78350F" strokeWidth={0.8} />
+                </g>
+                <text x={215} y={59} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
+                  {isAr ? 'رصاص' : 'Pencil'}
+                </text>
+              </g>
+            );
+          })()}
+
+          {/* Ballpoint Ink Pen */}
+          {(() => {
+            const st = toolCardStyle(state.writingTool === 'ink_pen');
+            return (
+              <g
+                data-testid="tlc-tool-ink-pen"
+                style={{ cursor: 'pointer' }}
+                onClick={() => onSelectWritingTool('ink_pen')}
+              >
+                <rect x={256} y={20} width={70} height={48} rx={10} fill={st.fill} stroke={st.stroke} strokeWidth={st.sw} />
+                <g transform="translate(291, 36) rotate(-25)">
+                  <rect x={-11} y={-2.6} width={18} height={5.2} rx={2} fill="#1D4ED8" stroke="#1E3A8A" strokeWidth={0.9} />
+                  <polygon points="7,-2.4 11.5,0 7,2.4" fill="#CBD5E1" stroke="#334155" strokeWidth={0.8} />
+                  <line x1={-8} y1={-4.1} x2={-1} y2={-4.1} stroke="#93C5FD" strokeWidth={1.3} strokeLinecap="round" />
+                </g>
+                <text x={291} y={59} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0F172A">
+                  {isAr ? 'قلم حبر' : 'Ink pen'}
+                </text>
+              </g>
+            );
+          })()}
         </g>
 
-        {/* Central Spotting Mat & Silica Plate */}
-        <rect x={196} y={28} width={304} height={244} rx={12} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.2} />
+        {/* Central Spotting Mat */}
+        <rect x={20} y={76} width={306} height={298} rx={12} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.2} />
+
+        {/* LAYER 2: TLC Plate (Portrait 3:4!) */}
         {!state.plateOnMat ? (
-          <g
-            style={{ cursor: 'grab' }}
-            onPointerDown={(e) => beginDrag(e, { kind: 'plate_to_mat' }, 348, 150)}
-          >
-            <rect x={274} y={88} width={148} height={120} rx={8} fill="#FFFFFF" stroke="#475569" strokeWidth={2.2} strokeDasharray="6 3" />
-            <text x={348} y={138} textAnchor="middle" fontSize={13.5} fontWeight={900} fill="#0F172A" direction="ltr" unicodeBidi="isolate">
-              Silica 60 F₂₅₄
+          <g>
+            {/* Dashed landing mat slot */}
+            <rect
+              x={px}
+              y={py}
+              width={pw}
+              height={ph}
+              rx={5}
+              fill={plateMatHover ? '#E0F2FE' : '#F1F5F9'}
+              stroke={plateMatHover ? '#0284C7' : '#94A3B8'}
+              strokeWidth={plateMatHover ? 2.4 : 1.6}
+              strokeDasharray="6 4"
+            />
+            <text x={px + pw / 2} y={py + ph / 2 - 22} textAnchor="middle" fontSize={11} fontWeight={700} fill="#64748B">
+              {isAr ? 'ضع الصفيحة هنا' : 'Place plate here'}
             </text>
-            <text x={348} y={162} textAnchor="middle" fontSize={12} fontWeight={800} fill="#0369A1">
-              {isAr ? 'اسحب للبساط' : 'Drag onto mat'}
-            </text>
+
+            {/* Draggable Silica Plate card (with tweezers/bare-hand grab) */}
+            {!isPlateDragging && (
+              <g
+                data-testid="tlc-draggable-plate"
+                transform={`translate(${px + pw / 2}, ${py + ph / 2 + 28}) rotate(-3)`}
+                style={{ cursor: 'grab' }}
+                filter="url(#tlc-lift-shadow)"
+                onPointerDown={(e) =>
+                  beginDrag(e, { kind: 'plate_to_mat' }, px + pw / 2, py + ph / 2 + 28)
+                }
+                onClick={() => onPlacePlateOnMat(state.handlingTool === 'bare_hand', 4.2, 5.2)}
+              >
+                <rect x={-72} y={-44} width={144} height={88} rx={5} fill="url(#tlc-silica-grain)" stroke="#475569" strokeWidth={2} />
+                <text x={0} y={-6} textAnchor="middle" fontSize={12.5} fontWeight={900} fill="#0F172A" direction="ltr" unicodeBidi="isolate">
+                  Silica 60 F₂₅₄
+                </text>
+                <text x={0} y={14} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#0369A1">
+                  {isAr
+                    ? state.handlingTool === 'tweezers'
+                      ? 'اسحب بالملقط للبساط'
+                      : 'اسحب باليد للبساط'
+                    : state.handlingTool === 'tweezers'
+                    ? 'Drag with tweezers'
+                    : 'Drag with bare hand'}
+                </text>
+              </g>
+            )}
           </g>
         ) : (
           <g>
-            {/* Actual Silica Gel Plate */}
-            <rect x={plateX} y={plateY} width={plateW} height={plateH} rx={4} fill="#FFFFFF" stroke="#475569" strokeWidth={2} />
+            {/* Subtle aluminum backing plate shadow */}
+            <rect x={px + 2} y={py + 3} width={pw} height={ph} rx={3} fill="#94A3B8" opacity={0.28} />
+            {/* Matte-white Silica Gel 60 F₂₅₄ Plate (ZERO asymmetric yellow band!) */}
+            <rect x={px} y={py} width={pw} height={ph} rx={3} fill="url(#tlc-silica-grain)" stroke="#64748B" strokeWidth={1.8} />
 
-            {/* Subtle edge margin indicator (Training only!) */}
-            {state.mode === 'training' && (
-              <>
-                <rect x={plateX} y={plateY} width={31} height={plateH} fill="#FEF3C7" opacity={0.35} />
-                <rect x={plateX + plateW - 31} y={plateY} width={31} height={plateH} fill="#FEF3C7" opacity={0.35} />
-                {/* 1.0–1.5 cm target origin band */}
-                <rect
-                  x={plateX + 2}
-                  y={plateY + plateH - TLC_ORIGIN_MAX_CM * 22}
-                  width={plateW - 4}
-                  height={(TLC_ORIGIN_MAX_CM - TLC_ORIGIN_MIN_CM) * 22}
-                  fill="#22C55E"
-                  opacity={0.18}
+            {/* Subtle top plate code */}
+            <text
+              x={px + pw / 2}
+              y={py + 16}
+              textAnchor="middle"
+              fontSize={9.5}
+              fontWeight={700}
+              fill="#94A3B8"
+              direction="ltr"
+              unicodeBidi="isolate"
+            >
+              Silica 60 F₂₅₄ · 8.4 × 10 cm
+            </text>
+
+            {/* Training-only ultra-subtle symmetrical 1.0 cm edge margin hairlines & initial baseline zone */}
+            {isTraining && (
+              <g pointerEvents="none">
+                <line
+                  x1={px + (1.0 / 8.4) * pw}
+                  y1={py + 22}
+                  x2={px + (1.0 / 8.4) * pw}
+                  y2={py + ph - 6}
+                  stroke="#94A3B8"
+                  strokeWidth={0.9}
+                  strokeDasharray="3 4"
+                  opacity={0.45}
                 />
-              </>
-            )}
-
-            {/* Drawn baseline */}
-            {state.originLineDrawn && (
-              <line
-                x1={plateX + 6}
-                y1={originY}
-                x2={plateX + plateW - 6}
-                y2={originY}
-                stroke={state.usedInkPen ? '#2563EB' : '#475569'}
-                strokeWidth={state.usedInkPen ? 2.1 : 1.5}
-              />
-            )}
-
-            {/* Bare-hand fingerprint smudge warning (subtle oily mark) */}
-            {state.bareHandSmudge && (
-              <g opacity={0.25}>
-                <ellipse cx={plateX + 36} cy={plateY + 52} rx={12} ry={16} fill="#D97706" />
-                <ellipse cx={plateX + plateW - 34} cy={plateY + 60} rx={12} ry={16} fill="#D97706" />
+                <line
+                  x1={px + pw - (1.0 / 8.4) * pw}
+                  y1={py + 22}
+                  x2={px + pw - (1.0 / 8.4) * pw}
+                  y2={py + ph - 6}
+                  stroke="#94A3B8"
+                  strokeWidth={0.9}
+                  strokeDasharray="3 4"
+                  opacity={0.45}
+                />
+                {!state.originLineDrawn && (
+                  <>
+                    <rect
+                      x={px + 3}
+                      y={py + ph - TLC_ORIGIN_MAX_CM * S2_PX_PER_CM_Y}
+                      width={pw - 6}
+                      height={(TLC_ORIGIN_MAX_CM - TLC_ORIGIN_MIN_CM) * S2_PX_PER_CM_Y}
+                      fill="#10B981"
+                      opacity={0.14}
+                    />
+                    <text
+                      x={px + pw / 2}
+                      y={py + ph - 1.2 * S2_PX_PER_CM_Y + 3}
+                      textAnchor="middle"
+                      fontSize={9.5}
+                      fontWeight={800}
+                      fill="#047857"
+                      direction="ltr"
+                      unicodeBidi="isolate"
+                    >
+                      1.0–1.5 cm
+                    </text>
+                  </>
+                )}
               </g>
             )}
 
-            {/* Lane ticks (clickable/holdable for spot-dry-spot!) */}
+            {/* LAYER 3: Drawn baseline & live drawing stroke */}
+            {state.originLineDrawn && !liveDraw && (
+              <line
+                data-testid="tlc-drawn-baseline"
+                x1={px + 8}
+                y1={originY}
+                x2={px + pw - 8}
+                y2={originY}
+                stroke={state.usedInkPen ? '#2563EB' : '#475569'}
+                strokeWidth={state.usedInkPen ? 2.0 : 1.35}
+                strokeLinecap="round"
+              />
+            )}
+
+            {liveDraw && (
+              <g pointerEvents="none">
+                <line
+                  x1={liveDraw.x1}
+                  y1={liveDraw.y}
+                  x2={liveDraw.x2}
+                  y2={liveDraw.y}
+                  stroke={writerColor}
+                  strokeWidth={state.writingTool === 'ink_pen' ? 2.2 : 1.6}
+                  strokeLinecap="round"
+                />
+                {isTraining && (
+                  <g>
+                    <rect x={px + pw - 52} y={liveDraw.y - 22} width={48} height={16} rx={5} fill="#0F172A" />
+                    <text
+                      x={px + pw - 28}
+                      y={liveDraw.y - 10.5}
+                      textAnchor="middle"
+                      fontSize={9.5}
+                      fontWeight={800}
+                      fill={drawYCm >= 1.0 && drawYCm <= 1.5 ? '#6EE7B7' : '#FCA5A5'}
+                      direction="ltr"
+                      unicodeBidi="isolate"
+                    >
+                      {drawYCm.toFixed(1)} cm
+                    </text>
+                  </g>
+                )}
+              </g>
+            )}
+
+            {/* Subtle origin baseline height ruler tag (Training only, once drawn) */}
+            {isTraining && state.originLineDrawn && (
+              <text
+                x={px + pw + 4}
+                y={originY + 3.5}
+                textAnchor="start"
+                fontSize={9}
+                fontWeight={800}
+                fill={state.originLineCm >= 1.0 && state.originLineCm <= 1.5 ? '#047857' : '#DC2626'}
+                direction="ltr"
+                unicodeBidi="isolate"
+              >
+                {state.originLineCm.toFixed(1)} cm
+              </text>
+            )}
+
+            {/* Tiny re-draw / undo baseline icon before spotting */}
+            {state.originLineDrawn && state.spots.length === 0 && onUndoOriginLine && (
+              <g
+                data-testid="tlc-undo-baseline"
+                transform={`translate(${px + pw + 18}, ${py + 18})`}
+                style={{ cursor: 'pointer' }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onUndoOriginLine();
+                }}
+              >
+                <circle cx={0} cy={0} r={11} fill="#FFFFFF" stroke="#94A3B8" strokeWidth={1.2} />
+                <text x={0} y={4} textAnchor="middle" fontSize={12} fontWeight={800} fill="#334155">
+                  ↺
+                </text>
+              </g>
+            )}
+
+            {/* Direct-on-plate drawing hit surface so learners can draw right across the lower silica! */}
+            {(!state.originLineDrawn || state.spots.length === 0) && (
+              <rect
+                x={px}
+                y={py + ph - 2.65 * S2_PX_PER_CM_Y}
+                width={pw}
+                height={2.65 * S2_PX_PER_CM_Y}
+                fill="transparent"
+                style={{ cursor: isWriterDragging ? 'crosshair' : 'crosshair' }}
+                onPointerDown={(e) => {
+                  // Only hijack for drawing when NOT holding a loaded capillary
+                  if (!state.capillaryLoadedVial && !isCapDragging) {
+                    const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY);
+                    const startLine = { x1: pt.x, x2: pt.x, y: pt.y };
+                    liveDrawRef.current = startLine;
+                    setLiveDraw(startLine);
+                    beginDrag(e, { kind: 'origin_writer' }, pt.x, pt.y);
+                  }
+                }}
+              />
+            )}
+
+            {/* LAYER 4: Lane ticks & authentic colorless visible-light spots */}
             {state.originLineDrawn &&
               TLC_LANES.map((lane) => {
-                const lx = plateX + (lane.xCm / 8.4) * plateW;
+                const lx = px + (lane.xCm / 8.4) * pw;
                 const spot = state.spots.find((s) => s.laneId === lane.id);
                 const isHoldingThis = holdingSpotLane === lane.id;
+                const isDragHoverThis = capOverLane?.laneId === lane.id && isCapDragging;
+                const activeHold = isHoldingThis ? holdElapsedMs : isDragHoverThis ? capPlateHoldMs : 0;
                 const liveRadius = isHoldingThis
-                  ? Math.min(13, 3.5 + holdElapsedMs / 95)
+                  ? Math.min(11, 3.2 + holdElapsedMs / 100)
                   : spot
                   ? spot.overloaded
-                    ? 8.5
-                    : 4.2
+                    ? 7.2
+                    : 3.8
                   : 0;
                 const geom = spot ? checkSpotGeometry(spot.xCm, state.spots, lane.id) : null;
                 return (
                   <g
                     key={lane.id}
+                    data-testid={`tlc-lane-${lane.id}`}
                     style={{ cursor: 'crosshair' }}
                     onPointerDown={(e) => handleLaneTickDown(e, lane.id, lane.xCm)}
                   >
-                    <line x1={lx} y1={originY - 5} x2={lx} y2={originY + 5} stroke="#334155" strokeWidth={1.3} />
+                    {/* Crisp short pencil tick */}
+                    <line x1={lx} y1={originY - 4} x2={lx} y2={originY + 4} stroke="#475569" strokeWidth={1.1} />
+                    {/* Generous touch target around tick */}
                     <circle cx={lx} cy={originY} r={14} fill="transparent" />
+
+                    {/* Training-only subtle alignment ring when dragging loaded capillary over tick */}
+                    {isTraining && isDragHoverThis && (
+                      <circle
+                        cx={lx}
+                        cy={originY}
+                        r={activeHold > 720 ? 12 : 9.5}
+                        fill="none"
+                        stroke={activeHold > 720 ? '#DC2626' : '#0284C7'}
+                        strokeWidth={1.5}
+                        strokeDasharray="2.5 2"
+                        pointerEvents="none"
+                      />
+                    )}
+
+                    {/* Authentic colorless wet-solvent sheen / faint dried silica spot */}
                     {(spot || isHoldingThis) && (
                       <circle
                         cx={lx}
                         cy={originY}
                         r={liveRadius}
-                        fill={
-                          isHoldingThis && holdElapsedMs > 700
-                            ? '#EF4444'
-                            : spot?.overloaded
-                            ? '#F59E0B'
-                            : '#38BDF8'
+                        fill="url(#tlc-wet-sheen)"
+                        stroke={
+                          isHoldingThis
+                            ? '#64748B'
+                            : isTraining
+                            ? '#64748B'
+                            : '#94A3B8'
                         }
-                        fillOpacity={isHoldingThis ? 0.55 : 0.42}
-                        stroke={spot?.overloaded ? '#B45309' : '#0284C7'}
-                        strokeWidth={1.2}
+                        strokeWidth={isHoldingThis ? 1.1 : isTraining ? 0.9 : 0.65}
+                        strokeDasharray={spot && !isHoldingThis && isTraining ? '1.8 1.5' : undefined}
+                        opacity={isHoldingThis ? 0.92 : isTraining ? 0.72 : 0.28}
                       />
                     )}
-                    <text x={lx} y={plateY + plateH - 5} textAnchor="middle" fontSize={11.5} fontWeight={900} fill="#0F172A" direction="ltr">
+
+                    {/* Subtle lane label & Training-only tiny done check */}
+                    <text
+                      x={lx}
+                      y={py + ph - 6}
+                      textAnchor="middle"
+                      fontSize={10.5}
+                      fontWeight={800}
+                      fill="#334155"
+                      direction="ltr"
+                      unicodeBidi="isolate"
+                    >
                       {lane.label}
                     </text>
-                    {geom?.nearEdge && (
-                      <text x={lx} y={originY - 12} textAnchor="middle" fontSize={10} fontWeight={900} fill="#DC2626">
+                    {isTraining && spot && (
+                      <text
+                        x={lx}
+                        y={py + ph - 17}
+                        textAnchor="middle"
+                        fontSize={8.5}
+                        fontWeight={900}
+                        fill="#059669"
+                      >
+                        ✓
+                      </text>
+                    )}
+                    {isTraining && geom?.nearEdge && (
+                      <text x={lx} y={originY - 11} textAnchor="middle" fontSize={10} fontWeight={900} fill="#DC2626">
                         !
                       </text>
                     )}
@@ -1442,161 +1913,471 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
                 );
               })}
 
-            {/* Evaporation dry puff animation */}
+            {/* Brief wet-solvent drying ripple ring (`spot-dry-spot`) */}
             {evapPuff && (
               <circle
                 key={evapPuff.key}
                 cx={evapPuff.x}
                 cy={evapPuff.y}
-                r={13}
-                fill="none"
-                stroke="#0EA5E9"
-                strokeWidth={1.5}
-                strokeDasharray="3 3"
-                opacity={0.75}
+                r={evapPuff.r}
+                fill="url(#tlc-wet-sheen)"
+                stroke="#64748B"
+                strokeWidth={1.0}
+                opacity={0.7}
                 pointerEvents="none"
-              />
+              >
+                <animate
+                  attributeName="r"
+                  from={evapPuff.r * 0.6}
+                  to={evapPuff.r * 1.35}
+                  dur="1.3s"
+                  fill="freeze"
+                />
+                <animate
+                  attributeName="opacity"
+                  from="0.82"
+                  to="0"
+                  dur="1.35s"
+                  fill="freeze"
+                />
+              </circle>
             )}
 
-            {/* Dragged writer preview */}
-            {dragItem?.kind === 'origin_writer' && (
-              <line
-                x1={plateX + 6}
-                y1={Math.max(plateY + 140, Math.min(plateY + plateH - 6, dragPos.y))}
-                x2={plateX + plateW - 6}
-                y2={Math.max(plateY + 140, Math.min(plateY + plateH - 6, dragPos.y))}
-                stroke={state.writingTool === 'ink_pen' ? '#2563EB' : '#059669'}
-                strokeWidth={2}
-                strokeDasharray="4 2"
-                pointerEvents="none"
-              />
+            {/* Physical draggable Pencil / Ink Pen resting cleanly beside plate */}
+            {!isWriterDragging && (
+              <g
+                data-testid="tlc-draggable-writer"
+                transform={`translate(${S2_WRITER_HOME.x}, ${S2_WRITER_HOME.y})`}
+                style={{ cursor: 'grab' }}
+                onPointerDown={(e) => {
+                  const pt = getSvgPoint(svgRef.current, e.clientX, e.clientY);
+                  beginDrag(e, { kind: 'origin_writer' }, pt.x, pt.y);
+                }}
+              >
+                {/* Generous finger hit pad */}
+                <rect x={-18} y={-44} width={36} height={86} fill="transparent" />
+                {state.writingTool === 'pencil' ? (
+                  <g transform="rotate(-12)">
+                    <rect x={-5.5} y={-32} width={11} height={46} rx={1.5} fill="#F59E0B" stroke="#78350F" strokeWidth={1.1} />
+                    <rect x={-5.5} y={-38} width={11} height={7} rx={1.5} fill="#F472B6" stroke="#78350F" strokeWidth={1} />
+                    <rect x={-5.5} y={-32} width={11} height={4} fill="#CBD5E1" stroke="#475569" strokeWidth={0.8} />
+                    <polygon points="-5.5,14 5.5,14 0,28" fill="#FDE68A" stroke="#78350F" strokeWidth={1} />
+                    <polygon points="-2.1,22 2.1,22 0,28" fill="#334155" />
+                  </g>
+                ) : (
+                  <g transform="rotate(-12)">
+                    <rect x={-5} y={-34} width={10} height={50} rx={3} fill="#1D4ED8" stroke="#1E3A8A" strokeWidth={1.1} />
+                    <line x1={-7.5} y1={-26} x2={-7.5} y2={-6} stroke="#93C5FD" strokeWidth={2} strokeLinecap="round" />
+                    <polygon points="-4.8,16 4.8,16 0,28" fill="#CBD5E1" stroke="#334155" strokeWidth={1} />
+                    <circle cx={0} cy={27.5} r={1.3} fill="#1E3A8A" />
+                  </g>
+                )}
+              </g>
             )}
           </g>
         )}
 
-        {/* Right Info Card: Active Capillary + Waste Bin */}
-        <g>
-          <rect x={510} y={30} width={66} height={228} rx={11} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={1.6} />
+        {/* LAYER 5: Unified Right-Side Fresh Capillary Rack (ZERO duplicate EMPTY box!) */}
+        <g data-testid="tlc-capillary-station">
+          <rect x={334} y={20} width={86} height={200} rx={12} fill="#FFFFFF" stroke="#CBD5E1" strokeWidth={1.5} />
+          <text
+            x={377}
+            y={37}
+            textAnchor="middle"
+            fontSize={9.8}
+            fontWeight={800}
+            fill="#0F172A"
+            direction={isAr ? 'rtl' : 'ltr'}
+          >
+            {isAr ? 'أنابيب شعرية' : 'Fresh glass'}
+          </text>
+          <text
+            x={377}
+            y={49}
+            textAnchor="middle"
+            fontSize={9.8}
+            fontWeight={800}
+            fill="#0F172A"
+            direction={isAr ? 'rtl' : 'ltr'}
+          >
+            {isAr ? 'جديدة' : 'capillaries'}
+          </text>
+
+          {/* Draggable Fresh Glass Capillary Rack */}
           <g
-            style={{ cursor: 'pointer' }}
+            data-testid="tlc-fresh-cap-rack"
+            style={{ cursor: 'grab' }}
+            onPointerDown={(e) => {
+              capPickedFreshRef.current = true;
+              setCapDragOrigin('fresh');
+              beginDrag(e, { kind: 'capillary' }, S2_RACK_CENTER.x, S2_RACK_CENTER.y);
+            }}
             onClick={() => onPickFreshCapillary()}
           >
             <rect
-              x={517}
-              y={46}
-              width={52}
-              height={84}
+              x={344}
+              y={57}
+              width={66}
+              height={76}
               rx={9}
               fill={state.capillaryFresh ? '#ECFDF5' : '#F1F5F9'}
               stroke={state.capillaryFresh ? '#059669' : '#94A3B8'}
-              strokeWidth={1.8}
+              strokeWidth={1.6}
             />
-            <line x1={533} y1={60} x2={533} y2={98} stroke="#475569" strokeWidth={2.2} />
-            <line x1={543} y1={60} x2={543} y2={98} stroke="#475569" strokeWidth={2.2} />
-            <line x1={553} y1={60} x2={553} y2={98} stroke="#475569" strokeWidth={2.2} />
-            <text x={543} y={118} textAnchor="middle" fontSize={10} fontWeight={800} fill="#0F172A">
-              {isAr ? 'شعري جديد' : 'Fresh cap.'}
-            </text>
+            {[358, 370, 382, 394].map((cx) => (
+              <g key={cx}>
+                <line x1={cx} y1={66} x2={cx} y2={122} stroke="#94A3B8" strokeWidth={3.8} strokeLinecap="round" opacity={0.45} />
+                <line x1={cx - 0.8} y1={66} x2={cx - 0.8} y2={122} stroke="#FFFFFF" strokeWidth={1.1} strokeLinecap="round" />
+                <line x1={cx} y1={66} x2={cx} y2={122} stroke="#475569" strokeWidth={0.9} strokeLinecap="round" />
+              </g>
+            ))}
           </g>
-          <text x={543} y={158} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#475569">
+
+          {/* Single Unified Loaded Status (properly RTL-isolated colon!) */}
+          <line x1={344} y1={143} x2={410} y2={143} stroke="#E2E8F0" strokeWidth={1} />
+          <text
+            x={377}
+            y={158}
+            textAnchor="middle"
+            fontSize={10}
+            fontWeight={800}
+            fill="#475569"
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="isolate"
+          >
             {isAr ? 'المحمّل:' : 'Loaded:'}
           </text>
-          <text x={543} y={178} textAnchor="middle" fontSize={14} fontWeight={900} fill="#0284C7" direction="ltr">
-            {state.capillaryLoadedVial ?? '—'}
-          </text>
-          <text x={543} y={208} textAnchor="middle" fontSize={11.5} fontWeight={800} fill="#334155" direction="ltr">
-            {state.spots.length}/6
+
+          {/* Active capillary docked inside station (draggable directly to vial or plate!) */}
+          {!isCapDragging && (
+            <g
+              data-testid="tlc-active-capillary"
+              transform={`translate(${S2_ACTIVE_CAP_HOME.x}, ${S2_ACTIVE_CAP_HOME.y})`}
+              style={{ cursor: 'grab' }}
+              onPointerDown={(e) => {
+                capPickedFreshRef.current = false;
+                setCapDragOrigin('active');
+                beginDrag(e, { kind: 'capillary' }, S2_ACTIVE_CAP_HOME.x, S2_ACTIVE_CAP_HOME.y);
+              }}
+            >
+              <rect
+                x={-34}
+                y={-13}
+                width={68}
+                height={42}
+                rx={9}
+                fill={
+                  loadedVial
+                    ? '#F8FAFC'
+                    : state.capillaryFresh
+                    ? '#ECFDF5'
+                    : '#F1F5F9'
+                }
+                stroke={
+                  loadedVial && loadedColor
+                    ? loadedColor
+                    : state.capillaryFresh
+                    ? '#059669'
+                    : '#CBD5E1'
+                }
+                strokeWidth={1.8}
+              />
+              {/* Tiny visual capillary with colored liquid tip when loaded */}
+              <g transform="translate(-18, 8)">
+                <line x1={0} y1={-12} x2={0} y2={12} stroke="#475569" strokeWidth={2.8} strokeLinecap="round" />
+                <line x1={-0.6} y1={-12} x2={-0.6} y2={12} stroke="#E2E8F0" strokeWidth={1.1} strokeLinecap="round" />
+                {loadedColor && (
+                  <line x1={0} y1={2} x2={0} y2={12} stroke={loadedColor} strokeWidth={2.4} strokeLinecap="round" />
+                )}
+              </g>
+              <text
+                x={8}
+                y={12}
+                textAnchor="middle"
+                fontSize={loadedVial ? 12.5 : 10.5}
+                fontWeight={900}
+                fill={
+                  loadedVial && loadedColor
+                    ? loadedColor
+                    : state.capillaryFresh
+                    ? '#047857'
+                    : '#64748B'
+                }
+                direction={loadedVial ? 'ltr' : isAr ? 'rtl' : 'ltr'}
+                unicodeBidi="isolate"
+              >
+                {loadedVial
+                  ? loadedVial
+                  : state.capillaryFresh
+                  ? isAr
+                    ? 'جاهز'
+                    : 'Ready'
+                  : isAr
+                  ? 'فارغ'
+                  : 'Empty'}
+              </text>
+            </g>
+          )}
+        </g>
+
+        {/* Glass Waste Bin (lid tilts open on hover + clink flash on drop!) */}
+        <g
+          data-testid="tlc-waste-bin"
+          style={{ cursor: 'pointer' }}
+          onClick={() => {
+            onDiscardCapillary();
+            setBinFlash(Date.now());
+          }}
+        >
+          <rect
+            x={S2_BIN_RECT.x}
+            y={S2_BIN_RECT.y}
+            width={S2_BIN_RECT.w}
+            height={S2_BIN_RECT.h}
+            rx={12}
+            fill={binHover ? '#FEE2E2' : '#FEF2F2'}
+            stroke="#DC2626"
+            strokeWidth={binHover ? 2.6 : 1.7}
+          />
+          {binFlash > 0 && (
+            <circle
+              key={binFlash}
+              cx={S2_BIN_RECT.x + S2_BIN_RECT.w / 2}
+              cy={S2_BIN_RECT.y + 62}
+              r={10}
+              fill="none"
+              stroke="#DC2626"
+              strokeWidth={2}
+              pointerEvents="none"
+            >
+              <animate attributeName="r" from="10" to="34" dur="0.45s" fill="freeze" />
+              <animate attributeName="opacity" from="0.9" to="0" dur="0.45s" fill="freeze" />
+            </circle>
+          )}
+          {/* Waste bin body */}
+          <path
+            d="M 357 278 L 397 278 L 393 332 Q 393 338 387 338 L 367 338 Q 361 338 361 332 Z"
+            fill="#FCA5A5"
+            stroke="#991B1B"
+            strokeWidth={1.8}
+          />
+          <line x1={369} y1={288} x2={369} y2={328} stroke="#B91C1C" strokeWidth={1.4} strokeLinecap="round" opacity={0.65} />
+          <line x1={377} y1={288} x2={377} y2={328} stroke="#B91C1C" strokeWidth={1.4} strokeLinecap="round" opacity={0.65} />
+          <line x1={385} y1={288} x2={385} y2={328} stroke="#B91C1C" strokeWidth={1.4} strokeLinecap="round" opacity={0.65} />
+          {/* Tilting hinged lid */}
+          <g transform={`translate(355, 276) rotate(${binHover ? -28 : 0})`}>
+            <rect x={-1} y={-8} width={46} height={8} rx={3} fill="#DC2626" stroke="#7F1D1D" strokeWidth={1.2} />
+            <rect x={15} y={-13} width={14} height={5} rx={2} fill="#991B1B" />
+          </g>
+          <text x={377} y={358} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#991B1B">
+            {isAr ? 'سلة الزجاج' : 'Glass bin'}
           </text>
         </g>
 
-        {/* Bottom Vial Rack */}
-        <rect x={26} y={286} width={376} height={74} rx={12} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.3} />
-        {(Object.keys(VIAL_POSITIONS) as TlcVialId[]).map((vid) => {
-          const vp = VIAL_POSITIONS[vid];
-          const isLoaded = state.capillaryLoadedVial === vid;
+        {/* LAYER 6: Bottom Tall Realistic Glass Sample Vials (6 generous touch targets!) */}
+        <rect x={18} y={382} width={404} height={84} rx={12} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.3} />
+        {(Object.keys(S2_VIAL_POSITIONS) as TlcVialId[]).map((vid) => {
+          const vp = S2_VIAL_POSITIONS[vid];
+          const isLoaded = loadedVial === vid;
+          const isWicking = wickVialHover?.vialId === vid;
           return (
             <g
               key={vid}
+              data-testid={`tlc-vial-${vid}`}
               style={{ cursor: 'pointer' }}
               onClick={() => onDipCapillary(vid)}
             >
+              {/* Soft pulse halo when capillary dips over vial */}
+              {(isWicking || isLoaded) && (
+                <rect
+                  x={vp.x - 24}
+                  y={vp.y - 43}
+                  width={48}
+                  height={72}
+                  rx={10}
+                  fill="none"
+                  stroke={vp.color}
+                  strokeWidth={isWicking ? 2.8 : 2}
+                  opacity={isWicking ? 0.9 : 0.55}
+                />
+              )}
+              {/* Generous invisible >=44px hit pad */}
+              <rect x={vp.x - 27} y={vp.y - 46} width={54} height={78} fill="transparent" />
+              {/* Colored screw cap */}
+              <rect x={vp.x - 11} y={vp.y - 39} width={22} height={10} rx={2.5} fill={vp.color} stroke="#0F172A" strokeWidth={0.9} />
+              {/* Neck */}
+              <rect x={vp.x - 8} y={vp.y - 29} width={16} height={6} fill="#F1F5F9" stroke="#475569" strokeWidth={1} />
+              {/* Clear borosilicate glass body */}
               <rect
-                x={vp.x - 20}
-                y={vp.y - 32}
-                width={40}
-                height={52}
-                rx={7}
+                x={vp.x - 19}
+                y={vp.y - 23}
+                width={38}
+                height={50}
+                rx={6}
                 fill="#FFFFFF"
-                stroke={isLoaded ? vp.color : '#475569'}
-                strokeWidth={isLoaded ? 2.6 : 1.6}
+                stroke="#475569"
+                strokeWidth={1.5}
               />
-              <rect x={vp.x - 17} y={vp.y - 6} width={34} height={23} rx={4} fill={vp.color} fillOpacity={0.28} />
-              <text x={vp.x} y={vp.y - 12} textAnchor="middle" fontSize={12} fontWeight={900} fill="#0F172A" direction="ltr">
+              {/* Translucent liquid fill + curved meniscus */}
+              <rect
+                x={vp.x - 17}
+                y={vp.y + 4}
+                width={34}
+                height={21}
+                rx={4}
+                fill={vp.liquidTint}
+                opacity={0.78}
+              />
+              <path
+                d={`M ${vp.x - 17} ${vp.y + 4} Q ${vp.x} ${vp.y + 7} ${vp.x + 17} ${vp.y + 4}`}
+                fill="none"
+                stroke={vp.color}
+                strokeWidth={1.4}
+              />
+              {/* Glass specular shine */}
+              <line x1={vp.x - 13} y1={vp.y - 19} x2={vp.x - 13} y2={vp.y + 22} stroke="#FFFFFF" strokeWidth={2.2} opacity={0.8} strokeLinecap="round" />
+              {/* Crisp label */}
+              <text x={vp.x} y={vp.y - 7} textAnchor="middle" fontSize={12.5} fontWeight={900} fill="#0F172A" direction="ltr" unicodeBidi="isolate">
                 {vid}
               </text>
-              <text x={vp.x} y={vp.y + 11} textAnchor="middle" fontSize={9.5} fontWeight={800} fill="#1E293B" direction="ltr">
-                {vid === 'U' ? '10' : vid === 'Lim' ? '0.1' : '1.0'}
+              <text x={vp.x} y={vp.y + 19} textAnchor="middle" fontSize={8.8} fontWeight={800} fill="#1E293B" direction="ltr" unicodeBidi="isolate">
+                {vp.conc} mg
               </text>
             </g>
           );
         })}
 
-        {/* Active Draggable Capillary */}
-        <g
-          transform={`translate(${capPos.x}, ${capPos.y})`}
-          style={{ cursor: 'grab' }}
-          onPointerDown={(e) => beginDrag(e, { kind: 'capillary' }, capPos.x, capPos.y)}
-        >
-          <rect x={-32} y={-26} width={64} height={52} rx={10} fill="#FFFFFF" stroke="#0284C7" strokeWidth={2} />
-          <line x1={0} y1={-17} x2={0} y2={11} stroke="#475569" strokeWidth={3.2} strokeLinecap="round" />
-          {state.capillaryLoadedVial && (
-            <line x1={0} y1={0} x2={0} y2={11} stroke="#0284C7" strokeWidth={2.6} />
-          )}
-          <text x={0} y={22} textAnchor="middle" fontSize={9.5} fontWeight={900} fill="#0369A1" direction="ltr">
-            {state.capillaryLoadedVial ?? (state.capillaryFresh ? 'CLEAN' : 'EMPTY')}
-          </text>
-        </g>
-
-        {/* Glass Waste Bin */}
-        <g
-          style={{ cursor: 'pointer' }}
-          onClick={() => onDiscardCapillary()}
-        >
-          <rect x={508} y={286} width={68} height={74} rx={11} fill="#FEF2F2" stroke="#DC2626" strokeWidth={2} />
-          <text x={542} y={322} textAnchor="middle" fontSize={20}>🗑</text>
-          <text x={542} y={348} textAnchor="middle" fontSize={10.5} fontWeight={800} fill="#991B1B">
-            {isAr ? 'سلة الزجاج' : 'Glass bin'}
-          </text>
-        </g>
-
-        {/* Spot hold duration gauge (live visual feedback) */}
-        {holdingSpotLane && (
-          <g pointerEvents="none">
-            <rect x={260} y={4} width={176} height={22} rx={11} fill="#0F172A" />
-            <text
-              x={348}
-              y={18.5}
-              textAnchor="middle"
-              fontSize={10}
-              fontWeight={800}
-              fill={holdElapsedMs > 700 ? '#FCA5A5' : '#6EE7B7'}
-              direction="ltr"
-            >
-              {holdElapsedMs} ms {holdElapsedMs > 700 ? '(OVERLOAD!)' : '(OK crisp)'}
+        {/* LAYER 7: Active Dragged Tool / Capillary (Always rendered ON TOP with lift shadow!) */}
+        {isPlateDragging && (
+          <g
+            transform={`translate(${dragPos.x}, ${dragPos.y}) rotate(-2)`}
+            filter="url(#tlc-lift-shadow)"
+            pointerEvents="none"
+          >
+            <rect x={-72} y={-44} width={144} height={88} rx={5} fill="url(#tlc-silica-grain)" stroke="#0284C7" strokeWidth={2.2} />
+            <text x={0} y={4} textAnchor="middle" fontSize={12} fontWeight={900} fill="#0F172A" direction="ltr" unicodeBidi="isolate">
+              Silica 60 F₂₅₄
             </text>
           </g>
         )}
 
-        {/* Training Mode Ghost Cues */}
+        {isWriterDragging && (
+          <g
+            transform={`translate(${dragPos.x}, ${dragPos.y})`}
+            filter="url(#tlc-lift-shadow)"
+            pointerEvents="none"
+          >
+            {/* Anchor tip directly at (0, 0) so line draws cleanly under nib! */}
+            {state.writingTool === 'pencil' ? (
+              <g transform="translate(0, -2) rotate(32)">
+                <rect x={-5.5} y={-62} width={11} height={46} rx={1.5} fill="#F59E0B" stroke="#78350F" strokeWidth={1.1} />
+                <rect x={-5.5} y={-68} width={11} height={7} rx={1.5} fill="#F472B6" stroke="#78350F" strokeWidth={1} />
+                <polygon points="-5.5,-16 5.5,-16 0,0" fill="#FDE68A" stroke="#78350F" strokeWidth={1} />
+                <polygon points="-2.1,-6 2.1,-6 0,0" fill="#334155" />
+              </g>
+            ) : (
+              <g transform="translate(0, -2) rotate(32)">
+                <rect x={-5} y={-64} width={10} height={50} rx={3} fill="#1D4ED8" stroke="#1E3A8A" strokeWidth={1.1} />
+                <polygon points="-4.8,-14 4.8,-14 0,0" fill="#CBD5E1" stroke="#334155" strokeWidth={1} />
+                <circle cx={0} cy={-0.5} r={1.3} fill="#1E3A8A" />
+              </g>
+            )}
+          </g>
+        )}
+
+        {isCapDragging && (
+          <g
+            transform={`translate(${dragPos.x}, ${dragPos.y}) rotate(${wickVialHover ? 16 : capDragOrigin === 'fresh' ? 10 : 8})`}
+            filter="url(#tlc-lift-shadow)"
+            pointerEvents="none"
+          >
+            {/* Glass capillary tip anchored at (0, 0) */}
+            <line x1={0} y1={-66} x2={0} y2={0} stroke="#475569" strokeWidth={4.2} strokeLinecap="round" />
+            <line x1={-1} y1={-66} x2={-1} y2={0} stroke="#F8FAFC" strokeWidth={1.6} strokeLinecap="round" />
+            {/* Animated visible liquid wicking up inside the glass tip (~250 ms) */}
+            {activeWickRatio > 0 && activeWickColor && (
+              <line
+                x1={0}
+                y1={-24 * activeWickRatio}
+                x2={0}
+                y2={0}
+                stroke={activeWickColor}
+                strokeWidth={3.1}
+                strokeLinecap="round"
+              />
+            )}
+            {/* Compact floating tint badge while carrying a loaded vial */}
+            {(loadedVial || wickVialHover) && (
+              <g transform="translate(18, -44)">
+                <rect
+                  x={-16}
+                  y={-10}
+                  width={32}
+                  height={20}
+                  rx={6}
+                  fill={activeWickColor ?? '#0284C7'}
+                />
+                <text
+                  x={0}
+                  y={4}
+                  textAnchor="middle"
+                  fontSize={10}
+                  fontWeight={900}
+                  fill="#FFFFFF"
+                  direction="ltr"
+                  unicodeBidi="isolate"
+                >
+                  {wickVialHover ? wickVialHover.vialId : loadedVial}
+                </text>
+              </g>
+            )}
+          </g>
+        )}
+
+        {/* Spot hold duration gauge (Training Mode only or live overload feedback while holding!) */}
+        {(holdingSpotLane || (isCapDragging && capOverLane)) && (
+          <g pointerEvents="none">
+            <rect x={92} y={78} width={162} height={20} rx={10} fill="#0F172A" />
+            <text
+              x={173}
+              y={91.5}
+              textAnchor="middle"
+              fontSize={9.5}
+              fontWeight={800}
+              fill={
+                (holdingSpotLane ? holdElapsedMs : capPlateHoldMs) > 720
+                  ? '#FCA5A5'
+                  : '#6EE7B7'
+              }
+              direction="ltr"
+              unicodeBidi="isolate"
+            >
+              {holdingSpotLane ? holdElapsedMs : capPlateHoldMs} ms{' '}
+              {(holdingSpotLane ? holdElapsedMs : capPlateHoldMs) > 720
+                ? isAr
+                  ? '(تحميل زائد)'
+                  : '(OVERLOAD)'
+                : isAr
+                ? '(بقعة دقيقة)'
+                : '(crisp)'}
+            </text>
+          </g>
+        )}
+
+        {/* LAYER 8: Training Mode Ghost Cues */}
         {!state.plateOnMat &&
-          renderGhostCue(348, 130, 348, 180, isAr ? 'اسحب الصفيحة' : 'Place plate')}
+          renderGhostCue(px + pw / 2, py + ph / 2 + 12, px + pw / 2, py + 76, isAr ? 'اسحب الصفيحة للبساط' : 'Drag plate to mat')}
         {state.plateOnMat &&
           !state.originLineDrawn &&
-          renderGhostCue(120, 210, 280, 232, isAr ? 'ارسم خط الأساس' : 'Draw baseline')}
+          renderGhostCue(S2_WRITER_HOME.x + 8, S2_WRITER_HOME.y - 6, px + pw - 24, py + ph - 1.2 * S2_PX_PER_CM_Y, isAr ? 'اسحب لرسم الخط' : 'Drag to draw')}
         {state.originLineDrawn &&
           state.spots.length === 0 &&
-          !state.capillaryLoadedVial &&
-          renderGhostCue(543, 86, 64, 302, isAr ? 'اختر ثم اغمس' : 'Pick & dip S1')}
+          !loadedVial &&
+          renderGhostCue(S2_RACK_CENTER.x - 20, S2_RACK_CENTER.y + 18, S2_VIAL_POSITIONS.S1.x, S2_VIAL_POSITIONS.S1.y - 44, isAr ? 'اسحب للغمس في S1' : 'Drag to dip S1')}
+        {state.originLineDrawn &&
+          state.spots.length === 0 &&
+          loadedVial &&
+          renderGhostCue(S2_ACTIVE_CAP_HOME.x - 24, S2_ACTIVE_CAP_HOME.y, px + (1.2 / 8.4) * pw, originY, isAr ? 'اسحب للتنقيط' : 'Drag to spot')}
       </g>
     );
   };
@@ -1800,184 +2581,553 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
   };
 
   /* -------------------------------------------------------------------------- */
-  /* STAGE 4: UV Cabinet (254 / 365 nm) & Reversible Iodine Vapor Chamber       */
+  /* STAGE 4: Full-Width UV Viewing Cabinet & Sealed Glass I₂ Vapor Chamber     */
   /* -------------------------------------------------------------------------- */
   const renderDetectStage = () => {
-    const inIodine = state.plateInIodineJar;
-    const platePos =
+    const isIodineView = state.detectMode === 'iodine' || state.plateInIodineJar;
+    const isUv254 = !isIodineView && state.detectMode === 'uv254';
+    const isUv365 = !isIodineView && state.detectMode === 'uv365';
+    const uvActive = isUv254 || isUv365;
+    const shieldDown = state.uvShieldOn;
+
+    // Smooth plate position inside the cylindrical I₂ jar (drag vertically with tweezers!)
+    const jarPlateY =
       dragItem?.kind === 'plate_iodine'
-        ? { x: dragPos.x, y: dragPos.y }
-        : inIodine
-        ? { x: 480, y: 204 }
-        : { x: 202, y: 192 };
+        ? Math.max(82, Math.min(278, dragPos.y))
+        : state.plateInIodineJar
+        ? 250
+        : 120;
 
-    const activeViewMode: TlcDetectMode = inIodine ? 'iodine' : state.detectMode;
-    const uvActive = !inIodine && (state.detectMode === 'uv254' || state.detectMode === 'uv365');
-    const plateBg =
-      activeViewMode === 'uv254'
-        ? '#4ADE80'
-        : activeViewMode === 'uv365'
-        ? '#1E1B4B'
-        : activeViewMode === 'iodine'
-        ? '#FEF3C7'
-        : '#FFFFFF';
+    // Dramatic dark-room interior palettes
+    const chamberWallBg = isUv254
+      ? '#052E16'
+      : isUv365
+      ? '#090724'
+      : '#E2E8F0';
+    const chamberFloorBg = isUv254
+      ? '#022C22'
+      : isUv365
+      ? '#0F0A32'
+      : '#CBD5E1';
+    const plateBg = isUv254
+      ? '#4ADE80'
+      : isUv365
+      ? '#1E1B4B'
+      : state.iodineStainIntensity > 0.08
+      ? '#FFFBEB'
+      : '#FCFCFD';
 
-    const cabinetBg =
-      state.detectMode === 'uv254'
-        ? '#052E16'
-        : state.detectMode === 'uv365'
-        ? '#0F0A2C'
-        : '#E2E8F0';
+    // Handle shared spot tracing callback in UV 254 nm or UV 365 nm!
+    const handleDetectBandClick = (band: TlcRenderedBand) => {
+      if (isUv254 || isUv365 || traceMode) {
+        const match = state.spots.find((s) => s.laneId === band.laneId);
+        if (match) onTraceSpot(match.id);
+      }
+    };
 
-    const plateW = 148;
-    const plateH = 194;
-    const px = platePos.x - plateW / 2;
-    const py = platePos.y - plateH / 2;
-    const originY = py + plateH - (state.originLineCm / 10) * plateH;
-    const frontY = py + plateH - (state.frontPct / 100) * plateH;
+    if (isIodineView) {
+      const pw = 176;
+      const ph = 206;
+      const px = 220 - pw / 2;
+      const py = jarPlateY - ph / 2;
+      const originY = py + ph - (state.originLineCm / 10) * ph;
+      const frontY = py + ph - (state.frontPct / 100) * ph;
+      const stainPct = Math.round(state.iodineStainIntensity * 100);
+      const inJar = state.plateInIodineJar;
 
-    return (
-      <g>
-        <rect x={14} y={14} width={572} height={362} rx={14} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={1.5} />
+      return (
+        <g data-testid="tlc-iodine-chamber-view">
+          <defs>
+            <linearGradient id="tlc-i2-vapor" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#9333EA" stopOpacity={inJar ? 0.16 : 0.09} />
+              <stop offset="45%" stopColor="#D97706" stopOpacity={inJar ? 0.24 : 0.14} />
+              <stop offset="100%" stopColor="#78350F" stopOpacity={inJar ? 0.42 : 0.26} />
+            </linearGradient>
+            <linearGradient id="tlc-i2-glass" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.48" />
+              <stop offset="16%" stopColor="#FEF3C7" stopOpacity="0.16" />
+              <stop offset="82%" stopColor="#FDE68A" stopOpacity="0.08" />
+              <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.34" />
+            </linearGradient>
+            <linearGradient id="tlc-i2-metal" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#64748B" />
+              <stop offset="100%" stopColor="#334155" />
+            </linearGradient>
+          </defs>
 
-        {/* Left: Enclosed UV Viewing Cabinet */}
-        <g>
-          <rect x={42} y={42} width={316} height={272} rx={14} fill={cabinetBg} stroke="#334155" strokeWidth={3} />
-          <text x={200} y={67} textAnchor="middle" fontSize={13} fontWeight={900} fill={uvActive ? '#E2E8F0' : '#0F172A'}>
-            {isAr ? 'خزانة الكشف بـ ' : 'UV Viewing Cabinet — '}
-            <tspan direction="ltr" unicodeBidi="isolate">
-              {state.detectMode === 'uv254'
-                ? 'UV 254 nm'
-                : state.detectMode === 'uv365'
-                ? 'UV 365 nm'
-                : 'Visible Light'}
-            </tspan>
+          {/* Bench background */}
+          <rect x={14} y={14} width={412} height={412} rx={16} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={1.4} />
+          <rect x={14} y={358} width={412} height={68} rx={16} fill="#E2E8F0" />
+          <rect x={14} y={358} width={412} height={24} fill="#E2E8F0" />
+          <line x1={14} y1={358} x2={426} y2={358} stroke="#CBD5E1" strokeWidth={1.4} />
+
+          {/* Clean localized header */}
+          <text
+            x={220}
+            y={42}
+            textAnchor="middle"
+            fontSize={14}
+            fontWeight={900}
+            fill="#451A03"
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="isolate"
+          >
+            {isAr ? (
+              <>
+                حجرة بخار اليود{' '}
+                <tspan direction="ltr" unicodeBidi="isolate">I₂</tspan>
+              </>
+            ) : (
+              'Iodine Vapor Staining Chamber (I₂)'
+            )}
           </text>
 
-          {/* Shield Latch Badge */}
+          {/* Jar back glass wall */}
+          <rect
+            x={94}
+            y={128}
+            width={252}
+            height={252}
+            rx={22}
+            fill="url(#tlc-i2-vapor)"
+            stroke="#92400E"
+            strokeWidth={2.4}
+          />
+
+          {/* Swirling translucent amber-purple iodine vapor wisps */}
+          <g pointerEvents="none">
+            <ellipse cx={162} cy={220} rx={52} ry={22} fill="#C084FC" opacity={0.14}>
+              <animate attributeName="cx" values="154;182;154" dur="5.2s" repeatCount="indefinite" />
+              <animate attributeName="cy" values="236;196;236" dur="6.4s" repeatCount="indefinite" />
+            </ellipse>
+            <ellipse cx={274} cy={262} rx={58} ry={26} fill="#F59E0B" opacity={0.18}>
+              <animate attributeName="cx" values="284;248;284" dur="5.8s" repeatCount="indefinite" />
+              <animate attributeName="cy" values="288;244;288" dur="7.1s" repeatCount="indefinite" />
+            </ellipse>
+            <ellipse cx={218} cy={318} rx={78} ry={24} fill="#92400E" opacity={0.18}>
+              <animate attributeName="ry" values="20;28;20" dur="4.2s" repeatCount="indefinite" />
+            </ellipse>
+          </g>
+
+          {/* Metallic shimmering solid I₂ crystals at jar bottom */}
+          <g>
+            {[
+              [126, 366, 8, 5, -14],
+              [148, 370, 9, 4.5, 10],
+              [174, 367, 7, 5, -6],
+              [206, 371, 10, 5, 12],
+              [236, 368, 8, 5, -18],
+              [264, 370, 9, 4.5, 8],
+              [292, 366, 8, 5, -12],
+              [314, 370, 6.5, 4, 18],
+            ].map(([cx, cy, rx, ry, rot], i) => (
+              <ellipse
+                key={i}
+                cx={cx}
+                cy={cy}
+                rx={rx}
+                ry={ry}
+                fill={i % 2 === 0 ? '#3B0764' : '#1E1B4B'}
+                stroke="#A855F7"
+                strokeWidth={0.7}
+                opacity={0.9}
+                transform={`rotate(${rot}, ${cx}, ${cy})`}
+              />
+            ))}
+          </g>
+
+          {/* Draggable TLC Plate held by stainless Tweezers */}
           <g
-            style={{ cursor: 'pointer' }}
-            onClick={() => onToggleUvShield()}
+            data-testid="tlc-iodine-plate"
+            style={{ cursor: 'grab' }}
+            onPointerDown={(e) => beginDrag(e, { kind: 'plate_iodine' }, 220, jarPlateY)}
+            onClick={() => onTogglePlateInIodine(!inJar)}
           >
+            {/* Stainless tweezers gripping plate top edge */}
+            <g pointerEvents="none">
+              <path
+                d={`M ${208} ${py - 54} L ${215} ${py + 4} M ${232} ${py - 54} L ${225} ${py + 4}`}
+                stroke="url(#tlc-i2-metal)"
+                strokeWidth={4.2}
+                strokeLinecap="round"
+              />
+              <circle cx={220} cy={py - 55} r={5} fill="#475569" />
+            </g>
+
+            {/* Silica Plate */}
             <rect
-              x={52}
-              y={324}
-              width={142}
-              height={34}
-              rx={10}
-              fill={state.uvShieldOn ? '#059669' : '#DC2626'}
+              x={px}
+              y={py}
+              width={pw}
+              height={ph}
+              rx={5}
+              fill={state.iodineStainIntensity > 0.05 ? '#FEF3C7' : '#FFFFFF'}
+              fillOpacity={0.97}
+              stroke="#475569"
+              strokeWidth={2}
             />
-            <text x={123} y={345} textAnchor="middle" fontSize={11.5} fontWeight={800} fill="#FFFFFF">
-              {state.uvShieldOn
-                ? isAr ? '🛡 درع UV مغلق' : '🛡 UV Shield ON'
-                : isAr ? '⚠️ درع UV مفتوح' : '⚠️ UV Shield OFF'}
+            <line x1={px + 6} y1={originY} x2={px + pw - 6} y2={originY} stroke="#475569" strokeWidth={1.3} strokeDasharray="3 2" />
+            <line x1={px + 6} y1={frontY} x2={px + pw - 6} y2={frontY} stroke="#475569" strokeWidth={1.2} />
+
+            {/* Bare-hand fingerprint lipid smudges vividly stained brown inside I₂ vapor! */}
+            {state.bareHandSmudge && (
+              <g opacity={Math.max(0.22, state.iodineStainIntensity * 0.65)}>
+                {[0, 3, 6].map((rOff) => (
+                  <ellipse
+                    key={`fp-l-${rOff}`}
+                    cx={px + 28}
+                    cy={py + 62}
+                    rx={6 + rOff}
+                    ry={9 + rOff * 1.15}
+                    fill="none"
+                    stroke="#92400E"
+                    strokeWidth={1.6}
+                    opacity={0.7}
+                  />
+                ))}
+                {[0, 3, 6].map((rOff) => (
+                  <ellipse
+                    key={`fp-r-${rOff}`}
+                    cx={px + pw - 26}
+                    cy={py + 68}
+                    rx={6 + rOff}
+                    ry={9 + rOff * 1.15}
+                    fill="none"
+                    stroke="#92400E"
+                    strokeWidth={1.6}
+                    opacity={0.7}
+                  />
+                ))}
+              </g>
+            )}
+
+            {renderBandsOnPlate({
+              bands,
+              plateX: px,
+              plateY: py,
+              plateW: pw,
+              plateH: ph,
+              originCm: state.originLineCm,
+              frontPct: state.frontPct,
+              mode: 'iodine',
+              iodineIntensity: state.iodineStainIntensity,
+              submergedFailure: state.submergedOriginFailure,
+              usedInkPen: state.usedInkPen,
+              showIdentityTags: state.mode === 'training',
+              onBandClick: handleDetectBandClick,
+            })}
+
+            {TLC_LANES.map((lane) => {
+              const lx = px + (lane.xCm / 8.4) * pw;
+              return (
+                <text
+                  key={lane.id}
+                  x={lx}
+                  y={py + ph - 5}
+                  textAnchor="middle"
+                  fontSize={10}
+                  fontWeight={900}
+                  fill="#0F172A"
+                  direction="ltr"
+                  unicodeBidi="isolate"
+                >
+                  {lane.label}
+                </text>
+              );
+            })}
+          </g>
+
+          {/* Front borosilicate glass specular overlay */}
+          <rect
+            x={94}
+            y={128}
+            width={252}
+            height={252}
+            rx={22}
+            fill="url(#tlc-i2-glass)"
+            stroke="#78350F"
+            strokeWidth={2.5}
+            pointerEvents="none"
+          />
+          <rect x={110} y={142} width={12} height={224} rx={6} fill="#FFFFFF" opacity={0.38} pointerEvents="none" />
+
+          {/* Ground-glass rim & removable glass knob lid */}
+          <rect x={86} y={120} width={268} height={14} rx={5} fill="#E2E8F0" fillOpacity={0.9} stroke="#64748B" strokeWidth={1.6} />
+          <g
+            transform={`translate(${inJar ? 220 : 352}, ${inJar ? 114 : 102}) rotate(${inJar ? 0 : 12})`}
+            style={{ cursor: 'pointer' }}
+            onClick={() => onTogglePlateInIodine(!inJar)}
+          >
+            <rect x={-136} y={-8} width={272} height={13} rx={5} fill="#CBD5E1" fillOpacity={0.92} stroke="#475569" strokeWidth={1.8} />
+            <ellipse cx={0} cy={-16} rx={24} ry={9} fill="#94A3B8" stroke="#475569" strokeWidth={1.5} />
+          </g>
+
+          {/* Smooth Localized Staining Progress Bar (`التلوّن: 0% -> 100%`) */}
+          <g>
+            <rect x={94} y={392} width={252} height={24} rx={12} fill="#FFFFFF" stroke="#B45309" strokeWidth={1.4} />
+            <rect
+              x={97}
+              y={395}
+              width={Math.max(0, (246 * stainPct) / 100)}
+              height={18}
+              rx={9}
+              fill="#D97706"
+              opacity={0.85}
+            />
+            <text
+              x={220}
+              y={408.5}
+              textAnchor="middle"
+              fontSize={11.5}
+              fontWeight={900}
+              fill={stainPct > 45 ? '#FFFFFF' : '#78350F'}
+              direction={isAr ? 'rtl' : 'ltr'}
+              unicodeBidi="isolate"
+            >
+              {isAr ? (
+                <>
+                  التلوّن:{' '}
+                  <tspan direction="ltr" unicodeBidi="isolate">{stainPct}%</tspan>
+                </>
+              ) : (
+                `Stain: ${stainPct}%`
+              )}
             </text>
           </g>
 
-          {/* Quick mode pills inside cabinet deck */}
-          {(['visible', 'uv254', 'uv365'] as TlcDetectMode[]).map((m, idx) => (
-            <g
-              key={m}
-              style={{ cursor: 'pointer' }}
-              onClick={() => onSetDetectMode(m)}
-            >
-              <rect
-                x={200 + idx * 54}
-                y={324}
-                width={50}
-                height={34}
-                rx={8}
-                fill={state.detectMode === m && !inIodine ? '#0284C7' : '#FFFFFF'}
-                stroke="#64748B"
-                strokeWidth={1.4}
-              />
-              <text
-                x={225 + idx * 54}
-                y={346}
-                textAnchor="middle"
-                fontSize={11.5}
-                fontWeight={900}
-                fill={state.detectMode === m && !inIodine ? '#FFFFFF' : '#0F172A'}
-                direction="ltr"
-              >
-                {m === 'visible' ? 'VIS' : m === 'uv254' ? '254' : '365'}
-              </text>
-            </g>
-          ))}
-        </g>
-
-        {/* Right: Sealed Amber Iodine (I₂) Vapor Chamber */}
-        <g>
-          <rect x={392} y={76} width={174} height={238} rx={12} fill="#FEF3C7" fillOpacity={0.62} stroke="#B45309" strokeWidth={2.5} />
-          <rect x={384} y={62} width={190} height={18} rx={5} fill="#78350F" />
-          {/* I2 crystals */}
-          <g fill="#451A03" opacity={0.7}>
-            <circle cx={426} cy={302} r={5} />
-            <circle cx={444} cy={304} r={4} />
-            <circle cx={478} cy={301} r={5.5} />
-            <circle cx={512} cy={303} r={4.5} />
-            <circle cx={536} cy={302} r={4} />
-          </g>
-          <text x={479} y={335} textAnchor="middle" fontSize={12.5} fontWeight={900} fill="#78350F">
-            {isAr ? 'حجرة بخار اليود ' : 'Iodine Vapor '}
-            <tspan direction="ltr" unicodeBidi="isolate">I₂</tspan>
-          </text>
-          <text x={479} y={353} textAnchor="middle" fontSize={11} fontWeight={800} fill="#92400E" direction="ltr" unicodeBidi="isolate">
-            Stain: {Math.round(state.iodineStainIntensity * 100)}%
+          {/* Subtle drag/tap hint (no overlapping badge!) */}
+          <text
+            x={220}
+            y={346}
+            textAnchor="middle"
+            fontSize={10.5}
+            fontWeight={800}
+            fill="#451A03"
+            opacity={0.86}
+            pointerEvents="none"
+          >
+            {inJar
+              ? isAr
+                ? 'اضغط أو اسحب لأعلى لإخراج الصفيحة (تلاشي عكوس)'
+                : 'Tap or lift up to remove plate (reversible fade)'
+              : isAr
+              ? 'اضغط أو اسحب الصفيحة بالملقط داخل الحجرة'
+              : 'Tap or lower plate with tweezers into I₂ vapor'}
           </text>
         </g>
+      );
+    }
 
-        {/* Draggable Developed TLC Plate */}
-        <g
-          style={{ cursor: 'grab' }}
-          onPointerDown={(e) => beginDrag(e, { kind: 'plate_iodine' }, platePos.x, platePos.y)}
+    // ---- A) FULL-WIDTH DARK METALLIC UV VIEWING CABINET ----
+    const pw = 216;
+    const ph = 236;
+    const px = 220 - pw / 2;
+    const py = 122;
+    const originY = py + ph - (state.originLineCm / 10) * ph;
+    const frontY = py + ph - (state.frontPct / 100) * ph;
+
+    return (
+      <g data-testid="tlc-uv-cabinet-view">
+        <defs>
+          <linearGradient id="tlc-cab-metal" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#334155" />
+            <stop offset="100%" stopColor="#0F172A" />
+          </linearGradient>
+          <linearGradient id="tlc-uv-visor" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#F59E0B" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#78350F" stopOpacity="0.14" />
+          </linearGradient>
+          <radialGradient id="tlc-lamp-glow-254" cx="50%" cy="0%" r="75%">
+            <stop offset="0%" stopColor="#4ADE80" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#052E16" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="tlc-lamp-glow-365" cx="50%" cy="0%" r="75%">
+            <stop offset="0%" stopColor="#818CF8" stopOpacity="0.45" />
+            <stop offset="100%" stopColor="#090724" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        {/* Subtle tabletop frame */}
+        <rect x={14} y={14} width={412} height={412} rx={16} fill="#E2E8F0" stroke="#CBD5E1" strokeWidth={1.4} />
+
+        {/* Outer Brushed Dark Metallic UV Cabinet (~88% width) */}
+        <rect x={26} y={24} width={388} height={388} rx={18} fill="url(#tlc-cab-metal)" stroke="#0F172A" strokeWidth={2.5} />
+
+        {/* Top Cabinet Header Strip with Status LED (NO duplicate mode buttons!) */}
+        <text
+          x={220}
+          y={49}
+          textAnchor="middle"
+          fontSize={13.5}
+          fontWeight={900}
+          fill="#F1F5F9"
+          direction={isAr ? 'rtl' : 'ltr'}
+          unicodeBidi="isolate"
         >
-          <rect x={px} y={py} width={plateW} height={plateH} rx={4} fill={plateBg} stroke="#334155" strokeWidth={2} />
-          <line x1={px + 4} y1={originY} x2={px + plateW - 4} y2={originY} stroke={uvActive ? '#064E3B' : '#475569'} strokeWidth={1.3} strokeDasharray="3 2" />
-          <line x1={px + 4} y1={frontY} x2={px + plateW - 4} y2={frontY} stroke={uvActive ? '#064E3B' : '#475569'} strokeWidth={1.3} />
+          {isAr ? (
+            <>
+              خزانة الكشف —{' '}
+              <tspan direction="ltr" unicodeBidi="isolate">
+                {isUv254 ? 'UV 254 nm' : isUv365 ? 'UV 365 nm' : ''}
+              </tspan>
+              {!uvActive ? 'الضوء المرئي' : ''}
+            </>
+          ) : isUv254 ? (
+            'UV Viewing Cabinet — 254 nm'
+          ) : isUv365 ? (
+            'UV Viewing Cabinet — 365 nm'
+          ) : (
+            'UV Viewing Cabinet — Visible Light'
+          )}
+        </text>
 
-          {/* Bare-hand fingerprint lipid smudges dramatically revealed in I₂ vapor! */}
-          {state.bareHandSmudge && activeViewMode === 'iodine' && (
-            <g opacity={0.45 * Math.max(0.3, state.iodineStainIntensity)}>
-              <ellipse cx={px + 26} cy={py + 46} rx={12} ry={16} fill="#92400E" />
-              <ellipse cx={px + plateW - 24} cy={py + 52} rx={12} ry={16} fill="#92400E" />
+        {/* Physical Shield LED indicator */}
+        <g>
+          <circle cx={48} cy={45} r={5.5} fill={shieldDown ? '#10B981' : '#EF4444'} />
+          <circle cx={48} cy={45} r={9} fill={shieldDown ? '#10B981' : '#EF4444'} opacity={0.28} />
+          <text
+            x={62}
+            y={48.5}
+            textAnchor="start"
+            fontSize={9.5}
+            fontWeight={800}
+            fill={shieldDown ? '#6EE7B7' : '#FCA5A5'}
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="isolate"
+          >
+            {shieldDown ? (isAr ? 'مغلق' : 'SAFE') : isAr ? 'مفتوح' : 'OPEN'}
+          </text>
+        </g>
+
+        {/* Recessed Interior Viewing Chamber */}
+        <rect x={42} y={64} width={356} height={310} rx={12} fill={chamberWallBg} stroke="#475569" strokeWidth={2} />
+        {/* Side shadow curtains */}
+        <polygon points="42,64 78,88 78,340 42,374" fill="#000000" opacity={uvActive ? 0.34 : 0.08} pointerEvents="none" />
+        <polygon points="398,64 362,88 362,340 398,374" fill="#000000" opacity={uvActive ? 0.34 : 0.08} pointerEvents="none" />
+        {/* Bench Floor */}
+        <polygon points="42,374 78,340 362,340 398,374" fill={chamberFloorBg} />
+
+        {/* Lamp illumination cone */}
+        {isUv254 && (
+          <rect x={44} y={66} width={352} height={306} rx={10} fill="url(#tlc-lamp-glow-254)" pointerEvents="none" />
+        )}
+        {isUv365 && (
+          <rect x={44} y={66} width={352} height={306} rx={10} fill="url(#tlc-lamp-glow-365)" pointerEvents="none" />
+        )}
+
+        {/* Top 3 Mounted Fluorescent Lamp Tubes (physically glow when active!) */}
+        <g>
+          {/* Left: White daylight LED */}
+          <rect x={76} y={76} width={86} height={12} rx={6} fill={!uvActive ? '#F8FAFC' : '#334155'} stroke="#64748B" strokeWidth={1.1} />
+          <text x={119} y={102} textAnchor="middle" fontSize={8.5} fontWeight={800} fill={uvActive ? '#64748B' : '#334155'}>
+            {isAr ? 'ضوء مرئي' : 'VIS'}
+          </text>
+          {/* Center: 254 nm short-wave tube */}
+          <rect x={177} y={76} width={86} height={12} rx={6} fill={isUv254 ? '#86EFAC' : '#334155'} stroke={isUv254 ? '#22C55E' : '#64748B'} strokeWidth={1.2} />
+          <text x={220} y={102} textAnchor="middle" fontSize={8.5} fontWeight={800} fill={isUv254 ? '#86EFAC' : '#64748B'} direction="ltr" unicodeBidi="isolate">
+            254 nm
+          </text>
+          {/* Right: 365 nm long-wave tube */}
+          <rect x={278} y={76} width={86} height={12} rx={6} fill={isUv365 ? '#A5B4FC' : '#334155'} stroke={isUv365 ? '#818CF8' : '#64748B'} strokeWidth={1.2} />
+          <text x={321} y={102} textAnchor="middle" fontSize={8.5} fontWeight={800} fill={isUv365 ? '#C7D2FE' : '#64748B'} direction="ltr" unicodeBidi="isolate">
+            365 nm
+          </text>
+        </g>
+
+        {/* Central Large Illuminated Silica Gel 60 F₂₅₄ TLC Plate */}
+        <g data-testid="tlc-detect-plate">
+          {/* Glow halo under UV 254 nm */}
+          {isUv254 && (
+            <rect
+              x={px - 6}
+              y={py - 6}
+              width={pw + 12}
+              height={ph + 12}
+              rx={10}
+              fill="#4ADE80"
+              opacity={0.22}
+              pointerEvents="none"
+            />
+          )}
+          <rect
+            x={px}
+            y={py}
+            width={pw}
+            height={ph}
+            rx={4}
+            fill={plateBg}
+            stroke={isUv254 ? '#DCFCE7' : isUv365 ? '#4F46E5' : '#64748B'}
+            strokeWidth={2}
+          />
+          <line
+            x1={px + 8}
+            y1={originY}
+            x2={px + pw - 8}
+            y2={originY}
+            stroke={isUv254 ? '#065F46' : isUv365 ? '#6366F1' : '#475569'}
+            strokeWidth={1.3}
+            strokeDasharray="3 2"
+          />
+          <line
+            x1={px + 8}
+            y1={frontY}
+            x2={px + pw - 8}
+            y2={frontY}
+            stroke={isUv254 ? '#065F46' : isUv365 ? '#818CF8' : '#475569'}
+            strokeWidth={1.3}
+          />
+
+          {/* Residual faint iodine tint if recently lifted back to air */}
+          {!uvActive && state.iodineStainIntensity > 0.08 && (
+            <g opacity={state.iodineStainIntensity}>
+              {renderBandsOnPlate({
+                bands,
+                plateX: px,
+                plateY: py,
+                plateW: pw,
+                plateH: ph,
+                originCm: state.originLineCm,
+                frontPct: state.frontPct,
+                mode: 'iodine',
+                iodineIntensity: state.iodineStainIntensity,
+                submergedFailure: false,
+                usedInkPen: false,
+                showIdentityTags: false,
+              })}
             </g>
           )}
 
+          {/* Primary Optical Bands (visible = colorless + traced pencil rings only!) */}
           {renderBandsOnPlate({
             bands,
             plateX: px,
             plateY: py,
-            plateW,
-            plateH,
+            plateW: pw,
+            plateH: ph,
             originCm: state.originLineCm,
             frontPct: state.frontPct,
-            mode: activeViewMode,
+            mode: state.detectMode === 'iodine' ? 'visible' : state.detectMode,
             iodineIntensity: state.iodineStainIntensity,
             submergedFailure: state.submergedOriginFailure,
             usedInkPen: state.usedInkPen,
             showIdentityTags: state.mode === 'training',
-            onBandClick: (band) => {
-              if (activeViewMode === 'uv254') {
-                const match = state.spots.find((s) => s.laneId === band.laneId);
-                if (match) onTraceSpot(match.id);
-              }
-            },
+            onBandClick: handleDetectBandClick,
           })}
 
           {/* Lane codes along bottom */}
           {TLC_LANES.map((lane) => {
-            const lx = px + (lane.xCm / 8.4) * plateW;
+            const lx = px + (lane.xCm / 8.4) * pw;
             return (
               <text
                 key={lane.id}
                 x={lx}
-                y={py + plateH - 4}
+                y={py + ph - 6}
                 textAnchor="middle"
-                fontSize={10.5}
+                fontSize={11}
                 fontWeight={900}
-                fill={activeViewMode === 'uv365' ? '#E0E7FF' : '#0F172A'}
+                fill={isUv365 ? '#E0E7FF' : isUv254 ? '#052E16' : '#0F172A'}
                 direction="ltr"
+                unicodeBidi="isolate"
               >
                 {lane.label}
               </text>
@@ -1985,18 +3135,85 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
           })}
         </g>
 
-        {/* Ghost Cues */}
-        {!state.uvShieldOn &&
-          renderGhostCue(124, 326, 124, 290, isAr ? 'أغلق الدرع أولاً' : 'Close UV shield')}
-        {state.uvShieldOn &&
-          !state.visitedUv254 &&
-          renderGhostCue(279, 326, 202, 232, isAr ? 'شغّل 254 nm' : 'Switch UV 254')}
-        {state.visitedUv254 &&
-          !state.visitedUv365 &&
-          renderGhostCue(333, 326, 212, 165, isAr ? 'اكشف 365 nm' : 'Check UV 365')}
-        {state.visitedUv365 &&
-          !state.visitedIodine &&
-          renderGhostCue(260, 192, 468, 192, isAr ? 'اسحب لليود I₂' : 'Move to I₂ jar')}
+        {/* Interactive Hinged Amber/Smoke Acrylic UV Safety Visor (glass lets pencil taps pass through!) */}
+        <g data-testid="tlc-uv-visor">
+          <rect
+            x={42}
+            y={64}
+            width={356}
+            height={shieldDown ? 308 : 26}
+            rx={shieldDown ? 12 : 6}
+            fill={shieldDown ? 'url(#tlc-uv-visor)' : '#F59E0B'}
+            fillOpacity={shieldDown ? 0.45 : 0.28}
+            stroke={shieldDown ? '#10B981' : '#EF4444'}
+            strokeWidth={shieldDown ? 1.8 : 2.2}
+            pointerEvents="none"
+          />
+          {/* Clickable handle grip at visor bottom edge to flip visor up/down */}
+          <g
+            style={{ cursor: 'pointer' }}
+            onClick={() => onToggleUvShield()}
+          >
+            <rect
+              x={156}
+              y={shieldDown ? 348 : 66}
+              width={128}
+              height={24}
+              fill="transparent"
+            />
+            <rect
+              x={182}
+              y={shieldDown ? 356 : 74}
+              width={76}
+              height={8}
+              rx={4}
+              fill={shieldDown ? '#10B981' : '#EF4444'}
+              opacity={0.92}
+            />
+          </g>
+        </g>
+
+        {/* Lower Cabinet Ledge with Docked Interactive Graphite Pencil (`تحديد البقع بالرصاص`) */}
+        <g
+          data-testid="tlc-cabinet-pencil"
+          transform="translate(220, 392)"
+          style={{ cursor: 'pointer' }}
+          onClick={() => onToggleTraceMode?.()}
+        >
+          <rect
+            x={-110}
+            y={-12}
+            width={220}
+            height={24}
+            rx={12}
+            fill={traceMode ? '#0F766E' : '#1E293B'}
+            stroke={traceMode ? '#5EEAD4' : '#475569'}
+            strokeWidth={1.5}
+          />
+          <g transform="translate(-76, 0)">
+            <rect x={-14} y={-3} width={22} height={6} rx={1} fill="#F59E0B" stroke="#78350F" strokeWidth={0.8} />
+            <polygon points="8,-3 14,0 8,3" fill="#FDE68A" />
+            <polygon points="11.5,-1.2 14,0 11.5,1.2" fill="#0F172A" />
+          </g>
+          <text
+            x={12}
+            y={4}
+            textAnchor="middle"
+            fontSize={10.5}
+            fontWeight={800}
+            fill={traceMode ? '#FFFFFF' : '#E2E8F0'}
+            direction={isAr ? 'rtl' : 'ltr'}
+            unicodeBidi="isolate"
+          >
+            {traceMode
+              ? isAr
+                ? 'وضع التحديد مفعّل — اضغط على البقع'
+                : 'Tracing ON — tap spots'
+              : isAr
+              ? 'قلم تحديد البقع بالرصاص'
+              : 'Graphite spot-tracing pencil'}
+          </text>
+        </g>
       </g>
     );
   };
@@ -2249,11 +3466,11 @@ export const TlcWorkbenchSvg: React.FC<TlcWorkbenchSvgProps> = ({
     state.stage === 'chamber'
       ? '12 12 576 356'
       : state.stage === 'spot'
-      ? '12 14 576 358'
+      ? '8 8 424 468'
       : state.stage === 'develop'
       ? '42 14 528 344'
       : state.stage === 'detect'
-      ? '24 28 552 340'
+      ? '10 10 420 420'
       : '0 0 600 390';
 
   return (

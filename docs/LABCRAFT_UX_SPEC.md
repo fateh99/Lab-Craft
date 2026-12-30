@@ -36,10 +36,20 @@ This document defines the non-negotiable engineering and visual standards for ev
 - Inside Arabic HTML copy, wrap every Latin token, chemical formula, unit, code, percentage, and sign inside `<LtrToken>` (`<span dir="ltr" className="inline-block [unicode-bidi:isolate]">`).
 - Inside Arabic SVG `<text>` elements, wrap every embedded LTR number/unit/formula inside `<tspan direction="ltr" unicodeBidi="isolate">...</tspan>`.
 
-## 7. Honest Reality Bridge Media Attribution
-- Reference lab photos are revealed only when image loading succeeds (`status === 'loaded'`).
-- While loading or when missing (`404`), collapse empty grey placeholder rectangles completely and display the crisp schematic SVG with a compact subtle caption (`رسم توضيحي • الصورة المرجعية قيد الإضافة`).
-- Never display external photo credits beneath an SVG fallback.
+## 7. Reality Bridge & Catalog Image Policy (Photorealistic + Mandatory AI Label)
+- **Photorealistic Style Standard:** Both **catalog cover cards** and **`RealityBridgeViewer` reference images** MAY use **AI-generated images**, provided they strictly follow a **photorealistic DSLR macro laboratory photography style** (real glass reflections, authentic agar translucency, natural cool laboratory lighting, shallow depth of field).
+- **Strict Visual Bans:**
+  - **NO** cartoon, anime, flat-vector, cel-shaded, or comic-style illustrations for catalog covers or Reality Bridge photos.
+  - **NO** garbled/fake embedded text, labels, watermarks, or brand logos inside generated images. All labels, arrows, and hotspots must be rendered in HTML/SVG overlays.
+- **Manifest Contract (`src/data/realityCredits.ts`):** Every Reality Bridge image entry **must** declare `sourceType: 'ai_illustrative' | 'verified_real'` so illustrative AI assets can later be swapped seamlessly for real licensed photos without refactoring UI components.
+- **Mandatory Bilingual AI Disclosure (`RealityBridgeViewer`):**
+  - When `sourceType === 'ai_illustrative'` and the image loads, display a crisp, compact bilingual badge/caption beneath or at a subtle corner (clean RTL/Bidi, light/dark contrast, safe on `390×844` and landscape):
+    - **AR:** `صورة توضيحية مولّدة بالذكاء الاصطناعي`
+    - **EN:** `Illustrative AI-generated image`
+  - When `sourceType === 'verified_real'` and the image loads, keep full attribution (`sourceName`, `author`, `license`, `sourceUrl`).
+  - While loading or when missing (`404`), collapse empty grey placeholder rectangles completely and display the crisp schematic SVG with a compact subtle caption (`رسم توضيحي • الصورة المرجعية قيد الإضافة`). Never display external photo credits beneath an SVG fallback.
+- **Strict Exam Mode Gating:** `RealityBridgeViewer` remains **strictly locked/hidden until AFTER submission** whenever `mode === 'exam'`.
+- **Clean Catalog Covers:** Keep catalog cover cards uniform (`object-cover`, matching aspect ratio) without bulky text banners over thumbnails; display **one compact note in the catalog footer / about area** clarifying that illustrative covers are AI-generated.
 
 ## 8. Responsive Orientation & Tablet Support (All 4 Viewport Classes)
 - Every LabCraft simulation and overlay **must** render cleanly without clipping, horizontal overflow, or stretched SVG artwork across all four viewport classes:

@@ -44,6 +44,7 @@ import {
   JOURNEY_WORKFLOW_STEPS,
   renderCatalogTitle,
 } from '../utils/catalogFormat';
+import { CATALOG_AI_COVER_DISCLOSURE } from '../data/realityCredits';
 
 export { renderCatalogTitle };
 
@@ -660,6 +661,21 @@ export function MissionDashboard({
         onClose={() => setDetailMission(null)}
         onStartSimulation={(mission, mode) => onSelectMission(mission, mode)}
       />
+
+      {/* Single compact disclosure note for illustrative AI-generated catalog covers */}
+      <footer
+        data-testid="catalog-ai-cover-note"
+        className="mt-8 pt-4 border-t border-slate-200/70 text-center"
+      >
+        <p className="inline-flex items-center justify-center gap-1.5 text-[11px] font-medium text-slate-500 leading-relaxed max-w-2xl mx-auto">
+          <Sparkles className="w-3.5 h-3.5 text-slate-400 shrink-0" aria-hidden="true" />
+          <span>
+            {lang === 'ar'
+              ? CATALOG_AI_COVER_DISCLOSURE.ar
+              : CATALOG_AI_COVER_DISCLOSURE.en}
+          </span>
+        </p>
+      </footer>
     </main>
   );
 }

@@ -11,8 +11,11 @@ import {
   createInitialBiomoleculesState,
   evaluateBiomoleculesLab,
   getSpecimenById,
+  pickRandomBiomoleculeSample,
   resolveTubeVisual,
+  selectRandomSpecimenId,
   shouldShowAtlasAttribution,
+  shuffleBiomoleculeOptions,
   type Scene1Anchors,
   type Scene2Anchors,
 } from './biomoleculesEngine';
@@ -213,4 +216,41 @@ test('exam-mode under-fill (< 1.6 mL) and over-fill (> 2.5 mL) flag dilution and
   assert.ok(evalRes.errorsLog.includes('UNDERFILLED_SAMPLE_VOLUME'));
   assert.ok(evalRes.errorsLog.includes('OVERFILLED_SAMPLE_VOLUME'));
 });
+
+test('pickRandomBiomoleculeSample reaches all 7 samples and never repeats excludeId immediately', () => {
+  // Without excludeId: deterministic evenly spaced RNG values hit every single one of the 7 specimens
+  const seen = new Set<string>();
+  for (let i = 0; i < BIOMOLECULE_SPECIMENS.length; i++) {
+    const pick = pickRandomBiomoleculeSample(undefined, () => (i + 0.5) / BIOMOLECULE_SPECIMENS.length);
+    seen.add(pick.id);
+  }
+  assert.equal(seen.size, 7);
+
+  // With excludeId: boundary values 0 and 0.999999 + every bucket must never equal excludeId
+  for (const excluded of BIOMOLECULE_SPECIMENS) {
+    for (const r of [0, 0.17, 0.34, 0.5, 0.67, 0.84, 0.999999]) {
+      const next = pickRandomBiomoleculeSample(excluded.id, () => r);
+      assert.notEqual(next.id, excluded.id, `Repeated ${excluded.id} immediately at rng=${r}`);
+    }
+  }
+
+  // selectRandomSpecimenId alias matches the same guarantee
+  assert.notEqual(selectRandomSpecimenId('whole-milk', () => 0), 'whole-milk');
+
+  // createInitialBiomoleculesState randomizes BOTH training and exam modes when specimenId is omitted
+  const trainIds = new Set<string>();
+  for (let i = 0; i < 40; i++) {
+    trainIds.add(createInitialBiomoleculesState('training').specimenId);
+  }
+  assert.ok(trainIds.size > 1, 'Expected training mode initial state to randomize across specimens');
+});
+
+test('shuffleBiomoleculeOptions preserves all 7 unique items without mutating input', () => {
+  const original = BIOMOLECULE_SPECIMENS.map((s) => s.id);
+  const shuffled = shuffleBiomoleculeOptions(original, () => 0.31);
+  assert.equal(shuffled.length, 7);
+  assert.deepEqual([...shuffled].sort(), [...original].sort());
+  assert.deepEqual(original, BIOMOLECULE_SPECIMENS.map((s) => s.id));
+});
+
 

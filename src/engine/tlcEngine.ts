@@ -754,6 +754,153 @@ export function checkSpotGeometry(xCm: number, existingSpots: TlcSpotRecord[], l
   return { nearEdge, tooClose };
 }
 
+/** Pure helper: record a hand-drawn TLC baseline height (cm from bottom edge) */
+export function drawOriginLineState(
+  prev: TlcState,
+  originCm: number,
+  usedInkPen: boolean,
+  gouged = false
+): TlcState {
+  const clamped = Number(Math.max(0.4, Math.min(2.6, originCm)).toFixed(2));
+  return {
+    ...prev,
+    originLineDrawn: true,
+    originLineCm: clamped,
+    usedInkPen: prev.usedInkPen || usedInkPen,
+    originLineGouged: prev.originLineGouged || gouged,
+    rulerZeroMmFromBottom: clamped * 10,
+  };
+}
+
+/** Pure helper: clear/undo baseline before any spots are deposited */
+export function undoOriginLineState(prev: TlcState): TlcState {
+  if (prev.spots.length > 0) return prev;
+  return {
+    ...prev,
+    originLineDrawn: false,
+    originLineCm: TLC_DEFAULT_TARGET_ORIGIN_CM,
+    originLineGouged: false,
+    usedInkPen: false,
+    rulerZeroMmFromBottom: TLC_DEFAULT_TARGET_ORIGIN_CM * 10,
+  };
+}
+
+/** Pure helper: pick a fresh clean glass capillary from the rack */
+export function pickFreshCapillaryState(prev: TlcState): TlcState {
+  return {
+    ...prev,
+    capillaryFresh: true,
+    capillaryDirtyFromVial: null,
+    capillaryLoadedVial: null,
+  };
+}
+
+/**
+ * Pure helper: dip the active capillary into a sample vial.
+ * Reusing a dirty capillary from another vial flags cross-contamination (`reusedDirtyCapillary`).
+ */
+export function dipCapillaryState(
+  prev: TlcState,
+  vialId: TlcVialId
+): { next: TlcState; reusedDirty: boolean } {
+  const reusedDirty =
+    !prev.capillaryFresh &&
+    prev.capillaryDirtyFromVial !== null &&
+    prev.capillaryDirtyFromVial !== vialId;
+  return {
+    reusedDirty,
+    next: {
+      ...prev,
+      capillaryLoadedVial: vialId,
+      capillaryFresh: false,
+      reusedDirtyCapillary: prev.reusedDirtyCapillary || reusedDirty,
+      capillaryDirtyFromVial: prev.capillaryDirtyFromVial ?? vialId,
+    },
+  };
+}
+
+/**
+ * Pure helper: deposit the loaded capillary sample onto the plate baseline.
+ * Tracks hold duration (> 720 ms => overloaded), edge distance, and ghost carryover.
+ */
+export function depositSpotState(
+  prev: TlcState,
+  xCm: number,
+  holdMs: number
+): {
+  next: TlcState;
+  deposited: boolean;
+  snappedX: number;
+  overloaded: boolean;
+  nearEdge: boolean;
+  ghostVial: TlcVialId | null;
+} {
+  if (!prev.capillaryLoadedVial || !prev.plateOnMat || !prev.originLineDrawn) {
+    return {
+      next: prev,
+      deposited: false,
+      snappedX: xCm,
+      overloaded: false,
+      nearEdge: false,
+      ghostVial: null,
+    };
+  }
+  const vialId = prev.capillaryLoadedVial;
+  const nearest = TLC_LANES.reduce((best, lane) =>
+    Math.abs(lane.xCm - xCm) < Math.abs(best.xCm - xCm) ? lane : best
+  );
+  const snappedX = Math.abs(nearest.xCm - xCm) < 0.52 ? nearest.xCm : Number(Math.max(0.25, Math.min(8.15, xCm)).toFixed(2));
+  const geom = checkSpotGeometry(snappedX, prev.spots, vialId);
+  const overloaded = holdMs > 720;
+  const ghostVial =
+    prev.capillaryDirtyFromVial && prev.capillaryDirtyFromVial !== vialId
+      ? prev.capillaryDirtyFromVial
+      : null;
+
+  const existingIdx = prev.spots.findIndex((s) => s.laneId === vialId);
+  const newSpot: TlcSpotRecord = {
+    id: `spot-${vialId}`,
+    laneId: vialId,
+    xCm: snappedX,
+    depositedFromVial: vialId,
+    ghostVial,
+    holdMs,
+    overloaded,
+    diameterMm: overloaded ? 4.2 : 1.8,
+    nearEdge: geom.nearEdge,
+    traced: false,
+  };
+  const nextSpots = [...prev.spots];
+  if (existingIdx >= 0) nextSpots[existingIdx] = newSpot;
+  else nextSpots.push(newSpot);
+
+  return {
+    deposited: true,
+    snappedX,
+    overloaded,
+    nearEdge: geom.nearEdge,
+    ghostVial,
+    next: {
+      ...prev,
+      spots: nextSpots,
+      capillaryUsedCount: prev.capillaryUsedCount + 1,
+      capillaryDirtyFromVial: prev.capillaryDirtyFromVial ?? vialId,
+      capillaryLoadedVial: null,
+    },
+  };
+}
+
+/** Pure helper: discard used capillary into the glass waste bin */
+export function discardCapillaryState(prev: TlcState): TlcState {
+  return {
+    ...prev,
+    capillaryFresh: false,
+    capillaryDirtyFromVial: null,
+    capillaryLoadedVial: null,
+    capillariesDiscarded: prev.capillariesDiscarded + 1,
+  };
+}
+
 /** Evaluate full TLC experiment run, computing score (0..100) and detailed Error Autopsy */
 export function evaluateTlcRun(state: TlcState): TlcEvaluationResult {
   const issues: TlcAutopsyIssue[] = [];
