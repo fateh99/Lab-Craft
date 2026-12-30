@@ -231,7 +231,7 @@ export function captureAutoFeedbackMetadata(
   const viewport = stripUnsafeText(`${width}×${height}`, FEEDBACK_VIEWPORT_MAX);
   const userAgent =
     typeof navigator !== 'undefined'
-      ? stripUnsafeText(navigator.userAgent, FEEDBACK_UA_MAX)
+      ? stripUnsafeText(navigator.userAgent, FEEDBACK_UA_MAX) || 'unknown'
       : 'unknown';
   const urlPath =
     typeof window !== 'undefined'
@@ -359,7 +359,10 @@ export async function submitFeedbackReport(
     return { ok: false, reason: 'offline' };
   }
 
-  const built = buildFeedbackCreatePayload(input);
+  const built = buildFeedbackCreatePayload({
+    ...input,
+    user: auth.currentUser,
+  });
   if (!built.ok) {
     return { ok: false, reason: built.reason };
   }

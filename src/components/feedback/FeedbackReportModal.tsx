@@ -220,32 +220,33 @@ export function FeedbackReportModal({
           className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3"
         >
           {/* Auto-captured context preview pill */}
-          <div className="rounded-xl bg-slate-100/90 border border-slate-200 px-3 py-2 flex flex-wrap items-center gap-1.5 text-[11px] font-bold text-slate-700">
+          <div className="rounded-xl bg-slate-100/90 border border-slate-200 px-3 py-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] font-bold text-slate-700">
             <span className="truncate max-w-[220px]">
               {renderChemBidi(metaPreview.labTitle, isAr, 'font-lab-mono')}
             </span>
             {metaPreview.stageIndex && (
-              <>
-                <span className="text-slate-300">•</span>
-                <span className="truncate max-w-[140px]">
+              <span className="inline-flex items-center gap-1.5 max-w-[160px]">
+                <span className="text-slate-300" aria-hidden="true">•</span>
+                <span className="truncate">
                   {renderChemBidi(metaPreview.stageIndex, isAr, 'font-lab-mono')}
                 </span>
-              </>
+              </span>
             )}
-            <span className="text-slate-300">•</span>
-            <span>
-              {metaPreview.labMode === 'exam'
-                ? isAr
-                  ? 'امتحان'
-                  : 'Exam'
-                : isAr
-                  ? 'تدريب'
-                  : 'Training'}
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="text-slate-300" aria-hidden="true">•</span>
+              <span>
+                {metaPreview.labMode === 'exam'
+                  ? isAr
+                    ? 'امتحان'
+                    : 'Exam'
+                  : isAr
+                    ? 'تدريب'
+                    : 'Training'}
+              </span>
             </span>
-            <span className="text-slate-300">•</span>
             <span
               dir="ltr"
-              className="font-lab-mono text-[10px] px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600"
+              className="font-lab-mono text-[10px] px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 whitespace-nowrap"
             >
               {metaPreview.viewport} • {metaPreview.orientation}
             </span>

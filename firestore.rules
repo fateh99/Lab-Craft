@@ -333,7 +333,8 @@ service cloud.firestore {
             && incoming().isGuest == false
             && incoming().userUid == request.auth.uid
             && (incoming().userEmail == null
-              || (request.auth.token.email is string
+              || ('email' in request.auth.token
+                && request.auth.token.email is string
                 && incoming().userEmail.lower() == request.auth.token.email.lower())))
         );
 
