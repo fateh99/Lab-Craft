@@ -316,14 +316,14 @@ export const TEST_START_GUIDES: Readonly<
       en: 'USP <711> Dissolution Testing & Analytical Assay',
     },
     objective: {
-      ar: 'تشغيل جهاز الذوبان بالمجداف عند \u206637.0 °C\u2069، سحب عينات زمنية مرشحة، وتحديد نسبة التحرر الدوائي عند 30 دقيقة.',
-      en: 'Operate the paddle dissolution bath at 37.0 °C, withdraw filtered aliquots, and quantify % drug release at 30 minutes.',
+      ar: 'تحضير محلول الفوسفات المنظم (\u20666.80 g KH₂PO₄\u2069 في \u20661000 mL\u2069 ثم معايرة \u2066~pH 4.58\u2069 بـ \u2066NaOH 0.2 M\u2069 إلى \u2066pH 5.80\u2069 ونقل \u2066900 mL\u2069)، تشغيل الجهاز عند \u206637.0 °C\u2069، وحساب نسبة التحرر عند 30 دقيقة.',
+      en: 'Prepare phosphate buffer (6.80 g KH₂PO₄ in 1000 mL, ~pH 4.58 titrated up with 0.2 M NaOH to pH 5.80, transfer 900 mL), run at 37.0 °C, and quantify % release at 30 min.',
     },
     steps: [
       {
         icon: 'gauge',
-        ar: 'تحقق من حرارة الحمام المائي (\u206637.0 ± 0.5 °C\u2069) وسرعة دوران المجداف (\u206650 RPM\u2069) وتفريغ الغازات.',
-        en: 'Verify bath temperature (37.0 ± 0.5 °C), paddle speed (50 RPM), and deaerated medium.',
+        ar: 'زن \u20666.80 g KH₂PO₄\u2069 على الميزان التحليلي بعد \u2066TARE\u2069، أذبها في \u20661000 mL\u2069 ماء نقي، اضبط \u2066pH 5.80\u2069 بقطرات \u2066NaOH 0.2 M\u2069 (أو حمض للإنقاذ عند التجاوز)، فرّغ الغازات، ثم انقل \u2066900 mL\u2069 واضبط \u206637.0 ± 0.5 °C\u2069.',
+        en: 'Weigh 6.80 g KH₂PO₄ after TARE, dissolve in 1000 mL UPW, adjust native ~pH 4.58 to 5.80 with 0.2 M NaOH (or acid rescue on overshoot), degas, transfer 900 mL, and equilibrate at 37.0 ± 0.5 °C.',
       },
       {
         icon: 'drag',

@@ -14,19 +14,27 @@ import {
   DissolutionApparatusId,
   DissolutionDosageFormId,
   DissolutionFormulationTypeId,
+  DISSOLUTION_KH2PO4_NATIVE_PH,
+  DISSOLUTION_WEIGH_BOAT_TARE_G,
   addAcidDropToVessel,
+  addBaseDropToPrepBeaker,
+  addRescueAcidDropToPrepBeaker,
   addSolventToPrepStep,
   adjustBathTempC,
   adjustPaddleRpm,
   advanceDegassingStep,
   advanceHplcSeparationProgress,
+  advanceSaltDissolutionStep,
   buildDissolutionLabPadChecklist,
   clearAcidHazardVapor,
+  computeHendersonHasselbalchBufferPh,
   createInitialDissolutionState,
+  dropStirBarIntoPrepBeaker,
   dropTabletIntoVessel,
   evaluateDissolutionRun,
   generateDissolutionChromatogram,
   generateOverlappingUvSpectra,
+  getDissolutionBalanceReadoutG,
   getDosageDropPrerequisites,
   insertAndReadUvSample,
   insertAndZeroUvBlank,
@@ -34,17 +42,28 @@ import {
   isSaltMassInSpec,
   loadHplcVialIntoAutosampler,
   lowerPaddleHead,
+  openDissolutionSaltJarCap,
+  placeBoatOnDissolutionBalance,
   placeDosageUnitOnBalance,
   pourDissolutionMediaStep,
+  pourPrepWaterToBeakerStep,
+  pourSaltFromSpatulaToBoat,
   pullSamplingSyringeByDeltaPct,
   recordDosageUnitToLog,
   resetBufferPrep,
   resolveDissolutionBackAction,
+  returnSaltFromBoatToJar,
+  scoopSaltIntoSpatula,
   selectAcidReagent,
   selectAnalyticalInstrument,
   setDissolutionBenchMode,
+  setPhElectrodeInBeaker,
+  setPrepStirrerRpm,
+  tareDissolutionBalance,
   transferAliquotToHplcVial,
+  transferBufferToDissolutionVesselStep,
   transferSaltToPrepVessel,
+  transferWeighedSaltBoatToBeaker,
   updateSampleLogNote,
   verifyBufferPh,
   weighPhosphateSaltStep,
@@ -471,4 +490,89 @@ test('Result modal separates releasePctInSpec (≥ 85%) from acid dilution safet
   assert.equal(wbSrc.includes('(${dosageName})'), false);
   assert.ok(wbSrc.includes('cleanDosageName'));
 });
+
+test('Tactile Stage 1 balance (tare/overshoot/forgot-tare) + KH2PO4 native pH 4.58 + Henderson-Hasselbalch NaOH titration & acid rescue', () => {
+  // 1) Weigh boat tare flow (2.45 g -> 0.00 g), scoop, pour, overshoot & return
+  let st = createInitialDissolutionState();
+  st = placeBoatOnDissolutionBalance(st);
+  assert.equal(getDissolutionBalanceReadoutG(st), DISSOLUTION_WEIGH_BOAT_TARE_G);
+
+  st = tareDissolutionBalance(st);
+  assert.equal(getDissolutionBalanceReadoutG(st), 0);
+
+  st = openDissolutionSaltJarCap(st);
+  st = scoopSaltIntoSpatula(st, 1.8);
+  st = pourSaltFromSpatulaToBoat(st, 1.8);
+  assert.equal(getDissolutionBalanceReadoutG(st), 1.8);
+
+  // Build up to slight overshoot (7.05 g) then return 0.25 g -> 6.80 g exact
+  st = { ...st, saltWeighedG: 7.05 };
+  st = returnSaltFromBoatToJar(st, 0.25);
+  assert.equal(st.saltWeighedG, DISSOLUTION_SALT_TARGET_G);
+  assert.equal(isSaltMassInSpec(st.saltWeighedG), true);
+
+  st = transferWeighedSaltBoatToBeaker(st);
+  assert.equal(st.saltAddedToVessel, true);
+  assert.equal(st.forgotTareError, false);
+  assert.equal(st.bufferPh, DISSOLUTION_KH2PO4_NATIVE_PH); // 4.58, NOT 7.00!
+
+  // Skipping TARE flags forgotTareError
+  let skipTare = createInitialDissolutionState();
+  skipTare = placeBoatOnDissolutionBalance(skipTare);
+  skipTare = { ...skipTare, saltWeighedG: 6.8 };
+  skipTare = transferWeighedSaltBoatToBeaker(skipTare);
+  assert.equal(skipTare.forgotTareError, true);
+
+  // 2) Pour 1000 mL UPW, drop stir bar, spin at 400 RPM to dissolve 0% -> 100%
+  while (st.solventVolumeMl < 1000) {
+    st = pourPrepWaterToBeakerStep(st, 0.25, false);
+  }
+  assert.equal(st.solventVolumeMl, 1000);
+  st = dropStirBarIntoPrepBeaker(st);
+  st = setPrepStirrerRpm(st, 400);
+  for (let i = 0; i < 4; i++) {
+    st = advanceSaltDissolutionStep(st, 0.8);
+  }
+  assert.ok((st.dissolutionPct ?? 0) >= 95);
+
+  // 3) Insert pH electrode -> settles at ~pH 4.58
+  st = setPhElectrodeInBeaker(st, true);
+  assert.equal(st.bufferPh, 4.58);
+
+  // Pure acid below 4.58 without NaOH lowers pH cleanly
+  const acidOnlyPh = computeHendersonHasselbalchBufferPh({
+    saltMassG: 6.8,
+    baseDrops: 0,
+    acidDrops: 3,
+    acidChoice: 'HCl',
+  });
+  assert.ok(acidOnlyPh < 4.58, `Expected acid-only pH < 4.58, got ${acidOnlyPh}`);
+
+  // 4) Titrate UP with NaOH 0.2 M to 5.80 ± 0.05
+  st = addBaseDropToPrepBeaker(st, 11);
+  assert.ok(
+    Math.abs(st.bufferPh - 5.8) <= 0.05,
+    `Expected ~5.80 after NaOH titration, got ${st.bufferPh}`
+  );
+  assert.equal(isBufferPhInSpec(st.bufferPh), true);
+  assert.equal(st.bufferPhVerified, true);
+
+  // 5) Overshoot with extra NaOH (> 5.85) then rescue cleanly back down with H3PO4
+  st = addBaseDropToPrepBeaker(st, 4);
+  assert.ok(st.bufferPh > 5.85, `Expected overshoot > 5.85, got ${st.bufferPh}`);
+  st = addRescueAcidDropToPrepBeaker(st, 'H3PO4', 4);
+  assert.ok(
+    Math.abs(st.bufferPh - 5.8) <= 0.05,
+    `Expected acid rescue back to ~5.80, got ${st.bufferPh}`
+  );
+  assert.equal(isBufferPhInSpec(st.bufferPh), true);
+
+  // 6) Transfer 900 mL degassed buffer into USP vessel
+  st = advanceDegassingStep(st, 100);
+  while (st.mediaVolumeMl < 900) {
+    st = transferBufferToDissolutionVesselStep(st, 0.2);
+  }
+  assert.ok(st.mediaVolumeMl >= 900);
+});
+
 

@@ -23,7 +23,7 @@ export const DISSOLUTION_USP_Q_PCT = 80;
 export const DISSOLUTION_USP_STAGE1_MIN_PCT = 85; // USP <711> Stage 1 (S1): each unit >= Q + 5%
 export const DISSOLUTION_SAMPLE_TARGET_ML = 10.0;
 
-// Pharmacopeial Bench Mode — Phosphate Buffer (pH 5.8) & Analytical Weighing Constants
+// Pharmacopeial Bench Mode — Phosphate Buffer (0.05 M KH₂PO₄, pH 5.80) & Analytical Weighing Constants
 export const DISSOLUTION_BUFFER_TARGET_PH = 5.8;
 export const DISSOLUTION_BUFFER_PH_TOLERANCE = 0.05;
 export const DISSOLUTION_SALT_TARGET_G = 6.8;
@@ -32,6 +32,14 @@ export const DISSOLUTION_SALT_MAX_G = 9.0;
 export const DISSOLUTION_INITIAL_WATER_PH = 7.0;
 export const DISSOLUTION_DISSOLVED_SALT_PH = 7.2;
 export const DISSOLUTION_ACID_MAX_DROPS = 16;
+
+// Authentic 0.05 M KH₂PO₄ -> 1,000 mL prep -> 900 mL transfer constants
+export const DISSOLUTION_PREP_FLASK_VOLUME_ML = 1000;
+export const DISSOLUTION_KH2PO4_NATIVE_PH = 4.58;
+export const DISSOLUTION_WEIGH_BOAT_TARE_G = 2.45;
+export const DISSOLUTION_PH_PKA2 = 7.2;
+export const DISSOLUTION_BUFFER_TARGET_TOLERANCE_TIGHT = 0.05;
+export const DISSOLUTION_BUFFER_MAX_DROPS = 40;
 
 export type DissolutionBenchMode = 'pharmacopeial' | 'legacy';
 export type DissolutionAcidChoice = 'HCl' | 'H3PO4';
@@ -262,6 +270,21 @@ export interface DissolutionState {
   balanceReadingMg: number | null;
   sampleLog: DissolutionSampleLogEntry[];
   sampleLogNote: string;
+
+  // Tactile Stage 1 Buffer Prep (HPLC-style Balance + Stirring + H-H Titration + Degas + 900 mL Transfer)
+  boatOnPan?: boolean;
+  balanceTared?: boolean;
+  forgotTareError?: boolean;
+  jarCapOpen?: boolean;
+  spatulaSaltG?: number;
+  stirBarInBeaker?: boolean;
+  stirRpm?: number;
+  dissolutionPct?: number;
+  phProbeInBeaker?: boolean;
+  baseDropsAdded?: number;
+  titrantAcidDropsAdded?: number;
+  degasserOn?: boolean;
+  tactilePrepActive?: boolean;
 }
 
 export interface CreateDissolutionOptions {
@@ -389,6 +412,20 @@ export function createInitialDissolutionState(
     balanceReadingMg: null,
     sampleLog: [],
     sampleLogNote: '',
+
+    boatOnPan: false,
+    balanceTared: false,
+    forgotTareError: false,
+    jarCapOpen: false,
+    spatulaSaltG: 0,
+    stirBarInBeaker: false,
+    stirRpm: 0,
+    dissolutionPct: 0,
+    phProbeInBeaker: false,
+    baseDropsAdded: 0,
+    titrantAcidDropsAdded: 0,
+    degasserOn: false,
+    tactilePrepActive: false,
   };
 }
 
@@ -569,6 +606,341 @@ export function computeBufferPh(
   return Number(Math.max(1.8, Math.min(8.5, rawPh)).toFixed(2));
 }
 
+/**
+ * Authentic Henderson-Hasselbalch model for 0.05 M KH₂PO₄ (50 mmol in 1,000 mL):
+ * - Native aqueous 0.05 M KH₂PO₄ starts weakly acidic at pH ~4.58 (NOT 7.00!).
+ * - Adding 0.2 M NaOH (`baseDrops`, scaled cleanly for interactive titration ~0.182 mmol/drop)
+ *   deprotonates H₂PO₄⁻ -> HPO₄²⁻ so ~11 drops lands smoothly at pH 5.80 ± 0.03.
+ * - Buffering flattens naturally around pKa₂ = 7.20 and bends sharply outside 5.0–8.0.
+ * - Overshoot rescue with H₃PO₄ (or HCl) reverses the net equivalent balance cleanly.
+ */
+export function computeHendersonHasselbalchBufferPh(params: {
+  saltMassG: number;
+  baseDrops: number;
+  acidDrops: number;
+  acidChoice: DissolutionAcidChoice;
+}): number {
+  const totalSaltMmol = Math.max(25, (Math.max(0.5, params.saltMassG) / 136.086) * 1000);
+  const acidStrengthFactor = params.acidChoice === 'HCl' ? 1.25 : 1.0;
+  // Each NaOH drop in the simulation corresponds to ~0.175 mmol OH⁻ equiv so ~11 drops hits pH 5.80
+  const baseEquivMmol = params.baseDrops * 0.175;
+  const acidEquivMmol = params.acidDrops * 0.175 * acidStrengthFactor;
+  const netEquivMmol = baseEquivMmol - acidEquivMmol;
+
+  // Ratio r = n(HPO₄²⁻) / n(H₂PO₄⁻)
+  if (netEquivMmol < -0.05) {
+    // Excess strong/polyprotic acid drops pH rapidly below native 4.58
+    const excessRatio = Math.min(10, Math.abs(netEquivMmol) / (totalSaltMmol * 0.06));
+    const ph = DISSOLUTION_KH2PO4_NATIVE_PH - Math.log10(1 + excessRatio * 5.2) * 1.45;
+    return Number(Math.max(1.8, Math.min(4.58, ph)).toFixed(2));
+  }
+
+  // Exact midpoint calibration: at netEquiv = 0, pH = 4.58 (native KH₂PO₄)
+  // At baseDrops = 11 (netEquiv = 1.925 mmol out of 50 mmol), ratio = 1.925 / 48.075 = 0.04004
+  // pKa2 + log10(0.04004) = 7.20 - 1.3975 = 5.8025 ≈ 5.80!
+  const remainingAcidMmol = totalSaltMmol - netEquivMmol;
+  if (remainingAcidMmol <= 0.15) {
+    // Past equivalence point -> sharp alkaline climb
+    const excessBase = netEquivMmol - totalSaltMmol;
+    const ph = 9.4 + Math.log10(1 + Math.max(0, excessBase) * 2.5) * 1.65;
+    return Number(Math.min(12.2, ph).toFixed(2));
+  }
+
+  // Smooth transition from native 4.58 at 0 drops into exact H-H buffer curve
+  const hhRatio = Math.max(0.0024, netEquivMmol / remainingAcidMmol);
+  const blend = Math.min(1, netEquivMmol / 0.8);
+  const rawHhPh = DISSOLUTION_PH_PKA2 + Math.log10(hhRatio);
+  const ph = (1 - blend) * DISSOLUTION_KH2PO4_NATIVE_PH + blend * rawHhPh;
+  return Number(Math.max(1.8, Math.min(12.2, ph)).toFixed(2));
+}
+
+export function getDissolutionBalanceReadoutG(state: DissolutionState): number {
+  const boatMass = state.boatOnPan ? DISSOLUTION_WEIGH_BOAT_TARE_G : 0;
+  const raw = boatMass + state.saltWeighedG;
+  if (state.balanceTared) {
+    return Number(Math.max(0, state.saltWeighedG).toFixed(2));
+  }
+  return Number(raw.toFixed(2));
+}
+
+export function placeBoatOnDissolutionBalance(state: DissolutionState): DissolutionState {
+  if (state.saltAddedToVessel) return state;
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    boatOnPan: true,
+    balanceTared: false,
+  };
+}
+
+export function tareDissolutionBalance(state: DissolutionState): DissolutionState {
+  if (!state.boatOnPan || state.saltAddedToVessel) return state;
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    balanceTared: true,
+    forgotTareError: false,
+  };
+}
+
+export function openDissolutionSaltJarCap(state: DissolutionState): DissolutionState {
+  return {
+    ...state,
+    jarCapOpen: true,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+  };
+}
+
+export function scoopSaltIntoSpatula(
+  state: DissolutionState,
+  amountG = 1.05
+): DissolutionState {
+  if (state.saltAddedToVessel || !state.jarCapOpen) return state;
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    spatulaSaltG: Number(Math.min(1.8, amountG).toFixed(2)),
+  };
+}
+
+export function pourSaltFromSpatulaToBoat(
+  state: DissolutionState,
+  dropG: number
+): DissolutionState {
+  if (!state.boatOnPan || state.saltAddedToVessel) return state;
+  const available = state.spatulaSaltG ?? 0;
+  const delta = Math.max(0, Math.min(available, dropG));
+  if (delta <= 0) return state;
+  const nextSalt = Number(
+    Math.min(DISSOLUTION_SALT_MAX_G, state.saltWeighedG + delta).toFixed(2)
+  );
+  const nextSpatula = Number(Math.max(0, available - delta).toFixed(2));
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    saltWeighedG: nextSalt,
+    spatulaSaltG: nextSpatula,
+  };
+}
+
+export function returnSaltFromBoatToJar(
+  state: DissolutionState,
+  removeG = 0.25
+): DissolutionState {
+  if (state.saltAddedToVessel || state.saltWeighedG <= 0) return state;
+  const nextSalt = Number(Math.max(0, state.saltWeighedG - removeG).toFixed(2));
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    saltWeighedG: nextSalt,
+    spatulaSaltG: 0,
+  };
+}
+
+export function transferWeighedSaltBoatToBeaker(
+  state: DissolutionState
+): DissolutionState {
+  if (!state.boatOnPan || state.saltWeighedG < 0.5 || state.saltAddedToVessel) {
+    return state;
+  }
+  const skippedTare = !state.balanceTared;
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    saltAddedToVessel: true,
+    forgotTareError: skippedTare,
+    spatulaSaltG: 0,
+    bufferPh: DISSOLUTION_KH2PO4_NATIVE_PH,
+    bufferPhVerified: false,
+    dissolutionPct: 0,
+  };
+}
+
+export function pourPrepWaterToBeakerStep(
+  state: DissolutionState,
+  dtSec: number,
+  isExamMode = false
+): DissolutionState {
+  if (state.runStatus !== 'idle' || state.tabletDropped) return state;
+  const clampedDt = Math.max(0, Math.min(0.25, dtSec));
+  const curMl = state.solventVolumeMl;
+  const rateMlPerSec = curMl >= 920 && curMl <= 1000 ? 110 : 320;
+  const nextMl = Math.min(
+    DISSOLUTION_PREP_FLASK_VOLUME_ML,
+    Math.round((curMl + clampedDt * rateMlPerSec) * 10) / 10
+  );
+  const triggeredHazardNow =
+    state.acidInVesselFirst && !state.waterOnAcidHazardTriggered && isExamMode;
+
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    solventVolumeMl: nextMl,
+    waterOnAcidHazardTriggered:
+      state.waterOnAcidHazardTriggered || triggeredHazardNow,
+    waterOnAcidVaporActive:
+      state.waterOnAcidVaporActive || triggeredHazardNow,
+    safetyHazardCount: triggeredHazardNow
+      ? state.safetyHazardCount + 1
+      : state.safetyHazardCount,
+    lastHazardCode: triggeredHazardNow
+      ? 'water_on_concentrated_acid'
+      : state.lastHazardCode,
+    acidInVesselFirst: state.acidInVesselFirst && nextMl < 250,
+  };
+}
+
+export function dropStirBarIntoPrepBeaker(state: DissolutionState): DissolutionState {
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    stirBarInBeaker: true,
+  };
+}
+
+export function setPrepStirrerRpm(
+  state: DissolutionState,
+  rpm: number
+): DissolutionState {
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    stirRpm: Math.max(0, Math.min(600, Math.round(rpm))),
+  };
+}
+
+export function advanceSaltDissolutionStep(
+  state: DissolutionState,
+  dtSec: number
+): DissolutionState {
+  const curPct = state.dissolutionPct ?? 0;
+  if (curPct >= 100) return state;
+  if (!state.stirBarInBeaker || (state.stirRpm ?? 0) < 120 || state.solventVolumeMl < 250) {
+    return state;
+  }
+  const speedFactor = Math.min(1.8, (state.stirRpm ?? 0) / 300);
+  const nextPct = Math.min(100, Math.round((curPct + dtSec * 36 * speedFactor) * 10) / 10);
+  return {
+    ...state,
+    dissolutionPct: nextPct,
+    bufferPh:
+      (state.baseDropsAdded ?? 0) === 0 && (state.titrantAcidDropsAdded ?? 0) === 0
+        ? DISSOLUTION_KH2PO4_NATIVE_PH
+        : state.bufferPh,
+  };
+}
+
+export function setPhElectrodeInBeaker(
+  state: DissolutionState,
+  inBeaker: boolean
+): DissolutionState {
+  const baseDrops = state.baseDropsAdded ?? 0;
+  const acidDrops = state.titrantAcidDropsAdded ?? 0;
+  const nextPh = computeHendersonHasselbalchBufferPh({
+    saltMassG: state.saltWeighedG || DISSOLUTION_SALT_TARGET_G,
+    baseDrops,
+    acidDrops,
+    acidChoice: state.acidChoice,
+  });
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    phProbeInBeaker: inBeaker,
+    bufferPh: inBeaker ? nextPh : state.bufferPh,
+  };
+}
+
+export function addBaseDropToPrepBeaker(
+  state: DissolutionState,
+  drops = 1
+): DissolutionState {
+  if (state.runStatus !== 'idle' || state.tabletDropped) return state;
+  const nextBase = Math.max(
+    0,
+    Math.min(DISSOLUTION_BUFFER_MAX_DROPS, (state.baseDropsAdded ?? 0) + drops)
+  );
+  const nextPh = computeHendersonHasselbalchBufferPh({
+    saltMassG: state.saltWeighedG || DISSOLUTION_SALT_TARGET_G,
+    baseDrops: nextBase,
+    acidDrops: state.titrantAcidDropsAdded ?? 0,
+    acidChoice: state.acidChoice,
+  });
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    baseDropsAdded: nextBase,
+    bufferPh: nextPh,
+    bufferPhVerified: isBufferPhInSpec(nextPh) && (state.dissolutionPct ?? 0) >= 90,
+  };
+}
+
+export function addRescueAcidDropToPrepBeaker(
+  state: DissolutionState,
+  acidChoice: DissolutionAcidChoice = state.acidChoice,
+  drops = 1
+): DissolutionState {
+  if (state.runStatus !== 'idle' || state.tabletDropped) return state;
+  const vesselIsDry = state.solventVolumeMl < 50 && state.mediaVolumeMl < 50;
+  const nextAcid = Math.max(
+    0,
+    Math.min(DISSOLUTION_BUFFER_MAX_DROPS, (state.titrantAcidDropsAdded ?? 0) + drops)
+  );
+  const nextPh = vesselIsDry
+    ? 1.5
+    : computeHendersonHasselbalchBufferPh({
+        saltMassG: state.saltWeighedG || DISSOLUTION_SALT_TARGET_G,
+        baseDrops: state.baseDropsAdded ?? 0,
+        acidDrops: nextAcid,
+        acidChoice,
+      });
+  return {
+    ...state,
+    bufferPrepActive: true,
+    tactilePrepActive: true,
+    acidChoice,
+    acidInVesselFirst: state.acidInVesselFirst || vesselIsDry,
+    titrantAcidDropsAdded: nextAcid,
+    acidDropsAdded: Math.min(DISSOLUTION_ACID_MAX_DROPS, state.acidDropsAdded + drops),
+    bufferPh: nextPh,
+    bufferPhVerified:
+      !vesselIsDry && isBufferPhInSpec(nextPh) && (state.dissolutionPct ?? 0) >= 90,
+  };
+}
+
+export function transferBufferToDissolutionVesselStep(
+  state: DissolutionState,
+  dtSec: number
+): DissolutionState {
+  if (state.runStatus !== 'idle' || state.tabletDropped) return state;
+  const clampedDt = Math.max(0, Math.min(0.25, dtSec));
+  const rateMlPerSec =
+    state.mediaVolumeMl >= 845 && state.mediaVolumeMl <= 930 ? 95 : 310;
+  const maxTransfer = Math.min(
+    DISSOLUTION_MAX_VOLUME_ML,
+    Math.max(DISSOLUTION_TARGET_VOLUME_ML, state.solventVolumeMl || DISSOLUTION_PREP_FLASK_VOLUME_ML)
+  );
+  const nextMl = Math.min(
+    maxTransfer,
+    Math.round((state.mediaVolumeMl + clampedDt * rateMlPerSec) * 10) / 10
+  );
+  return {
+    ...state,
+    mediaVolumeMl: nextMl,
+  };
+}
+
 export function weighPhosphateSaltStep(
   state: DissolutionState,
   deltaG: number
@@ -737,6 +1109,18 @@ export function resetBufferPrep(state: DissolutionState): DissolutionState {
     bufferPh: DISSOLUTION_INITIAL_WATER_PH,
     bufferPhVerified: false,
     waterOnAcidVaporActive: false,
+    boatOnPan: false,
+    balanceTared: false,
+    forgotTareError: false,
+    jarCapOpen: false,
+    spatulaSaltG: 0,
+    stirBarInBeaker: false,
+    stirRpm: 0,
+    dissolutionPct: 0,
+    phProbeInBeaker: false,
+    baseDropsAdded: 0,
+    titrantAcidDropsAdded: 0,
+    degasserOn: false,
   };
 }
 

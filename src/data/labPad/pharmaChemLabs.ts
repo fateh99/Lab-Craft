@@ -463,8 +463,8 @@ export const PHARMA_CHEM_LAB_PAD = {
         en: 'Primary compendial performance test modeling in vivo gastric drug release to ensure batch-to-batch bioavailability.',
       },
       specimenContext: {
-        ar: 'أقراص فموية فورية التحرر في \u2066900 mL\u2069 وسط فوسفات منظم \u2066pH 6.8\u2069 (أو \u20660.1N HCl\u2069).',
-        en: 'Immediate-release oral tablets tested in 900 mL deaerated dissolution medium at 37.0 °C.',
+        ar: 'أقراص/كبسولات فموية فورية التحرر في \u2066900 mL\u2069 من وسط فوسفات منظم \u2066pH 5.80\u2069 محضّر بإذابة \u20666.80 g KH₂PO₄\u2069 في \u20661000 mL\u2069 ماء نقي (\u2066~pH 4.58\u2069) ثم المعايرة بـ \u2066NaOH 0.2 M\u2069 (مع حمض \u2066H₃PO₄ / HCl\u2069 للإنقاذ عند التجاوز).',
+        en: 'Immediate-release oral units in 900 mL pH 5.80 phosphate buffer prepared from 6.80 g KH₂PO₄ in 1000 mL UPW (~pH 4.58), titrated with 0.2 M NaOH (H₃PO₄/HCl rescue on overshoot).',
       },
       keyEquipment: [
         { ar: 'حوض تحلل سداسي الأوعية ومجداف فولاذي قياسي وسحب عينة بمرشح \u20660.45 µm\u2069', en: '37.0 °C water bath vessels, USP II paddles & 0.45 µm sampling cannula' },
@@ -476,12 +476,12 @@ export const PHARMA_CHEM_LAB_PAD = {
         id: 'equilibrate-medium',
         order: 1,
         guidedTitle: {
-          ar: 'املأ الوعاء بـ \u2066900 mL\u2069 من الوسط المنزوع الغاز واضبط الحرارة إلى \u206637.0 ± 0.5 °C\u2069.',
-          en: 'Fill vessel with 900 mL deaerated medium and equilibrate bath temperature to 37.0 ± 0.5 °C.',
+          ar: 'زن \u20666.80 g KH₂PO₄\u2069، أذبها في \u20661000 mL\u2069 ماء نقي، عاير \u2066~pH 4.58\u2069 بـ \u2066NaOH 0.2 M\u2069 إلى \u2066pH 5.80\u2069 (مع حمض للإنقاذ)، فرّغ الغازات، ثم انقل \u2066900 mL\u2069 عند \u206637.0 ± 0.5 °C\u2069.',
+          en: 'Weigh 6.80 g KH₂PO₄, dissolve in 1000 mL UPW (~pH 4.58), titrate to pH 5.80 with 0.2 M NaOH (acid rescue if overshot), degas, and transfer 900 mL at 37.0 ± 0.5 °C.',
         },
         realisticTitle: {
-          ar: 'جهّز وسط التحلل الحجمي واضبط الشرط الحراري للوعاء.',
-          en: 'Prepare dissolution vessel volume and verify thermal equilibration.',
+          ar: 'حضّر \u20661000 mL\u2069 محلول فوسفات \u2066pH 5.80\u2069 منزوع الغاز وانقل \u2066900 mL\u2069 عند \u206637.0 °C\u2069.',
+          en: 'Prepare 1000 mL deaerated pH 5.80 phosphate buffer and transfer 900 mL at 37.0 °C.',
         },
       },
       {

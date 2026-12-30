@@ -1088,8 +1088,8 @@ export function getMissionScienceSpec(
       },
       chemicalFormula: '900 mL · 37.0 °C · 50 / 100 RPM',
       moleculeRole: {
-        ar: 'يحاكي وسط الفوسفات المنزوع الغازات (\u2066900 mL, pH 5.8, 37.0 °C\u2069) الإطلاق في الجسم؛ يُوجَّه التحليل إلى \u2066UV-Vis\u2069 للمادة الواحدة أو \u2066HPLC\u2069 لفصل المادتين ومنع تداخل الأطياف.',
-        en: 'Degassed pH 5.8 phosphate media (900 mL, 37.0 °C) simulates in-vivo release; aliquots route to UV-Vis (single API) or HPLC (multi-API separation) against Q = 80%.',
+        ar: 'يُحضَّر وسط الفوسفات بإذابة \u20666.80 g KH₂PO₄\u2069 في \u20661000 mL\u2069 ماء نقي (\u2066~pH 4.58\u2069) ومعايرته بـ \u2066NaOH 0.2 M\u2069 إلى \u2066pH 5.80\u2069 (مع \u2066H₃PO₄ / HCl\u2069 للإنقاذ عند التجاوز)، ثم تفريغ الغازات ونقل \u2066900 mL\u2069 عند \u206637.0 °C\u2069؛ يُوجَّه القياس إلى \u2066UV-Vis\u2069 للمادة الواحدة أو \u2066HPLC\u2069 للمادتين.',
+        en: 'Phosphate medium is prepared by dissolving 6.80 g KH₂PO₄ in 1000 mL UPW (~pH 4.58), titrating to pH 5.80 with 0.2 M NaOH (acid rescue on overshoot), degassing, and transferring 900 mL at 37.0 °C; aliquots route to UV-Vis (single API) or HPLC (multi-API).',
       },
       sdf: SDF_MANNITOL,
       equationLatex:

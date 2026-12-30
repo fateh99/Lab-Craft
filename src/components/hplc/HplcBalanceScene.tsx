@@ -9,6 +9,7 @@ import {
 import { useI18n } from '../../i18n/I18nContext';
 import { useViewportLayout } from '../../hooks/useViewportLayout';
 import { labAudio } from '../../utils/audio';
+import { usePowderGrainCanvas } from '../common/AnalyticalBalanceKit';
 
 interface HplcBalanceSceneProps {
   bench: FirstPersonHplcState;
@@ -18,15 +19,6 @@ interface HplcBalanceSceneProps {
   onPourGrain: (amountMg: number) => void;
   onClearFoil: () => void;
   onTransferFoilToFlask: () => void;
-}
-
-interface PowderGrain {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  size: number;
-  alpha: number;
 }
 
 interface ActiveDrag {
@@ -83,11 +75,7 @@ export function HplcBalanceScene({
   } | null>(null);
   const flyTimeoutRef = useRef<number | null>(null);
 
-  const grainsRef = useRef<PowderGrain[]>([]);
   const pourIntervalRef = useRef<number | null>(null);
-  const rafRef = useRef<number | null>(null);
-  const pouringRef = useRef(false);
-  pouringRef.current = isPouring;
 
   const balanceGrams = getFirstPersonBalanceGrams(bench).toFixed(4);
   const foilClass = classifyFoilMass(bench.foilPowderMg);
@@ -102,75 +90,8 @@ export function HplcBalanceScene({
     };
   }, []);
 
-  // On-demand Canvas animation for falling white Paracetamol grains onto foil
-  useEffect(() => {
-    const canvas = grainCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const shouldRun = isPouring || grainsRef.current.length > 0;
-    if (!shouldRun) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      return;
-    }
-
-    let alive = true;
-    let lastTime = performance.now();
-
-    const frame = (now: number) => {
-      if (!alive) return;
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
-      lastTime = now;
-
-      const w = canvas.width;
-      const h = canvas.height;
-      ctx.clearRect(0, 0, w, h);
-
-      if (pouringRef.current) {
-        for (let i = 0; i < 4; i++) {
-          grainsRef.current.push({
-            x: w * 0.5 + (Math.random() - 0.5) * 18,
-            y: 10 + Math.random() * 6,
-            vx: (Math.random() - 0.5) * 28,
-            vy: 60 + Math.random() * 85,
-            size: 1.5 + Math.random() * 1.8,
-            alpha: 0.95,
-          });
-        }
-      }
-
-      const next: PowderGrain[] = [];
-      for (const g of grainsRef.current) {
-        g.vy += 320 * dt;
-        g.x += g.vx * dt;
-        g.y += g.vy * dt;
-        if (g.y < h - 10) {
-          next.push(g);
-          ctx.fillStyle = `rgba(255, 255, 255, ${g.alpha})`;
-          ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
-          ctx.lineWidth = 0.6;
-          ctx.beginPath();
-          ctx.arc(g.x, g.y, g.size, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-      }
-      grainsRef.current = next;
-
-      if (pouringRef.current || grainsRef.current.length > 0) {
-        rafRef.current = requestAnimationFrame(frame);
-      } else {
-        rafRef.current = null;
-      }
-    };
-
-    rafRef.current = requestAnimationFrame(frame);
-    return () => {
-      alive = false;
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
-    };
-  }, [isPouring]);
+  // On-demand shared Canvas animation for falling white Paracetamol grains onto foil
+  usePowderGrainCanvas(grainCanvasRef, isPouring);
 
   // Continuous pouring stream while loaded spatula hovers over Aluminum Foil
   useEffect(() => {

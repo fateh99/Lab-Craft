@@ -18,15 +18,17 @@ import {
   DissolutionBenchMode,
   DissolutionSceneId,
   DissolutionState,
-  addAcidDropToVessel,
-  addSolventToPrepStep,
+  addBaseDropToPrepBeaker,
+  addRescueAcidDropToPrepBeaker,
   adjustBathTempC,
   adjustPaddleRpm,
   advanceDegassingStep,
   advanceHplcSeparationProgress,
+  advanceSaltDissolutionStep,
   clearAcidHazardVapor,
   configureDissolutionTest,
   createInitialDissolutionState,
+  dropStirBarIntoPrepBeaker,
   dropTabletIntoVessel,
   evaluateDissolutionRun,
   getFormulationProfile,
@@ -37,19 +39,27 @@ import {
   isQuantificationComplete,
   loadHplcVialIntoAutosampler,
   lowerPaddleHead,
+  openDissolutionSaltJarCap,
+  placeBoatOnDissolutionBalance,
   placeDosageUnitOnBalance,
   pourDissolutionMediaStep,
+  pourPrepWaterToBeakerStep,
+  pourSaltFromSpatulaToBoat,
   pullSamplingSyringeByDeltaPct,
   recordDosageUnitToLog,
   resetBufferPrep,
   resolveDissolutionBackAction,
+  returnSaltFromBoatToJar,
+  scoopSaltIntoSpatula,
   selectAcidReagent,
   selectAnalyticalInstrument,
   setDissolutionBenchMode,
+  setPhElectrodeInBeaker,
+  setPrepStirrerRpm,
+  tareDissolutionBalance,
   transferAliquotToHplcVial,
-  transferSaltToPrepVessel,
-  verifyBufferPh,
-  weighPhosphateSaltStep,
+  transferBufferToDissolutionVesselStep,
+  transferWeighedSaltBoatToBeaker,
   wipeQuartzCuvette,
 } from '../../engine/dissolutionEngine';
 import {
@@ -62,7 +72,6 @@ import { useLabToastAndDiagnostics } from '../../hooks/useLabToastAndDiagnostics
 import { narrateCue, stopNarration } from '../../utils/voiceNarrator';
 import { labAudio } from '../../utils/audio';
 import { StudioTopBar } from '../studio/StudioTopBar';
-import { StudioLabPadFab } from '../studio/StudioLabPadFab';
 import { DomGhostDragCue } from '../common/DomGhostDragCue';
 import {
   useGhostGuideTrigger,
@@ -794,37 +803,97 @@ export function DissolutionWorkbench({
 
     if (activeScene === 'media') {
       if (state.benchMode === 'pharmacopeial') {
-        if (!state.saltAddedToVessel && state.saltWeighedG < 6.6) {
-          return {
-            stepKey: 'diss-weigh-salt',
-            fromSelector: '[data-testid="diss-weigh-salt-btn"]',
-            actionType: 'tap',
-            label: isAr ? 'زن الملح' : 'Weigh salt',
-          };
-        }
-        if (!state.saltAddedToVessel && state.saltWeighedG >= 6.6) {
+        if (!state.saltAddedToVessel) {
+          if (!state.boatOnPan) {
+            return {
+              stepKey: 'diss-place-boat',
+              fromSelector: '[data-testid="diss-weigh-boat-source"]',
+              toSelector: '[data-testid="diss-balance-pan"]',
+              actionType: 'drag',
+              label: isAr ? 'ضع قارب الوزن' : 'Place weigh boat',
+            };
+          }
+          if (!state.balanceTared) {
+            return {
+              stepKey: 'diss-tare-balance',
+              fromSelector: '[data-testid="diss-balance-tare-btn"]',
+              actionType: 'tap',
+              label: isAr ? 'صفّر الميزان' : 'Tap TARE',
+            };
+          }
+          if (!state.jarCapOpen) {
+            return {
+              stepKey: 'diss-open-jar',
+              fromSelector: '[data-testid="diss-jar-cap-btn"]',
+              actionType: 'tap',
+              label: isAr ? 'افتح العبوة' : 'Open KH₂PO₄',
+            };
+          }
+          if (state.saltWeighedG < 6.6) {
+            return {
+              stepKey: 'diss-scoop-salt',
+              fromSelector: '[data-testid="diss-spatula-tool"]',
+              toSelector: '[data-testid="diss-balance-pan"]',
+              actionType: 'drag',
+              label: isAr ? 'اسحب الملعقة' : 'Scoop to pan',
+            };
+          }
           return {
             stepKey: 'diss-transfer-salt',
-            fromSelector: '[data-testid="diss-salt-drag-btn"]',
-            toSelector: '[data-testid="diss-vol-readout"]',
+            fromSelector: '[data-testid="diss-weigh-boat-pan"]',
+            toSelector: '[data-testid="diss-prep-beaker-drop"]',
             actionType: 'drag',
-            label: isAr ? 'انقل للوعاء' : 'Add to vessel',
+            label: isAr ? 'انقل للكأس' : 'Transfer to beaker',
           };
         }
-        if (state.saltAddedToVessel && state.mediaVolumeMl < 885) {
+        if (state.solventVolumeMl < 900) {
           return {
             stepKey: 'diss-pour-water',
             fromSelector: '[data-testid="diss-pour-btn"]',
             actionType: 'tap',
-            label: isAr ? 'اسكب الماء' : 'Pour water',
+            label: isAr ? 'اسكب الماء' : 'Pour UPW',
           };
         }
-        if (state.mediaVolumeMl >= 885 && !state.bufferPhVerified) {
+        if (!state.stirBarInBeaker) {
           return {
-            stepKey: 'diss-verify-ph',
-            fromSelector: '[data-testid="diss-verify-ph-btn"]',
+            stepKey: 'diss-drop-stirbar',
+            fromSelector: '[data-testid="diss-stirbar-tool"]',
+            toSelector: '[data-testid="diss-beaker-drop-zone"]',
+            actionType: 'drag',
+            label: isAr ? 'أسقط قضيب التحريك' : 'Drop stir bar',
+          };
+        }
+        if ((state.dissolutionPct ?? 0) < 95) {
+          return {
+            stepKey: 'diss-stir-rpm',
+            fromSelector: '[data-testid="diss-stir-rpm-slider"]',
             actionType: 'tap',
-            label: isAr ? 'افحص pH' : 'Verify pH',
+            label: isAr ? 'شغّل التحريك' : 'Set RPM',
+          };
+        }
+        if (!state.phProbeInBeaker) {
+          return {
+            stepKey: 'diss-ph-probe',
+            fromSelector: '[data-testid="diss-ph-probe-btn"]',
+            toSelector: '[data-testid="diss-beaker-drop-zone"]',
+            actionType: 'drag',
+            label: isAr ? 'أدخل إلكترود pH' : 'Insert pH probe',
+          };
+        }
+        if (state.bufferPh < 5.75) {
+          return {
+            stepKey: 'diss-base-drop',
+            fromSelector: '[data-testid="diss-base-dropper-btn"]',
+            actionType: 'tap',
+            label: isAr ? 'أضف NaOH' : 'Add NaOH',
+          };
+        }
+        if (state.bufferPh > 5.85) {
+          return {
+            stepKey: 'diss-acid-rescue',
+            fromSelector: '[data-testid="diss-acid-dropper-btn"]',
+            actionType: 'tap',
+            label: isAr ? 'قطرة حمض' : 'Rescue drop',
           };
         }
       } else if (!isMediaVolumeInSpec(state.mediaVolumeMl)) {
@@ -842,6 +911,14 @@ export function DissolutionWorkbench({
           fromSelector: '[data-testid="diss-degas-btn"]',
           actionType: 'tap',
           label: isAr ? 'انزع الغازات' : 'Degas',
+        };
+      }
+      if (!isMediaVolumeInSpec(state.mediaVolumeMl)) {
+        return {
+          stepKey: 'diss-transfer-900',
+          fromSelector: '[data-testid="diss-transfer-900-btn"]',
+          actionType: 'tap',
+          label: isAr ? 'انقل 900 mL' : 'Pour 900 mL',
         };
       }
       if (!isBathTempInSpec(state.bathTempC)) {
@@ -1020,6 +1097,14 @@ export function DissolutionWorkbench({
         }
         muted={muted}
         onToggleMute={onToggleMute}
+        onOpenLabPad={() => {
+          window.history.pushState(
+            createHistoryState(5, 'dissolution_overlay', { overlay: 'labpad' }),
+            ''
+          );
+          setLabPadOpen(true);
+        }}
+        labPadTestId="diss-labpad-btn"
         backTestId="diss-back-btn"
         resetTestId="diss-reset-btn"
         goalTestId="diss-goal-pill"
@@ -1050,22 +1135,54 @@ export function DissolutionWorkbench({
               onPourStep={(dt) =>
                 setState((prev) => pourDissolutionMediaStep(prev, dt))
               }
-              onWeighSaltStep={(deltaG) =>
-                setState((prev) => weighPhosphateSaltStep(prev, deltaG))
+              onPlaceBoat={() =>
+                setState((prev) => placeBoatOnDissolutionBalance(prev))
               }
-              onTransferSalt={() =>
-                setState((prev) => transferSaltToPrepVessel(prev))
+              onTare={() =>
+                setState((prev) => tareDissolutionBalance(prev))
+              }
+              onOpenJarCap={() =>
+                setState((prev) => openDissolutionSaltJarCap(prev))
+              }
+              onScoopSalt={(amt) =>
+                setState((prev) => scoopSaltIntoSpatula(prev, amt))
+              }
+              onPourSaltGrain={(dropG) =>
+                setState((prev) => pourSaltFromSpatulaToBoat(prev, dropG))
+              }
+              onReturnSaltToJar={(rmG) =>
+                setState((prev) => returnSaltFromBoatToJar(prev, rmG))
+              }
+              onTransferBoatToBeaker={() =>
+                setState((prev) => transferWeighedSaltBoatToBeaker(prev))
+              }
+              onPourPrepWaterStep={(dt) =>
+                setState((prev) => pourPrepWaterToBeakerStep(prev, dt, isExamMode))
+              }
+              onDropStirBar={() =>
+                setState((prev) => dropStirBarIntoPrepBeaker(prev))
+              }
+              onSetStirRpm={(rpm) =>
+                setState((prev) => setPrepStirrerRpm(prev, rpm))
+              }
+              onAdvanceDissolution={(dt) =>
+                setState((prev) => advanceSaltDissolutionStep(prev, dt))
+              }
+              onTogglePhProbe={(inBeaker) =>
+                setState((prev) => setPhElectrodeInBeaker(prev, inBeaker))
+              }
+              onAddBaseDrop={(drops = 1) =>
+                setState((prev) => addBaseDropToPrepBeaker(prev, drops))
               }
               onSelectAcid={(acid: DissolutionAcidChoice) =>
                 setState((prev) => selectAcidReagent(prev, acid))
               }
-              onAddAcidDrop={(acid: DissolutionAcidChoice, drops = 1) =>
-                setState((prev) => addAcidDropToVessel(prev, acid, drops))
+              onAddRescueAcidDrop={(acid: DissolutionAcidChoice, drops = 1) =>
+                setState((prev) => addRescueAcidDropToPrepBeaker(prev, acid, drops))
               }
-              onAddSolventStep={(dt) =>
-                setState((prev) => addSolventToPrepStep(prev, dt, isExamMode))
+              onTransferToVesselStep={(dt) =>
+                setState((prev) => transferBufferToDissolutionVesselStep(prev, dt))
               }
-              onVerifyPh={() => setState((prev) => verifyBufferPh(prev))}
               onDismissVapor={() =>
                 setState((prev) => clearAcidHazardVapor(prev))
               }
@@ -1143,12 +1260,12 @@ export function DissolutionWorkbench({
         </motion.div>
       </main>
 
-      {/* BOTTOM 4-STAGE NAVIGATION BAR (Strictly clear of LabPad FAB on 390px mobile) */}
-      <footer className="shrink-0 ps-2 pe-14 sm:px-5 pb-2.5 sm:pb-3.5 pt-1 flex items-center justify-start sm:justify-center z-20">
+      {/* BOTTOM 4-STAGE NAVIGATION BAR (Full 390px width — LabPad lives cleanly in header!) */}
+      <footer className="shrink-0 px-2 sm:px-5 pb-2.5 sm:pb-3.5 pt-1 flex items-center justify-center z-20">
         <nav
           data-tour="diss-stage-nav"
           aria-label={t('dissolution.title')}
-          className="inline-flex items-center gap-0.5 sm:gap-1.5 p-1 rounded-2xl border border-slate-200 bg-white/92 shadow-sm max-w-full overflow-hidden"
+          className="inline-flex items-center gap-0.5 sm:gap-1.5 p-1 rounded-2xl border border-slate-200 bg-white/92 shadow-sm max-w-full"
         >
           {stagesNav.map(({ id, label, icon: Icon, done }) => {
             const active = activeScene === id;
@@ -1161,14 +1278,23 @@ export function DissolutionWorkbench({
                   labAudio.playClick();
                   navigateToScene(id);
                 }}
-                className={`h-8 sm:h-9 px-1.5 sm:px-3 rounded-xl text-[9px] sm:text-xs font-extrabold inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
+                className={`h-8 sm:h-9 px-2 sm:px-3 rounded-xl text-[10px] sm:text-xs font-extrabold inline-flex items-center gap-1 sm:gap-1.5 transition-colors cursor-pointer whitespace-nowrap min-w-0 ${
                   active
                     ? 'bg-sky-500 text-white shadow-xs'
                     : 'text-slate-600 hover:bg-slate-100'
                 }`}
               >
                 <Icon className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
-                <span className="truncate">{label}</span>
+                {id === 'profile' ? (
+                  <span>
+                    {'4. '}
+                    <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                      {'<711>'}
+                    </span>
+                  </span>
+                ) : (
+                  <span>{label}</span>
+                )}
                 {done && (
                   <CheckCircle2
                     className={`w-2.5 h-2.5 sm:w-3.5 sm:h-3.5 shrink-0 ${
@@ -1182,18 +1308,6 @@ export function DissolutionWorkbench({
           })}
         </nav>
       </footer>
-
-      {/* CORNER LABPAD TRIGGER & MODAL */}
-      <StudioLabPadFab
-        onClick={() => {
-          window.history.pushState(
-            createHistoryState(5, 'dissolution_overlay', { overlay: 'labpad' }),
-            ''
-          );
-          setLabPadOpen(true);
-        }}
-        testId="diss-labpad-btn"
-      />
 
       <DissolutionLabPadModal
         open={labPadOpen}
