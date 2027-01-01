@@ -1,16 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
+  Award,
   Beaker,
   BookOpen,
   Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Eye,
   FlaskConical,
   Info,
   RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   Volume2,
   VolumeX,
@@ -43,8 +47,12 @@ import {
   type PresetGroup,
   type SubstrateTubeId,
 } from './enzymePresets';
+import { EnzymeActiveSiteDiagram } from './EnzymeActiveSiteDiagram';
 import {
   BOAT_TARE_OFFSET_G,
+  aspiratePipetteReagent,
+  buildEnzymeReport,
+  computeAssayRemainingActivityPct,
   computeAssayTubeSignal,
   computeBeerLambertRateUmolMin,
   computeCitrusClearingPct,
@@ -59,18 +67,26 @@ import {
   computeRemainingActivityPct,
   computeSpecificActivityUmg,
   computeThermalFactor,
+  countAssayAdditions,
   createInitialEnzymeState,
+  createInitialPipetteState,
   describeExtractionIntegrityIssues,
+  dispensePipetteToTube,
+  ejectPipetteTip,
   evaluateEnzymeRun,
   getApparentKinetics,
   pickNextMysteryCase,
   pickNextPresetId,
+  pickPipetteTip,
+  shuffleApplicationChoices,
   type EnzymeLabMode,
   type EnzymeLabState,
   type EnzymeStage,
   type EnzymeTrainingStyle,
   type InhibitorMode,
   type MysteryFault,
+  type PipetteReagent,
+  type PipetteState,
   type PpoInhibitorChoice,
 } from './enzymeEngine';
 
@@ -2494,31 +2510,33 @@ function AssayTubeSvg({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Stage 3 Tactile Pipette & 3-Tube Rack SVG Bench (parent-SVG capture!)      */
+/* Stage 3 Hero Micropipette, Tip Box, Waste Bin & Twin-Tier Rack SVG Bench   */
 /* -------------------------------------------------------------------------- */
 
-type AssayReagentKind = 'substrate' | 'fresh' | 'boiled' | 'blank';
-type AssayDragTool = AssayReagentKind | 'pipette' | null;
-
 interface AssayDragSession {
-  tool: Exclude<AssayDragTool, null>;
   pointerId: number;
   offsetX: number;
   offsetY: number;
   x: number;
   y: number;
   touchLift: number;
-  loaded: AssayReagentKind | null;
 }
 
 interface AssayTactileBenchSvgProps {
   preset: EnzymePreset;
   state: EnzymeLabState;
+  pipette: PipetteState;
   extractionIntegrity: number;
   isExam: boolean;
   isAr: boolean;
   showCue?: boolean;
-  onDispense: (tube: 'fresh' | 'boiled' | 'blank', reagent: AssayReagentKind) => void;
+  onPipetteChange: (next: PipetteState) => void;
+  onDispense: (
+    tube: 'fresh' | 'boiled' | 'blank',
+    reagent: PipetteReagent,
+    contaminated: boolean
+  ) => void;
+  onCrossContaminate: (fromReagent: PipetteReagent, intoReagent: PipetteReagent) => void;
   showToast: (msg: string) => void;
 }
 
@@ -2547,91 +2565,145 @@ function getShortSubstrateLabel(preset: EnzymePreset, isAr: boolean): string {
   }
 }
 
-function getAssayReagentColor(reagent: AssayReagentKind | null, preset: EnzymePreset): string {
+function getAssayReagentTint(reagent: PipetteReagent | null, preset: EnzymePreset): string {
   if (reagent === 'substrate') {
+    if (preset.id === 'catalase') return '#E0F2FE';
     if (preset.assayType === 'lugol-shift') return '#1E3A8A';
-    if (preset.assayType === 'benedict-shift') return '#0284C7';
+    if (preset.assayType === 'benedict-shift') return '#0EA5E9';
     if (preset.assayType === 'phenolphthalein-fade') return '#EC4899';
-    return '#38BDF8';
+    return '#BAE6FD';
   }
-  if (reagent === 'fresh') return '#10B981';
-  if (reagent === 'boiled') return '#F59E0B';
-  if (reagent === 'blank') return '#94A3B8';
+  if (reagent === 'fresh') return '#6EE7B7';
+  if (reagent === 'boiled') return '#FCD34D';
+  if (reagent === 'blank') return '#CBD5E1';
   return '#E2E8F0';
+}
+
+function getAssayFoamMm(
+  sig: number,
+  reacted: boolean,
+  contaminated: boolean,
+  tubeId: 'fresh' | 'boiled' | 'blank'
+): number {
+  if (!reacted) return 0;
+  if (tubeId === 'fresh') return Math.min(60, Math.max(0, Math.round(sig * 60)));
+  if (tubeId === 'boiled') return contaminated ? 9 : Math.max(1, Math.round(sig * 60));
+  return contaminated ? 7 : 0;
 }
 
 const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
   preset,
   state,
+  pipette,
   extractionIntegrity,
   isExam,
   isAr,
   showCue = false,
+  onPipetteChange,
   onDispense,
+  onCrossContaminate,
   showToast,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const [activeTool, setActiveTool] = useState<AssayDragTool>(null);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
-  const [pipetteLoaded, setPipetteLoaded] = useState<AssayReagentKind | null>(null);
-  const [splashInfo, setSplashInfo] = useState<{
-    tube: 'fresh' | 'boiled' | 'blank';
+  const [dragging, setDragging] = useState(false);
+  const [pipettePos, setPipettePos] = useState<{ x: number; y: number } | null>(null);
+  const [hoveredTarget, setHoveredTarget] = useState<string | null>(null);
+  const [plungerPressed, setPlungerPressed] = useState(false);
+  const [tipSnapFlash, setTipSnapFlash] = useState(false);
+  const [ejectAnim, setEjectAnim] = useState<{ x: number; y: number; key: number } | null>(null);
+  const [dropAnim, setDropAnim] = useState<{
+    cx: number;
+    topY: number;
+    bottomY: number;
     color: string;
     key: number;
   } | null>(null);
 
   const dragRef = useRef<AssayDragSession | null>(null);
-  const splashTimerRef = useRef<number | null>(null);
+  const pipetteRef = useRef(pipette);
+  pipetteRef.current = pipette;
+  const onPipetteChangeRef = useRef(onPipetteChange);
+  onPipetteChangeRef.current = onPipetteChange;
   const onDispenseRef = useRef(onDispense);
   onDispenseRef.current = onDispense;
+  const onCrossRef = useRef(onCrossContaminate);
+  onCrossRef.current = onCrossContaminate;
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
-  const loadedRef = useRef<AssayReagentKind | null>(null);
-  loadedRef.current = pipetteLoaded;
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
-  const homes: Record<Exclude<AssayDragTool, null>, { x: number; y: number }> = {
-    substrate: { x: 64, y: 54 },
-    fresh: { x: 148, y: 54 },
-    boiled: { x: 232, y: 54 },
-    blank: { x: 316, y: 54 },
-    pipette: { x: 392, y: 56 },
-  };
-
-  const tubeCoords: { id: 'fresh' | 'boiled' | 'blank'; cx: number; ar: string; en: string }[] = [
-    { id: 'fresh', cx: preset.assayType === 'o2-foam' ? 128 : 112, ar: 'طازج', en: 'Fresh' },
-    { id: 'boiled', cx: preset.assayType === 'o2-foam' ? 238 : 220, ar: 'مغلي', en: 'Boiled' },
-    { id: 'blank', cx: preset.assayType === 'o2-foam' ? 348 : 328, ar: 'شاهد سالب', en: 'Blank' },
-  ];
-
-  const tubeTopY = 148;
-  const tubeBottomY = 290;
-  const tubeH = tubeBottomY - tubeTopY; // 142px tall crisp tubes!
-  const tubeW = 46;
+  const timersRef = useRef<number[]>([]);
+  const schedule = useCallback((fn: () => void, ms: number) => {
+    const id = window.setTimeout(() => {
+      timersRef.current = timersRef.current.filter((t) => t !== id);
+      fn();
+    }, ms);
+    timersRef.current.push(id);
+  }, []);
 
   useEffect(() => {
     return () => {
-      if (splashTimerRef.current !== null) window.clearTimeout(splashTimerRef.current);
+      timersRef.current.forEach((t) => window.clearTimeout(t));
+      timersRef.current = [];
     };
   }, []);
 
-  const triggerSplash = useCallback((tube: 'fresh' | 'boiled' | 'blank', reagent: AssayReagentKind) => {
-    setSplashInfo({ tube, color: getAssayReagentColor(reagent, preset), key: Date.now() });
-    if (splashTimerRef.current !== null) window.clearTimeout(splashTimerRef.current);
-    splashTimerRef.current = window.setTimeout(() => setSplashInfo(null), 550);
-  }, [preset]);
-
-  const findTubeHit = (x: number, y: number): 'fresh' | 'boiled' | 'blank' | null => {
-    if (y < 118 || y > 304) return null;
-    for (const tc of tubeCoords) {
-      if (Math.abs(x - tc.cx) <= 44) return tc.id;
-    }
-    return null;
+  // Shelf & station geometry (tightly cropped viewBox="0 0 432 376")
+  const shelfY = 112;
+  const bottleCenters: Record<PipetteReagent, number> = {
+    substrate: 48,
+    fresh: 118,
+    boiled: 188,
+    blank: 258,
   };
+  const tipBox = { cx: 330, topY: 70, bottomY: 112 };
+  const wasteBin = { cx: 394, topY: 74, bottomY: 112 };
+  const pipetteDock = { x: 388, y: 204 };
 
-  const findBottleHit = (x: number, y: number): AssayReagentKind | null => {
-    if (y < 10 || y > 96) return null;
+  // Twin-tier stainless rack + 3 tall borosilicate test tubes
+  const isCatalase = preset.assayType === 'o2-foam';
+  const tubeCoords: { id: 'fresh' | 'boiled' | 'blank'; cx: number; ar: string; en: string }[] = [
+    { id: 'fresh', cx: isCatalase ? 122 : 108, ar: 'طازج', en: 'Fresh' },
+    { id: 'boiled', cx: isCatalase ? 212 : 202, ar: 'مغلي', en: 'Boiled' },
+    { id: 'blank', cx: isCatalase ? 302 : 296, ar: 'شاهد سالب', en: 'Blank' },
+  ];
+  const tubeTopY = 176;
+  const tubeBottomY = 326;
+  const tubeW = 50;
+  // Exact meniscus zero for Catalase 0–60 mm ruler!
+  const meniscusZeroY = 286;
+  const pxPerMm = 1.68; // 60 mm -> 286 - 100.8 = 185.2 (inside tube rim at 176!)
+
+  // Convert pipette anchor center (x, y) to its tip point (for intuitive aiming!)
+  const getTipPoint = (px: number, py: number) => ({
+    x: px,
+    y: py + (pipetteRef.current.hasTip ? 74 : 50),
+  });
+
+  const hitTestZone = (tipX: number, tipY: number):
+    | { kind: 'tipbox' }
+    | { kind: 'waste' }
+    | { kind: 'bottle'; reagent: PipetteReagent }
+    | { kind: 'tube'; tube: 'fresh' | 'boiled' | 'blank' }
+    | null => {
+    // Generous mobile thumb hitboxes!
+    if (tipX >= tipBox.cx - 34 && tipX <= tipBox.cx + 34 && tipY >= 34 && tipY <= 122) {
+      return { kind: 'tipbox' };
+    }
+    if (tipX >= wasteBin.cx - 32 && tipX <= wasteBin.cx + 36 && tipY >= 40 && tipY <= 126) {
+      return { kind: 'waste' };
+    }
     for (const k of ['substrate', 'fresh', 'boiled', 'blank'] as const) {
-      if (Math.abs(x - homes[k].x) <= 36) return k;
+      const bx = bottleCenters[k];
+      if (tipX >= bx - 32 && tipX <= bx + 32 && tipY >= 24 && tipY <= 122) {
+        return { kind: 'bottle', reagent: k };
+      }
+    }
+    for (const tc of tubeCoords) {
+      if (Math.abs(tipX - tc.cx) <= 42 && tipY >= 146 && tipY <= 332) {
+        return { kind: 'tube', tube: tc.id };
+      }
     }
     return null;
   };
@@ -2642,46 +2714,43 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
       safeReleasePointerCapture(svgRef.current, d.pointerId);
     }
     dragRef.current = null;
-    setActiveTool(null);
-    setPos(null);
+    setDragging(false);
+    setPipettePos(null);
+    setHoveredTarget(null);
   }, []);
 
   useEffect(() => {
-    const handleGlobalEnd = (e: PointerEvent) => {
-      const d = dragRef.current;
-      if (!d || d.pointerId !== e.pointerId) return;
+    const onGlobalEnd = (e: PointerEvent) => {
+      if (!dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
       resetDrag();
     };
-    window.addEventListener('pointerup', handleGlobalEnd);
-    window.addEventListener('pointercancel', handleGlobalEnd);
+    window.addEventListener('pointerup', onGlobalEnd);
+    window.addEventListener('pointercancel', onGlobalEnd);
     return () => {
-      window.removeEventListener('pointerup', handleGlobalEnd);
-      window.removeEventListener('pointercancel', handleGlobalEnd);
+      window.removeEventListener('pointerup', onGlobalEnd);
+      window.removeEventListener('pointercancel', onGlobalEnd);
     };
   }, [resetDrag]);
 
-  const beginDrag = (tool: Exclude<AssayDragTool, null>, e: React.PointerEvent<SVGGElement>) => {
+  const handlePipetteDown = (e: React.PointerEvent<SVGGElement>) => {
     const svg = svgRef.current;
     if (!svg) return;
     e.preventDefault();
     e.stopPropagation();
     const raw = getSvgPoint(svg, e.clientX, e.clientY);
-    const home = homes[tool];
-    const touchLift = e.pointerType === 'touch' ? 14 : 0;
+    const touchLift = e.pointerType === 'touch' ? 22 : 0;
     const session: AssayDragSession = {
-      tool,
       pointerId: e.pointerId,
-      offsetX: home.x - raw.x,
-      offsetY: home.y - raw.y,
-      x: home.x,
-      y: home.y,
+      offsetX: pipetteDock.x - raw.x,
+      offsetY: pipetteDock.y - raw.y,
+      x: pipetteDock.x,
+      y: pipetteDock.y,
       touchLift,
-      loaded: tool === 'pipette' ? loadedRef.current : tool,
     };
     dragRef.current = session;
     safeSetPointerCapture(svg, e.pointerId);
-    setActiveTool(tool);
-    setPos({ x: home.x, y: home.y });
+    setDragging(true);
+    setPipettePos({ x: pipetteDock.x, y: pipetteDock.y });
   };
 
   const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
@@ -2689,490 +2758,899 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
     const svg = svgRef.current;
     if (!d || !svg || d.pointerId !== e.pointerId) return;
     const raw = getSvgPoint(svg, e.clientX, e.clientY);
-    const nx = Math.max(24, Math.min(408, raw.x + d.offsetX));
-    const ny = Math.max(24, Math.min(312, raw.y + d.offsetY - d.touchLift));
+    const nx = Math.max(28, Math.min(404, raw.x + d.offsetX));
+    const ny = Math.max(16, Math.min(266, raw.y + d.offsetY - d.touchLift));
     d.x = nx;
     d.y = ny;
-    setPos({ x: nx, y: ny });
+    setPipettePos({ x: nx, y: ny });
 
-    if (d.tool === 'pipette') {
-      const bottle = findBottleHit(nx, ny);
-      if (bottle && d.loaded !== bottle) {
-        d.loaded = bottle;
-        setPipetteLoaded(bottle);
-      }
-    }
+    const tip = getTipPoint(nx, ny);
+    const hit = hitTestZone(tip.x, tip.y);
+    setHoveredTarget(
+      !hit
+        ? null
+        : hit.kind === 'tipbox'
+          ? 'tipbox'
+          : hit.kind === 'waste'
+            ? 'waste'
+            : hit.kind === 'bottle'
+              ? `bottle-${hit.reagent}`
+              : `tube-${hit.tube}`
+    );
   };
 
   const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
     const d = dragRef.current;
     if (!d || d.pointerId !== e.pointerId) return;
     const svg = svgRef.current;
-    if (svg) safeReleasePointerCapture(svg, e.pointerId);
+    if (svg) safeReleasePointerCapture(svg, d.pointerId);
 
-    const hitTube = findTubeHit(d.x, d.y);
-    const reagentToAdd: AssayReagentKind | null = d.tool === 'pipette' ? d.loaded : d.tool;
+    const tip = getTipPoint(d.x, d.y);
+    const hit = hitTestZone(tip.x, tip.y);
+    const cur = pipetteRef.current;
 
-    if (hitTube && reagentToAdd) {
-      onDispenseRef.current(hitTube, reagentToAdd);
-      triggerSplash(hitTube, reagentToAdd);
-      if (d.tool === 'pipette') {
-        setPipetteLoaded(null);
+    if (hit?.kind === 'tipbox') {
+      const res = pickPipetteTip(cur);
+      if (res.ok) {
+        onPipetteChangeRef.current(res.next);
+        setTipSnapFlash(true);
+        schedule(() => setTipSnapFlash(false), 380);
+      } else {
+        showToastRef.current(
+          isAr
+            ? 'يوجد رأس مركّب بالفعل! تخلّص منه في السلة الحمراء أولاً.'
+            : 'Tip already attached! Eject it into the red waste bin first.'
+        );
       }
-    } else if (hitTube && d.tool === 'pipette' && !reagentToAdd) {
-      showToastRef.current(
-        isAr
-          ? 'اسحب الماصة فوق إحدى الزجاجات أولاً لتحميلها!'
-          : 'Dip pipette into a reagent bottle first!'
-      );
+    } else if (hit?.kind === 'waste') {
+      if (cur.hasTip) {
+        setEjectAnim({ x: wasteBin.cx, y: wasteBin.topY - 6, key: Date.now() });
+        schedule(() => setEjectAnim(null), 520);
+        onPipetteChangeRef.current(ejectPipetteTip(cur));
+      }
+    } else if (hit?.kind === 'bottle') {
+      if (!cur.hasTip) {
+        showToastRef.current(
+          isAr
+            ? 'التقط رأساً نظيفاً من صندوق الرؤوس أولاً!'
+            : 'Attach a clean disposable tip from the Tip Box first!'
+        );
+      } else if (cur.loadedReagent !== null) {
+        showToastRef.current(
+          isAr
+            ? 'الماصّة مملوءة! أضف السائل إلى الأنبوب أولاً.'
+            : 'Tip already filled! Dispense into a test tube first.'
+        );
+      } else {
+        const res = aspiratePipetteReagent(cur, hit.reagent);
+        if (res.ok) {
+          onPipetteChangeRef.current(res.next);
+          if (res.contaminated && cur.dirtyFrom) {
+            onCrossRef.current(cur.dirtyFrom, hit.reagent);
+          }
+          setPlungerPressed(true);
+          schedule(() => setPlungerPressed(false), 260);
+        }
+      }
+    } else if (hit?.kind === 'tube') {
+      if (!cur.hasTip) {
+        showToastRef.current(
+          isAr
+            ? 'التقط رأساً نظيفاً ثم اسحب أحد الكواشف!'
+            : 'Attach a clean tip and aspirate a reagent first!'
+        );
+      } else if (!cur.loadedReagent) {
+        showToastRef.current(
+          isAr
+            ? 'الماصّة فارغة! اغمر الرأس في إحدى الزجاجات أولاً.'
+            : 'Tip is empty! Dip into a reagent bottle first.'
+        );
+      } else {
+        const res = dispensePipetteToTube(cur, hit.tube);
+        if (res.ok && res.dispensed) {
+          const tc = tubeCoords.find((t) => t.id === hit.tube)!;
+          setPlungerPressed(true);
+          schedule(() => setPlungerPressed(false), 320);
+          setDropAnim({
+            cx: tc.cx,
+            topY: tubeTopY + 8,
+            bottomY: meniscusZeroY,
+            color: getAssayReagentTint(res.dispensed, preset),
+            key: Date.now(),
+          });
+          schedule(() => setDropAnim(null), 500);
+          onPipetteChangeRef.current(res.next);
+          onDispenseRef.current(hit.tube, res.dispensed, res.contaminated);
+        }
+      }
     }
 
     dragRef.current = null;
-    setActiveTool(null);
-    setPos(null);
+    setDragging(false);
+    setPipettePos(null);
+    setHoveredTarget(null);
   };
 
-  // Next guided step (Training Mode ONLY — strictly hidden in Exam Mode!)
-  const nextCueTarget = useMemo(() => {
+  // Next guided target strictly in Training mode (hidden in Exam!)
+  const nextCue = useMemo<{
+    target: string;
+    x: number;
+    y: number;
+  } | null>(() => {
     if (isExam) return null;
-    for (const id of ['fresh', 'boiled', 'blank'] as const) {
-      const t = state.tubes[id];
-      if (!t.substrateAdded) return { reagent: 'substrate' as AssayReagentKind, tube: id };
-      if (!t.enzymeAdded) return { reagent: id as AssayReagentKind, tube: id };
-    }
-    return null;
-  }, [isExam, state.tubes]);
+    if (!pipette.hasTip) return { target: 'tipbox', x: tipBox.cx, y: tipBox.topY + 12 };
 
-  const bottleMeta: { id: AssayReagentKind; label: string; color: string; stroke: string }[] = [
-    { id: 'substrate', label: getShortSubstrateLabel(preset, isAr), color: '#E0F2FE', stroke: '#0284C7' },
-    { id: 'fresh', label: isAr ? 'طازج' : 'Fresh', color: '#D1FAE5', stroke: '#059669' },
-    { id: 'boiled', label: isAr ? 'مغلي' : 'Boiled', color: '#FEF3C7', stroke: '#D97706' },
-    { id: 'blank', label: isAr ? 'منظّم' : 'Buffer', color: '#F1F5F9', stroke: '#64748B' },
+    // Determine next needed reagent/tube pair
+    const order: { reagent: PipetteReagent; tube: 'fresh' | 'boiled' | 'blank' }[] = [
+      { reagent: 'substrate', tube: 'fresh' },
+      { reagent: 'substrate', tube: 'boiled' },
+      { reagent: 'substrate', tube: 'blank' },
+      { reagent: 'fresh', tube: 'fresh' },
+      { reagent: 'boiled', tube: 'boiled' },
+      { reagent: 'blank', tube: 'blank' },
+    ];
+    const nextNeed = order.find((o) =>
+      o.reagent === 'substrate'
+        ? !state.tubes[o.tube].substrateAdded
+        : !state.tubes[o.tube].enzymeAdded
+    );
+    if (!nextNeed) {
+      return pipette.hasTip ? { target: 'waste', x: wasteBin.cx, y: wasteBin.topY + 10 } : null;
+    }
+
+    if (pipette.loadedReagent) {
+      // Find first unfulfilled tube matching loaded reagent
+      const match =
+        order.find(
+          (o) =>
+            o.reagent === pipette.loadedReagent &&
+            (o.reagent === 'substrate'
+              ? !state.tubes[o.tube].substrateAdded
+              : !state.tubes[o.tube].enzymeAdded)
+        ) ?? nextNeed;
+      const tc = tubeCoords.find((t) => t.id === match.tube)!;
+      return { target: `tube-${tc.id}`, x: tc.cx, y: tubeTopY - 8 };
+    }
+
+    if (pipette.dirtyFrom && pipette.dirtyFrom !== nextNeed.reagent) {
+      return { target: 'waste', x: wasteBin.cx, y: wasteBin.topY + 10 };
+    }
+
+    return {
+      target: `bottle-${nextNeed.reagent}`,
+      x: bottleCenters[nextNeed.reagent],
+      y: 64,
+    };
+  }, [isExam, pipette, state.tubes, tubeCoords]);
+
+  const wasteOpen = hoveredTarget === 'waste' && pipette.hasTip;
+  const pipXY = dragging && pipettePos ? pipettePos : pipetteDock;
+  const pipTilt = dragging ? (hoveredTarget?.startsWith('bottle-') ? -14 : -10) : 0;
+  const loadedTint = getAssayReagentTint(pipette.loadedReagent, preset);
+
+  const bottleMeta: {
+    id: PipetteReagent;
+    label: string;
+    capFill: string;
+    capStroke: string;
+    glassGrad: string;
+    liqFill: string;
+    isAmber?: boolean;
+    chilled?: boolean;
+  }[] = [
+    {
+      id: 'substrate',
+      label: getShortSubstrateLabel(preset, isAr),
+      capFill: isCatalase ? '#1E293B' : '#0284C7',
+      capStroke: '#0F172A',
+      glassGrad: isCatalase ? 'url(#enz-amber-glass)' : 'url(#enz-clear-glass)',
+      liqFill: isCatalase ? '#92400E' : getAssayReagentTint('substrate', preset),
+      isAmber: isCatalase,
+    },
+    {
+      id: 'fresh',
+      label: isAr ? 'طازج' : 'Fresh',
+      capFill: '#059669',
+      capStroke: '#064E3B',
+      glassGrad: 'url(#enz-clear-glass)',
+      liqFill: '#6EE7B7',
+      chilled: true,
+    },
+    {
+      id: 'boiled',
+      label: isAr ? 'مغلي' : 'Boiled',
+      capFill: '#D97706',
+      capStroke: '#78350F',
+      glassGrad: 'url(#enz-clear-glass)',
+      liqFill: '#FCD34D',
+    },
+    {
+      id: 'blank',
+      label: isAr ? 'منظّم' : 'Buffer',
+      capFill: '#0891B2',
+      capStroke: '#155E75',
+      glassGrad: 'url(#enz-clear-glass)',
+      liqFill: '#BAE6FD',
+    },
   ];
 
-  const renderBottle = (meta: (typeof bottleMeta)[number]) => {
-    const isDragged = activeTool === meta.id;
-    const xy = isDragged && pos ? pos : homes[meta.id];
-    const hitTube = isDragged && pos ? findTubeHit(pos.x, pos.y) : null;
-    const liqColor = getAssayReagentColor(meta.id, preset);
-    const isCueBottle = Boolean(showCue && !isExam && nextCueTarget?.reagent === meta.id);
-    return (
-      <g
-        key={meta.id}
-        data-testid={`enzyme-assay-bottle-${meta.id}`}
-        transform={`translate(${xy.x}, ${xy.y}) rotate(${hitTube ? 38 : 0})`}
-        filter={isDragged ? 'url(#enz-assay-shadow)' : undefined}
-        style={{ cursor: isDragged ? 'grabbing' : 'grab', touchAction: 'none' }}
-        pointerEvents={isDragged ? 'none' : 'auto'}
-        onPointerDown={(e) => beginDrag(meta.id, e)}
-      >
-        <rect x={-34} y={-34} width={68} height={68} rx={10} fill="transparent" />
-        {isCueBottle && !isDragged && (
-          <rect
-            x={-28}
-            y={-28}
-            width={56}
-            height={58}
-            rx={11}
-            fill="none"
-            stroke="#0284C7"
-            strokeWidth={2.6}
-            strokeDasharray="4 3"
-            className="animate-pulse"
-            pointerEvents="none"
-          />
-        )}
-        <rect x={-18} y={-12} width={36} height={38} rx={7} fill={meta.color} stroke={meta.stroke} strokeWidth={1.6} pointerEvents="none" />
-        <rect x={-15} y={4} width={30} height={19} rx={4} fill={liqColor} opacity={0.78} pointerEvents="none" />
-        <rect x={-8} y={-23} width={16} height={12} rx={2.5} fill={meta.stroke} pointerEvents="none" />
-        <rect x={-16} y={-4} width={32} height={15} rx={3} fill="#FFFFFF" opacity={0.94} pointerEvents="none" />
-        <text
-          x={0}
-          y={6}
-          textAnchor="middle"
-          fontSize={meta.label.length > 7 ? 6.4 : 7.5}
-          fontWeight={900}
-          fill="#0F172A"
-          direction={meta.id === 'substrate' ? 'ltr' : isAr ? 'rtl' : 'ltr'}
-          pointerEvents="none"
-        >
-          {meta.label}
-        </text>
-      </g>
-    );
-  };
-
-  const renderPipette = () => {
-    const isDragged = activeTool === 'pipette';
-    const xy = isDragged && pos ? pos : homes.pipette;
-    const tipColor = getAssayReagentColor(pipetteLoaded, preset);
-    return (
-      <g
-        data-testid="enzyme-pipette-drag"
-        transform={`translate(${xy.x}, ${xy.y}) rotate(${isDragged ? -24 : 0})`}
-        filter={isDragged ? 'url(#enz-assay-shadow)' : undefined}
-        style={{ cursor: isDragged ? 'grabbing' : 'grab', touchAction: 'none' }}
-        pointerEvents={isDragged ? 'none' : 'auto'}
-        onPointerDown={(e) => beginDrag('pipette', e)}
-      >
-        <rect x={-26} y={-34} width={52} height={74} rx={10} fill="transparent" />
-        {/* Rubber bulb */}
-        <path d="M -8 -28 Q 0 -36 8 -28 L 7 -12 L -7 -12 Z" fill="#0F172A" pointerEvents="none" />
-        {/* Glass barrel */}
-        <rect x={-5.5} y={-12} width={11} height={32} rx={3} fill="#F8FAFC" stroke="#475569" strokeWidth={1.3} pointerEvents="none" />
-        {/* Loaded reagent meniscus inside pipette */}
-        {pipetteLoaded && (
-          <rect x={-3.6} y={2} width={7.2} height={16} rx={1.8} fill={tipColor} opacity={0.9} pointerEvents="none" />
-        )}
-        {/* Tapered tip */}
-        <polygon points="-4,20 4,20 1.4,34 -1.4,34" fill={pipetteLoaded ? tipColor : '#E2E8F0'} stroke="#475569" strokeWidth={1.1} pointerEvents="none" />
-        <text
-          x={0}
-          y={45}
-          textAnchor="middle"
-          fontSize={7.2}
-          fontWeight={800}
-          fill="#334155"
-          direction={isAr ? 'rtl' : 'ltr'}
-          pointerEvents="none"
-        >
-          {isAr ? 'ماصّة' : 'Pipette'}
-        </text>
-      </g>
-    );
-  };
-
   return (
-    <div className="space-y-2">
-      <svg
-        ref={svgRef}
-        data-testid="enzyme-assay-bench-svg"
-        viewBox="0 0 432 332"
-        preserveAspectRatio="xMidYMid meet"
-        style={{ touchAction: 'pan-y', direction: 'ltr' }}
-        onPointerMove={handleSvgPointerMove}
-        onPointerUp={handleSvgPointerUp}
-        onPointerCancel={resetDrag}
-        className="w-full min-h-[360px] h-[clamp(360px,52dvh,470px)] rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 via-white to-slate-100 select-none"
-      >
-        <defs>
-          <linearGradient id="enz-rack-metal" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#94A3B8" />
-            <stop offset="45%" stopColor="#CBD5E1" />
-            <stop offset="100%" stopColor="#64748B" />
-          </linearGradient>
-          <linearGradient id="enz-foam-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#FFFFFF" />
-            <stop offset="65%" stopColor="#F0F9FF" />
-            <stop offset="100%" stopColor="#BAE6FD" />
-          </linearGradient>
-          <filter id="enz-assay-shadow" x="-30%" y="-30%" width="160%" height="160%">
-            <feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#0F172A" floodOpacity="0.24" />
-          </filter>
-        </defs>
+    <svg
+      ref={svgRef}
+      data-testid="enzyme-assay-bench-svg"
+      viewBox="0 0 432 376"
+      preserveAspectRatio="xMidYMid meet"
+      style={{ touchAction: 'pan-y', direction: 'ltr' }}
+      onPointerMove={handleSvgPointerMove}
+      onPointerUp={handleSvgPointerUp}
+      onPointerCancel={resetDrag}
+      className="w-full min-h-[410px] h-[clamp(390px,56dvh,520px)] [@media(max-height:560px)]:min-h-[280px] [@media(max-height:560px)]:h-auto rounded-2xl border border-slate-300 bg-gradient-to-b from-slate-100 via-slate-50 to-slate-200 shadow-inner select-none"
+    >
+      <defs>
+        <linearGradient id="enz-shelf-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#E2E8F0" />
+          <stop offset="55%" stopColor="#CBD5E1" />
+          <stop offset="100%" stopColor="#94A3B8" />
+        </linearGradient>
+        <linearGradient id="enz-bench-top" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#334155" />
+          <stop offset="28%" stopColor="#475569" />
+          <stop offset="100%" stopColor="#1E293B" />
+        </linearGradient>
+        <linearGradient id="enz-steel-grad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#F1F5F9" />
+          <stop offset="35%" stopColor="#94A3B8" />
+          <stop offset="70%" stopColor="#CBD5E1" />
+          <stop offset="100%" stopColor="#475569" />
+        </linearGradient>
+        <linearGradient id="enz-clear-glass" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.92" />
+          <stop offset="25%" stopColor="#E2E8F0" stopOpacity="0.55" />
+          <stop offset="78%" stopColor="#F8FAFC" stopOpacity="0.72" />
+          <stop offset="100%" stopColor="#94A3B8" stopOpacity="0.62" />
+        </linearGradient>
+        <linearGradient id="enz-amber-glass" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#B45309" stopOpacity="0.94" />
+          <stop offset="22%" stopColor="#78350F" stopOpacity="0.92" />
+          <stop offset="72%" stopColor="#92400E" stopOpacity="0.9" />
+          <stop offset="100%" stopColor="#451A03" stopOpacity="0.95" />
+        </linearGradient>
+        <linearGradient id="enz-foam-cream" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#E2E8F0" />
+          <stop offset="28%" stopColor="#FFFFFF" />
+          <stop offset="72%" stopColor="#FFFDF7" />
+          <stop offset="100%" stopColor="#CBD5E1" />
+        </linearGradient>
+        <linearGradient id="enz-pipette-body" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#1E293B" />
+          <stop offset="28%" stopColor="#475569" />
+          <stop offset="65%" stopColor="#334155" />
+          <stop offset="100%" stopColor="#0F172A" />
+        </linearGradient>
+        <radialGradient id="enz-frost-halo" cx="50%" cy="55%" r="55%">
+          <stop offset="0%" stopColor="#A7F3D0" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#10B981" stopOpacity="0" />
+        </radialGradient>
+        <filter id="enz-stage3-shadow" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="4" stdDeviation="3.2" floodColor="#0F172A" floodOpacity="0.28" />
+        </filter>
+      </defs>
 
-        {/* Upper reagent shelf */}
-        <rect x={14} y={84} width={404} height={9} rx={4} fill="#CBD5E1" stroke="#94A3B8" strokeWidth={1} pointerEvents="none" />
-        <rect x={14} y={93} width={404} height={4} rx={2} fill="#94A3B8" opacity={0.45} pointerEvents="none" />
+      {/* Subtle brushed-slate lab backwall grid lines */}
+      <g opacity={0.35} pointerEvents="none">
+        {[40, 80, 120, 160, 200, 240, 280].map((gy) => (
+          <line key={gy} x1={0} y1={gy} x2={432} y2={gy} stroke="#CBD5E1" strokeWidth={0.6} />
+        ))}
+      </g>
 
-        {/* Subtle metallic tube rack base + upper guide bar */}
-        <rect x={68} y={288} width={324} height={14} rx={5} fill="url(#enz-rack-metal)" stroke="#475569" strokeWidth={1.2} pointerEvents="none" />
-        <rect x={76} y={196} width={308} height={7} rx={3} fill="url(#enz-rack-metal)" stroke="#475569" strokeWidth={1} opacity={0.82} pointerEvents="none" />
-        <rect x={76} y={196} width={8} height={92} rx={2} fill="#64748B" pointerEvents="none" />
-        <rect x={376} y={196} width={8} height={92} rx={2} fill="#64748B" pointerEvents="none" />
+      {/* Ambient shadow under reagent shelf */}
+      <rect x={12} y={shelfY + 7} width={408} height={11} rx={5} fill="#0F172A" opacity={0.1} pointerEvents="none" />
+      {/* Upper Reagent Shelf */}
+      <rect x={10} y={shelfY} width={412} height={9} rx={3.5} fill="url(#enz-shelf-grad)" stroke="#64748B" strokeWidth={0.9} pointerEvents="none" />
 
-        {/* Crisp 0–60 mm Millimeter Ruler for Catalase O2 Foam */}
-        {preset.assayType === 'o2-foam' && (
-          <g data-testid="catalase-foam-ruler" pointerEvents="none">
-            <rect x={28} y={142} width={34} height={148} rx={4} fill="#FEFCE8" stroke="#CA8A04" strokeWidth={1.2} />
-            {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].map((mm) => {
-              const y = 278 - (mm / 60) * 124;
-              const isMajor = mm % 10 === 0;
-              return (
-                <g key={mm}>
-                  <line
-                    x1={isMajor ? 48 : 54}
-                    y1={y}
-                    x2={62}
-                    y2={y}
-                    stroke="#713F12"
-                    strokeWidth={isMajor ? 1.2 : 0.7}
-                  />
-                  {isMajor && (
-                    <text
-                      x={45}
-                      y={y + 3}
-                      textAnchor="end"
-                      fontSize={7.8}
-                      fontWeight={800}
-                      fontFamily="JetBrains Mono, monospace"
-                      fill="#713F12"
-                      direction="ltr"
-                    >
-                      {mm}
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-            <text x={45} y={150} textAnchor="middle" fontSize={6.8} fontWeight={900} fill="#854D0E" direction="ltr">
-              mm
+      {/* Lower Brushed Slate Lab Bench Surface */}
+      <rect x={0} y={326} width={432} height={50} fill="url(#enz-bench-top)" pointerEvents="none" />
+      <line x1={0} y1={326} x2={432} y2={326} stroke="#94A3B8" strokeWidth={1.3} pointerEvents="none" />
+
+      {/* === 4 REALISTIC SHADED CYLINDRICAL GLASS REAGENT BOTTLES === */}
+      {bottleMeta.map((b) => {
+        const cx = bottleCenters[b.id];
+        const isHot = hoveredTarget === `bottle-${b.id}`;
+        const isCueBottle = Boolean(showCue && !isExam && nextCue?.target === `bottle-${b.id}`);
+        return (
+          <g
+            key={b.id}
+            data-testid={`enzyme-assay-bottle-${b.id}`}
+            transform={`translate(${cx}, ${shelfY})`}
+            pointerEvents="none"
+          >
+            {/* Subtle frost halo on chilled Fresh bottle */}
+            {b.chilled && <ellipse cx={0} cy={-26} rx={30} ry={34} fill="url(#enz-frost-halo)" />}
+
+            {/* Contact shadow */}
+            <ellipse cx={0} cy={0} rx={22} ry={3.5} fill="#0F172A" opacity={0.22} />
+
+            {/* Highlight ring on hover / training cue */}
+            {(isHot || isCueBottle) && (
+              <rect
+                x={-26}
+                y={-72}
+                width={52}
+                height={74}
+                rx={12}
+                fill={isHot ? 'rgba(14,165,233,0.12)' : 'none'}
+                stroke={isHot ? '#0284C7' : '#0EA5E9'}
+                strokeWidth={2.4}
+                strokeDasharray="4 3"
+                className={isCueBottle && !isHot ? 'animate-pulse' : undefined}
+              />
+            )}
+
+            {/* Glass cylindrical body + sloped shoulder + neck */}
+            <path
+              d="M -20 -4 L -20 -40 Q -20 -50 -9 -54 L -9 -62 L 9 -62 L 9 -54 Q 20 -50 20 -40 L 20 -4 Q 20 0 0 0 Q -20 0 -20 -4 Z"
+              fill={b.glassGrad}
+              stroke={b.isAmber ? '#451A03' : '#475569'}
+              strokeWidth={1.3}
+            />
+            {/* Liquid inside bottle */}
+            <path
+              d="M -18 -5 L -18 -24 L 18 -24 L 18 -5 Q 18 -2 0 -2 Q -18 -2 -18 -5 Z"
+              fill={b.liqFill}
+              opacity={b.isAmber ? 0.52 : 0.72}
+            />
+            <ellipse cx={0} cy={-24} rx={18} ry={2.2} fill="#FFFFFF" opacity={0.4} />
+            {/* Curved specular glass highlight */}
+            <line x1={-12} y1={-44} x2={-12} y2={-8} stroke="#FFFFFF" strokeWidth={2.4} opacity={b.isAmber ? 0.42 : 0.75} strokeLinecap="round" />
+
+            {/* Molded ridged bottle cap */}
+            <rect x={-11} y={-70} width={22} height={9} rx={2.5} fill={b.capFill} stroke={b.capStroke} strokeWidth={1.1} />
+            <line x1={-6} y1={-69} x2={-6} y2={-62} stroke="#FFFFFF" strokeWidth={0.8} opacity={0.35} />
+            <line x1={0} y1={-69} x2={0} y2={-62} stroke="#FFFFFF" strokeWidth={0.8} opacity={0.35} />
+            <line x1={6} y1={-69} x2={6} y2={-62} stroke="#FFFFFF" strokeWidth={0.8} opacity={0.35} />
+
+            {/* Crisp printed wrap-around label */}
+            <rect x={-18} y={-40} width={36} height={19} rx={2.5} fill="#FFFBEB" opacity={0.96} stroke={b.isAmber ? '#B45309' : '#CBD5E1'} strokeWidth={0.8} />
+            <text
+              x={0}
+              y={-27.5}
+              textAnchor="middle"
+              fontSize={b.label.length > 7 ? 6.4 : 7.6}
+              fontWeight={900}
+              fontFamily={b.id === 'substrate' && isCatalase ? 'JetBrains Mono, monospace' : undefined}
+              fill="#0F172A"
+              direction={b.id === 'substrate' ? 'ltr' : isAr ? 'rtl' : 'ltr'}
+            >
+              {b.label}
             </text>
           </g>
+        );
+      })}
+
+      {/* === TIP BOX (صندوق الرؤوس) === */}
+      <g
+        data-testid="enzyme-tip-box"
+        transform={`translate(${tipBox.cx}, ${shelfY})`}
+        pointerEvents="none"
+      >
+        {(hoveredTarget === 'tipbox' || (showCue && !isExam && nextCue?.target === 'tipbox')) && (
+          <rect
+            x={-29}
+            y={-52}
+            width={58}
+            height={55}
+            rx={10}
+            fill={hoveredTarget === 'tipbox' ? 'rgba(14,165,233,0.12)' : 'none'}
+            stroke="#0284C7"
+            strokeWidth={2.4}
+            strokeDasharray="4 3"
+            className={hoveredTarget !== 'tipbox' ? 'animate-pulse' : undefined}
+          />
         )}
+        <rect x={-24} y={-32} width={48} height={32} rx={4} fill="#0284C7" stroke="#0C4A6E" strokeWidth={1.2} />
+        <rect x={-22} y={-38} width={44} height={9} rx={2} fill="#BAE6FD" stroke="#0369A1" strokeWidth={1} />
+        {/* Grid of crisp disposable translucent tips */}
+        {[-15, -5, 5, 15].map((tx) => (
+          <g key={tx}>
+            <polygon points={`${tx - 2.4},-35 ${tx + 2.4},-35 ${tx + 1.1},-45 ${tx - 1.1},-45`} fill="#F0F9FF" stroke="#38BDF8" strokeWidth={0.7} />
+            <ellipse cx={tx} cy={-35} rx={2.5} ry={1.1} fill="#FFFFFF" opacity={0.9} />
+          </g>
+        ))}
+        {tipSnapFlash && (
+          <circle cx={0} cy={-36} r={18} fill="#38BDF8" opacity={0.4}>
+            <animate attributeName="r" values="8;26" dur="0.35s" fill="freeze" />
+            <animate attributeName="opacity" values="0.65;0" dur="0.35s" fill="freeze" />
+          </circle>
+        )}
+        <text x={0} y={-13} textAnchor="middle" fontSize={7.3} fontWeight={900} fill="#FFFFFF" direction={isAr ? 'rtl' : 'ltr'}>
+          {isAr ? 'صندوق الرؤوس' : 'Tip Box'}
+        </text>
+      </g>
 
-        {/* 3 Tall Glass Test Tubes in Rack */}
-        {tubeCoords.map((tc) => {
-          const tubeState = state.tubes[tc.id];
-          const sig = computeAssayTubeSignal(
-            preset,
-            tc.id,
-            extractionIntegrity,
-            'none',
-            {
-              ppoInhibitor: state.ppoInhibitor,
-              garlicCrushed: state.garlicCrushed,
-            }
-          );
-          const reacted = tubeState.reacted;
-          const isHovered =
-            activeTool !== null && pos !== null && findTubeHit(pos.x, pos.y) === tc.id;
-          const isCueTube = Boolean(showCue && !isExam && nextCueTarget?.tube === tc.id);
-          const foamMm = reacted ? Math.min(60, Math.round(sig * 72)) : 0;
-          const foamPx = (foamMm / 60) * 114;
+      {/* === RED BIO-WASTE TIP BIN (سلة الرؤوس) === */}
+      <g
+        data-testid="enzyme-tip-waste"
+        transform={`translate(${wasteBin.cx}, ${shelfY})`}
+        pointerEvents="none"
+      >
+        {(wasteOpen || (showCue && !isExam && nextCue?.target === 'waste')) && (
+          <rect
+            x={-26}
+            y={-56}
+            width={52}
+            height={58}
+            rx={10}
+            fill={wasteOpen ? 'rgba(225,29,72,0.12)' : 'none'}
+            stroke="#E11D48"
+            strokeWidth={2.3}
+            strokeDasharray="4 3"
+            className={!wasteOpen ? 'animate-pulse' : undefined}
+          />
+        )}
+        {/* Hinged red lid (opens smoothly on hover!) */}
+        <g transform={`translate(-20, -34) rotate(${wasteOpen ? -48 : 0})`}>
+          <rect x={0} y={-6} width={40} height={6} rx={2.5} fill="#BE123C" stroke="#881337" strokeWidth={1} />
+          <rect x={14} y={-10} width={12} height={4} rx={1.5} fill="#9F1239" />
+        </g>
+        <path d="M -18 -34 L 18 -34 L 15 0 L -15 0 Z" fill="#E11D48" stroke="#881337" strokeWidth={1.2} />
+        <text x={0} y={-13} textAnchor="middle" fontSize={7.1} fontWeight={900} fill="#FFFFFF" direction={isAr ? 'rtl' : 'ltr'}>
+          {isAr ? 'سلة الرؤوس' : 'Waste'}
+        </text>
+      </g>
 
-          let liquidFill = '#E0F2FE';
-          let liquidOpacity = 0.48;
-          if (!tubeState.substrateAdded && !tubeState.enzymeAdded) {
-            liquidFill = '#F1F5F9';
-            liquidOpacity = 0.25;
-          } else if (reacted) {
-            if (preset.assayType === 'lugol-shift') {
-              liquidFill = sig > 0.5 ? '#FDE68A' : '#1E3A8A';
-              liquidOpacity = sig > 0.5 ? 0.58 : 0.88;
-            } else if (preset.assayType === 'benedict-shift') {
-              liquidFill = sig > 0.55 ? '#B91C1C' : sig > 0.2 ? '#D97706' : '#0284C7';
-              liquidOpacity = 0.88;
-            } else if (preset.assayType === 'browning-slice') {
-              liquidFill = sig > 0.55 ? '#78350F' : sig > 0.2 ? '#D97706' : '#FEF3C7';
-              liquidOpacity = 0.86;
-            } else if (preset.assayType === 'phenolphthalein-fade') {
-              liquidFill = sig > 0.55 ? '#F8FAFC' : '#EC4899';
-              liquidOpacity = sig > 0.55 ? 0.52 : 0.82;
-            } else if (preset.assayType === 'citrus-stain-tiles') {
-              liquidFill = sig > 0.6 ? '#10B981' : sig > 0.25 ? '#F59E0B' : '#CBD5E1';
-              liquidOpacity = 0.72;
-            } else if (preset.assayType === 'gelatin-liquefaction') {
-              liquidFill = sig > 0.45 ? '#FDE68A' : '#F59E0B';
-              liquidOpacity = 0.8;
-            } else {
-              liquidFill = '#BAE6FD';
-              liquidOpacity = 0.68;
-            }
-          } else if (tubeState.substrateAdded) {
-            liquidFill = getAssayReagentColor('substrate', preset);
-            liquidOpacity = 0.55;
-          } else if (tubeState.enzymeAdded) {
-            liquidFill = getAssayReagentColor(tc.id, preset);
-            liquidOpacity = 0.52;
-          }
+      {/* Ejected tip falling animation */}
+      {ejectAnim && (
+        <g key={ejectAnim.key} transform={`translate(${ejectAnim.x}, ${ejectAnim.y})`} pointerEvents="none">
+          <polygon points="-3,0 3,0 1,18 -1,18" fill="#BAE6FD" stroke="#0284C7" strokeWidth={0.9}>
+            <animateTransform attributeName="transform" type="translate" values="0 -14; 0 24" dur="0.45s" fill="freeze" />
+            <animate attributeName="opacity" values="1;0" dur="0.45s" fill="freeze" />
+          </polygon>
+        </g>
+      )}
 
-          const liquidH = tubeState.substrateAdded && tubeState.enzymeAdded ? 56 : tubeState.substrateAdded || tubeState.enzymeAdded ? 30 : 12;
-          const liquidY = tubeBottomY - 12 - liquidH;
-          const isGelSolid = preset.assayType === 'gelatin-liquefaction' && reacted && sig <= 0.35;
-          const balloonInflated = preset.assayType === 'alliinase-crush-balloon' && reacted && sig < 0.25;
-          const clipId = `enz-rack-clip-${tc.id}`;
-          const isSplash = splashInfo?.tube === tc.id;
+      {/* === TWIN-TIER STAINLESS-STEEL TEST TUBE RACK === */}
+      <g pointerEvents="none">
+        {/* Back struts */}
+        <rect x={68} y={214} width={7} height={114} rx={2} fill="#64748B" />
+        <rect x={338} y={214} width={7} height={114} rx={2} fill="#64748B" />
+        {/* Lower stainless support plate */}
+        <rect x={62} y={316} width={290} height={12} rx={4} fill="url(#enz-steel-grad)" stroke="#334155" strokeWidth={1.1} />
+        {/* Middle stainless guide tier */}
+        <rect x={64} y={212} width={286} height={9} rx={3} fill="url(#enz-steel-grad)" stroke="#334155" strokeWidth={1} />
+      </g>
 
-          return (
-            <g
-              key={tc.id}
-              data-testid={`enzyme-rack-tube-${tc.id}`}
-              transform={`translate(${tc.cx}, 0) rotate(${isGelSolid ? 0 : preset.assayType === 'gelatin-liquefaction' && reacted ? 16 : 0} ${tc.cx} ${tubeBottomY - 20})`}
-            >
-              <defs>
-                <clipPath id={clipId}>
-                  <path d={`M ${-tubeW / 2 + 2} ${tubeTopY + 3} L ${tubeW / 2 - 2} ${tubeTopY + 3} L ${tubeW / 2 - 2} ${tubeBottomY - 22} Q ${tubeW / 2 - 2} ${tubeBottomY - 4} 0 ${tubeBottomY - 4} Q ${-tubeW / 2 + 2} ${tubeBottomY - 4} ${-tubeW / 2 + 2} ${tubeBottomY - 22} Z`} />
-                </clipPath>
-              </defs>
-
-              {/* Drop zone highlight ring */}
-              {(isHovered || isCueTube) && (
-                <rect
-                  x={-tubeW / 2 - 7}
-                  y={tubeTopY - 10}
-                  width={tubeW + 14}
-                  height={tubeH + 14}
-                  rx={18}
-                  fill={isHovered ? 'rgba(14,165,233,0.10)' : 'none'}
-                  stroke={isHovered ? '#0284C7' : '#0EA5E9'}
-                  strokeWidth={2.2}
-                  strokeDasharray="5 3"
-                  className={isCueTube && !isHovered ? 'animate-pulse' : undefined}
-                  pointerEvents="none"
+      {/* === EXACT MENISCUS-ALIGNED 0–60 mm MILLIMETER RULER (Catalase ONLY) === */}
+      {isCatalase && (
+        <g data-testid="catalase-foam-ruler" pointerEvents="none">
+          <rect x={22} y={176} width={38} height={122} rx={4} fill="#FFFBEB" stroke="#B45309" strokeWidth={1.3} />
+          {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].map((mm) => {
+            const y = meniscusZeroY - mm * pxPerMm;
+            const isMajor = mm % 10 === 0;
+            return (
+              <g key={mm}>
+                <line
+                  x1={isMajor ? 45 : 51}
+                  y1={y}
+                  x2={60}
+                  y2={y}
+                  stroke="#713F12"
+                  strokeWidth={isMajor ? 1.25 : 0.75}
                 />
-              )}
+                {isMajor && (
+                  <text
+                    x={42}
+                    y={y + 3}
+                    textAnchor="end"
+                    fontSize={7.8}
+                    fontWeight={900}
+                    fontFamily="JetBrains Mono, monospace"
+                    fill="#713F12"
+                    direction="ltr"
+                  >
+                    {mm}
+                  </text>
+                )}
+              </g>
+            );
+          })}
+          {/* Reference guide tick connecting 0 mm directly to liquid surface */}
+          <line x1={60} y1={meniscusZeroY} x2={97} y2={meniscusZeroY} stroke="#0284C7" strokeWidth={1.1} strokeDasharray="3 2" opacity={0.85} />
+          <text x={38} y={295} textAnchor="middle" fontSize={6.5} fontWeight={900} fill="#92400E" direction="ltr">
+            mm O₂
+          </text>
+        </g>
+      )}
 
-              {/* Alliinase CO2 balloon above tube */}
-              {preset.assayType === 'alliinase-crush-balloon' && reacted && (
-                <g pointerEvents="none">
-                  <ellipse
-                    cx={0}
-                    cy={balloonInflated ? tubeTopY - 28 : tubeTopY - 14}
-                    rx={balloonInflated ? 18 : 10}
-                    ry={balloonInflated ? 24 : 11}
-                    fill={balloonInflated ? '#38BDF8' : '#FCA5A5'}
-                    stroke={balloonInflated ? '#0369A1' : '#991B1B'}
-                    strokeWidth={1.3}
-                  />
-                </g>
-              )}
+      {/* === 3 TALL BOROSILICATE TEST TUBES (NO floating green corner dots!) === */}
+      {tubeCoords.map((tc) => {
+        const tubeState = state.tubes[tc.id];
+        const contaminated = Boolean(tubeState.contaminated);
+        const sig = computeAssayTubeSignal(
+          preset,
+          tc.id,
+          extractionIntegrity,
+          'none',
+          {
+            ppoInhibitor: state.ppoInhibitor,
+            garlicCrushed: state.garlicCrushed,
+            contaminated,
+          }
+        );
+        const reacted = tubeState.reacted;
+        const foamMm = getAssayFoamMm(sig, reacted, contaminated, tc.id);
+        const foamPx = foamMm * pxPerMm;
+        const isHovered = hoveredTarget === `tube-${tc.id}`;
+        const isCueTube = Boolean(showCue && !isExam && nextCue?.target === `tube-${tc.id}`);
 
-              {/* Glass interior fill */}
-              <g clipPath={`url(#${clipId})`} pointerEvents="none">
-                <rect x={-tubeW / 2} y={tubeTopY} width={tubeW} height={tubeH} fill="#FFFFFF" fillOpacity={0.76} />
-                {/* Liquid */}
-                {(tubeState.substrateAdded || tubeState.enzymeAdded) && (
+        let liquidFill = '#E0F2FE';
+        let liquidOpacity = 0.42;
+        if (reacted) {
+          if (preset.assayType === 'lugol-shift') {
+            liquidFill = sig > 0.5 ? '#FDE68A' : '#1E3A8A';
+            liquidOpacity = sig > 0.5 ? 0.65 : 0.9;
+          } else if (preset.assayType === 'benedict-shift') {
+            liquidFill = sig > 0.55 ? '#B91C1C' : sig > 0.2 ? '#D97706' : '#0284C7';
+            liquidOpacity = 0.9;
+          } else if (preset.assayType === 'browning-slice') {
+            liquidFill = sig > 0.55 ? '#78350F' : sig > 0.2 ? '#D97706' : '#FEF3C7';
+            liquidOpacity = 0.88;
+          } else if (preset.assayType === 'phenolphthalein-fade') {
+            liquidFill = sig > 0.55 ? '#F8FAFC' : '#EC4899';
+            liquidOpacity = sig > 0.55 ? 0.56 : 0.84;
+          } else if (preset.assayType === 'citrus-stain-tiles') {
+            liquidFill = sig > 0.6 ? '#10B981' : sig > 0.25 ? '#F59E0B' : '#CBD5E1';
+            liquidOpacity = 0.78;
+          } else if (preset.assayType === 'gelatin-liquefaction') {
+            liquidFill = sig > 0.45 ? '#FDE68A' : '#F59E0B';
+            liquidOpacity = 0.82;
+          } else {
+            liquidFill = tc.id === 'fresh' ? '#A7F3D0' : tc.id === 'boiled' ? '#FDE68A' : '#BAE6FD';
+            liquidOpacity = 0.64;
+          }
+        } else if (tubeState.substrateAdded) {
+          liquidFill = getAssayReagentTint('substrate', preset);
+          liquidOpacity = 0.62;
+        } else if (tubeState.enzymeAdded) {
+          liquidFill = getAssayReagentTint(tc.id, preset);
+          liquidOpacity = 0.62;
+        }
+
+        const hasAny = tubeState.substrateAdded || tubeState.enzymeAdded;
+        // Meniscus aligns STRICTLY to meniscusZeroY (286) once both reagents are added!
+        const liqTopY =
+          tubeState.substrateAdded && tubeState.enzymeAdded
+            ? meniscusZeroY
+            : hasAny
+              ? 304
+              : 326;
+        const isGelSolid = preset.assayType === 'gelatin-liquefaction' && reacted && sig <= 0.35;
+        const balloonInflated = preset.assayType === 'alliinase-crush-balloon' && reacted && sig < 0.25;
+        const clipId = `enz-hero-clip-${tc.id}`;
+
+        return (
+          <g
+            key={tc.id}
+            data-testid={`enzyme-rack-tube-${tc.id}`}
+            transform={`translate(${tc.cx}, 0) rotate(${isGelSolid ? 0 : preset.assayType === 'gelatin-liquefaction' && reacted ? 16 : 0} ${tc.cx} ${tubeBottomY - 18})`}
+            pointerEvents="none"
+          >
+            <defs>
+              <clipPath id={clipId}>
+                <path d={`M ${-tubeW / 2 + 2} ${tubeTopY + 3} L ${tubeW / 2 - 2} ${tubeTopY + 3} L ${tubeW / 2 - 2} ${tubeBottomY - 24} Q ${tubeW / 2 - 2} ${tubeBottomY - 3} 0 ${tubeBottomY - 3} Q ${-tubeW / 2 + 2} ${tubeBottomY - 3} ${-tubeW / 2 + 2} ${tubeBottomY - 24} Z`} />
+              </clipPath>
+            </defs>
+
+            {/* Hover / Training Cue Glow */}
+            {(isHovered || isCueTube) && (
+              <rect
+                x={-tubeW / 2 - 7}
+                y={tubeTopY - 10}
+                width={tubeW + 14}
+                height={tubeBottomY - tubeTopY + 14}
+                rx={16}
+                fill={isHovered ? 'rgba(14,165,233,0.12)' : 'none'}
+                stroke="#0284C7"
+                strokeWidth={2.4}
+                strokeDasharray="5 3"
+                className={isCueTube && !isHovered ? 'animate-pulse' : undefined}
+              />
+            )}
+
+            {/* Alliinase CO2 balloon */}
+            {preset.assayType === 'alliinase-crush-balloon' && reacted && (
+              <ellipse
+                cx={0}
+                cy={balloonInflated ? tubeTopY - 24 : tubeTopY - 12}
+                rx={balloonInflated ? 17 : 10}
+                ry={balloonInflated ? 22 : 10}
+                fill={balloonInflated ? '#38BDF8' : '#FCA5A5'}
+                stroke={balloonInflated ? '#0369A1' : '#991B1B'}
+                strokeWidth={1.3}
+              />
+            )}
+
+            {/* Tube glass body & internal liquid/foam */}
+            <g clipPath={`url(#${clipId})`}>
+              <rect x={-tubeW / 2} y={tubeTopY} width={tubeW} height={tubeBottomY - tubeTopY} fill="#FFFFFF" fillOpacity={0.72} />
+
+              {/* Subtle borosilicate volume graduations */}
+              {[210, 235, 260, 286].map((gy) => (
+                <line key={gy} x1={12} y1={gy} x2={22} y2={gy} stroke="#64748B" strokeWidth={0.8} opacity={0.45} />
+              ))}
+
+              {/* Liquid column */}
+              {hasAny && (
+                <>
                   <rect
                     x={-tubeW / 2}
-                    y={liquidY}
+                    y={liqTopY}
                     width={tubeW}
-                    height={liquidH + 22}
+                    height={tubeBottomY - liqTopY + 4}
                     fill={liquidFill}
                     opacity={liquidOpacity}
                   />
-                )}
-                {/* Catalase bright dense white effervescent O2 foam column */}
-                {preset.assayType === 'o2-foam' && foamPx > 1 && (
-                  <g>
-                    <rect
-                      x={-tubeW / 2}
-                      y={liquidY - foamPx}
-                      width={tubeW}
-                      height={foamPx + 6}
-                      fill="url(#enz-foam-grad)"
-                      stroke="#7DD3FC"
-                      strokeWidth={0.9}
-                    />
-                    {[0.12, 0.28, 0.44, 0.62, 0.78, 0.9].map((f, idx) => (
-                      <circle
-                        key={idx}
-                        cx={idx % 3 === 0 ? -10 : idx % 3 === 1 ? 0 : 10}
-                        cy={liquidY - foamPx * f}
-                        r={idx % 2 === 0 ? 3.4 : 2.5}
-                        fill="#FFFFFF"
-                        stroke="#7DD3FC"
-                        strokeWidth={0.7}
-                      >
-                        <animate
-                          attributeName="cy"
-                          values={`${liquidY - foamPx * f};${liquidY - foamPx * f - 4};${liquidY - foamPx * f}`}
-                          dur={`${1.1 + (idx % 3) * 0.25}s`}
-                          repeatCount="indefinite"
-                        />
-                      </circle>
-                    ))}
-                  </g>
-                )}
-                {/* Benedict brick-red precipitate */}
-                {preset.assayType === 'benedict-shift' && reacted && sig > 0.5 && (
-                  <ellipse cx={0} cy={tubeBottomY - 12} rx={17} ry={7} fill="#7F1D1D" opacity={0.92} />
-                )}
-                {/* PPO apple slice disc */}
-                {preset.assayType === 'browning-slice' && (
-                  <circle cx={0} cy={tubeBottomY - 34} r={11} fill={reacted && sig > 0.4 ? '#92400E' : '#FEF3C7'} stroke="#78350F" strokeWidth={1.1} />
-                )}
-                {/* Splash ring */}
-                {isSplash && (
-                  <circle cx={0} cy={liquidY + 2} r={14} fill={splashInfo.color} opacity={0.5}>
-                    <animate attributeName="r" values="4;20" dur="0.45s" fill="freeze" />
-                    <animate attributeName="opacity" values="0.7;0" dur="0.45s" fill="freeze" />
-                  </circle>
-                )}
-              </g>
+                  <ellipse cx={0} cy={liqTopY} rx={tubeW / 2 - 2} ry={2.4} fill="#FFFFFF" opacity={0.55} />
+                </>
+              )}
 
-              {/* LOX A234 vertical bar beside active tube */}
-              {preset.assayType === 'lox-a234-aroma' && (
-                <g pointerEvents="none">
-                  <rect x={tubeW / 2 + 5} y={tubeTopY + 12} width={7} height={116} rx={3.5} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={0.9} />
+              {/* DRAMATIC OPAQUE CREAMY-WHITE CATALASE O2 FOAM (measured from meniscusZeroY = 0 mm!) */}
+              {isCatalase && foamPx > 0.5 && (
+                <g>
                   <rect
-                    x={tubeW / 2 + 6}
-                    y={tubeTopY + 126 - (reacted ? Math.max(8, Math.round(sig * 108)) : 6)}
-                    width={5}
-                    height={reacted ? Math.max(8, Math.round(sig * 108)) : 6}
-                    rx={2.5}
-                    fill="#7C3AED"
+                    x={-tubeW / 2}
+                    y={liqTopY - foamPx}
+                    width={tubeW}
+                    height={foamPx + 2}
+                    fill="url(#enz-foam-cream)"
+                    stroke="#94A3B8"
+                    strokeWidth={0.8}
                   />
+                  {/* Wet-foam dome cap */}
+                  <ellipse
+                    cx={0}
+                    cy={liqTopY - foamPx}
+                    rx={tubeW / 2 - 1}
+                    ry={Math.min(7, 2 + foamMm * 0.08)}
+                    fill="#FFFFFF"
+                    stroke="#CBD5E1"
+                    strokeWidth={0.8}
+                  />
+                  {/* Dense packed micro-bubbles */}
+                  {foamMm >= 5 &&
+                    Array.from({ length: Math.min(24, Math.max(4, Math.round(foamMm / 2.5))) }, (_, idx) => {
+                      const bx = ((idx * 17) % 36) - 18;
+                      const by = liqTopY - 4 - ((idx * 13) % Math.max(6, foamPx - 6));
+                      const br = idx % 3 === 0 ? 3.2 : idx % 2 === 0 ? 2.1 : 1.5;
+                      return (
+                        <circle
+                          key={idx}
+                          cx={bx}
+                          cy={by}
+                          r={br}
+                          fill="#FFFFFF"
+                          stroke="#94A3B8"
+                          strokeWidth={0.55}
+                          opacity={0.95}
+                        >
+                          <animate
+                            attributeName="cy"
+                            values={`${by};${by - 2.5};${by}`}
+                            dur={`${0.9 + (idx % 4) * 0.28}s`}
+                            repeatCount="indefinite"
+                          />
+                        </circle>
+                      );
+                    })}
                 </g>
               )}
 
-              {/* Borosilicate glass outline + rim */}
-              <path
-                d={`M ${-tubeW / 2} ${tubeTopY + 2} L ${tubeW / 2} ${tubeTopY + 2} L ${tubeW / 2} ${tubeBottomY - 22} Q ${tubeW / 2} ${tubeBottomY} 0 ${tubeBottomY} Q ${-tubeW / 2} ${tubeBottomY} ${-tubeW / 2} ${tubeBottomY - 22} Z`}
-                fill="none"
-                stroke="#475569"
-                strokeWidth={2}
-                pointerEvents="none"
-              />
-              <rect x={-tubeW / 2 - 4} y={tubeTopY - 3} width={tubeW + 8} height={6} rx={3} fill="#E2E8F0" stroke="#475569" strokeWidth={1.3} pointerEvents="none" />
-              <line x1={-tubeW / 2 + 7} y1={tubeTopY + 14} x2={-tubeW / 2 + 7} y2={tubeBottomY - 32} stroke="#FFFFFF" strokeWidth={3} opacity={0.68} strokeLinecap="round" pointerEvents="none" />
-
-              {/* Subtle status label under rack */}
-              <text
-                x={0}
-                y={316}
-                textAnchor="middle"
-                fontSize={10}
-                fontWeight={900}
-                fill="#0F172A"
-                direction={isAr ? 'rtl' : 'ltr'}
-                pointerEvents="none"
-              >
-                {isAr ? tc.ar : tc.en}
-              </text>
-              {reacted && (
-                <circle cx={tubeW / 2 + 8} cy={tubeTopY + 6} r={5} fill="#10B981" stroke="#FFFFFF" strokeWidth={1.4} pointerEvents="none" />
+              {/* Benedict brick-red Cu2O precipitate */}
+              {preset.assayType === 'benedict-shift' && reacted && sig > 0.5 && (
+                <ellipse cx={0} cy={tubeBottomY - 12} rx={18} ry={8} fill="#7F1D1D" opacity={0.94} />
+              )}
+              {/* PPO apple slice disc */}
+              {preset.assayType === 'browning-slice' && (
+                <circle cx={0} cy={tubeBottomY - 26} r={11} fill={reacted && sig > 0.4 ? '#92400E' : '#FEF3C7'} stroke="#78350F" strokeWidth={1.1} />
               )}
             </g>
-          );
-        })}
 
-        {/* Resting tools then actively dragged tool on top layer */}
-        {bottleMeta.filter((m) => activeTool !== m.id).map(renderBottle)}
-        {activeTool !== 'pipette' && renderPipette()}
-        {activeTool && activeTool !== 'pipette' && renderBottle(bottleMeta.find((m) => m.id === activeTool)!)}
-        {activeTool === 'pipette' && renderPipette()}
+            {/* LOX A234 absorbance vertical bar */}
+            {preset.assayType === 'lox-a234-aroma' && (
+              <g>
+                <rect x={tubeW / 2 + 4} y={tubeTopY + 12} width={6} height={116} rx={3} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={0.8} />
+                <rect
+                  x={tubeW / 2 + 4.8}
+                  y={tubeTopY + 126 - (reacted ? Math.max(8, Math.round(sig * 108)) : 6)}
+                  width={4.4}
+                  height={reacted ? Math.max(8, Math.round(sig * 108)) : 6}
+                  rx={2.2}
+                  fill="#7C3AED"
+                />
+              </g>
+            )}
 
-        {/* Training-only arrow cue connecting next bottle to target tube */}
-        {showCue && !isExam && nextCueTarget && !activeTool && (
-          <path
-            d={`M ${homes[nextCueTarget.reagent].x} ${homes[nextCueTarget.reagent].y + 28} Q ${(homes[nextCueTarget.reagent].x + tubeCoords.find((t) => t.id === nextCueTarget.tube)!.cx) / 2} 116 ${tubeCoords.find((t) => t.id === nextCueTarget.tube)!.cx} 142`}
-            fill="none"
-            stroke="#0284C7"
-            strokeWidth={2.5}
-            strokeDasharray="5 3"
-            className="animate-pulse"
-            pointerEvents="none"
-          />
+            {/* Training-only reading guide line on Catalase Fresh tube */}
+            {isCatalase && reacted && tc.id === 'fresh' && !isExam && foamMm >= 5 && (
+              <g>
+                <line
+                  x1={-tubeW / 2 - (tc.cx - 60)}
+                  y1={liqTopY - foamPx}
+                  x2={-tubeW / 2}
+                  y2={liqTopY - foamPx}
+                  stroke="#059669"
+                  strokeWidth={1.3}
+                  strokeDasharray="3 2"
+                />
+              </g>
+            )}
+
+            {/* Glass walls, rim & crisp vertical specular reflection */}
+            <path
+              d={`M ${-tubeW / 2} ${tubeTopY + 2} L ${tubeW / 2} ${tubeTopY + 2} L ${tubeW / 2} ${tubeBottomY - 24} Q ${tubeW / 2} ${tubeBottomY} 0 ${tubeBottomY} Q ${-tubeW / 2} ${tubeBottomY} ${-tubeW / 2} ${tubeBottomY - 24} Z`}
+              fill="none"
+              stroke="#334155"
+              strokeWidth={1.9}
+            />
+            <rect x={-tubeW / 2 - 4} y={tubeTopY - 3} width={tubeW + 8} height={6} rx={3} fill="#F1F5F9" stroke="#334155" strokeWidth={1.2} />
+            <line x1={-tubeW / 2 + 8} y1={tubeTopY + 12} x2={-tubeW / 2 + 8} y2={tubeBottomY - 28} stroke="#FFFFFF" strokeWidth={3} opacity={0.72} strokeLinecap="round" />
+
+            {/* Clean label on slate bench + 2 subtle mini-status pips (ركيزة + عينة) */}
+            <text
+              x={0}
+              y={346}
+              textAnchor="middle"
+              fontSize={9.8}
+              fontWeight={900}
+              fill="#F8FAFC"
+              direction={isAr ? 'rtl' : 'ltr'}
+            >
+              {isAr ? tc.ar : tc.en}
+            </text>
+            <g transform="translate(0, 360)">
+              {/* Substrate pip */}
+              <circle
+                cx={-18}
+                cy={0}
+                r={3.2}
+                fill={
+                  tubeState.substrateAdded
+                    ? isExam
+                      ? '#94A3B8'
+                      : '#38BDF8'
+                    : '#334155'
+                }
+                stroke="#64748B"
+                strokeWidth={0.8}
+              />
+              <text x={-12} y={2.8} textAnchor="start" fontSize={6.8} fontWeight={700} fill="#CBD5E1" direction={isAr ? 'rtl' : 'ltr'}>
+                {isAr ? 'ركيزة' : 'S'}
+              </text>
+              {/* Sample pip */}
+              <circle
+                cx={10}
+                cy={0}
+                r={3.2}
+                fill={
+                  tubeState.enzymeAdded
+                    ? isExam
+                      ? '#94A3B8'
+                      : contaminated
+                        ? '#FB7185'
+                        : '#34D399'
+                    : '#334155'
+                }
+                stroke="#64748B"
+                strokeWidth={0.8}
+              />
+              <text x={16} y={2.8} textAnchor="start" fontSize={6.8} fontWeight={700} fill="#CBD5E1" direction={isAr ? 'rtl' : 'ltr'}>
+                {isAr ? 'عينة' : 'E'}
+              </text>
+            </g>
+          </g>
+        );
+      })}
+
+      {/* Dispensed liquid stream / falling drops animation */}
+      {dropAnim && (
+        <g key={dropAnim.key} pointerEvents="none">
+          {[0, 1, 2].map((i) => (
+            <circle key={i} cx={dropAnim.cx} cy={dropAnim.topY} r={2.8} fill={dropAnim.color} stroke="#475569" strokeWidth={0.4}>
+              <animate
+                attributeName="cy"
+                values={`${dropAnim.topY};${dropAnim.bottomY}`}
+                dur="0.42s"
+                begin={`${i * 0.08}s`}
+                fill="freeze"
+              />
+              <animate attributeName="opacity" values="1;0" dur="0.44s" begin={`${i * 0.08}s`} fill="freeze" />
+            </circle>
+          ))}
+        </g>
+      )}
+
+      {/* Micropipette vertical docking cradle */}
+      <g transform={`translate(${pipetteDock.x}, ${pipetteDock.y})`} pointerEvents="none">
+        <rect x={-18} y={-50} width={36} height={114} rx={10} fill="rgba(148,163,184,0.16)" stroke="#94A3B8" strokeWidth={1.1} strokeDasharray="4 3" />
+        <text x={0} y={76} textAnchor="middle" fontSize={7.3} fontWeight={800} fill="#334155" direction={isAr ? 'rtl' : 'ltr'}>
+          {isAr ? 'ماصّة دقيقة' : 'Micropipette'}
+        </text>
+      </g>
+
+      {/* Training-only dashed guide arrow pointing from pipette to next step */}
+      {showCue && !isExam && nextCue && !dragging && (
+        <path
+          d={`M ${pipXY.x - 10} ${pipXY.y - 26} Q ${(pipXY.x + nextCue.x) / 2} ${Math.min(pipXY.y, nextCue.y) - 34} ${nextCue.x} ${nextCue.y}`}
+          fill="none"
+          stroke="#0284C7"
+          strokeWidth={2.4}
+          strokeDasharray="5 3"
+          className="animate-pulse"
+          pointerEvents="none"
+        />
+      )}
+
+      {/* === HERO DRAGGABLE 100–1000 µL MICROPIPETTE === */}
+      <g
+        data-testid="enzyme-pipette-drag"
+        transform={`translate(${pipXY.x}, ${pipXY.y}) rotate(${pipTilt})`}
+        filter="url(#enz-stage3-shadow)"
+        style={{ cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none' }}
+        onPointerDown={handlePipetteDown}
+      >
+        {/* Huge invisible mobile thumb hit area (>= 44x44 effective px on 390px!) */}
+        <rect x={-30} y={-62} width={60} height={148} rx={14} fill="transparent" />
+
+        {/* Plunger thumb cap (depresses on aspirate/dispense) */}
+        <g transform={`translate(0, ${plungerPressed ? 7 : 0})`} pointerEvents="none">
+          <rect x={-7.5} y={-52} width={15} height={7} rx={3} fill="#0284C7" stroke="#0C4A6E" strokeWidth={0.9} />
+          <rect x={-3.5} y={-45} width={7} height={11} fill="#94A3B8" stroke="#334155" strokeWidth={0.7} />
+        </g>
+
+        {/* Ergonomic hook finger rest */}
+        <path d="M 8 -34 Q 18 -34 18 -25 L 8 -23 Z" fill="#0F172A" pointerEvents="none" />
+
+        {/* Contoured dark barrel body */}
+        <path
+          d="M -9 -34 L 9 -34 L 7.5 14 L -7.5 14 Z"
+          fill="url(#enz-pipette-body)"
+          stroke="#0F172A"
+          strokeWidth={1}
+          pointerEvents="none"
+        />
+        {/* Crisp digital volume window */}
+        <rect x={-6} y={-24} width={12} height={22} rx={2} fill="#0F172A" stroke="#64748B" strokeWidth={0.8} pointerEvents="none" />
+        <text x={0} y={-14} textAnchor="middle" fontSize={5.4} fontWeight={900} fontFamily="JetBrains Mono, monospace" fill="#38BDF8" direction="ltr" pointerEvents="none">
+          1000
+        </text>
+        <text x={0} y={-6} textAnchor="middle" fontSize={4.8} fontWeight={700} fontFamily="JetBrains Mono, monospace" fill="#94A3B8" direction="ltr" pointerEvents="none">
+          µL
+        </text>
+
+        {/* Brushed metal ejector collar & shaft cone */}
+        <rect x={-6.5} y={14} width={13} height={20} rx={2} fill="#CBD5E1" stroke="#475569" strokeWidth={0.9} pointerEvents="none" />
+        <polygon points="-5,34 5,34 2.4,50 -2.4,50" fill="#64748B" stroke="#1E293B" strokeWidth={0.8} pointerEvents="none" />
+
+        {/* Attached translucent disposable tip + live liquid meniscus inside! */}
+        {pipette.hasTip && (
+          <g data-testid="enzyme-pipette-attached-tip" pointerEvents="none">
+            <polygon
+              points="-4.2,46 4.2,46 1.2,74 -1.2,74"
+              fill={pipette.tipContaminated ? '#FECDD3' : '#E0F2FE'}
+              fillOpacity={0.78}
+              stroke={pipette.tipContaminated ? '#BE123C' : '#0284C7'}
+              strokeWidth={1}
+            />
+            {pipette.loadedReagent && (
+              <polygon
+                points="-3.0,55 3.0,55 1.1,73 -1.1,73"
+                fill={loadedTint}
+                opacity={0.95}
+              />
+            )}
+          </g>
         )}
-      </svg>
-
-      {/* Compact Drag Hint + Quick Reset/Status */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-bold text-slate-500 px-0.5">
-        <span>
-          {isAr
-            ? 'اسحب زجاجة الركيزة ثم اسحب زجاجة المستخلص (أو استخدم الماصّة) فوق كل أنبوب'
-            : 'Drag the substrate bottle, then fresh/boiled/buffer (or use the pipette) onto each tube'}
-        </span>
-        {!isExam && nextCueTarget && (
-          <span className="text-sky-700 font-extrabold whitespace-nowrap">
-            {isAr
-              ? `التالي: ${nextCueTarget.reagent === 'substrate' ? 'الركيزة' : nextCueTarget.reagent === 'fresh' ? 'طازج' : nextCueTarget.reagent === 'boiled' ? 'مغلي' : 'منظّم'} ← ${nextCueTarget.tube === 'fresh' ? 'طازج' : nextCueTarget.tube === 'boiled' ? 'مغلي' : 'شاهد سالب'}`
-              : `Next: ${nextCueTarget.reagent} → ${nextCueTarget.tube}`}
-          </span>
-        )}
-      </div>
-    </div>
+      </g>
+    </svg>
   );
 };
 
@@ -3193,13 +3671,14 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
   const [state, setState] = useState<EnzymeLabState>(() =>
     createInitialEnzymeState(initialMode, 'extraction', 'catalase', null)
   );
+  const [pipette, setPipette] = useState<PipetteState>(() => createInitialPipetteState());
+  const [roundSeed, setRoundSeed] = useState(1);
   const [presetGroup, setPresetGroup] = useState<PresetGroup>('core');
   const [modeBarCollapsed, setModeBarCollapsed] = useState(false);
   const [padOpen, setPadOpen] = useState(false);
   const [calcOpen, setCalcOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [selectedHotspotId, setSelectedHotspotId] = useState<string | null>(null);
-  const [substrateDragPos, setSubstrateDragPos] = useState<{ x: number; y: number } | null>(null);
   const [showCue, setShowCue] = useState(false);
   const [bellPlotTab, setBellPlotTab] = useState<'temp' | 'ph'>('temp');
   const [estimateFeedback, setEstimateFeedback] = useState<{
@@ -3208,7 +3687,6 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
     kmVal: number | null;
     vmaxVal: number | null;
   } | null>(null);
-  const structureSvgRef = useRef<SVGSVGElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const cueTimerRef = useRef<number | null>(null);
 
@@ -3252,11 +3730,37 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
   const isExam = state.labMode === 'exam';
   const hideMysteryIdentity = state.trainingStyle === 'mystery' && !state.submitted;
   const extractionIntegrity = useMemo(() => computeExtractionIntegrity(state), [state]);
-  const evaluation = useMemo(() => evaluateEnzymeRun(state), [state]);
+  const report = useMemo(() => buildEnzymeReport(state), [state]);
+  const evaluation = report.evaluation;
+  const assayRemainingPct = useMemo(() => computeAssayRemainingActivityPct(state), [state]);
+  const assayAdditions = useMemo(() => countAssayAdditions(state.tubes), [state.tubes]);
+  const shuffledAppChoices = useMemo(
+    () =>
+      shuffleApplicationChoices(
+        `${state.presetId}-${state.trainingStyle}-${roundSeed}-${state.mysteryCase?.key ?? 'std'}`
+      ),
+    [state.presetId, state.trainingStyle, roundSeed, state.mysteryCase?.key]
+  );
+
+  const handleResetAssayTubes = useCallback(() => {
+    setPipette(createInitialPipetteState());
+    setState((prev) => ({
+      ...prev,
+      crossContaminated: false,
+      tubes: {
+        fresh: { substrateAdded: false, enzymeAdded: false, reacted: false, contaminated: false },
+        boiled: { substrateAdded: false, enzymeAdded: false, reacted: false, contaminated: false },
+        blank: { substrateAdded: false, enzymeAdded: false, reacted: false, contaminated: false },
+      },
+    }));
+    showToast(isAr ? 'تم تفريغ الأنابيب وإعادة ضبط الماصّة.' : 'Tubes cleared and micropipette reset.');
+  }, [isAr, showToast]);
 
   const switchTrainingStyle = useCallback(
     (style: EnzymeTrainingStyle) => {
       setSelectedHotspotId(null);
+      setPipette(createInitialPipetteState());
+      setRoundSeed((n) => n + 1);
       setState((prev) => {
         if (style === 'mystery') {
           const nextCase = pickNextMysteryCase(prev.mysteryCase?.key ?? null);
@@ -3271,12 +3775,16 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
 
   const switchPreset = useCallback((id: EnzymePresetId) => {
     setSelectedHotspotId(null);
+    setPipette(createInitialPipetteState());
+    setRoundSeed((n) => n + 1);
     setPresetGroup(ENZYME_PRESET_MAP[id].group);
     setState((prev) => createInitialEnzymeState(prev.labMode, prev.trainingStyle, id, null));
   }, []);
 
   const startNewRandomChallenge = useCallback(() => {
     setSelectedHotspotId(null);
+    setPipette(createInitialPipetteState());
+    setRoundSeed((n) => n + 1);
     setState((prev) => {
       if (prev.trainingStyle === 'mystery') {
         const nextCase = pickNextMysteryCase(prev.mysteryCase?.key ?? null);
@@ -3299,6 +3807,14 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
   }, []);
 
   const handleSubmit = useCallback(() => {
+    if (!state.selectedAppId) {
+      showToast(
+        isAr
+          ? 'اختر التطبيق التقاني الحيوي الأنسب قبل اعتماد التقرير!'
+          : 'Please choose a biotechnological application before submitting!'
+      );
+      return;
+    }
     setState((prev) => ({ ...prev, submitted: true, stage: 'report' }));
     onCompleted?.(evaluation.score, evaluation.passed);
     showToast(
@@ -3306,7 +3822,7 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
         ? `تم اعتماد التقرير! النتيجة: ${evaluation.score}%`
         : `Report submitted! Score: ${evaluation.score}%`
     );
-  }, [evaluation.passed, evaluation.score, isAr, onCompleted, showToast]);
+  }, [evaluation.passed, evaluation.score, isAr, onCompleted, showToast, state.selectedAppId]);
 
   /* ------------------ Stage 4 Plot Data ------------------ */
   const bellCurveData = useMemo(() => {
@@ -3356,9 +3872,6 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
       (1 / Math.max(1, apparentKinetics.vmaxApp)) * 3.0
     ) * 1.15;
 
-  const activeHotspot =
-    preset.hotspots.find((h) => h.id === selectedHotspotId) ?? null;
-
   const remainingPct = Math.round(computeRemainingActivityPct(state));
 
   // Clear estimate feedback whenever preset or inhibitor changes
@@ -3367,7 +3880,6 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
   }, [state.presetId, state.inhibitor]);
 
   const stageIndex = STAGES.findIndex((s) => s.id === state.stage) + 1;
-  const bannerStatusPill = `${stageIndex}/${STAGES.length}`;
   const bannerInstruction = useMemo<React.ReactNode>(() => {
     if (state.stage === 'structure') {
       return isAr
@@ -3440,13 +3952,83 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
         : '✓ Cold extraction complete! Advance to Stage 3 Assay.';
     }
     if (state.stage === 'assay') {
-      return state.trainingStyle === 'mystery'
-        ? isAr
+      if (state.trainingStyle === 'mystery') {
+        return isAr
           ? 'الهدف: اختبر المستخلص المجهول (U) عبر الأنابيب الثمانية ثم شخّص الإنزيم.'
-          : 'Goal: Screen unknown extract (U) across all 8 tubes and run the heat test.'
-        : isAr
-          ? 'الهدف: اسحب الركيزة ثم طازج/مغلي/منظّم (أو الماصّة) إلى الأنابيب الثلاثة لإثبات الفعالية.'
-          : 'Goal: Add substrate and fresh/boiled/buffer to all 3 tubes to prove activity.';
+          : 'Goal: Screen unknown extract (U) across all 8 tubes and run the heat test.';
+      }
+      if (assayAdditions >= 6) {
+        return isAr
+          ? '✓ اكتملت الإضافات الست! قارن قراءة الطازج مقابل المغلي والشاهد السالب ثم تابع.'
+          : '✓ All 6 additions done! Compare Fresh vs. Boiled vs. Blank, then continue.';
+      }
+      if (!pipette.hasTip) {
+        return isAr
+          ? 'الهدف: اسحب الماصّة نحو صندوق الرؤوس لتركيب رأس نظيف.'
+          : 'Goal: Drag the micropipette to the Tip Box to mount a clean tip.';
+      }
+      if (pipette.loadedReagent) {
+        const loadedName =
+          pipette.loadedReagent === 'substrate'
+            ? preset.id === 'catalase'
+              ? 'H₂O₂ 3%'
+              : isAr
+                ? 'الركيزة'
+                : 'Substrate'
+            : pipette.loadedReagent === 'fresh'
+              ? isAr
+                ? 'المستخلص الطازج'
+                : 'Fresh extract'
+              : pipette.loadedReagent === 'boiled'
+                ? isAr
+                  ? 'المستخلص المغلي'
+                  : 'Boiled extract'
+                : isAr
+                  ? 'المنظّم السالب'
+                  : 'Blank buffer';
+        return renderChemBidi(
+          isAr
+            ? `الهدف: أفرغ ${loadedName} داخل الأنبوب المناسب.`
+            : `Goal: Dispense ${loadedName} into the matching tube.`,
+          isAr
+        );
+      }
+      const nextSubTube = (['fresh', 'boiled', 'blank'] as const).find(
+        (id) => !state.tubes[id].substrateAdded
+      );
+      const nextEnzTube = (['fresh', 'boiled', 'blank'] as const).find(
+        (id) => !state.tubes[id].enzymeAdded
+      );
+      const needed: PipetteReagent = nextSubTube ? 'substrate' : nextEnzTube ?? 'fresh';
+      if (pipette.dirtyFrom && pipette.dirtyFrom !== needed) {
+        return isAr
+          ? 'الهدف: تخلّص من الرأس المستعمل في السلة الحمراء لمنع التلوّث المتبادل.'
+          : 'Goal: Eject the used tip into the red waste bin to prevent cross-contamination.';
+      }
+      const nextLabel =
+        needed === 'substrate'
+          ? preset.id === 'catalase'
+            ? 'H₂O₂ 3%'
+            : isAr
+              ? 'زجاجة الركيزة'
+              : 'Substrate bottle'
+          : needed === 'fresh'
+            ? isAr
+              ? 'المستخلص الطازج'
+              : 'Fresh extract'
+            : needed === 'boiled'
+              ? isAr
+                ? 'المستخلص المغلي'
+                : 'Boiled extract'
+              : isAr
+                ? 'المنظّم السالب'
+                : 'Blank buffer';
+      return renderChemBidi(
+        isAr
+          ? `الهدف: اسحب ${nextLabel} بالماصّة لإضافته للأنبوب.`
+          : `Goal: Aspirate ${nextLabel} with the micropipette.`,
+        isAr
+      );
     }
     if (state.stage === 'kinetics') {
       return renderChemBidi(
@@ -3461,9 +4043,13 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
       );
     }
     return isAr
-      ? 'الهدف: راجع الفعالية النوعية واختر التطبيق الحيوي ثم اعتمد التقرير.'
-      : 'Goal: Review specific activity, match application, and submit your report.';
-  }, [hideMysteryIdentity, isAr, isExam, preset, state]);
+      ? state.submitted
+        ? 'الهدف: راجع تشريح الأخطاء والحسابات أو ابدأ تحدّياً جديداً.'
+        : 'الهدف: اختر التطبيق الحيوي الأنسب ثم اضغط اعتماد التقرير النهائي.'
+      : state.submitted
+        ? 'Goal: Review Error Autopsy and calculations or launch a new challenge.'
+        : 'Goal: Choose the best biotechnological application and submit your report.';
+  }, [assayAdditions, hideMysteryIdentity, isAr, isExam, pipette, preset, state]);
 
   return (
     <div
@@ -3486,11 +4072,19 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
               {isAr ? 'هندسة الإنزيمات' : 'Enzyme Lab'}
             </h1>
             <p className="text-[10px] font-semibold text-slate-500 truncate">
-              {hideMysteryIdentity
-                ? isAr
-                  ? 'عيّنة مجهولة (U)'
-                  : 'Unknown (U)'
-                : renderChemBidi(`${preset.shortName[isAr ? 'ar' : 'en']} · ${preset.ecNumber}`, isAr)}
+              {hideMysteryIdentity ? (
+                isAr ? 'عيّنة مجهولة (U)' : 'Unknown (U)'
+              ) : preset.headerShortBadge ? (
+                isAr ? preset.headerShortBadge.ar : preset.headerShortBadge.en
+              ) : (
+                <>
+                  <span>{preset.shortName[isAr ? 'ar' : 'en']}</span>
+                  <span className="mx-1 opacity-60">·</span>
+                  <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                    {preset.ecNumber}
+                  </span>
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -3614,7 +4208,8 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                   </button>
                 ))}
               </div>
-              <div className="flex flex-nowrap overflow-x-auto items-center gap-1.5 pb-0.5">
+              <div className="relative">
+                <div className="flex flex-nowrap overflow-x-auto items-center gap-1.5 pb-0.5 pe-4">
                 {ENZYME_PRESETS.filter((p) => p.group === presetGroup).map((p) => (
                   <button
                     key={p.id}
@@ -3633,6 +4228,11 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                     )}
                   </button>
                 ))}
+                </div>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 end-0 w-5 bg-gradient-to-l from-white to-transparent"
+                />
               </div>
             </div>
           )}
@@ -3663,21 +4263,73 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
         </div>
       </nav>
 
-      {/* ===================== SHARED LAB INSTRUCTION BANNER (? أرني hidden in Exam!) ===================== */}
-      <LabInstructionBanner
-        mode={state.labMode}
-        isAr={isAr}
-        instruction={bannerInstruction}
-        statusPill={bannerStatusPill}
-        onShowMe={!isExam ? triggerShowCue : undefined}
-        tone={
-          state.stage === 'assay'
-            ? 'emerald'
-            : state.stage === 'kinetics'
-              ? 'purple'
-              : 'sky'
-        }
-      />
+      {/* ===================== SHARED DARK NAVY LAB INSTRUCTION BANNER ===================== */}
+      <div className="px-2 sm:px-4 pt-2 max-w-5xl w-full mx-auto">
+        <LabInstructionBanner
+          mode={state.labMode}
+          isAr={isAr}
+          instruction={bannerInstruction}
+          className="!bg-slate-900 !border-slate-800 !text-white rounded-2xl shadow-sm [&_p]:!text-white [&_p]:text-[12.5px] sm:[&_p]:text-[13.5px] [&_svg]:!text-sky-400 !static"
+          rightSlot={
+            <div className="flex items-center gap-1.5 shrink-0">
+              {state.stage === 'assay' && state.trainingStyle !== 'mystery' ? (
+                <span
+                  data-testid="enzyme-assay-additions-pill"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-extrabold text-sky-300 whitespace-nowrap"
+                >
+                  <span dir="ltr" className="font-lab-mono [unicode-bidi:isolate]">
+                    {`${assayAdditions}/6`}
+                  </span>
+                  <span>{isAr ? 'إضافات' : 'added'}</span>
+                </span>
+              ) : state.stage === 'report' ? (
+                <span
+                  data-testid="enzyme-report-status-pill"
+                  className={`inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-extrabold whitespace-nowrap ${
+                    state.submitted
+                      ? 'border-emerald-600/60 bg-emerald-900/60 text-emerald-200'
+                      : 'border-amber-500/50 bg-amber-950/70 text-amber-200'
+                  }`}
+                >
+                  {state.submitted
+                    ? isAr
+                      ? 'تم الاعتماد'
+                      : 'Submitted'
+                    : isAr
+                      ? 'بانتظار الاعتماد'
+                      : 'Pending'}
+                </span>
+              ) : (
+                <span
+                  dir="ltr"
+                  className="inline-block [unicode-bidi:isolate] rounded-lg border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11.5px] font-black font-lab-mono text-sky-300 whitespace-nowrap"
+                >
+                  {`${stageIndex}/${STAGES.length}`}
+                </span>
+              )}
+
+              {!isExam && (
+                <button
+                  type="button"
+                  data-testid="lab-show-me-btn"
+                  onClick={triggerShowCue}
+                  className="h-8 px-2.5 rounded-xl border border-teal-500/40 bg-teal-600 hover:bg-teal-500 active:scale-95 text-white text-[11.5px] font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-all"
+                >
+                  <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  <span>{isAr ? 'أرني ؟' : 'Show Me ?'}</span>
+                </button>
+              )}
+            </div>
+          }
+          tone={
+            state.stage === 'assay'
+              ? 'emerald'
+              : state.stage === 'kinetics'
+                ? 'purple'
+                : 'sky'
+          }
+        />
+      </div>
 
       {/* ===================== TOAST ===================== */}
       {toast && (
@@ -3711,15 +4363,33 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                     ? '1. استكشاف البنية والموقع الفعّال (التلاؤم المستحث)'
                     : '1. Active-Site Structure & Induced Fit Explorer'}
                 </h2>
-                <p className="text-[11.5px] font-semibold text-slate-500">
-                  {hideMysteryIdentity
-                    ? isAr
+                <p className="text-[11.5px] font-semibold text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  {hideMysteryIdentity ? (
+                    isAr
                       ? 'اسحب الركيزة نحو الجيب التحفيزي وقارن أثر الحرارة وpH.'
                       : 'Drag the substrate into the pocket and compare heat/pH unfolding.'
-                    : renderChemBidi(
-                        `${preset.reactionEquation} · ${preset.activeSiteResidues}`,
-                        isAr
+                  ) : (
+                    <>
+                      <span
+                        dir="ltr"
+                        data-testid="enzyme-stage1-equation"
+                        className="inline-block [unicode-bidi:isolate] whitespace-nowrap font-lab-mono font-bold text-slate-700"
+                      >
+                        {preset.equationLtr}
+                      </span>
+                      {preset.diagramVariant !== 'synergy_mixture' && (
+                        <>
+                          <span aria-hidden="true" className="text-slate-300">·</span>
+                          <span
+                            dir="ltr"
+                            className="inline-block [unicode-bidi:isolate] whitespace-nowrap text-slate-600"
+                          >
+                            {preset.activeSiteResidues}
+                          </span>
+                        </>
                       )}
+                    </>
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-1.5">
@@ -3754,193 +4424,30 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 flex flex-col items-center">
-              <svg
-                ref={structureSvgRef}
-                viewBox="0 0 340 190"
-                preserveAspectRatio="xMidYMid meet"
-                className="w-full max-w-[520px] min-h-[210px] sm:min-h-[240px]"
-                style={{ touchAction: 'none' }}
-              >
-                {/* Folded vs unfolded enzyme protein silhouette */}
-                <path
-                  d={
-                    state.structureCondition === 'native'
-                      ? 'M 62 152 C 42 128 48 64 96 48 C 122 38 134 52 138 78 C 142 108 198 108 202 78 C 206 52 218 38 244 48 C 292 64 298 128 278 152 C 254 172 86 172 62 152 Z'
-                      : state.structureCondition === 'heat'
-                        ? 'M 40 130 C 80 40 130 165 170 72 C 210 155 260 55 305 135 C 285 162 210 156 170 112 C 130 156 60 168 40 130 Z'
-                        : 'M 60 148 C 52 96 76 52 110 56 C 122 58 120 118 148 118 C 188 118 190 50 228 52 C 276 58 296 112 276 148 C 250 172 90 172 60 148 Z'
-                  }
-                  fill={
-                    state.structureCondition === 'native'
-                      ? `${preset.accentHex}22`
-                      : '#FEE2E2'
-                  }
-                  stroke={state.structureCondition === 'native' ? preset.accentHex : '#E11D48'}
-                  strokeWidth={2.5}
-                />
-
-                {/* Active-site catalytic hotspots */}
-                {preset.hotspots.map((h) => {
-                  const shiftX = state.structureCondition === 'heat' ? (h.cx > 170 ? 22 : -22) : 0;
-                  const shiftY = state.structureCondition === 'ph' ? -14 : 0;
-                  return (
-                    <g
-                      key={h.id}
-                      transform={`translate(${h.cx + shiftX}, ${h.cy + shiftY})`}
-                      className="cursor-pointer"
-                      onClick={() => {
-                        setSelectedHotspotId(h.id);
-                        setState((prev) => ({
-                          ...prev,
-                          inspectedHotspots: prev.inspectedHotspots.includes(h.id)
-                            ? prev.inspectedHotspots
-                            : [...prev.inspectedHotspots, h.id],
-                        }));
-                      }}
-                    >
-                      <circle r={12} fill={h.color} opacity={0.2} />
-                      <circle r={7} fill={h.color} stroke="#FFFFFF" strokeWidth={1.6} />
-                      {!isExam && !hideMysteryIdentity && (
-                        <text
-                          y={22}
-                          textAnchor="middle"
-                          fontSize={10.5}
-                          fontWeight={800}
-                          fill="#0F172A"
-                          direction="ltr"
-                        >
-                          {h.label.en.split(' ')[0]}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-
-                {/* Pocket target glow in training */}
-                {!isExam && state.structureCondition === 'native' && !state.substrateDocked && (
-                  <ellipse
-                    cx={170}
-                    cy={76}
-                    rx={26}
-                    ry={14}
-                    fill="none"
-                    stroke="#0EA5E9"
-                    strokeWidth={1.8}
-                    strokeDasharray="4 3"
-                  />
-                )}
-
-                {/* Draggable Substrate shape (Lock & Key / Induced Fit) */}
-                {(() => {
-                  const sx =
-                    substrateDragPos?.x ?? (state.substrateDocked ? 170 : 170);
-                  const sy =
-                    substrateDragPos?.y ?? (state.substrateDocked ? 78 : 26);
-                  return (
-                    <g
-                      data-testid="enzyme-substrate-drag"
-                      transform={`translate(${sx}, ${sy})`}
-                      style={{ cursor: 'grab', touchAction: 'none' }}
-                      onPointerDown={(e) => {
-                        if (!structureSvgRef.current) return;
-                        e.preventDefault();
-                        safeSetPointerCapture(e.currentTarget, e.pointerId);
-                        const pt = clientToSvgPoint(
-                          structureSvgRef.current,
-                          e.clientX,
-                          e.clientY
-                        );
-                        setSubstrateDragPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-                      }}
-                      onPointerMove={(e) => {
-                        if (!substrateDragPos || !structureSvgRef.current) return;
-                        const pt = clientToSvgPoint(
-                          structureSvgRef.current,
-                          e.clientX,
-                          e.clientY
-                        );
-                        setSubstrateDragPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-                      }}
-                      onPointerUp={(e) => {
-                        safeReleasePointerCapture(e.currentTarget, e.pointerId);
-                        if (substrateDragPos && Math.hypot(substrateDragPos.x - 170, substrateDragPos.y - 78) < 38) {
-                          if (state.structureCondition === 'native') {
-                            setState((prev) => ({ ...prev, substrateDocked: true }));
-                            showToast(
-                              isAr
-                                ? 'تطابق ممتاز! تم ارتباط الركيزة بالموقع الفعّال.'
-                                : 'Induced fit achieved! Substrate docked in the active site.'
-                            );
-                          } else {
-                            showToast(
-                              isAr
-                                ? 'الجيب متمسّخ! لا تستطيع الركيزة الارتباط.'
-                                : 'Pocket denatured! Substrate cannot bind.'
-                            );
-                          }
-                        }
-                        setSubstrateDragPos(null);
-                      }}
-                    >
-                      <polygon
-                        points="-22,-10 22,-10 14,14 -14,14"
-                        fill={state.substrateDocked ? '#10B981' : '#F59E0B'}
-                        stroke="#78350F"
-                        strokeWidth={1.6}
-                      />
-                      <text
-                        y={4}
-                        textAnchor="middle"
-                        fontSize={10.5}
-                        fontWeight={900}
-                        fill="#FFFFFF"
-                        direction="ltr"
-                      >
-                        {hideMysteryIdentity ? 'S' : preset.substrateFormula}
-                      </text>
-                    </g>
-                  );
-                })()}
-
-                {/* Condition caption inside SVG */}
-                <text
-                  x={170}
-                  y={178}
-                  textAnchor="middle"
-                  fontSize={11}
-                  fontWeight={800}
-                  fill={state.structureCondition === 'native' ? '#0F766E' : '#BE123C'}
-                >
-                  {state.structureCondition === 'native'
-                    ? isAr
-                      ? state.substrateDocked
-                        ? 'معقّد E–S تشكّل بنجاح (تلاؤم مستحث)'
-                        : 'اسحب الركيزة (S) داخل الجيب الفعّال'
-                      : state.substrateDocked
-                        ? 'E–S complex formed (induced fit)'
-                        : 'Drag substrate (S) into the active site'
-                    : state.structureCondition === 'heat'
-                      ? isAr
-                        ? 'تفكك حراري — انفتح الجيب التحفيزي'
-                        : 'Heat unfolded — catalytic pocket destroyed'
-                      : isAr
-                        ? 'خلل pH — تغيّر شحنات الثنائية التحفيزية'
-                        : 'pH shift — broken catalytic charge pair'}
-                </text>
-              </svg>
-            </div>
-
-            {!isExam && activeHotspot && !hideMysteryIdentity && (
-              <div className="rounded-xl border border-sky-200 bg-sky-50 p-2.5 text-xs">
-                <span className="font-extrabold text-sky-900">
-                  {renderChemBidi(isAr ? activeHotspot.label.ar : activeHotspot.label.en, isAr)}:{' '}
-                </span>
-                <span className="font-semibold text-sky-950">
-                  {renderChemBidi(isAr ? activeHotspot.role.ar : activeHotspot.role.en, isAr)}
-                </span>
-              </div>
-            )}
+            <EnzymeActiveSiteDiagram
+              preset={preset}
+              condition={state.structureCondition}
+              substrateDocked={state.substrateDocked}
+              isExam={isExam}
+              hideMysteryIdentity={hideMysteryIdentity}
+              isAr={isAr}
+              selectedNodeId={selectedHotspotId}
+              onSelectNode={(nodeId) => {
+                setSelectedHotspotId(nodeId);
+                if (nodeId) {
+                  setState((prev) => ({
+                    ...prev,
+                    inspectedHotspots: prev.inspectedHotspots.includes(nodeId)
+                      ? prev.inspectedHotspots
+                      : [...prev.inspectedHotspots, nodeId],
+                  }));
+                }
+              }}
+              onDockChange={(docked) =>
+                setState((prev) => ({ ...prev, substrateDocked: docked }))
+              }
+              showToast={showToast}
+            />
 
             <div className="flex justify-end">
               <button
@@ -4071,7 +4578,7 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                     : renderChemBidi(isAr ? preset.assayLabel.ar : preset.assayLabel.en, isAr)}
                 </p>
               </div>
-              {state.trainingStyle === 'mystery' && (
+              {state.trainingStyle === 'mystery' ? (
                 <button
                   type="button"
                   onClick={startNewRandomChallenge}
@@ -4079,6 +4586,16 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   <span>{isAr ? 'عيّنة جديدة' : 'New Mystery'}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  data-testid="enzyme-reset-tubes-btn"
+                  onClick={handleResetAssayTubes}
+                  className="h-8 px-2.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-extrabold text-slate-700 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>{isAr ? 'إعادة الأنابيب' : 'Reset Tubes'}</span>
                 </button>
               )}
             </div>
@@ -4178,15 +4695,27 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
               </div>
             ) : (
               <div className="space-y-3">
-                {/* Full-Width Tactile Pipette & 3-Tube Rack Bench (NO flat buttons, zero white void!) */}
+                {/* Full-Width Hero Draggable Micropipette & 3-Tube Rack Bench */}
                 <AssayTactileBenchSvg
                   preset={preset}
                   state={state}
+                  pipette={pipette}
                   extractionIntegrity={extractionIntegrity}
                   isExam={isExam}
                   isAr={isAr}
                   showCue={showCue}
-                  onDispense={(tubeId, reagent) => {
+                  onPipetteChange={setPipette}
+                  onCrossContaminate={() => {
+                    setState((prev) => ({ ...prev, crossContaminated: true }));
+                    if (!isExam) {
+                      showToast(
+                        isAr
+                          ? 'تحذير تلوّث متبادل! تخلّص من الرأس المستعمل في السلة الحمراء قبل تغيير الكاشف.'
+                          : 'Cross-contamination warning! Eject dirty tip into the waste bin before switching reagents.'
+                      );
+                    }
+                  }}
+                  onDispense={(tubeId, reagent, contaminated) => {
                     setState((prev) => {
                       const cur = prev.tubes[tubeId];
                       const nextSub = cur.substrateAdded || reagent === 'substrate';
@@ -4194,19 +4723,22 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                         cur.enzymeAdded ||
                         (reagent !== 'substrate' &&
                           (reagent === tubeId || tubeId === 'blank'));
+                      const nextContam = Boolean(cur.contaminated || contaminated);
                       return {
                         ...prev,
+                        crossContaminated: prev.crossContaminated || contaminated,
                         tubes: {
                           ...prev.tubes,
                           [tubeId]: {
                             substrateAdded: nextSub,
                             enzymeAdded: nextEnz,
                             reacted: nextSub && nextEnz,
+                            contaminated: nextContam,
                           },
                         },
                       };
                     });
-                    if (reagent !== 'substrate' && reagent !== tubeId && tubeId !== 'blank') {
+                    if (reagent !== 'substrate' && reagent !== tubeId && tubeId !== 'blank' && !isExam) {
                       showToast(
                         isAr
                           ? 'ملاحظة: أضف المستخلص المطابق لهذا الأنبوب (طازج/مغلي/منظّم).'
@@ -4217,7 +4749,7 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                   showToast={showToast}
                 />
 
-                {/* Compact 3-Tile Bottom Comparison Strip */}
+                {/* Compact 3-Tile Bottom Comparison Strip (neutral in Exam mode!) */}
                 <div className="grid grid-cols-3 gap-2">
                   {(
                     [
@@ -4235,6 +4767,7 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                       {
                         ppoInhibitor: state.ppoInhibitor,
                         garlicCrushed: state.garlicCrushed,
+                        contaminated: Boolean(tubeState.contaminated),
                       }
                     );
                     const readingLabel = !tubeState.reacted
@@ -4242,7 +4775,7 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                         ? 'بانتظار الإضافة'
                         : 'Pending'
                       : preset.assayType === 'o2-foam'
-                        ? `${Math.min(60, Math.round(sig * 72))} mm O₂`
+                        ? `${getAssayFoamMm(sig, tubeState.reacted, Boolean(tubeState.contaminated), t.id)} mm O₂`
                         : preset.assayType === 'gelatin-liquefaction'
                           ? sig > 0.35
                             ? isAr
@@ -4260,23 +4793,43 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                                 : preset.assayType === 'citrus-stain-tiles'
                                   ? `${Math.round(sig * 100)}% clear`
                                   : `${Math.round(sig * 100)}%`;
+
+                    const tileTone = isExam
+                      ? 'bg-slate-50 border-slate-200'
+                      : !tubeState.reacted
+                        ? 'bg-slate-50 border-slate-200'
+                        : tubeState.contaminated
+                          ? 'bg-rose-50 border-rose-300'
+                          : t.id === 'fresh'
+                            ? 'bg-emerald-50/80 border-emerald-200'
+                            : t.id === 'boiled'
+                              ? 'bg-amber-50/80 border-amber-200'
+                              : 'bg-slate-100 border-slate-300';
                     return (
                       <div
                         key={t.id}
                         data-testid={`enzyme-assay-tile-${t.id}`}
-                        className={`rounded-xl border px-2 py-1.5 text-center space-y-0.5 ${
-                          tubeState.reacted
-                            ? 'bg-emerald-50/70 border-emerald-200'
-                            : 'bg-slate-50 border-slate-200'
-                        }`}
+                        className={`rounded-xl border px-2 py-1.5 text-center space-y-0.5 ${tileTone}`}
                       >
                         <div className="text-[11px] font-extrabold text-slate-800 flex items-center justify-center gap-1">
                           <span>{isAr ? t.ar : t.en}</span>
-                          {tubeState.reacted && (
-                            <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block" aria-hidden="true" />
+                          {!isExam && tubeState.reacted && !tubeState.contaminated && (
+                            <span
+                              className={`w-2 h-2 rounded-full inline-block ${
+                                t.id === 'fresh'
+                                  ? 'bg-emerald-500'
+                                  : t.id === 'boiled'
+                                    ? 'bg-amber-500'
+                                    : 'bg-slate-400'
+                              }`}
+                              aria-hidden="true"
+                            />
+                          )}
+                          {!isExam && tubeState.contaminated && (
+                            <span className="w-2 h-2 rounded-full inline-block bg-rose-500" aria-hidden="true" />
                           )}
                         </div>
-                        <ChemText className="text-[10.5px] font-extrabold text-sky-800">
+                        <ChemText className="text-[10.5px] font-extrabold text-sky-900">
                           {readingLabel}
                         </ChemText>
                       </div>
@@ -4284,15 +4837,16 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                   })}
                 </div>
 
-                {/* Live Combined Activity Pill */}
+                {/* Live Stage 3 Remaining Activity Pill (extract-accurate, NOT Stage 4 [S]=Km 50%!) */}
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-bold text-slate-700">
                   <span className="inline-flex items-center gap-1.5">
                     <span>{isAr ? 'الفعالية المتبقية:' : 'Remaining Activity:'}</span>
                     <span
                       dir="ltr"
+                      data-testid="enzyme-assay-remaining-pct"
                       className="font-lab-mono font-extrabold text-sky-800 [unicode-bidi:isolate]"
                     >
-                      {`${remainingPct}%`}
+                      {`${assayRemainingPct}%`}
                     </span>
                   </span>
                   {!isExam && (
@@ -5048,15 +5602,25 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
           </section>
         )}
 
-        {/* ---------- STAGE 5: REPORT, MYSTERY VERDICT & REALITY BRIDGE ---------- */}
+        {/* ---------- STAGE 5: FULL LABCRAFT REPORT, ERROR AUTOPSY & REALITY BRIDGE ---------- */}
         {state.stage === 'report' && (
           <section className="space-y-3">
+            {/* Selection & Submission Card */}
             <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 space-y-3 shadow-xs">
-              <h2 className="text-sm font-extrabold text-slate-900">
-                {isAr
-                  ? '5. التقرير النهائي والفعالية النوعية والتطبيق الحيوي'
-                  : '5. Final Report, Specific Activity & Application Match'}
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  {isAr
+                    ? '5. التقرير النهائي والفعالية النوعية والتطبيق الحيوي'
+                    : '5. Final Report, Specific Activity & Application Match'}
+                </h2>
+                {!hideMysteryIdentity && (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-extrabold text-slate-700">
+                    <span>{isAr ? preset.shortName.ar : preset.shortName.en}</span>
+                    <span className="text-slate-300">·</span>
+                    <ChemText className="text-sky-800">{preset.ecNumber}</ChemText>
+                  </span>
+                )}
+              </div>
 
               {/* Mystery Guess Selector (Mode C) */}
               {state.trainingStyle === 'mystery' && (
@@ -5110,31 +5674,48 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                 </div>
               )}
 
-              {/* Real-world Application Match */}
+              {/* Disambiguated & Shuffled Real-World Application Match (no default pre-selection!) */}
               <div className="space-y-1.5">
-                <div className="text-[11.5px] font-extrabold text-slate-800">
-                  {isAr
-                    ? 'اختر التطبيق التقاني الحيوي الأنسب لهذا الإنزيم:'
-                    : 'Match this enzyme to its real-world biotechnological application:'}
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <div className="text-[11.5px] font-extrabold text-slate-800">
+                    {isAr
+                      ? 'اختر التطبيق التقاني الحيوي الأنسب لهذا الإنزيم:'
+                      : 'Match this enzyme to its real-world biotechnological application:'}
+                  </div>
+                  {!state.selectedAppId && (
+                    <span className="text-[10.5px] font-bold text-amber-700">
+                      {isAr ? 'يلزم اختيار واحد قبل الاعتماد' : 'Select one before submitting'}
+                    </span>
+                  )}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {ENZYME_PRESETS.map((p) => (
-                    <button
-                      key={p.application.id}
-                      type="button"
-                      data-testid={`app-choice-${p.application.id}`}
-                      onClick={() =>
-                        setState((prev) => ({ ...prev, selectedAppId: p.application.id }))
-                      }
-                      className={`text-start rounded-xl border p-2 text-[11px] font-bold cursor-pointer ${
-                        state.selectedAppId === p.application.id
-                          ? 'bg-sky-50 border-sky-500 text-sky-950 ring-1 ring-sky-400'
-                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      {isAr ? p.application.title.ar : p.application.title.en}
-                    </button>
-                  ))}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5" data-testid="app-choices-grid">
+                  {shuffledAppChoices.map((choice) => {
+                    const selected = state.selectedAppId === choice.id;
+                    const showVerdict = state.submitted && selected;
+                    const isRight = choice.id === preset.application.id;
+                    const btnCls = selected
+                      ? isExam && !state.submitted
+                        ? 'bg-slate-200 border-slate-500 text-slate-950 ring-1 ring-slate-400'
+                        : showVerdict
+                          ? isRight
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-950 ring-1 ring-emerald-400'
+                            : 'bg-rose-50 border-rose-500 text-rose-950 ring-1 ring-rose-400'
+                          : 'bg-sky-50 border-sky-500 text-sky-950 ring-1 ring-sky-400'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100';
+                    return (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        data-testid={`app-choice-${choice.id}`}
+                        onClick={() =>
+                          setState((prev) => ({ ...prev, selectedAppId: choice.id }))
+                        }
+                        className={`text-start rounded-xl border px-2.5 py-2 text-[11px] font-bold cursor-pointer leading-snug transition-colors ${btnCls}`}
+                      >
+                        {isAr ? choice.title.ar : choice.title.en}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -5155,37 +5736,314 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                   type="button"
                   data-testid="enzyme-submit-btn"
                   onClick={handleSubmit}
-                  className="tactile-btn h-9 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+                  className={`tactile-btn h-9 px-5 rounded-xl text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    state.selectedAppId
+                      ? 'bg-emerald-600 hover:bg-emerald-500'
+                      : 'bg-slate-400 hover:bg-slate-500'
+                  }`}
                 >
                   <CheckCircle2 className="w-4 h-4" />
-                  <span>{isAr ? 'اعتماد التقرير النهائي' : 'Submit Final Report'}</span>
+                  <span>
+                    {state.submitted
+                      ? isAr
+                        ? 'تحديث التقرير المعتمد'
+                        : 'Update Submitted Report'
+                      : isAr
+                        ? 'اعتماد التقرير النهائي'
+                        : 'Submit Final Report'}
+                  </span>
                 </button>
               </div>
+            </div>
 
-              {/* Metrics + Error Autopsy (revealed upon submission OR in training) */}
-              {(!isExam || state.submitted) && (
-                <div className="space-y-2.5 pt-2 border-t border-slate-200">
+            {/* FULL REPORT & ERROR AUTOPSY (Strictly hidden before submit in Exam Mode!) */}
+            {(!isExam || state.submitted) && (
+              <div data-testid="enzyme-full-report" className="space-y-3">
+                {/* 1. Outcome Hero Card */}
+                {(() => {
+                  const pct = report.evaluation.score;
+                  const passed = report.evaluation.passed;
+                  const r = 30;
+                  const circ = 2 * Math.PI * r;
+                  const dashOffset = circ * (1 - pct / 100);
+                  return (
+                    <div
+                      className={`rounded-2xl border p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 shadow-xs ${
+                        passed
+                          ? 'border-emerald-300 bg-gradient-to-l from-emerald-50 via-white to-sky-50'
+                          : 'border-amber-300 bg-gradient-to-l from-amber-50 via-white to-rose-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="relative w-[72px] h-[72px] shrink-0">
+                          <svg viewBox="0 0 72 72" className="w-full h-full -rotate-90">
+                            <circle cx={36} cy={36} r={r} fill="#FFFFFF" stroke="#E2E8F0" strokeWidth={6} />
+                            <circle
+                              cx={36}
+                              cy={36}
+                              r={r}
+                              fill="none"
+                              stroke={passed ? '#059669' : '#D97706'}
+                              strokeWidth={6}
+                              strokeLinecap="round"
+                              strokeDasharray={circ}
+                              strokeDashoffset={dashOffset}
+                            />
+                          </svg>
+                          <div className="absolute inset-0 flex flex-col items-center justify-center">
+                            <span
+                              dir="ltr"
+                              data-testid="enzyme-report-score"
+                              className={`font-lab-mono text-base font-black [unicode-bidi:isolate] ${
+                                passed ? 'text-emerald-700' : 'text-amber-700'
+                              }`}
+                            >
+                              {`${pct}%`}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-extrabold text-white ${
+                                passed ? 'bg-emerald-600' : 'bg-amber-600'
+                              }`}
+                            >
+                              <Award className="w-3.5 h-3.5" aria-hidden="true" />
+                              {passed
+                                ? isAr
+                                  ? 'اجتياز متميّز'
+                                  : 'Passed'
+                                : isAr
+                                  ? 'يحتاج مراجعة'
+                                  : 'Needs Review'}
+                            </span>
+                            <span
+                              dir="ltr"
+                              className="inline-flex items-center rounded-lg border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10.5px] font-extrabold text-sky-800 [unicode-bidi:isolate]"
+                            >
+                              {`+${report.xpEarned} XP`}
+                            </span>
+                          </div>
+                          <div className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                            {isAr ? preset.name.ar : preset.name.en}
+                          </div>
+                          <div className="text-[11px] font-semibold text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                            <ChemText className="font-bold text-slate-800">{preset.ecNumber}</ChemText>
+                            <span>·</span>
+                            <span>{isAr ? preset.source.ar : preset.source.en}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="rounded-xl border border-slate-200 bg-white/90 px-3 py-1.5 text-center">
+                          <div className="text-[9.5px] font-bold text-slate-500">
+                            {isAr ? 'الفعالية المتبقية' : 'Remaining'}
+                          </div>
+                          <span
+                            dir="ltr"
+                            data-testid="enzyme-report-remaining-pct"
+                            className="font-lab-mono text-sm font-black text-emerald-700 [unicode-bidi:isolate]"
+                          >
+                            {`${report.calculations.remainingActivityPct}%`}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* 2. Per-Stage Score Breakdown Grid (Compact 2-Column Tiles) */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 space-y-2.5 shadow-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-sky-600" aria-hidden="true" />
+                      <span>{isAr ? 'تفصيل الدرجات حسب المراحل' : 'Score Breakdown by Stage'}</span>
+                    </h3>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {report.stageScores.map((st) => {
+                      const ratio = st.max > 0 ? Math.min(100, Math.round((st.earned / st.max) * 100)) : 100;
+                      const good = ratio >= 80;
+                      const mid = ratio >= 50 && ratio < 80;
+                      return (
+                        <div
+                          key={st.id}
+                          data-testid={`report-stage-${st.id}`}
+                          className="rounded-xl border border-slate-200 bg-slate-50/80 p-2.5 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-extrabold text-slate-900 truncate">
+                              {isAr ? st.title.ar : st.title.en}
+                            </span>
+                            <span
+                              dir="ltr"
+                              className={`font-lab-mono text-[11px] font-black shrink-0 [unicode-bidi:isolate] ${
+                                !st.applicable
+                                  ? 'text-slate-400'
+                                  : good
+                                    ? 'text-emerald-700'
+                                    : mid
+                                      ? 'text-amber-700'
+                                      : 'text-rose-700'
+                              }`}
+                            >
+                              {st.applicable ? `${st.earned}/${st.max}` : isAr ? '—' : 'N/A'}
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                !st.applicable
+                                  ? 'bg-slate-300'
+                                  : good
+                                    ? 'bg-emerald-500'
+                                    : mid
+                                      ? 'bg-amber-500'
+                                      : 'bg-rose-500'
+                              }`}
+                              style={{ width: `${st.applicable ? ratio : 100}%` }}
+                            />
+                          </div>
+                          <p className="text-[10.5px] font-semibold text-slate-600 leading-snug">
+                            {renderChemBidi(isAr ? st.detail.ar : st.detail.en, isAr)}
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 3. Full Error Autopsy Panel (تشريح الأخطاء وما أتقنته) */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 space-y-3 shadow-xs">
+                  <h3 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <Sparkles className="w-4 h-4 text-emerald-600" aria-hidden="true" />
+                    <span>
+                      {isAr ? 'تشريح الأخطاء وما أتقنته' : 'Error Autopsy & Verified Strengths'}
+                    </span>
+                  </h3>
+
+                  {report.mistakes.length > 0 && (
+                    <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-2.5 space-y-2" data-testid="report-mistakes">
+                      <div className="text-[11px] font-extrabold text-rose-900 flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5 text-rose-600" aria-hidden="true" />
+                        <span>
+                          {isAr
+                            ? `ملاحظات وأخطاء مرصودة (${report.mistakes.length})`
+                            : `Observed Errors & Warnings (${report.mistakes.length})`}
+                        </span>
+                      </div>
+                      <ul className="space-y-2">
+                        {report.mistakes.map((m) => (
+                          <li
+                            key={m.code}
+                            className={`rounded-lg border p-2 text-[11px] space-y-0.5 ${
+                              m.severity === 'warning'
+                                ? 'bg-amber-50 border-amber-200 text-amber-950'
+                                : 'bg-white border-rose-200 text-rose-950'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2 font-extrabold">
+                              <span>{isAr ? m.title.ar : m.title.en}</span>
+                              {m.deduction ? (
+                                <ChemText className="text-rose-700 font-lab-mono shrink-0">{`-${m.deduction}`}</ChemText>
+                              ) : (
+                                <span className="text-[10px] font-bold text-amber-700 shrink-0">
+                                  {isAr ? 'تنبيه' : 'Note'}
+                                </span>
+                              )}
+                            </div>
+                            <p className="font-semibold opacity-90 leading-snug">
+                              {renderChemBidi(isAr ? m.detail.ar : m.detail.en, isAr)}
+                            </p>
+                            {m.fix && (
+                              <p className="text-[10.5px] font-bold text-slate-700 leading-snug pt-0.5">
+                                {isAr ? 'التصحيح: ' : 'Fix: '}
+                                {renderChemBidi(isAr ? m.fix.ar : m.fix.en, isAr)}
+                              </p>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 space-y-1.5" data-testid="report-strengths">
+                    <div className="text-[11px] font-extrabold text-emerald-900 flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
+                      <span>
+                        {report.mistakes.length === 0
+                          ? isAr
+                            ? 'قائمة التحقّق المكتملة — لماذا استحققت الدرجة الكاملة:'
+                            : 'Verified Technique Checklist:'
+                          : isAr
+                            ? 'نقاط القوة التي أتقنتها:'
+                            : 'Verified Strengths:'}
+                      </span>
+                    </div>
+                    <ul className="space-y-1.5">
+                      {(report.strengths.length > 0
+                        ? report.strengths
+                        : [
+                            {
+                              code: 'started',
+                              title: { ar: 'إكمال التجربة والوصول للتقرير', en: 'Completed Workflow' },
+                              detail: {
+                                ar: 'راجع الأخطاء أعلاه وأعد المحاولة لتثبيت المهارات المخبرية.',
+                                en: 'Review the items above and retry to lock in lab technique.',
+                              },
+                            },
+                          ]
+                      ).map((sItem) => (
+                        <li key={sItem.code} className="text-[11px] leading-snug flex items-start gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" aria-hidden="true" />
+                          <div>
+                            <span className="font-extrabold text-emerald-950">
+                              {isAr ? sItem.title.ar : sItem.title.en}:{' '}
+                            </span>
+                            <span className="font-semibold text-emerald-900/90">
+                              {renderChemBidi(isAr ? sItem.detail.ar : sItem.detail.en, isAr)}
+                            </span>
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                {/* 4. Transparent Enzymatic Calculation & Comparison Card */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 space-y-2.5 shadow-xs">
+                  <h3 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                    <Calculator className="w-4 h-4 text-indigo-600" aria-hidden="true" />
+                    <span>
+                      {isAr
+                        ? 'الحسابات الإنزيمية التفصيلية وخطوات الاشتقاق'
+                        : 'Transparent Enzymatic Calculation Steps'}
+                    </span>
+                  </h3>
+
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {[
                       {
-                        label: isAr ? 'النتيجة' : 'Score',
-                        val: `${evaluation.score}%`,
-                        cls: evaluation.passed ? 'text-emerald-700' : 'text-rose-700',
-                      },
-                      {
-                        label: isAr ? 'الفعالية' : 'Activity',
-                        val: `${evaluation.activityUml} U/mL`,
+                        label: isAr ? 'الفعالية (v)' : 'Activity (v)',
+                        val: `${report.calculations.activityUml.toFixed(1)} U/mL`,
                         cls: 'text-sky-700',
                       },
                       {
+                        label: isAr ? 'تركيز البروتين' : 'Protein Conc',
+                        val: `${report.calculations.proteinConcMgMl.toFixed(1)} mg/mL`,
+                        cls: 'text-slate-800',
+                      },
+                      {
                         label: isAr ? 'الفعالية النوعية' : 'Specific Activity',
-                        val: `${computeSpecificActivityUmg(evaluation.activityUml, preset.proteinConcMgMl).toFixed(1)} U/mg`,
+                        val: `${report.calculations.specificActivityUmg.toFixed(1)} U/mg`,
                         cls: 'text-indigo-700',
                       },
                       {
-                        label: isAr ? 'المتبقي' : 'Remaining',
-                        val: `${evaluation.remainingPct}%`,
-                        cls: 'text-amber-700',
+                        label: isAr ? 'الفعالية المتبقية' : 'Remaining Activity',
+                        val: `${report.calculations.remainingActivityPct}%`,
+                        cls: 'text-emerald-700',
                       },
                     ].map((m) => (
                       <div
@@ -5200,33 +6058,82 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                     ))}
                   </div>
 
-                  {evaluation.errors.length > 0 ? (
-                    <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-2.5 space-y-1">
-                      <div className="text-xs font-extrabold text-rose-900">
-                        {isAr ? 'تشريح الأخطاء' : 'Error Autopsy'}
+                  {/* Step-by-step derivation block (strict LTR isolated formulas!) */}
+                  <div className="rounded-xl border border-slate-200 bg-slate-50/90 p-2.5 space-y-1.5 text-[11px]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-1.5">
+                      <span className="font-bold text-slate-600">
+                        {isAr ? 'مقارنة أنابيب المقايسة:' : 'Assay Tube Comparison:'}
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] font-extrabold">
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-900">
+                          {isAr ? 'طازج: ' : 'Fresh: '}
+                          <ChemText>{report.calculations.freshReadout}</ChemText>
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900">
+                          {isAr ? 'مغلي: ' : 'Boiled: '}
+                          <ChemText>{report.calculations.boiledReadout}</ChemText>
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800">
+                          {isAr ? 'شاهد: ' : 'Blank: '}
+                          <ChemText>{report.calculations.blankReadout}</ChemText>
+                        </span>
                       </div>
-                      <ul className="space-y-1 text-[11px] font-semibold text-rose-950 list-disc ps-4">
-                        {evaluation.errors.map((err) => (
-                          <li key={err.code}>
-                            {renderChemBidi(isAr ? err.ar : err.en, isAr)}{' '}
-                            <ChemText className="text-rose-700 font-bold">(-{err.deduction})</ChemText>
-                          </li>
-                        ))}
-                      </ul>
                     </div>
-                  ) : (
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-extrabold text-emerald-900 flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 shrink-0" />
-                      <span>
-                        {isAr
-                          ? 'أداء مثالي! استخلاص بارد سليم وحسابات حركية دقيقة.'
-                          : 'Outstanding run! Clean cold extraction and accurate kinetics.'}
+
+                    <div className="space-y-1 font-lab-mono text-[11px] font-bold text-slate-800" dir="ltr">
+                      <div className="[unicode-bidi:isolate]">
+                        {`DF = ${report.calculations.dilutionFactor}×   ·   V_enz = ${report.calculations.enzymeVolMl.toFixed(2)} mL   ·   [S] = ${report.calculations.substrateConcMm.toFixed(1)} mM (Km = ${report.calculations.kmAppMm.toFixed(1)} mM)`}
+                      </div>
+                      <div className="[unicode-bidi:isolate]">
+                        {`Activity (U/mL) = (${report.calculations.umolPerMinRaw.toFixed(2)} µmol/min ÷ ${report.calculations.enzymeVolMl.toFixed(2)} mL) × ${report.calculations.dilutionFactor} = ${report.calculations.activityUml.toFixed(1)} U/mL`}
+                      </div>
+                      <div className="[unicode-bidi:isolate] text-indigo-800">
+                        {`Specific Activity (U/mg) = ${report.calculations.activityUml.toFixed(1)} U/mL ÷ ${report.calculations.proteinConcMgMl.toFixed(1)} mg/mL = ${report.calculations.specificActivityUmg.toFixed(1)} U/mg`}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5. Compact Enzyme Scientific Reference Card */}
+                <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4 space-y-2 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-xs font-extrabold text-slate-900 flex items-center gap-1.5">
+                      <Beaker className="w-4 h-4 text-sky-600" aria-hidden="true" />
+                      <span>{isAr ? 'البطاقة المرجعية للإنزيم' : 'Enzyme Scientific Reference Card'}</span>
+                    </h3>
+                    <ChemText className="text-[10.5px] font-extrabold text-slate-600">
+                      {preset.ecNumber}
+                    </ChemText>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-2">
+                      <span className="font-bold text-slate-500 block">{isAr ? 'المصدر الحيوي' : 'Source'}</span>
+                      <span className="font-extrabold text-slate-900">{isAr ? preset.source.ar : preset.source.en}</span>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-2">
+                      <span className="font-bold text-slate-500 block">{isAr ? 'الموقع الفعّال / المرافق' : 'Active Site / Cofactor'}</span>
+                      <ChemText className="font-extrabold text-slate-900">{preset.activeSiteResidues}</ChemText>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-2 sm:col-span-2">
+                      <span className="font-bold text-slate-500 block">{isAr ? 'معادلة التفاعل' : 'Reaction Equation'}</span>
+                      <ChemText className="font-extrabold text-sky-900">{preset.reactionEquation}</ChemText>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-2">
+                      <span className="font-bold text-slate-500 block">{isAr ? 'المدى الأمثل للحرارة و pH' : 'Indicative Optimum T & pH'}</span>
+                      <ChemText className="font-extrabold text-slate-900">
+                        {`${preset.optTempRangeLabel}  ·  ${preset.optPhRangeLabel}`}
+                      </ChemText>
+                    </div>
+                    <div className="rounded-xl bg-slate-50 border border-slate-200 p-2">
+                      <span className="font-bold text-slate-500 block">{isAr ? 'الأثر الواقعي' : 'Real-World Application'}</span>
+                      <span className="font-semibold text-slate-800 leading-snug">
+                        {isAr ? preset.application.summary.ar : preset.application.summary.en}
                       </span>
                     </div>
-                  )}
+                  </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
             {/* Reality Bridge Viewer (Strictly locked in Exam Mode until submit!) */}
             <RealityBridgeViewer

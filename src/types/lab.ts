@@ -84,6 +84,7 @@ export type ThumbnailKey =
   | 'aspirin-synthesis-lab'
   | 'plasmid-genetic-circuits'
   | 'enzyme-engineering-lab'
+  | 'distillation-lle'
   | 'patient-diagnostic-journey';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';

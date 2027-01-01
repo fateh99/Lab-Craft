@@ -152,6 +152,9 @@ const PlasmidGeneticCircuitsLab = lazy(() =>
 const EnzymeEngineeringLab = lazy(() =>
   import('./labs/enzyme-engineering/EnzymeEngineeringLab').then((m) => ({ default: m.EnzymeEngineeringLab }))
 );
+const DistillationLleLab = lazy(() =>
+  import('./labs/distillation-lle/DistillationLleLab').then((m) => ({ default: m.DistillationLleLab }))
+);
 const ClinicalElisaDiagnosticsLab = lazy(() =>
   import('./components/labs/ClinicalElisaDiagnosticsLab').then((m) => ({
     default: m.ClinicalElisaDiagnosticsLab,
@@ -493,6 +496,7 @@ function LabCraftShell({
       activeMission?.id === 'aspirin-synthesis-lab' ||
       activeMission?.id === 'plasmid-genetic-circuits' ||
       activeMission?.id === 'enzyme-engineering-lab' ||
+      activeMission?.id === 'distillation-lle' ||
       activeMission?.id === 'clinical-elisa-diagnostics' ||
       activeMission?.id === 'clinical-pcr-electrophoresis' ||
       activeMission?.id === 'clinical-karyotyping-cytogenetics' ||
@@ -623,6 +627,7 @@ function LabCraftShell({
       mission.id !== 'aspirin-synthesis-lab' &&
       mission.id !== 'plasmid-genetic-circuits' &&
       mission.id !== 'enzyme-engineering-lab' &&
+      mission.id !== 'distillation-lle' &&
       mission.id !== 'clinical-elisa-diagnostics' &&
       mission.id !== 'clinical-pcr-electrophoresis' &&
       mission.id !== 'clinical-karyotyping-cytogenetics' &&
@@ -1918,6 +1923,32 @@ function LabCraftShell({
             onExit={exitEnzyme}
             onCompleted={(score, passed) => {
               recordCompletedMission('enzyme-engineering-lab', score, passed, 760);
+            }}
+          />
+        </Suspense>
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'distillation-lle') {
+    const exitDistill = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="distillation-lle"
+        onBack={exitDistill}
+      >
+        <Suspense fallback={<div className="min-h-[100dvh] bg-slate-100" />}>
+          <DistillationLleLab
+            mode={missionMode === 'exam' ? 'exam' : 'training'}
+            muted={muted}
+            onToggleMute={handleToggleMute}
+            onExit={exitDistill}
+            onCompleted={(score, passed) => {
+              recordCompletedMission('distillation-lle', score, passed, 780);
             }}
           />
         </Suspense>

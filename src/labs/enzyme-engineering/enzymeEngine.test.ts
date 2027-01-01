@@ -6,6 +6,9 @@ import {
   PURE_ENZYME_PRESETS,
 } from './enzymePresets';
 import {
+  aspiratePipetteReagent,
+  buildEnzymeReport,
+  computeAssayRemainingActivityPct,
   computeAssayTubeSignal,
   computeBeerLambertRateUmolMin,
   computeBufferSaltMassG,
@@ -20,12 +23,18 @@ import {
   computeRemainingActivityPct,
   computeSpecificActivityUmg,
   computeThermalFactor,
+  countAssayAdditions,
   createInitialEnzymeState,
+  createInitialPipetteState,
   describeExtractionIntegrityIssues,
+  dispensePipetteToTube,
+  ejectPipetteTip,
   evaluateEnzymeRun,
   getApparentKinetics,
   pickNextMysteryCase,
   pickNextPresetId,
+  pickPipetteTip,
+  shuffleApplicationChoices,
 } from './enzymeEngine';
 
 test('All 9 enzyme presets load cleanly with distinct substrate fingerprints', () => {
@@ -228,3 +237,144 @@ test('Stage 4 kinetic readout separates v/Vmax relative % from Stage 2 extractio
   assert.ok(issues.some((i) => i.code === 'mix'));
   assert.ok(issues.some((i) => i.code === 'filter'));
 });
+
+test('Stage 1 structured activeSiteNodes & unique diagramVariant across all 9 presets', () => {
+  const variants = new Set(ENZYME_PRESETS.map((p) => p.diagramVariant));
+  assert.equal(variants.size, 9, 'Every preset must have its own unique diagramVariant');
+  assert.equal(ENZYME_PRESET_MAP.citrus_cleaner.diagramVariant, 'synergy_mixture');
+
+  for (const preset of ENZYME_PRESETS) {
+    assert.ok(preset.substrateShortLabel.trim().length > 0);
+    assert.ok(preset.equationLtr.trim().length > 0);
+    assert.ok(preset.activeSiteNodes.length >= 2, `${preset.id} needs >= 2 activeSiteNodes`);
+    for (const node of preset.activeSiteNodes) {
+      assert.ok(node.shortLabel.trim().length > 0);
+      assert.notEqual(node.shortLabel.trim(), 'Catalytic', `${preset.id} must not slice "Catalytic"`);
+      assert.notEqual(node.shortLabel.trim(), 'Crude', `${preset.id} must not slice "Crude"`);
+      assert.ok(node.roleTitleAr.trim().length > 0);
+      assert.ok(node.roleDescAr.trim().length > 0);
+    }
+  }
+  assert.ok(
+    !ENZYME_PRESET_MAP.lox.activeSiteNodes.some((n) => n.shortLabel.toUpperCase().includes('PUFA')),
+    'LOX enzyme nodes must NOT list substrate PUFA as a residue'
+  );
+  assert.equal(ENZYME_PRESET_MAP.catalase.equationLtr, '2 H₂O₂ → 2 H₂O + O₂↑');
+});
+
+test('Stage 3 pipette state machine flags dirty-tip cross-contamination & counts 0..6 additions', () => {
+  let p = createInitialPipetteState();
+  assert.equal(aspiratePipetteReagent(p, 'substrate').ok, false);
+
+  const picked = pickPipetteTip(p);
+  assert.equal(picked.ok, true);
+  p = picked.next;
+
+  const asp1 = aspiratePipetteReagent(p, 'fresh');
+  assert.equal(asp1.ok, true);
+  assert.equal(asp1.contaminated, false);
+  const disp1 = dispensePipetteToTube(asp1.next, 'fresh');
+  assert.equal(disp1.ok, true);
+  p = disp1.next;
+
+  // Reusing dirty 'fresh' tip in 'blank' bottle triggers cross-contamination!
+  const aspContam = aspiratePipetteReagent(p, 'blank');
+  assert.equal(aspContam.ok, true);
+  assert.equal(aspContam.contaminated, true);
+
+  // Ejecting resets cleanly
+  p = ejectPipetteTip(aspContam.next);
+  assert.equal(p.hasTip, false);
+  assert.equal(p.dirtyFrom, null);
+
+  // Contaminated negative controls show trace false signal
+  assert.ok(computeAssayTubeSignal(ENZYME_PRESET_MAP.catalase, 'blank', 1, 'none', { contaminated: true }) > 0.08);
+  assert.ok(computeAssayTubeSignal(ENZYME_PRESET_MAP.catalase, 'boiled', 1, 'none', { contaminated: true }) > 0.1);
+
+  const s = createInitialEnzymeState('training', 'extraction', 'catalase');
+  assert.equal(countAssayAdditions(s.tubes), 0);
+  s.tubes.fresh.substrateAdded = true;
+  s.tubes.fresh.enzymeAdded = true;
+  s.tubes.boiled.substrateAdded = true;
+  s.tubes.boiled.enzymeAdded = true;
+  s.tubes.blank.substrateAdded = true;
+  s.tubes.blank.enzymeAdded = true;
+  assert.equal(countAssayAdditions(s.tubes), 6);
+
+  s.crossContaminated = true;
+  const ev = evaluateEnzymeRun(s);
+  assert.ok(ev.errors.some((e) => e.code === 'cross-contamination' && e.deduction === 12));
+});
+
+test('Healthy 100% chilled Catalase run reports Remaining Activity 100% (fixes 50% [S]=Km bug)', () => {
+  const s = createInitialEnzymeState('training', 'extraction', 'catalase');
+  const p = ENZYME_PRESET_MAP.catalase;
+  s.saltBalanceTared = true;
+  s.saltMassG = p.extractionBuffer.targetSaltG;
+  s.saltTransferred = true;
+  s.sampleBalanceTared = true;
+  s.sampleMassG = p.targetSampleMassG;
+  s.sampleTransferred = true;
+  s.bufferVolumeMl = 100;
+  s.stirBarInBeaker = true;
+  s.stirRpm = 450;
+  s.homogeneityPct = 100;
+  s.bufferPh = p.optPh;
+  s.extractTempC = 4;
+  s.iceBathUsed = true;
+  s.filtered = true;
+  s.tubes.fresh = { substrateAdded: true, enzymeAdded: true, reacted: true };
+  s.tubes.boiled = { substrateAdded: true, enzymeAdded: true, reacted: true };
+  s.tubes.blank = { substrateAdded: true, enzymeAdded: true, reacted: true };
+  s.substrateConcMm = p.kmMm; // Default Stage 4 [S]=Km (50% saturation) MUST NOT leak into Remaining %!
+  s.estimatedKmInput = String(p.kmMm);
+  s.estimatedVmaxInput = String(p.vmaxUml);
+  s.selectedAppId = p.application.id;
+  s.substrateDocked = true;
+  s.inspectedHotspots = ['heme'];
+
+  assert.equal(computeAssayRemainingActivityPct(s), 100);
+  const report = buildEnzymeReport(s);
+  assert.equal(report.evaluation.remainingPct, 100);
+  assert.equal(report.calculations.remainingActivityPct, 100);
+  assert.equal(report.calculations.activityUml, 60.0);
+  assert.equal(report.calculations.proteinConcMgMl, 2.4);
+  assert.equal(report.calculations.specificActivityUmg, 25.0);
+  assert.equal(report.mistakes.length, 0);
+  assert.ok(report.strengths.length >= 6);
+});
+
+test('buildEnzymeReport surfaces distinct autopsy errors and shuffleApplicationChoices reorders stably', () => {
+  const s = createInitialEnzymeState('training', 'extraction', 'catalase');
+  assert.equal(s.selectedAppId, null, 'Application choice must start unselected');
+  s.skippedTarePenalty = true;
+  s.extractTempC = 65;
+  s.iceBathUsed = false;
+  s.crossContaminated = true;
+  s.estimatedKmInput = '99';
+  s.estimatedVmaxInput = '10';
+  s.selectedAppId = 'lipid-wastewater';
+
+  const report = buildEnzymeReport(s);
+  const codes = new Set(report.mistakes.map((m) => m.code));
+  assert.ok(codes.has('skipped-tare'));
+  assert.ok(codes.has('warm-extraction'));
+  assert.ok(codes.has('cross-contamination'));
+  assert.ok(codes.has('km-estimate'));
+  assert.ok(codes.has('vmax-estimate'));
+  assert.ok(codes.has('app-mismatch'));
+
+  const runA1 = shuffleApplicationChoices('seed-alpha');
+  const runA2 = shuffleApplicationChoices('seed-alpha');
+  const runB = shuffleApplicationChoices('seed-beta');
+  assert.equal(runA1.length, 9);
+  assert.deepEqual(
+    runA1.map((c) => c.id),
+    runA2.map((c) => c.id)
+  );
+  assert.notDeepEqual(
+    runA1.map((c) => c.id),
+    runB.map((c) => c.id)
+  );
+});
+

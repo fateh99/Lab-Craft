@@ -41,6 +41,30 @@ export type SubstrateTubeId =
 
 export type PresetGroup = 'core' | 'extended';
 
+export type DiagramVariant =
+  | 'heme_tetramer'
+  | 'starch_cleft'
+  | 'papain_v_cleft'
+  | 'glycoside_pocket'
+  | 'binuclear_copper'
+  | 'lid_hydrolase'
+  | 'fatty_acid_tunnel'
+  | 'plp_dimer'
+  | 'synergy_mixture';
+
+export type ActiveSiteNodeKind = 'residue' | 'cofactor' | 'ion' | 'component';
+
+export interface ActiveSiteNode {
+  id: string;
+  shortLabel: string;
+  roleTitleAr: string;
+  roleTitleEn: string;
+  roleDescAr: string;
+  roleDescEn: string;
+  kind: ActiveSiteNodeKind;
+  color: string;
+}
+
 export interface ActiveSiteHotspot {
   id: string;
   label: { ar: string; en: string };
@@ -54,6 +78,7 @@ export interface ActiveSiteHotspot {
 export interface EnzymePreset {
   id: EnzymePresetId;
   group: PresetGroup;
+  diagramVariant: DiagramVariant;
   /** False ONLY for multi-enzyme applied extracts like citrus_cleaner (excluded from single-enzyme ID mystery) */
   isPureEnzyme: boolean;
   /** Optional honesty banner for crude multi-enzyme mixtures */
@@ -61,17 +86,21 @@ export interface EnzymePreset {
   ecNumber: string;
   name: { ar: string; en: string };
   shortName: { ar: string; en: string };
+  headerShortBadge?: { ar: string; en: string };
   source: { ar: string; en: string };
   substrate: { ar: string; en: string };
   substrateFormula: string;
+  substrateShortLabel: string;
   product: { ar: string; en: string };
   reactionEquation: string;
+  equationLtr: string;
   assayTubeId: SubstrateTubeId;
   assayType: AssayVisualType;
   assayLabel: { ar: string; en: string };
   assayReadoutUnit: string;
   activeSiteSummary: { ar: string; en: string };
   activeSiteResidues: string;
+  activeSiteNodes: ActiveSiteNode[];
   hotspots: ActiveSiteHotspot[];
   /** Indicative textbook optimum temperature (°C) */
   optTempC: number;
@@ -112,6 +141,7 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
   {
     id: 'catalase',
     group: 'core',
+    diagramVariant: 'heme_tetramer',
     isPureEnzyme: true,
     ecNumber: 'EC 1.11.1.6',
     name: { ar: 'الكاتالاز (Catalase)', en: 'Catalase' },
@@ -119,8 +149,10 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
     source: { ar: 'الكوسا الطازجة', en: 'Fresh Zucchini' },
     substrate: { ar: 'بيروكسيد الهيدروجين (H₂O₂)', en: 'Hydrogen Peroxide (H₂O₂)' },
     substrateFormula: 'H₂O₂',
+    substrateShortLabel: '2 H₂O₂',
     product: { ar: 'ماء + أكسجين (H₂O + O₂↑)', en: 'Water + Oxygen (H₂O + O₂↑)' },
     reactionEquation: '2 H₂O₂ → 2 H₂O + O₂↑',
+    equationLtr: '2 H₂O₂ → 2 H₂O + O₂↑',
     assayTubeId: 'h2o2',
     assayType: 'o2-foam',
     assayLabel: {
@@ -133,6 +165,38 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
       en: 'Heme (Fe³⁺) prosthetic group assisted by catalytic His and Asn residues.',
     },
     activeSiteResidues: 'Heme (Fe³⁺) + His / Asn',
+    activeSiteNodes: [
+      {
+        id: 'heme',
+        shortLabel: 'Heme Fe³⁺',
+        roleTitleAr: 'مجموعة الهيم Fe³⁺',
+        roleTitleEn: 'Heme (Fe³⁺)',
+        roleDescAr: 'المركز التأكسدي الرئيسي الذي يشطر رابطة O–O في H₂O₂ لإطلاق O₂↑.',
+        roleDescEn: 'Redox iron center cleaving the O–O peroxide bond to release O₂↑.',
+        kind: 'cofactor',
+        color: '#DC2626',
+      },
+      {
+        id: 'his',
+        shortLabel: 'His',
+        roleTitleAr: 'بقايا His',
+        roleTitleEn: 'His residue',
+        roleDescAr: 'تعمل كحامل بروتوني يثبّت الحالة الانتقالية خلال تفكك البيروكسيد.',
+        roleDescEn: 'Proton shuttle stabilizing the peroxide transition state.',
+        kind: 'residue',
+        color: '#2563EB',
+      },
+      {
+        id: 'asn',
+        shortLabel: 'Asn',
+        roleTitleAr: 'بقايا Asn',
+        roleTitleEn: 'Asn residue',
+        roleDescAr: 'تكوّن رابطة هيدروجينية لتوجيه جزيء H₂O₂ بدقة نحو مركز الهيم.',
+        roleDescEn: 'Hydrogen-bonds and orients incoming H₂O₂ toward the heme iron.',
+        kind: 'residue',
+        color: '#0D9488',
+      },
+    ],
     hotspots: [
       {
         id: 'heme',
@@ -209,6 +273,7 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
   {
     id: 'amylase',
     group: 'core',
+    diagramVariant: 'starch_cleft',
     isPureEnzyme: true,
     ecNumber: 'EC 3.2.1.1',
     name: { ar: 'الأميلاز (Amylase)', en: 'α-Amylase' },
@@ -219,8 +284,10 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
     },
     substrate: { ar: 'النشاء (Starch)', en: 'Starch' },
     substrateFormula: '(C₆H₁₀O₅)ₙ',
+    substrateShortLabel: 'Starch',
     product: { ar: 'مالتوز ودكسترينات (Maltose)', en: 'Maltose & Dextrins' },
     reactionEquation: 'Starch + n H₂O → Maltose + Dextrins',
+    equationLtr: 'Starch + n H₂O → Maltose + Dextrins',
     assayTubeId: 'starch-lugol',
     assayType: 'lugol-shift',
     assayLabel: {
@@ -233,6 +300,48 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
       en: 'Acidic catalytic triad (Asp–Glu–Asp) stabilized structurally by Ca²⁺.',
     },
     activeSiteResidues: 'Asp–Glu–Asp + Ca²⁺',
+    activeSiteNodes: [
+      {
+        id: 'asp1',
+        shortLabel: 'Asp',
+        roleTitleAr: 'نكليوفيل Asp',
+        roleTitleEn: 'Asp nucleophile',
+        roleDescAr: 'يبدأ الهجوم النكليوفيلي على رابطة α-1,4 الغليكوسيدية في سلسلة النشاء.',
+        roleDescEn: 'Initiates nucleophilic attack on the α-1,4 glycosidic bond.',
+        kind: 'residue',
+        color: '#D97706',
+      },
+      {
+        id: 'glu',
+        shortLabel: 'Glu',
+        roleTitleAr: 'مانح بروتون Glu',
+        roleTitleEn: 'Glu acid/base',
+        roleDescAr: 'يتبرّع ببروتون لشطر السلسلة ثم ينشّط جزيء الماء لتحرير المالتوز.',
+        roleDescEn: 'Donates a proton to cleave the chain and activates water for release.',
+        kind: 'residue',
+        color: '#B45309',
+      },
+      {
+        id: 'asp2',
+        shortLabel: 'Asp',
+        roleTitleAr: 'مثبّت Asp الانتقالي',
+        roleTitleEn: 'Asp transition stabilizer',
+        roleDescAr: 'يثبّت ذرة الهيدروجين في الحالة الانتقالية للسكر داخل الشق العميق.',
+        roleDescEn: 'Hydrogen-bonds the transition-state sugar inside the deep cleft.',
+        kind: 'residue',
+        color: '#92400E',
+      },
+      {
+        id: 'ca2',
+        shortLabel: 'Ca²⁺',
+        roleTitleAr: 'أيون Ca²⁺ المثبّت',
+        roleTitleEn: 'Ca²⁺ stabilizer ion',
+        roleDescAr: 'يحمي البنية الثلاثية للشق التحفيزي من التفكك الحراري حتى ~60 °C.',
+        roleDescEn: 'Stabilizes the cleft architecture against thermal unfolding up to ~60 °C.',
+        kind: 'ion',
+        color: '#16A34A',
+      },
+    ],
     hotspots: [
       {
         id: 'asp-nuc',
@@ -309,6 +418,7 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
   {
     id: 'bromelain',
     group: 'core',
+    diagramVariant: 'papain_v_cleft',
     isPureEnzyme: true,
     ecNumber: 'EC 3.4.22.32',
     name: { ar: 'البروميلين (Bromelain)', en: 'Bromelain' },
@@ -316,8 +426,10 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
     source: { ar: 'الأناناس الطازج', en: 'Fresh Pineapple' },
     substrate: { ar: 'الجيلاتين / الكازين (بروتين)', en: 'Gelatin / Casein Protein' },
     substrateFormula: 'Polypeptide',
+    substrateShortLabel: 'Peptide',
     product: { ar: 'ببتيدات ذائبة (Peptides)', en: 'Soluble Peptides' },
     reactionEquation: 'Protein (gel) + H₂O → Soluble Peptides',
+    equationLtr: 'Protein (gel) + H₂O → Soluble Peptides',
     assayTubeId: 'gelatin',
     assayType: 'gelatin-liquefaction',
     assayLabel: {
@@ -329,7 +441,29 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
       ar: 'ثنائية بروتياز ثيولية Cys–His تشطر الروابط الببتيدية بكفاءة.',
       en: 'Thiol-protease catalytic dyad (Cys–His) cleaving internal peptide bonds.',
     },
-    activeSiteResidues: 'Cys–His dyad',
+    activeSiteResidues: 'Cys (S⁻) – His (H⁺) dyad',
+    activeSiteNodes: [
+      {
+        id: 'cys',
+        shortLabel: 'Cys (S⁻)',
+        roleTitleAr: 'ثيول Cys (S⁻)',
+        roleTitleEn: 'Catalytic Cys (S⁻)',
+        roleDescAr: 'نكليوفيل قوي يهاجم الرابطة الببتيدية لشطر البروتين إلى ببتيدات أصغر.',
+        roleDescEn: 'Strong thiolate nucleophile cleaving peptide bonds into fragments.',
+        kind: 'residue',
+        color: '#059669',
+      },
+      {
+        id: 'his',
+        shortLabel: 'His (H⁺)',
+        roleTitleAr: 'قاعدة His (H⁺)',
+        roleTitleEn: 'Catalytic His (H⁺)',
+        roleDescAr: 'تسحب بروتوناً من Cys لتنشيط الهجوم النكليوفيلي داخل الشق V.',
+        roleDescEn: 'Deprotonates Cys–SH inside the V-cleft to activate catalysis.',
+        kind: 'residue',
+        color: '#2563EB',
+      },
+    ],
     hotspots: [
       {
         id: 'cys',
@@ -391,8 +525,8 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
     application: {
       id: 'proteolysis-detergents',
       title: {
-        ar: 'تحلّل البروتينات والمنظّفات الحيوية',
-        en: 'Proteolysis & Bio-Detergents',
+        ar: 'تطرية البروتينات وتحليل الجيلاتين والمستحضرات الحيوية',
+        en: 'Protein Tenderizing, Gelatin Hydrolysis & Biologics',
       },
       summary: {
         ar: 'تطرية البروتينات الغذائية، إزالة البقع البروتينية في المنظّفات الحيوية، واستخدامات صيدلانية متخصصة.',
@@ -406,6 +540,7 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
   {
     id: 'invertase',
     group: 'core',
+    diagramVariant: 'glycoside_pocket',
     isPureEnzyme: true,
     ecNumber: 'EC 3.2.1.26',
     name: { ar: 'الإنفرتاز (Invertase)', en: 'Invertase' },
@@ -413,8 +548,10 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
     source: { ar: 'خميرة الخبز', en: 'Baker’s Yeast' },
     substrate: { ar: 'السكروز (Sucrose — غير مختزل)', en: 'Sucrose (non-reducing)' },
     substrateFormula: 'C₁₂H₂₂O₁₁',
+    substrateShortLabel: 'Sucrose',
     product: { ar: 'غلوكوز + فركتوز (سكر مختزل)', en: 'Glucose + Fructose (reducing)' },
     reactionEquation: 'Sucrose + H₂O → Glucose + Fructose',
+    equationLtr: 'Sucrose + H₂O → Glucose + Fructose',
     assayTubeId: 'sucrose-benedict',
     assayType: 'benedict-shift',
     assayLabel: {
@@ -427,6 +564,28 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
       en: 'Asp / Glu glycoside hydrolase catalytic pair cleaving the sucrose linkage.',
     },
     activeSiteResidues: 'Asp / Glu pair',
+    activeSiteNodes: [
+      {
+        id: 'asp',
+        shortLabel: 'Asp',
+        roleTitleAr: 'نكليوفيل Asp',
+        roleTitleEn: 'Asp nucleophile',
+        roleDescAr: 'يهاجم كربون الفركتوز لتشكيل وسيط تساهمي قبل شطر السكروز.',
+        roleDescEn: 'Attacks the anomeric fructose carbon to cleave sucrose.',
+        kind: 'residue',
+        color: '#BE123C',
+      },
+      {
+        id: 'glu',
+        shortLabel: 'Glu',
+        roleTitleAr: 'مانح بروتون Glu',
+        roleTitleEn: 'Glu acid/base',
+        roleDescAr: 'يحرّر الغلوكوز بالتبرّع بالبروتون ثم ينشّط الماء لإطلاق الفركتوز.',
+        roleDescEn: 'Protonates leaving glucose and activates water to release fructose.',
+        kind: 'residue',
+        color: '#9333EA',
+      },
+    ],
     hotspots: [
       {
         id: 'asp-inv',
@@ -505,6 +664,7 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
   {
     id: 'ppo',
     group: 'extended',
+    diagramVariant: 'binuclear_copper',
     isPureEnzyme: true,
     ecNumber: 'EC 1.10.3.1',
     name: { ar: 'البولي فينول أوكسيداز (PPO)', en: 'Polyphenol Oxidase (PPO)' },
@@ -512,8 +672,10 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
     source: { ar: 'التفاح الطازج', en: 'Fresh Apple' },
     substrate: { ar: 'كاتيكول / بوليفينولات + O₂', en: 'Catechol / Polyphenols + O₂' },
     substrateFormula: 'C₆H₄(OH)₂',
+    substrateShortLabel: 'Catechol + O₂',
     product: { ar: 'o-كينونات ← صباغ ميلانين بني', en: 'o-Quinones → Brown Melanin' },
-    reactionEquation: 'Catechol + ½ O₂ → o-Quinone → Melanin (brown)',
+    reactionEquation: 'Catechol + ½ O₂ → o-Quinone → Melanin',
+    equationLtr: 'Catechol + ½ O₂ → o-Quinone → Melanin',
     assayTubeId: 'catechol-o2',
     assayType: 'browning-slice',
     assayLabel: {
@@ -525,7 +687,39 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
       ar: 'مركز نحاس ثنائي النواة (Cu²⁺–Cu²⁺) منسّق ببقايا His لتنشيط O₂ وأكسدة الفينولات.',
       en: 'Binuclear copper (Cu²⁺–Cu²⁺) active site coordinated by His residues to activate O₂.',
     },
-    activeSiteResidues: 'Cu²⁺–Cu²⁺ + His',
+    activeSiteResidues: 'Cu²⁺–O₂–Cu²⁺ + His',
+    activeSiteNodes: [
+      {
+        id: 'cua',
+        shortLabel: 'Cu²⁺ (A)',
+        roleTitleAr: 'مركز النحاس Cu²⁺ (A)',
+        roleTitleEn: 'Copper center Cu²⁺ (A)',
+        roleDescAr: 'يربط جزيء الأكسجين O₂ بالتعاون مع Cu(B) لأكسدة الكاتيكول إلى o-Quinone.',
+        roleDescEn: 'Binds dioxygen with Cu(B) to oxidize catechol into o-quinone.',
+        kind: 'cofactor',
+        color: '#B45309',
+      },
+      {
+        id: 'cub',
+        shortLabel: 'Cu²⁺ (B)',
+        roleTitleAr: 'مركز النحاس Cu²⁺ (B)',
+        roleTitleEn: 'Copper center Cu²⁺ (B)',
+        roleDescAr: 'يكمل الجسر الأكسجيني؛ يتعطّل عند احتجازه بمادة EDTA الخالبية.',
+        roleDescEn: 'Completes the O₂ bridge; chelated and inhibited by EDTA.',
+        kind: 'cofactor',
+        color: '#C2410C',
+      },
+      {
+        id: 'his',
+        shortLabel: 'His',
+        roleTitleAr: 'بقايا His المنسّقة',
+        roleTitleEn: 'Coordinating His',
+        roleDescAr: 'تثبّت المسافة الهندسية الدقيقة بين أيوني النحاس داخل الجيب.',
+        roleDescEn: 'Maintains exact binuclear Cu–Cu geometry inside the pocket.',
+        kind: 'residue',
+        color: '#2563EB',
+      },
+    ],
     hotspots: [
       {
         id: 'cu-a',
@@ -602,6 +796,7 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
   {
     id: 'lipase',
     group: 'extended',
+    diagramVariant: 'lid_hydrolase',
     isPureEnzyme: true,
     ecNumber: 'EC 3.1.1.3',
     name: { ar: 'الليباز (Lipase)', en: 'Lipase' },
@@ -609,8 +804,10 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
     source: { ar: 'نوى التمر', en: 'Date Pits (Date Seeds)' },
     substrate: { ar: 'مستحلب ثلاثي الغليسريد + H₂O', en: 'Triglyceride Oil Emulsion + H₂O' },
     substrateFormula: 'TAG + H₂O',
+    substrateShortLabel: 'Triglyceride',
     product: { ar: 'أحماض دهنية حرّة (FFA) + غليسرول', en: 'Free Fatty Acids (FFA) + Glycerol' },
     reactionEquation: 'Triglyceride + 3 H₂O → Glycerol + 3 FFA',
+    equationLtr: 'Triglyceride + 3 H₂O → Glycerol + 3 FFA',
     assayTubeId: 'oil-phenolphthalein',
     assayType: 'phenolphthalein-fade',
     assayLabel: {
@@ -623,6 +820,38 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
       en: 'Ser–His–Asp catalytic triad in an α/β-hydrolase fold shielded by a hydrophobic lid.',
     },
     activeSiteResidues: 'Ser–His–Asp triad',
+    activeSiteNodes: [
+      {
+        id: 'ser',
+        shortLabel: 'Ser',
+        roleTitleAr: 'نكليوفيل Ser',
+        roleTitleEn: 'Catalytic Ser',
+        roleDescAr: 'يهاجم رابطة الإستر في ثلاثي الغليسريد مكوّناً وسيط أسيل–إنزيم.',
+        roleDescEn: 'Attacks the triglyceride ester bond to form an acyl-enzyme intermediate.',
+        kind: 'residue',
+        color: '#0D9488',
+      },
+      {
+        id: 'his',
+        shortLabel: 'His',
+        roleTitleAr: 'قاعدة His',
+        roleTitleEn: 'Catalytic His',
+        roleDescAr: 'تسحب بروتوناً من Ser لتعزيز قوة الهجوم التحفيزي بعد انفتاح الغطاء.',
+        roleDescEn: 'Activates Ser–OH as a general base once the hydrophobic lid flips open.',
+        kind: 'residue',
+        color: '#2563EB',
+      },
+      {
+        id: 'asp',
+        shortLabel: 'Asp',
+        roleTitleAr: 'مثبّت Asp',
+        roleTitleEn: 'Stabilizing Asp',
+        roleDescAr: 'يثبّت الشحنة الموجبة على His لإتمام الترحيل البروتوني في الثلاثية.',
+        roleDescEn: 'Stabilizes protonated His to sustain the catalytic relay triad.',
+        kind: 'residue',
+        color: '#7C3AED',
+      },
+    ],
     hotspots: [
       {
         id: 'ser',
@@ -684,8 +913,8 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
     application: {
       id: 'lipid-wastewater',
       title: {
-        ar: 'معالجة المخلّفات الزيتية والمنظّفات الحيوية',
-        en: 'Oily Wastewater & Bio-Detergents',
+        ar: 'تحليل الدهون ومعالجة المخلّفات الزيتية',
+        en: 'Lipid Hydrolysis & Oily Wastewater Treatment',
       },
       summary: {
         ar: 'تفكيك بقع الدهون والزيوت الصناعية والمنزلية عند درجات حرارة معتدلة.',
@@ -699,6 +928,7 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
   {
     id: 'lox',
     group: 'extended',
+    diagramVariant: 'fatty_acid_tunnel',
     isPureEnzyme: true,
     ecNumber: 'EC 1.13.11.12',
     name: { ar: 'الليبووكسيجيناز (LOX)', en: 'Lipoxygenase (LOX)' },
@@ -706,8 +936,10 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
     source: { ar: 'الحمص', en: 'Chickpea' },
     substrate: { ar: 'حمض اللينوليك (PUFA) + O₂', en: 'Linoleic Acid (PUFA) + O₂' },
     substrateFormula: 'PUFA + O₂',
+    substrateShortLabel: 'Linoleic + O₂',
     product: { ar: 'هيدروبيروكسيدات دايين مترافق (A₂₃₄)', en: 'Conjugated Diene Hydroperoxides (A₂₃₄)' },
-    reactionEquation: 'Linoleic acid + O₂ → ROOH (A₂₃₄↑) → Green Volatiles',
+    reactionEquation: 'Linoleic acid + O₂ → ROOH (A₂₃₄↑)',
+    equationLtr: 'Linoleic acid + O₂ → ROOH (A₂₃₄↑)',
     assayTubeId: 'linoleic-a234',
     assayType: 'lox-a234-aroma',
     assayLabel: {
@@ -719,7 +951,29 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
       ar: 'مركز حديد غير هيمي أحادي النواة (Fe²⁺/Fe³⁺) يُنشّط بيروكسدة الأحماض الدهنية غير المشبعة.',
       en: 'Non-heme mononuclear iron center (Fe²⁺/Fe³⁺) catalyzing PUFA hydroperoxidation.',
     },
-    activeSiteResidues: 'Non-heme Fe²⁺/Fe³⁺',
+    activeSiteResidues: 'Non-heme Fe²⁺/Fe³⁺ + His',
+    activeSiteNodes: [
+      {
+        id: 'fe',
+        shortLabel: 'Fe²⁺/Fe³⁺',
+        roleTitleAr: 'حديد غير هيمي Fe²⁺/Fe³⁺',
+        roleTitleEn: 'Non-heme Fe²⁺/Fe³⁺',
+        roleDescAr: 'ينزع ذرة H من سلسلة حمض اللينوليك داخل القناة لإدخال O₂ وتكوين ROOH.',
+        roleDescEn: 'Abstracts a bis-allylic H inside the tunnel before O₂ insertion into ROOH.',
+        kind: 'cofactor',
+        color: '#EA580C',
+      },
+      {
+        id: 'his',
+        shortLabel: 'His',
+        roleTitleAr: 'بقايا His المنسّقة للحديد',
+        roleTitleEn: 'Coordinating His',
+        roleDescAr: 'تثبّت أيون الحديد غير الهيمي (دون حلقة بورفيرين) داخل القناة الكارهة للماء.',
+        roleDescEn: 'Anchors mononuclear non-heme iron inside the L-shaped hydrophobic channel.',
+        kind: 'residue',
+        color: '#2563EB',
+      },
+    ],
     hotspots: [
       {
         id: 'fe-lox',
@@ -796,6 +1050,7 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
   {
     id: 'alliinase',
     group: 'extended',
+    diagramVariant: 'plp_dimer',
     isPureEnzyme: true,
     ecNumber: 'EC 4.4.1.4',
     name: { ar: 'الأليناز (Alliinase)', en: 'Alliinase' },
@@ -803,8 +1058,10 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
     source: { ar: 'الثوم الطازج', en: 'Fresh Garlic' },
     substrate: { ar: 'الأليين (Alliin — عديم الرائحة)', en: 'Alliin (odorless)' },
     substrateFormula: 'Alliin',
+    substrateShortLabel: 'Alliin',
     product: { ar: 'أليسين (Allicin) + بيروفات + NH₃', en: 'Allicin + Pyruvate + NH₃' },
-    reactionEquation: '2 Alliin + H₂O →[PLP, crush] Allicin + 2 Pyruvate + 2 NH₃',
+    reactionEquation: '2 Alliin + H₂O → Allicin + 2 Pyruvate + 2 NH₃',
+    equationLtr: '2 Alliin + H₂O → Allicin + 2 Pyruvate + 2 NH₃',
     assayTubeId: 'alliin-yeast',
     assayType: 'alliinase-crush-balloon',
     assayLabel: {
@@ -816,7 +1073,39 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
       ar: 'مرافق PLP (بيريدوكسال 5′-فوسفات)؛ لا ينطلق التفاعل إلا عند هرس الأنسجة.',
       en: 'PLP (Pyridoxal 5′-phosphate) cofactor; requires tissue crushing to mix with alliin.',
     },
-    activeSiteResidues: 'PLP cofactor',
+    activeSiteResidues: 'PLP cofactor + Lys',
+    activeSiteNodes: [
+      {
+        id: 'plp',
+        shortLabel: 'PLP + PO₄',
+        roleTitleAr: 'مرافق PLP (بيريدوكسال فوسفات)',
+        roleTitleEn: 'PLP cofactor',
+        roleDescAr: 'يشكّل قاعدة شيف مع الأليين لشطر الرابطة C–S وتوليد الأليسين النشط وNH₃.',
+        roleDescEn: 'Forms a Schiff base with alliin to cleave C–S and produce allicin + NH₃.',
+        kind: 'cofactor',
+        color: '#D97706',
+      },
+      {
+        id: 'lys',
+        shortLabel: 'Lys',
+        roleTitleAr: 'بقايا Lys الرابطة',
+        roleTitleEn: 'Anchoring Lys',
+        roleDescAr: 'تثبّت مرافق PLP داخل شقّ التناظر الثنائي حتى وصول الأليين.',
+        roleDescEn: 'Tethers PLP covalently inside the homodimer interface cleft.',
+        kind: 'residue',
+        color: '#7E22CE',
+      },
+      {
+        id: 'crush',
+        shortLabel: 'Crush Gate',
+        roleTitleAr: 'حاجز العزل الخلوي',
+        roleTitleEn: 'Tissue Crush Gate',
+        roleDescAr: 'يبقى الإنزيم معزولاً عن الأليين في الفصّ السليم ولا ينشط إلا بالهرس.',
+        roleDescEn: 'Keeps alliinase separated from alliin in intact cloves until crushed.',
+        kind: 'component',
+        color: '#DC2626',
+      },
+    ],
     hotspots: [
       {
         id: 'plp',
@@ -893,6 +1182,7 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
   {
     id: 'citrus_cleaner',
     group: 'extended',
+    diagramVariant: 'synergy_mixture',
     isPureEnzyme: false,
     honestyLabel: {
       ar: 'مستخلص تطبيقي متعدد الإنزيمات (ليس إنزيماً نقياً منفرداً) — مزيج أحماض عضوية + D-limonene + هيدرولازات خام.',
@@ -904,11 +1194,17 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
       en: 'Citrus Bio-Enzyme Cleaner',
     },
     shortName: { ar: 'منظّف الحمضيات', en: 'Citrus Bio' },
+    headerShortBadge: {
+      ar: 'منظّف الحمضيات · مستخلص متعدد',
+      en: 'Citrus Bio · Multi-Extract',
+    },
     source: { ar: 'قشور البرتقال المخمّرة', en: 'Fermented Orange Peels' },
     substrate: { ar: 'بقع الدهون والبكتين', en: 'Grease & Pectin Stains' },
     substrateFormula: 'Lipid / Pectin',
+    substrateShortLabel: 'Grease / Pectin',
     product: { ar: 'إزالة البقع وتفكيك الدهون', en: 'Solubilized & Cleared Stain' },
-    reactionEquation: 'Crude Hydrolases + Acids + D-limonene → Stain Clearing %',
+    reactionEquation: 'Acids + D-limonene + Hydrolases → Clearing %',
+    equationLtr: 'Acids + D-limonene + Hydrolases → Clearing %',
     assayTubeId: 'grease-pectin',
     assayType: 'citrus-stain-tiles',
     assayLabel: {
@@ -921,6 +1217,38 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
       en: 'Synergistic crude blend: trace pectinase/amylase/lipase + organic acids + D-limonene.',
     },
     activeSiteResidues: 'Organic acids + D-limonene + Hydrolases',
+    activeSiteNodes: [
+      {
+        id: 'acids',
+        shortLabel: 'أحماض عضوية',
+        roleTitleAr: 'أحماض عضوية (pH 4–5)',
+        roleTitleEn: 'Organic acids (pH 4–5)',
+        roleDescAr: 'تذيب الترسبات المعدنية والقلوية وتبقى فعّالة تماماً حتى بعد الغليان.',
+        roleDescEn: 'Dissolve alkaline/mineral film and stay active even after boiling.',
+        kind: 'component',
+        color: '#16A34A',
+      },
+      {
+        id: 'limonene',
+        shortLabel: 'D-limonene',
+        roleTitleAr: 'تربين D-limonene',
+        roleTitleEn: 'D-limonene terpene',
+        roleDescAr: 'مذيب دهني طبيعي من قشور الحمضيات يقاوم الحرارة جزئياً ويذيب طبقة الزيت.',
+        roleDescEn: 'Natural citrus oil solvent that partially survives heat to dissolve grease.',
+        kind: 'cofactor',
+        color: '#D97706',
+      },
+      {
+        id: 'hydrolases',
+        shortLabel: 'هيدرولازات خام',
+        roleTitleAr: 'هيدرولازات خام (بكتيناز/ليباز)',
+        roleTitleEn: 'Crude hydrolases',
+        roleDescAr: 'الجزء البروتيني الحساس للحرارة: يتعطّل وحده عند الغليان فتبقى إزالة جزئية.',
+        roleDescEn: 'Heat-sensitive protein fraction: denatures on boiling, leaving partial clearing.',
+        kind: 'residue',
+        color: '#EA580C',
+      },
+    ],
     hotspots: [
       {
         id: 'hydrolases',
@@ -982,8 +1310,8 @@ export const ENZYME_PRESETS: readonly EnzymePreset[] = [
     application: {
       id: 'eco-bio-cleaner',
       title: {
-        ar: 'المنظّفات المنزلية الحيوية وتدوير المخلّفات النباتية',
-        en: 'Eco Household Cleaners & Peel Upcycling',
+        ar: 'منظّف منزلي متعدد المفعول (إنزيمات + أحماض عضوية وتربينات قشور الحمضيات)',
+        en: 'Multi-Action Household Cleaner (Enzymes + Organic Acids & Citrus Terpenes)',
       },
       summary: {
         ar: 'تحويل قشور الحمضيات إلى منظّف حيوي اقتصادي مع التمييز العلمي بين الأثر الإنزيمي والكيميائي.',

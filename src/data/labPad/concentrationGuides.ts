@@ -372,6 +372,45 @@ export const CONCENTRATION_GUIDES: Readonly<Record<string, ConcentrationGuideEnt
       en: 'Avoid: (1) dropping mL → L conversion, (2) omitting DF, (3) skipping TARE, (4) swapping competitive vs. non-competitive shifts. Scientific honesty note (citrus_cleaner): fermented orange-peel cleaner is a multi-enzyme applied extract (not a pure single enzyme); boiling denatures crude protein enzymes while organic acids and D-limonene retain partial grease clearing (~48%).',
     },
   },
+
+  'distillation-lle': {
+    labId: 'distillation-lle',
+    formulas: [
+      'q_n = q₀ × [ V_aq / (V_aq + K_D × V_org_step) ]^n   |   % Extracted = ((q₀ − q_n) / q₀) × 100',
+      'm (g) = (% w/v × V_mL) / 100',
+      '% Recovery = (m_recovered / m_initial) × 100',
+      'P_total = x_A·P_A° + (1 − x_A)·P_B°   |   y_A = (x_A·P_A°) / P_total',
+    ],
+    variables: [
+      { symbol: 'q₀, q_n', meaning: { ar: 'الكتلة الابتدائية والمتبقية في الطور المائي', en: 'Initial and remaining aqueous solute mass (g)' } },
+      { symbol: 'K_D', meaning: { ar: 'معامل التجزئة بين العضوي والمائي', en: 'Organic/aqueous partition coefficient' } },
+      { symbol: 'V_aq, V_org', meaning: { ar: 'حجم الطور المائي والعضوي لكل خطوة', en: 'Aqueous volume and organic volume per step (mL)' } },
+      { symbol: 'x_A, y_A', meaning: { ar: 'الكسر المولي في السائل والبخار (راؤول)', en: 'Liquid and vapor mole fractions (Raoult’s Law)' } },
+    ],
+    exampleTitle: {
+      ar: '4 أمثلة قياسية عامة (مستقلة عن الامتحان): K_D + % w/v + % Recovery + راؤول',
+      en: '4 Generic Textbook Worked Examples (No Exam Leaks)',
+    },
+    exampleSteps: [
+      '— Example 1 (Multi-Step vs. Single Extraction — q₀ = 10.0 g, V_aq = 100 mL, K_D = 4.0, total V_org = 100 mL):',
+      '1×100 mL: q₁ = 10.0 × [100 / (100 + 4.0×100)]¹ = 10.0 × 0.20 = 2.00 g remaining  (80.0% extracted)',
+      '2×50 mL:  q₂ = 10.0 × [100 / (100 + 4.0×50)]²  = 10.0 × (1/3)² = 1.11 g remaining (88.9% extracted)',
+      '— Example 2 (Preparing 200 mL of 5.0% w/v NaHCO₃):',
+      'Step 1: m = (5.0 × 200) / 100 = 10.0 g NaHCO₃ in 200 mL total solution',
+      'Step 2: Equivalent = 50.0 mg/mL = 50,000 ppm ≈ 0.595 M (MW = 84.01 g/mol)',
+      '— Example 3 (% Recovery of Isolated Solid):',
+      'Given: m_initial = 2.50 g, m_recovered = 2.15 g',
+      'Step 1: % Recovery = (2.15 / 2.50) × 100 = 86.0%',
+      '— Example 4 (Raoult’s Law Vapor Enrichment):',
+      'Given: x_A = 0.50, P_A° = 600 mmHg, P_B° = 200 mmHg',
+      'Step 1: P_total = (0.50 × 600) + (0.50 × 200) = 300 + 100 = 400 mmHg',
+      'Step 2: y_A = 300 / 400 = 0.75   (vapor is enriched in the more volatile component A!)',
+    ],
+    commonErrorTip: {
+      ar: 'احذر من الخلط بين EtOAc (0.90 g/mL أعلى) و CH₂Cl₂ (1.33 g/mL أسفل)، ولا تنسَ ضغط TARE قبل وزن Na₂SO₄ وحمض البنزويك المجفّف، وتوقف قبل أن يصبح دورق التقطير جافاً (<10%).',
+      en: 'Never confuse EtOAc (0.90 g/mL TOP) with CH₂Cl₂ (1.33 g/mL BOTTOM), always press TARE before weighing Na₂SO₄ and dried solid, and stop distillation before dryness (<10% heel).',
+    },
+  },
 };
 
 export function getConcentrationGuide(labId: string | null | undefined): ConcentrationGuideEntry | null {

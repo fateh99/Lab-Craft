@@ -2468,6 +2468,137 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
     },
   },
+  'distillation-lle': {
+    labId: 'distillation-lle',
+    title: {
+      ar: 'التقطير التجزيئي والاستخلاص السائل-السائل',
+      en: 'Fractional Distillation & Liquid-Liquid Extraction (#12)',
+    },
+    trackLabel: {
+      ar: 'الكيمياء العضوية والتحليلية',
+      en: 'Organic & Analytical Chemistry',
+    },
+    standardCode: 'Vigreux Column · Raoult Law · Azeotrope ~95.6% w/w · Acid-Base LLE · K_D',
+    overview: {
+      objective: {
+        ar: 'تركيب منظومة التقطير التجزيئي لفصل الإيثانول عن الماء بحد أزيوتروب ~95.6% w/w عند 1 atm، ثم استخلاص حمض البنزويك (pKa ≈ 4.2) بالتوازن الحمضي-القاعدي بين الطور العضوي (EtOAc أو CH₂Cl₂) والطور المائي (5.0% w/v NaHCO₃).',
+        en: 'Assemble fractional distillation to separate ethanol/water up to the ~95.6% w/w azeotrope (1 atm), then isolate benzoic acid (pKa ≈ 4.2) via acid-base LLE between organic solvent (EtOAc or CH₂Cl₂) and 5.0% w/v NaHCO₃.',
+      },
+      importance: {
+        ar: 'أهم تقنيتي فصل وتنقية في الكيمياء العضوية والدوائية لتجزئة السوائل المتطايرة واستعادة الأحماض العضوية بكفاءة عالية دون إتلاف المردود.',
+        en: 'Two foundational organic & pharmaceutical purification techniques for separating volatile liquids and recovering ionizable solids cleanly.',
+      },
+      specimenContext: {
+        ar: 'دورق 100 mL يحوي 50 mL خليط إيثانول/ماء، ثم خليط حمض البنزويك داخل مذيب عضوي يتبدّل عشوائياً في وضع الامتحان بين EtOAc (0.90 g/mL) و CH₂Cl₂ (1.33 g/mL).',
+        en: '50 mL ethanol/water feed in a 100 mL RBF, followed by benzoic acid dissolved in EtOAc (0.90 g/mL) or randomized CH₂Cl₂ (1.33 g/mL) in Exam Mode.',
+      },
+      keyEquipment: [
+        { ar: 'عمود Vigreux ومكثف ليبيج وترمومتر ووشاح تسخين دوّار', en: 'Vigreux column, Liebig condenser, thermometer & rotary mantle' },
+        { ar: 'قمع فصل زجاجي بصنبور PTFE ومقياس ضغط CO₂', en: 'Pear-shaped separatory funnel, PTFE stopcock & CO₂ gauge' },
+        { ar: 'محرك مغناطيسي (Standard B) وميزان تحليلي TARE (Standard A)', en: 'MagneticStirrerBeaker (Standard B) & HPLC balance TARE (Standard A)' },
+      ],
+    },
+    missions: [
+      {
+        id: 'dl-1',
+        order: 1,
+        guidedTitle: { ar: 'تركيب منظومة التقطير', en: 'Apparatus Setup' },
+        realisticTitle: { ar: 'الأحجار، العمود، الترمومتر والخراطيم', en: 'Chips, column, bulb & water hoses' },
+        guidedHint: {
+          ar: 'أضف أحجار الغليان، حاذِ البصيلة مع الذراع الجانبي، وصّل IN أسفل وOUT أعلى، وأبقِ التنفيس مفتوحاً.',
+          en: 'Add boiling chips, align bulb with side-arm lower edge, connect IN bottom / OUT top, keep vent open.',
+        },
+      },
+      {
+        id: 'dl-2',
+        order: 2,
+        guidedTitle: { ar: 'التشغيل ومنحنى التقطير', en: 'Live Distillation Curve' },
+        realisticTitle: { ar: 'فصل الأجزاء وتجنّب الجفاف', en: 'Swap cuts & stop before dryness' },
+        guidedHint: {
+          ar: 'ارفع قرص الوشاح الحراري، بدّل قوارير الاستقبال، وتوقف قبل أن يهبط المتبقي عن 5 mL.',
+          en: 'Turn rotary mantle dial, swap receiving flasks, and stop above 10% (5 mL) heel.',
+        },
+      },
+      {
+        id: 'dl-3',
+        order: 3,
+        guidedTitle: { ar: 'الاستخلاص في قمع الفصل', en: 'Separatory Funnel LLE' },
+        realisticTitle: { ar: 'تنفيس CO₂ والمستحلب وقطرة الماء', en: 'CO₂ vent, brine & water-drop test' },
+        guidedHint: {
+          ar: 'أغلق الصنبور، اسكب العضوي ثم NaHCO₃، نفّس قبل 3 رجّات، واكسر أي مستحلب بـ Brine.',
+          en: 'Close stopcock, pour organic + NaHCO₃, vent before 3 shakes, and break emulsions with brine.',
+        },
+      },
+      {
+        id: 'dl-4',
+        order: 4,
+        guidedTitle: { ar: 'التحميض والتجفيف والوزن', en: 'Acidify, Dry & Weigh' },
+        realisticTitle: { ar: 'HCl 2.0 M و Na₂SO₄ و TARE', en: 'pH ≤ 2.5 & Standard A TARE' },
+        guidedHint: {
+          ar: 'أذبّل pH حتى ≤ 2.5 لترسيب حمض البنزويك ثم زن Na₂SO₄ والصلب المجفّف بعد ضغط TARE.',
+          en: 'Lower pH ≤ 2.5 to precipitate crystals, then TARE and weigh Na₂SO₄ and dried solid.',
+        },
+      },
+      {
+        id: 'dl-5',
+        order: 5,
+        guidedTitle: { ar: 'الحساب والتقرير النهائي', en: 'Calculations & Report' },
+        realisticTitle: { ar: '% Recovery و q_n والأزيوتروب', en: 'Recovery, partition law & azeotrope' },
+        guidedHint: {
+          ar: 'طبّق معادلة التجزئة K_D ونسبة الاسترداد وحدد الطبقة المائية ثم اعتمد التقرير.',
+          en: 'Apply K_D partition law, % Recovery, and aqueous layer position, then submit.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'يعتمد التقطير التجزيئي على دورات تبخّر وتكثيف متكررة داخل عمود Vigreux وفق قانون راؤول لإغناء البخار بالمركّب الأكثر تطايراً (الإيثانول 78.4 °C) حتى حد الأزيوتروب (~95.6% w/w). أما الاستخلاص الحمضي-القاعدي فيحوّل حمض البنزويك المتعادل إلى أيون البنزوات الذائب في الماء بواسطة NaHCO₃ (pH ~8.3)، ثم يعيد ترسيبه عند التحميض تحت pKa (4.2).',
+        en: 'Fractional distillation uses repeated vaporization–condensation plates in a Vigreux column per Raoult’s Law, enriching ethanol (78.4 °C) up to the ~95.6% w/w azeotrope. Acid-base LLE deprotonates benzoic acid (pKa ≈ 4.2) with NaHCO₃ into aqueous benzoate, then re-precipitates crystals when acidified below pKa.',
+      },
+      mechanism: {
+        ar: 'الاستخلاص المتعدد بأجزاء أصغر من المذيب أكثر كفاءة من استخلاص مفرد بنفس الحجم الكلي لأن المتبقي يتناقص أسياً: q_n = q₀ [V_aq / (V_aq + K_D·V_org)]^n.',
+        en: 'Multiple smaller extractions outperform one large extraction of equal total volume because residual solute decays geometrically: q_n = q₀ [V_aq / (V_aq + K_D·V_org)]^n.',
+      },
+      equations: [
+        {
+          formula: 'q_n = q₀ × [ V_aq / (V_aq + K_D × V_org_step) ]^n',
+          description: {
+            ar: 'مثال قياسي عام: q₀ = 10 g, V_aq = 100 mL, K_D = 4.0 → 1×100 mL تترك 2.00 g (80.0%) مقابل 2×50 mL تترك 1.11 g (88.9%).',
+            en: 'Generic example: q₀ = 10 g, V_aq = 100 mL, K_D = 4.0 → 1×100 mL leaves 2.00 g (80.0%) vs 2×50 mL leaves 1.11 g (88.9%).',
+          },
+        },
+        {
+          formula: '% w/v mass (g) = (% × V_mL) / 100   |   % Recovery = (m_rec / m_init) × 100',
+          description: {
+            ar: 'مثال: 5.0% w/v في 200 mL = 10.0 g؛ استرداد 2.15 g من 2.50 g = 86.0%.',
+            en: 'Example: 5.0% w/v in 200 mL = 10.0 g; recovering 2.15 g of 2.50 g = 86.0%.',
+          },
+        },
+        {
+          formula: 'P_total = x_A·P_A° + x_B·P_B°   |   y_A = (x_A·P_A°) / P_total',
+          description: {
+            ar: 'مثال راؤول: x_A = 0.50, P_A° = 600, P_B° = 200 mmHg → P_total = 400 mmHg, y_A = 0.75.',
+            en: 'Raoult example: x_A = 0.50, P_A° = 600, P_B° = 200 mmHg → P_total = 400 mmHg, y_A = 0.75.',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        { parameter: { ar: 'موضع بصيلة الترمومتر', en: 'Thermometer Bulb' }, limit: '±4 mm vs side-arm lower edge' },
+        { parameter: { ar: 'اتجاه ماء المكثف', en: 'Condenser Water Flow' }, limit: 'IN bottom → OUT top' },
+        { parameter: { ar: 'تحميض طبقة البنزوات', en: 'Acidification Target' }, limit: 'pH ≤ 2.5 (below pKa 4.2)' },
+        { parameter: { ar: 'كتلة المجفف Na₂SO₄', en: 'Anhydrous Na₂SO₄' }, limit: '1.5–2.6 g (tared)' },
+      ],
+      pitfalls: [
+        { ar: 'غياب أحجار الغليان يسبّب فوراناً مفاجئاً (Bumping) وفرط تسخين.', en: 'Missing boiling chips causes superheating and violent bumping.' },
+        { ar: 'عكس خراطيم المكثف (IN بالأعلى) يترك فراغاً هوائياً ويفقد البخار غير المتكثف.', en: 'Reversed condenser hoses (IN top) leave air pockets and uncondensed vapor loss.' },
+        { ar: 'إغلاق فتحة تنفيس محوّل الاستقبال يسبّب خطر تراكم الضغط أثناء التسخين.', en: 'Closing the receiving adapter vent causes critical overpressure hazard.' },
+        { ar: 'التقطير حتى الجفاف (<10% متبقي) يعرّض الدورق للاحتراق وتركيز البيروكسيدات.', en: 'Distilling below 10% heel risks scorching and peroxide concentration.' },
+        { ar: 'السكب والصنبور مفتوح، أو الرجّ 3 مرات دون تنفيس CO₂، أو التصريف والسدادة مغلقة.', en: 'Pouring with open stopcock, shaking 3× without CO₂ venting, or draining with stopper inserted.' },
+        { ar: 'الخلط بين طبقتي EtOAc (0.90 g/mL أعلى) و CH₂Cl₂ (1.33 g/mL أسفل) — استخدم اختبار قطرة الماء!', en: 'Confusing EtOAc (0.90 TOP) vs CH₂Cl₂ (1.33 BOTTOM) — use the water-drop test!' },
+        { ar: 'إبقاء pH > 4.2 يُبقي حمض البنزويك ذائباً، وتخطّي TARE يضيف +1.245 g كاذبة.', en: 'Stopping above pH 4.2 leaves acid dissolved; skipping TARE adds a false +1.245 g offset.' },
+      ],
+    },
+  },
 } satisfies Record<
   | 'chem-hplc-paracetamol-assay'
   | 'pharma-hplc-assay'
@@ -2489,6 +2620,7 @@ export const PHARMA_CHEM_LAB_PAD = {
   | 'tlc-rf-chromatography'
   | 'aspirin-synthesis-lab'
   | 'plasmid-genetic-circuits'
-  | 'enzyme-engineering-lab',
+  | 'enzyme-engineering-lab'
+  | 'distillation-lle',
   LabPadContent
 >;

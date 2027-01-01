@@ -55,6 +55,7 @@ export const ALL_LAB_IDS = [
   'clinical-karyotyping-cytogenetics',
   'plasmid-genetic-circuits',
   'enzyme-engineering-lab',
+  'distillation-lle',
   'full-patient-diagnostic-journey',
 ] as const;
 

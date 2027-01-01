@@ -20,6 +20,8 @@ export interface LabRegistryEntry {
   slug: string;
   title: { ar: string; en: string };
   domain: LabDomain;
+  /** Optional secondary catalog/roadmap tags (e.g. organic-biochem, analytical-chem). */
+  secondaryTags?: string[];
   standards: string[];
   /** True ONLY for microbiology / culture-media labs that use selective or differential media guides. */
   hasMediaGuide: boolean;
@@ -197,6 +199,21 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     },
     domain: 'molecular-biotech',
     standards: ['EC 1.11.1.6', 'EC 3.2.1.1', 'EC 3.4.22.32', 'EC 3.2.1.26', 'Michaelis–Menten'],
+    hasMediaGuide: false,
+    hasCalculator: true,
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
+  },
+  {
+    id: 'distillation-lle',
+    slug: 'distillation-lle',
+    title: {
+      ar: 'التقطير التجزيئي والاستخلاص السائل-السائل',
+      en: 'Fractional Distillation & Liquid-Liquid Extraction (#12)',
+    },
+    domain: 'analytical-chemistry',
+    secondaryTags: ['organic-biochem', 'analytical-chem'],
+    standards: ['Vigreux Column', 'Raoult Law', 'Azeotrope 95.6%', 'Acid-Base LLE', 'K_D Partition'],
     hasMediaGuide: false,
     hasCalculator: true,
     hasFullExamPhysics: true,

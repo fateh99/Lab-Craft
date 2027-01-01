@@ -91,6 +91,28 @@ export const REALITY_CREDITS: Record<string, RealityCreditEntry> = {
     },
     notes: 'Photorealistic DSLR-macro AI illustrative reference image; labeled in UI.',
   },
+  'distillation-setup': {
+    id: 'distillation-setup',
+    labId: 'distillation-lle',
+    path: 'distillation_setup_real_1798842849891.jpg',
+    sourceType: 'ai_illustrative',
+    title: {
+      ar: 'منظومة التقطير التجزيئي بعمود Vigreux',
+      en: 'Vigreux Fractional Distillation Apparatus',
+    },
+    notes: 'Photorealistic DSLR-macro AI illustrative reference image; labeled in UI.',
+  },
+  'lle-sep-funnel': {
+    id: 'lle-sep-funnel',
+    labId: 'distillation-lle',
+    path: 'lle_sep_funnel_real_1798842851298.jpg',
+    sourceType: 'ai_illustrative',
+    title: {
+      ar: 'قمع الفصل الزجاجي وحدود الطبقتين',
+      en: 'Separatory Funnel & Two-Phase Boundary',
+    },
+    notes: 'Photorealistic DSLR-macro AI illustrative reference image; labeled in UI.',
+  },
 };
 
 export const CATALOG_AI_COVER_DISCLOSURE = {

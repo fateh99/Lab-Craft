@@ -1,4 +1,5 @@
 import simMicroStreak from '../assets/images/micro_streak_photo_1798671045519.jpg';
+import simDistillationLle from '../assets/images/distillation_setup_real_1798842849891.jpg';
 import simFungalMycology from '../assets/images/sim_fungal_mycology_1795210786087.jpg';
 import simAnalyticalHplc from '../assets/images/sim_analytical_hplc_1795210786685.jpg';
 import simBiochemElisa from '../assets/images/sim_biochem_elisa_1795210786557.jpg';
@@ -219,6 +220,10 @@ export const SIMULATION_THUMBNAILS: Record<
   'enzyme-engineering-lab': {
     src: simEnzymeEngineering,
     fallbackGradient: 'from-slate-950 via-sky-950 to-emerald-900',
+  },
+  'distillation-lle': {
+    src: simDistillationLle,
+    fallbackGradient: 'from-slate-950 via-amber-950 to-sky-900',
   },
   'patient-diagnostic-journey': {
     src: simPatientDiagnosticJourney,

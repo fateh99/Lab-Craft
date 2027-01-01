@@ -2236,6 +2236,56 @@ export const MISSIONS: MissionDefinition[] = [
     ],
   },
   {
+    id: 'distillation-lle',
+    category: 'tests',
+    track: 'pharma-qc',
+    discipline: 'analytical-chemistry',
+    subCategories: ['analytical-chemistry', 'biochem-immunology'],
+    level: 'university',
+    secondaryLevels: ['beginner', 'professional'],
+    thumbnailKey: 'distillation-lle',
+    techniques: [
+      { ar: 'التقطير التجزيئي بعمود Vigreux ومنحنى T مقابل V', en: 'Vigreux Fractional Distillation & Live T vs V Curve' },
+      { ar: 'قمع الفصل (EtOAc / CH₂Cl₂) وتنفيس CO₂ وكسر المستحلب', en: 'Separatory Funnel (EtOAc / CH₂Cl₂), CO₂ Vent & Brine Rescue' },
+      { ar: 'Standard B (MagneticStirrerBeaker) و Standard A (TARE / Na₂SO₄)', en: 'Standard B (MagneticStirrerBeaker) & Standard A (TARE / Na₂SO₄)' },
+    ],
+    order: 53,
+    title: {
+      ar: 'التقطير التجزيئي والاستخلاص السائل-السائل',
+      en: 'Fractional Distillation & Liquid-Liquid Extraction (#12)',
+    },
+    subtitle: {
+      ar: 'فصل الإيثانول/الماء بعمود Vigreux ثم استخلاص حمض البنزويك بالتوازن الحمضي-القاعدي والتجفيف والوزن التحليلي',
+      en: 'Separate ethanol/water on a Vigreux column, extract benzoic acid via acid-base LLE, dry with Na₂SO₄, and weigh % Recovery',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 780,
+    estimatedMinutes: 15,
+    storyCase: {
+      ar: 'مختبر عضوي وتحليلي متكامل يدرّبك على تركيب منظومة التقطير التجزيئي وتجنب أخطاء الغليان والضغط، ثم استخلاص حمض البنزويك بين EtOAc أو CH₂Cl₂ والطور المائي مع كسر المستحلب وتحميضه وترسيبه ووزنه.',
+      en: 'An integrated organic & analytical lab teaching safe fractional distillation setup, acid-base LLE across EtOAc/CH₂Cl₂ flips, CO₂ venting, emulsion rescue, HCl crystallization, and anhydrous Na₂SO₄ drying.',
+    },
+    scientificBrief: {
+      ar: 'خمس مراحل تفاعلية: تركيب الحاضنة (أحجار الغليان، بصيلة الترمومتر، خراطيم IN/OUT)، تشغيل التقطير وقرص التسخين الدوّار، قمع الفصل وتنفيس CO₂ واختبار قطرة الماء، التحميض بـ MagneticStirrerBeaker ثم الميزان التحليلي TARE، ثم التقرير وجسر الواقع.',
+      en: 'Five tactile stages: fume-hood assembly, live rotary-dial distillation curve, separatory funnel extraction with CO₂ venting & water-drop test, Standard B acidification & Standard A balance weighing, and quantitative report + Reality Bridge.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تركيب منظومة التقطير التجزيئي بأمان وتحديد حد نقاوة الأزيوتروب (~95.6% w/w)',
+        en: 'Assemble fractional distillation safely and explain the ~95.6% w/w ethanol-water azeotrope limit',
+      },
+      {
+        ar: 'تنفيذ استخلاص حمضي-قاعدي مع تنفيس CO₂ وكسر المستحلب وتحديد الطبقة المائية بالكثافة',
+        en: 'Perform acid-base LLE with CO₂ venting, brine rescue, and density-based layer identification',
+      },
+      {
+        ar: 'حساب % Recovery وكفاءة الاستخلاص المتعدد q_n باستخدام معادلة التجزئة K_D',
+        en: 'Calculate % Recovery and multi-step extraction efficiency q_n via partition law K_D',
+      },
+    ],
+  },
+  {
     id: 'aspirin-synthesis-lab',
     category: 'tests',
     track: 'pharma-qc',

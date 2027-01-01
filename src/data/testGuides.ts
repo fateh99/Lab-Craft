@@ -26,6 +26,7 @@ export type TestStartGuideId =
   | 'aspirin-synthesis-lab'
   | 'plasmid-genetic-circuits'
   | 'enzyme-engineering-lab'
+  | 'distillation-lle'
   | 'rapid-biochem-id'
   | 'imvic-tsi-id'
   | 'ziehl-neelsen-afb'
@@ -906,6 +907,48 @@ export const TEST_START_GUIDES: Readonly<
     labTip: {
       ar: 'حافظ على الحمّام الثلجي (0–4 °C) أثناء الاستخلاص، ولا تنسَ زر TARE أو عامل التخفيف DF عند الحساب!',
       en: 'Keep extraction on ice (0–4 °C), never skip TARE, and remember DF in U/mL calculations!',
+    },
+  },
+  'distillation-lle': {
+    id: 'distillation-lle',
+    title: {
+      ar: 'التقطير التجزيئي والاستخلاص السائل-السائل',
+      en: 'Fractional Distillation & Liquid-Liquid Extraction (#12)',
+    },
+    objective: {
+      ar: 'فصل الإيثانول/الماء بعمود Vigreux بأمان، ثم استخلاص حمض البنزويك بالتوازن الحمضي-القاعدي والتجفيف بـ Na₂SO₄.',
+      en: 'Safely separate ethanol/water on a Vigreux column, extract benzoic acid via acid-base LLE, and dry with Na₂SO₄.',
+    },
+    steps: [
+      {
+        icon: 'flask',
+        ar: 'أضف أحجار الغليان، ثبّت العمود، حاذِ بصيلة الترمومتر للذراع الجانبي، وصل IN أسفل وOUT أعلى، وأبقِ التنفيس مفتوحاً.',
+        en: 'Add boiling chips, attach column, align thermometer bulb, connect IN bottom / OUT top, and keep vent open.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'شغّل قرص الوشاح الحراري، راقب ثبات الأزيوتروب، بدّل قوارير الاستقبال، وأوقف قبل الجفاف (<5 mL).',
+        en: 'Turn mantle dial, track azeotrope plateau, swap receiving flasks, and stop before dryness (<5 mL heel).',
+      },
+      {
+        icon: 'pipette',
+        ar: 'أغلق الصنبور، اسكب العضوي و5.0% w/v NaHCO₃، رجّ ونفّس CO₂، اختبر قطرة الماء، واجمع الطبقة المائية.',
+        en: 'Close stopcock, pour organic + 5.0% w/v NaHCO₃, shake & vent CO₂, run water-drop test, collect aqueous layer.',
+      },
+      {
+        icon: 'check',
+        ar: 'حمّض بـ 2.0 M HCl حتى pH ≤ 2.5 على المحرك المغناطيسي، صفّر الميزان (TARE) وزن Na₂SO₄ وحمض البنزويك.',
+        en: 'Acidify with 2.0 M HCl to pH ≤ 2.5, press TARE, weigh Na₂SO₄ & dried solid, and compute % Recovery.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'أحجار الغليان، العمود، الترمومتر، والخراطيم', en: 'Boiling Chips, Column, Thermometer & Hoses' },
+      { id: 'tap-equip', ar: 'قرص التسخين الدوّار ومحرك RPM المغناطيسي', en: 'Rotary Mantle Dial & Magnetic Stirrer RPM' },
+      { id: 'drag-drop', ar: 'الميزان التحليلي وقارب الوزن (Standard A)', en: 'Analytical Balance & Weigh Boat (Standard A)' },
+    ],
+    labTip: {
+      ar: 'نفّس CO₂ بعد كل رجّتين، لا تفتح الصنبور والسدادة مغلقة، وتحقّق من كثافة المذيب قبل جمع الطبقة!',
+      en: 'Vent CO₂ before 3 shakes, remove stopper before draining, and check solvent density before collecting!',
     },
   },
   'plasmid-genetic-circuits': {
@@ -2090,6 +2133,7 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'aspirin-synthesis-lab': 'aspirin-synthesis-lab',
   'plasmid-genetic-circuits': 'plasmid-genetic-circuits',
   'enzyme-engineering-lab': 'enzyme-engineering-lab',
+  'distillation-lle': 'distillation-lle',
   'rapid-biochem-id': 'rapid-biochem-id',
   'imvic-tsi-id': 'imvic-tsi-id',
   'ziehl-neelsen-afb': 'ziehl-neelsen-afb',
