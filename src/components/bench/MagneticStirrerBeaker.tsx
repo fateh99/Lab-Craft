@@ -1019,19 +1019,19 @@ export function MagneticStirrerBeakerSvg({
   }, [cx, funnelTipY, funnelTopW, liquidTopY, rpmNorm, spinning, swirlPhase, vortexDepth]);
 
   // Chassis dimensions (exact dark navy metallic Mobile Phase Prep silhouette!)
-  const chassisW = Math.max(168, beakerWidth + 46);
-  const chassisH = 60;
+  const chassisW = Math.max(170, beakerWidth + 48);
+  const chassisH = 64;
   const chassisX = cx - chassisW / 2;
   const chassisY = plateTopY + 6;
   const lcdX = chassisX + 10;
   const lcdW = chassisW - 64;
   const knobCx = chassisX + chassisW - 28;
-  const knobCy = chassisY + 34;
+  const knobCy = chassisY + 33;
 
   // Rotary knob LED arc math
   const knobNorm = Math.max(0, Math.min(1, rpm / Math.max(1, maxRpm)));
   const knobDeg = -135 + knobNorm * 270;
-  const knobR = 16.5;
+  const knobR = 15.5;
   const knobCirc = 2 * Math.PI * knobR;
   const knobTrackLen = knobCirc * (270 / 360);
   const knobActiveLen = knobTrackLen * knobNorm;
@@ -1111,6 +1111,7 @@ export function MagneticStirrerBeakerSvg({
         fill={`url(#msb-plate-${uid})`}
         stroke="#CBD5E1"
         strokeWidth="1.2"
+        pointerEvents="none"
       />
       <rect
         x={cx - beakerWidth * 0.28}
@@ -1120,10 +1121,11 @@ export function MagneticStirrerBeakerSvg({
         rx={1.1}
         fill="#CBD5E1"
         opacity="0.7"
+        pointerEvents="none"
       />
 
       {/* Frosted Back Glass Body */}
-      <path d={vesselClipPathD} fill="#FFFFFF" fillOpacity="0.52" />
+      <path d={vesselClipPathD} fill="#FFFFFF" fillOpacity="0.52" pointerEvents="none" />
 
       {/* Training-only dashed drop-zone rim highlight */}
       {highlightDropZone && (
@@ -1254,6 +1256,7 @@ export function MagneticStirrerBeakerSvg({
       {electrodeActive && (
         <g
           data-testid={testIds?.electrode}
+          pointerEvents={onElectrodePointerDown ? 'auto' : 'none'}
           style={onElectrodePointerDown ? { cursor: 'grab', touchAction: 'none' } : undefined}
           onPointerDown={onElectrodePointerDown}
           onPointerMove={onElectrodePointerMove}
@@ -1261,6 +1264,16 @@ export function MagneticStirrerBeakerSvg({
           onPointerCancel={onElectrodePointerCancel}
           onLostPointerCapture={onElectrodeLostPointerCapture}
         >
+          {/* Generous invisible thumb hitbox for undocking electrode */}
+          {onElectrodePointerDown && (
+            <rect
+              x={electrodeX - 18}
+              y={yTop - 24}
+              width={36}
+              height={Math.max(82, beakerHeight * 0.78 + 26)}
+              fill="transparent"
+            />
+          )}
           {/* Rim clamp */}
           <rect
             x={electrodeX - 7}
@@ -1337,12 +1350,15 @@ export function MagneticStirrerBeakerSvg({
           <text
             x={xLeft + 11}
             y={yTop + 21}
+            textAnchor="start"
             fill="#64748B"
             fontSize="6.4"
             fontFamily="JetBrains Mono, monospace"
             fontWeight="800"
             opacity="0.58"
             direction="ltr"
+            style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+            pointerEvents="none"
             className="pointer-events-none"
           >
             BORO 3.3
@@ -1350,12 +1366,15 @@ export function MagneticStirrerBeakerSvg({
           <text
             x={xLeft + 11}
             y={yTop + 29}
+            textAnchor="start"
             fill="#64748B"
             fontSize="6"
             fontFamily="JetBrains Mono, monospace"
             fontWeight="700"
             opacity="0.52"
             direction="ltr"
+            style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+            pointerEvents="none"
             className="pointer-events-none"
           >
             {`\u2066${maxVolumeMl} mL\u2069`}
@@ -1364,7 +1383,7 @@ export function MagneticStirrerBeakerSvg({
           {ticks.map((ml) => {
             const ty = liquidBottom - (ml / maxVolumeMl) * usableH;
             return (
-              <g key={ml} className="pointer-events-none">
+              <g key={ml} pointerEvents="none" className="pointer-events-none">
                 <line
                   x1={xRight - 13}
                   y1={ty}
@@ -1382,6 +1401,7 @@ export function MagneticStirrerBeakerSvg({
                   fontFamily="JetBrains Mono, monospace"
                   fontWeight="800"
                   direction="ltr"
+                  style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
                 >
                   {ml}
                 </text>
@@ -1392,7 +1412,11 @@ export function MagneticStirrerBeakerSvg({
       )}
 
       {/* Dark Navy Metallic MAGNETIC STIRRER Chassis (Canonical Mobile Phase Prep look!) */}
-      <g data-testid={testIds?.chassis ?? 'magnetic-stirrer-chassis'}>
+      <g
+        data-testid={testIds?.chassis ?? 'magnetic-stirrer-chassis'}
+        direction="ltr"
+        style={{ direction: 'ltr' }}
+      >
         <rect
           x={chassisX}
           y={chassisY}
@@ -1402,26 +1426,33 @@ export function MagneticStirrerBeakerSvg({
           fill={`url(#msb-chassis-${uid})`}
           stroke="#475569"
           strokeWidth="1.3"
+          pointerEvents="none"
         />
-        {/* Crisp Header Strip */}
+        {/* Crisp Header Strip — explicit LTR anchor prevents RTL spillover */}
         <text
-          x={chassisX + 11}
-          y={chassisY + 11}
+          x={chassisX + 9}
+          y={chassisY + 11.2}
+          textAnchor="start"
           fill="#38BDF8"
-          fontSize="6.4"
+          fontSize="5.9"
           fontFamily="JetBrains Mono, monospace"
           fontWeight="800"
           direction="ltr"
+          style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+          pointerEvents="none"
         >
           MAGNETIC STIRRER
         </text>
         <text
-          x={chassisX + chassisW - 11}
-          y={chassisY + 11}
+          x={chassisX + chassisW - 9}
+          y={chassisY + 11.2}
           textAnchor="end"
-          fill="#94A3B8"
-          fontSize="6.2"
+          fill="#CBD5E1"
+          fontSize="5.9"
           fontWeight="700"
+          direction="ltr"
+          style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+          pointerEvents="none"
         >
           {isAr ? 'محرك مغناطيسي رقمي' : 'Digital Stirrer'}
         </text>
@@ -1429,55 +1460,66 @@ export function MagneticStirrerBeakerSvg({
         {/* Dark LCD Readout Strip */}
         <rect
           x={lcdX}
-          y={chassisY + 15.5}
+          y={chassisY + 16}
           width={lcdW}
-          height={37}
+          height={39}
           rx={7.5}
           fill="#020617"
           stroke="#334155"
           strokeWidth="1"
+          pointerEvents="none"
         />
         {/* Live RPM */}
         <text
           x={lcdX + 6}
-          y={chassisY + 29}
-          fill="#64748B"
-          fontSize="6.2"
+          y={chassisY + 30.5}
+          textAnchor="start"
+          fill="#94A3B8"
+          fontSize="6.1"
           fontWeight="700"
+          direction="ltr"
+          style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+          pointerEvents="none"
         >
           {isAr ? 'السرعة' : 'SPEED'}
         </text>
         <text
           x={lcdX + lcdW - 6}
-          y={chassisY + 30}
+          y={chassisY + 31}
           textAnchor="end"
           data-testid={testIds?.rpmReadout ?? 'magnetic-stirrer-rpm-readout'}
           fill={rpm > 0 ? '#38BDF8' : '#94A3B8'}
-          fontSize="11.5"
+          fontSize="11.2"
           fontFamily="JetBrains Mono, monospace"
           fontWeight="800"
           direction="ltr"
+          style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+          pointerEvents="none"
         >
           {`\u2066${Math.round(rpm)} RPM\u2069`}
         </text>
         {/* Subtle horizontal LCD divider */}
         <line
           x1={lcdX + 5}
-          y1={chassisY + 34.5}
+          y1={chassisY + 36}
           x2={lcdX + lcdW - 5}
-          y2={chassisY + 34.5}
+          y2={chassisY + 36}
           stroke="#1E293B"
           strokeWidth="0.9"
+          pointerEvents="none"
         />
         {/* Volume (mL) */}
         <text
           x={lcdX + 6}
-          y={chassisY + 46}
+          y={chassisY + 48}
+          textAnchor="start"
           fill="#34D399"
-          fontSize="7.6"
+          fontSize="7.4"
           fontFamily="JetBrains Mono, monospace"
           fontWeight="800"
           direction="ltr"
+          style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+          pointerEvents="none"
         >
           {`\u2066${volumeMl >= 100 ? Math.round(volumeMl) : volumeMl.toFixed(1)} mL\u2069`}
         </text>
@@ -1485,13 +1527,15 @@ export function MagneticStirrerBeakerSvg({
         {showHeaterTemp && (
           <text
             x={lcdX + lcdW * 0.54}
-            y={chassisY + 46}
+            y={chassisY + 48}
             textAnchor="middle"
             fill="#FDBA74"
-            fontSize="7.2"
+            fontSize="7.1"
             fontFamily="JetBrains Mono, monospace"
             fontWeight="800"
             direction="ltr"
+            style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+            pointerEvents="none"
           >
             {`\u2066${heaterTempC.toFixed(0)} °C\u2069`}
           </text>
@@ -1499,13 +1543,15 @@ export function MagneticStirrerBeakerSvg({
         {/* Homogeneity % */}
         <text
           x={lcdX + lcdW - 6}
-          y={chassisY + 46}
+          y={chassisY + 48}
           textAnchor="end"
           fill={mixPct >= 85 ? '#34D399' : '#FCD34D'}
-          fontSize="7.6"
+          fontSize="7.4"
           fontFamily="JetBrains Mono, monospace"
           fontWeight="800"
           direction="ltr"
+          style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+          pointerEvents="none"
         >
           {`\u2066${mixPct}%\u2069`}
         </text>
@@ -1521,6 +1567,7 @@ export function MagneticStirrerBeakerSvg({
           aria-valuenow={Math.round(rpm)}
           aria-valuetext={`${Math.round(rpm)} RPM`}
           data-testid={testIds?.dial ?? 'magnetic-stirrer-rpm-dial'}
+          pointerEvents="auto"
           style={{ cursor: knobDragging ? 'grabbing' : 'grab', touchAction: 'none' }}
           onPointerDown={onKnobPointerDown}
           onPointerMove={onKnobPointerMove}
@@ -1531,14 +1578,15 @@ export function MagneticStirrerBeakerSvg({
           onClick={onKnobClick}
         >
           {/* Generous invisible hit area for mobile thumbs */}
-          <circle r="23" fill="transparent" />
+          <circle r="24" fill="transparent" />
           {highlightRpmKnob && (
             <circle
-              r="20.5"
+              r="19.5"
               fill="rgba(56,189,248,0.14)"
               stroke="#38BDF8"
               strokeWidth="1.4"
               strokeDasharray="3.5 2.5"
+              pointerEvents="none"
             />
           )}
           {/* LED track */}
@@ -1548,10 +1596,11 @@ export function MagneticStirrerBeakerSvg({
             r={knobR}
             fill="none"
             stroke="rgba(148,163,184,0.28)"
-            strokeWidth="3.4"
+            strokeWidth="3.2"
             strokeLinecap="round"
             strokeDasharray={`${knobTrackLen} ${knobCirc}`}
             transform="rotate(135)"
+            pointerEvents="none"
           />
           {knobActiveLen > 0.4 && (
             <circle
@@ -1560,42 +1609,47 @@ export function MagneticStirrerBeakerSvg({
               r={knobR}
               fill="none"
               stroke="#38BDF8"
-              strokeWidth="3.8"
+              strokeWidth="3.6"
               strokeLinecap="round"
               strokeDasharray={`${knobActiveLen} ${knobCirc}`}
               transform="rotate(135)"
               filter={rpm > 0 ? `url(#msb-cyan-glow-${uid})` : undefined}
+              pointerEvents="none"
             />
           )}
           {/* Machined knob */}
           <circle
             cx="0"
             cy="0"
-            r="12.2"
+            r="11.5"
             fill="#1E293B"
             stroke={knobDragging || rpm > 0 ? '#38BDF8' : '#64748B'}
             strokeWidth="1.4"
+            pointerEvents="none"
           />
-          <circle cx="0" cy="0" r="9.2" fill="#0F172A" opacity="0.72" />
-          <g transform={`rotate(${knobDeg})`}>
+          <circle cx="0" cy="0" r="8.6" fill="#0F172A" opacity="0.72" pointerEvents="none" />
+          <g transform={`rotate(${knobDeg})`} pointerEvents="none">
             <line
               x1="0"
-              y1="-3"
+              y1="-2.8"
               x2="0"
-              y2="-9.8"
+              y2="-9.2"
               stroke={rpm > 0 ? '#38BDF8' : '#CBD5E1'}
-              strokeWidth="2.5"
+              strokeWidth="2.4"
               strokeLinecap="round"
             />
           </g>
         </g>
         <text
           x={knobCx}
-          y={chassisY + chassisH - 2.6}
+          y={chassisY + chassisH - 3.6}
           textAnchor="middle"
-          fill="#94A3B8"
-          fontSize="5.2"
+          fill="#CBD5E1"
+          fontSize="5.4"
           fontWeight="700"
+          direction="ltr"
+          style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+          pointerEvents="none"
         >
           {isAr ? 'أدر القرص' : 'Turn'}
         </text>

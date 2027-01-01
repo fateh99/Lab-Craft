@@ -26,6 +26,7 @@ import {
 } from '../../components/common/RealityBridgeViewer';
 import { REALITY_CREDITS } from '../../data/realityCredits';
 import {
+  getSvgPoint,
   safeReleasePointerCapture,
   safeSetPointerCapture,
 } from '../../utils/svgInteraction';
@@ -294,6 +295,18 @@ interface HplcTactileBalanceStationProps {
   showToast: (msg: string) => void;
 }
 
+interface BalanceDragSession {
+  tool: 'boat' | 'spatula';
+  pointerId: number;
+  offsetX: number;
+  offsetY: number;
+  x: number;
+  y: number;
+  touchLift: number;
+  mode: 'none' | 'pour' | 'fine' | 'scoop-back';
+  warnedNoBoat: boolean;
+}
+
 const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
   preset,
   state,
@@ -318,12 +331,21 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
   const [dosingState, setDosingState] = useState<'none' | 'pour' | 'fine' | 'scoop-back'>('none');
   const [pourFlash, setPourFlash] = useState(false);
 
+  const dragRef = useRef<BalanceDragSession | null>(null);
   const doseTimerRef = useRef<number | null>(null);
   const flashTimerRef = useRef<number | null>(null);
   const activeStepRef = useRef(activeStep);
   activeStepRef.current = activeStep;
   const stateRef = useRef(state);
   stateRef.current = state;
+  const boatOnPanRef = useRef(boatOnPan);
+  boatOnPanRef.current = boatOnPan;
+  const onChangeMassRef = useRef(onChangeMass);
+  onChangeMassRef.current = onChangeMass;
+  const onTransferRef = useRef(onTransfer);
+  onTransferRef.current = onTransfer;
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
 
   const isSalt = activeStep === 'salt';
   const massG = isSalt ? state.saltMassG : state.sampleMassG;
@@ -355,11 +377,23 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
 
   const stopDosing = useCallback(() => {
     setDosingState('none');
+    if (dragRef.current) dragRef.current.mode = 'none';
     if (doseTimerRef.current !== null) {
       window.clearInterval(doseTimerRef.current);
       doseTimerRef.current = null;
     }
   }, []);
+
+  const resetDrag = useCallback(() => {
+    const prev = dragRef.current;
+    if (prev && svgRef.current) {
+      safeReleasePointerCapture(svgRef.current, prev.pointerId);
+    }
+    dragRef.current = null;
+    stopDosing();
+    setDragTool(null);
+    setDragPos(null);
+  }, [stopDosing]);
 
   useEffect(() => {
     return () => {
@@ -368,68 +402,223 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
     };
   }, [stopDosing]);
 
-  // Reset boat placement whenever preset switches
+  // Reset boat placement and any stale drag whenever preset switches
   useEffect(() => {
+    resetDrag();
     setBoatOnPan({ salt: false, sample: false });
     setActiveStep('salt');
-  }, [preset.id]);
+  }, [preset.id, resetDrag]);
 
-  const startDosingLoop = useCallback(
-    (mode: 'pour' | 'fine' | 'scoop-back') => {
-      setDosingState(mode);
-      if (doseTimerRef.current !== null) return;
-      doseTimerRef.current = window.setInterval(() => {
-        const step = activeStepRef.current;
-        const st = stateRef.current;
-        const isS = step === 'salt';
-        const curMass = isS ? st.saltMassG : st.sampleMassG;
-        const curTared = isS ? st.saltBalanceTared : st.sampleBalanceTared;
-        const curTransferred = isS ? st.saltTransferred : st.sampleTransferred;
-        if (curTransferred) return;
-        const coarse = isS ? 0.05 : 0.5;
-        const fine = isS ? 0.01 : 0.1;
-        const cap = isS ? 2.0 : 15.0;
-        if (mode === 'scoop-back') {
-          if (curMass <= 0) return;
-          const next = Number(Math.max(0, curMass - coarse).toFixed(3));
-          onChangeMass(step, next, !curTared);
-        } else {
-          const delta = mode === 'fine' ? fine : coarse;
-          const next = Number(Math.min(cap, curMass + delta).toFixed(3));
-          onChangeMass(step, next, !curTared);
-        }
-      }, 105);
-    },
-    [onChangeMass]
-  );
+  // Global window pointer cleanup so a canceled gesture never leaves dragging stuck
+  useEffect(() => {
+    const handleGlobalEnd = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d || d.pointerId !== e.pointerId) return;
+      resetDrag();
+    };
+    window.addEventListener('pointerup', handleGlobalEnd);
+    window.addEventListener('pointercancel', handleGlobalEnd);
+    return () => {
+      window.removeEventListener('pointerup', handleGlobalEnd);
+      window.removeEventListener('pointercancel', handleGlobalEnd);
+    };
+  }, [resetDrag]);
 
-  // Sync dosing timer whenever mode switches dynamically during spatula drag
-  const updateSpatulaZone = useCallback(
+  const startDosingLoop = useCallback((mode: 'pour' | 'fine' | 'scoop-back') => {
+    if (dragRef.current) dragRef.current.mode = mode;
+    setDosingState(mode);
+    if (doseTimerRef.current !== null) return;
+    doseTimerRef.current = window.setInterval(() => {
+      const activeMode = dragRef.current?.mode ?? 'none';
+      if (activeMode === 'none') return;
+      const step = activeStepRef.current;
+      const st = stateRef.current;
+      const isS = step === 'salt';
+      const curMass = isS ? st.saltMassG : st.sampleMassG;
+      const curTared = isS ? st.saltBalanceTared : st.sampleBalanceTared;
+      const curTransferred = isS ? st.saltTransferred : st.sampleTransferred;
+      if (curTransferred) return;
+      const coarse = isS ? 0.05 : 0.5;
+      const fine = isS ? 0.01 : 0.1;
+      const cap = isS ? 2.0 : 15.0;
+      if (activeMode === 'scoop-back') {
+        if (curMass <= 0) return;
+        const next = Number(Math.max(0, curMass - coarse).toFixed(3));
+        onChangeMassRef.current(step, next, !curTared);
+      } else {
+        const delta = activeMode === 'fine' ? fine : coarse;
+        const next = Number(Math.min(cap, curMass + delta).toFixed(3));
+        onChangeMassRef.current(step, next, !curTared);
+      }
+    }, 105);
+  }, []);
+
+  const evaluateSpatulaZone = useCallback(
     (x: number, y: number) => {
-      if (transferred || !isOnPan) {
+      const d = dragRef.current;
+      if (!d || d.tool !== 'spatula') return;
+      const step = activeStepRef.current;
+      const st = stateRef.current;
+      const isS = step === 'salt';
+      const curTransferred = isS ? st.saltTransferred : st.sampleTransferred;
+      const curOnPan = boatOnPanRef.current[step];
+      const curMass = isS ? st.saltMassG : st.sampleMassG;
+
+      if (curTransferred) {
         stopDosing();
         return;
       }
-      // Over weigh boat on pan -> pour (or fine micro-dose near top of draft shield)
-      if (x >= 164 && x <= 278 && y >= 42 && y <= 146) {
-        const mode = y < 90 ? 'fine' : 'pour';
-        if (dosingState !== mode) {
+
+      // Over balance draft-shield chamber -> pour (or fine micro-dose near upper half)
+      const overChamber = x >= 132 && x <= 302 && y >= 24 && y <= 152;
+      if (overChamber) {
+        if (!curOnPan) {
           stopDosing();
+          if (!d.warnedNoBoat) {
+            d.warnedNoBoat = true;
+            showToastRef.current(
+              isAr ? 'ضع قارب الوزن على الكفة أولاً!' : 'Place the weigh boat on the pan first!'
+            );
+          }
+          return;
+        }
+        const mode = y < 86 ? 'fine' : 'pour';
+        if (d.mode !== mode) {
           startDosingLoop(mode);
         }
         return;
       }
-      // Over reagent jar -> overshoot scoop-back
-      if (x <= 104 && y >= 54 && y <= 168 && massG > 0) {
-        if (dosingState !== 'scoop-back') {
-          stopDosing();
+
+      // Over reagent/sample jar -> overshoot scoop-back
+      if (x <= 112 && y >= 48 && y <= 178 && curMass > 0) {
+        if (d.mode !== 'scoop-back') {
           startDosingLoop('scoop-back');
         }
         return;
       }
+
       stopDosing();
     },
-    [dosingState, isOnPan, massG, startDosingLoop, stopDosing, transferred]
+    [isAr, startDosingLoop, stopDosing]
+  );
+
+  const handleStepTransfer = useCallback(
+    (step: 'salt' | 'sample') => {
+      onTransferRef.current(step);
+      setPourFlash(true);
+      if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = window.setTimeout(() => setPourFlash(false), 680);
+      showToastRef.current(
+        step === 'salt'
+          ? isAr
+            ? 'تم نقل الملح إلى كأس الاستخلاص — انتقل تلقائياً للمصدر الحيوي!'
+            : 'Buffer salt transferred — switched to raw sample!'
+          : isAr
+            ? 'تم نقل المصدر الحيوي إلى كأس الاستخلاص بنجاح!'
+            : 'Biological sample transferred to beaker!'
+      );
+      if (step === 'salt' && !stateRef.current.sampleTransferred) {
+        setActiveStep('sample');
+      }
+    },
+    [isAr]
+  );
+
+  // Boat & spatula resting coordinates (inside widened viewBox 0 0 392 246)
+  const boatHomeX = isOnPan ? 220 : 344;
+  const boatHomeY = isOnPan ? 120 : 126;
+  const spatHomeX = 58;
+  const spatHomeY = 66;
+
+  const beginDrag = useCallback(
+    (tool: 'boat' | 'spatula', e: React.PointerEvent<SVGGElement>) => {
+      const svg = svgRef.current;
+      if (!svg) return;
+      if (dragRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const pt = getSvgPoint(svg, e.clientX, e.clientY);
+      const lift = e.pointerType === 'touch' ? 14 : 0;
+      const hx = tool === 'boat' ? boatHomeX : spatHomeX;
+      const hy = tool === 'boat' ? boatHomeY : spatHomeY;
+      // Keep item responsive right under finger (clamped offset prevents wild jump)
+      const offsetX = Math.max(-24, Math.min(24, pt.x - hx));
+      const offsetY = Math.max(-18, Math.min(18, pt.y - hy));
+      const nx = pt.x - offsetX;
+      const ny = pt.y - offsetY - lift;
+
+      safeSetPointerCapture(svg, e.pointerId);
+      dragRef.current = {
+        tool,
+        pointerId: e.pointerId,
+        offsetX,
+        offsetY,
+        x: nx,
+        y: ny,
+        touchLift: lift,
+        mode: 'none',
+        warnedNoBoat: false,
+      };
+      setDragTool(tool);
+      setDragPos({ x: nx, y: ny });
+      if (tool === 'spatula') {
+        evaluateSpatulaZone(nx, ny);
+      }
+    },
+    [boatHomeX, boatHomeY, evaluateSpatulaZone]
+  );
+
+  const handleSvgPointerMove = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      const d = dragRef.current;
+      const svg = svgRef.current;
+      if (!d || !svg || d.pointerId !== e.pointerId) return;
+      const pt = getSvgPoint(svg, e.clientX, e.clientY);
+      const nx = Math.max(18, Math.min(374, pt.x - d.offsetX));
+      const ny = Math.max(16, Math.min(230, pt.y - d.offsetY - d.touchLift));
+      d.x = nx;
+      d.y = ny;
+      setDragPos({ x: nx, y: ny });
+      if (d.tool === 'spatula') {
+        evaluateSpatulaZone(nx, ny);
+      }
+    },
+    [evaluateSpatulaZone]
+  );
+
+  const finishSvgDrag = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      const d = dragRef.current;
+      const svg = svgRef.current;
+      if (!d || d.pointerId !== e.pointerId) return;
+      if (svg) safeReleasePointerCapture(svg, e.pointerId);
+
+      const step = activeStepRef.current;
+      const st = stateRef.current;
+      const curOnPan = boatOnPanRef.current[step];
+      const curMass = step === 'salt' ? st.saltMassG : st.sampleMassG;
+
+      if (d.tool === 'boat' && e.type === 'pointerup') {
+        // Forgiving drop onto balance pan
+        if (!curOnPan && d.x >= 128 && d.x <= 308 && d.y >= 26 && d.y <= 168) {
+          setBoatOnPan((prev) => ({ ...prev, [step]: true }));
+        } else if (curOnPan && d.y >= 170 && d.x >= 108 && d.x <= 336) {
+          if (curMass > 0) {
+            handleStepTransfer(step);
+          } else {
+            showToastRef.current(
+              isAr ? 'أضف المادة بالملعقة قبل النقل!' : 'Scoop powder/sample with the spatula first!'
+            );
+          }
+        }
+      }
+
+      dragRef.current = null;
+      stopDosing();
+      setDragTool(null);
+      setDragPos(null);
+    },
+    [handleStepTransfer, isAr, stopDosing]
   );
 
   const displayedG = !isOnPan
@@ -449,35 +638,32 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
           ? '#FCD34D'
           : '#38BDF8';
 
-  const statusText = transferred
+  const lcdShortStatus = transferred
     ? isAr
-      ? '✓ تم النقل للدورق'
+      ? '✓ تم النقل'
       : '✓ Transferred'
     : !isOnPan
       ? isAr
-        ? 'ضع القارب على الكفة'
-        : 'Place boat on pan'
+        ? 'بانتظار القارب'
+        : 'Awaiting boat'
       : !tared
         ? isAr
-          ? 'اضغط \u2066TARE\u2069 (شامل القارب)'
-          : 'Press TARE (incl. boat)'
+          ? 'غير مُصفّر · اضغط TARE'
+          : 'NOT TARED · TAP TARE'
         : isAr
           ? 'صافٍ · مُصفّر'
           : 'NET · TARED';
 
-  // Boat resting coordinates
-  const boatHomeX = isOnPan ? 220 : 342;
-  const boatHomeY = isOnPan ? 120 : 128;
   const boatX = dragTool === 'boat' && dragPos ? dragPos.x : boatHomeX;
   const boatY = dragTool === 'boat' && dragPos ? dragPos.y : boatHomeY;
-  const overChute = dragTool === 'boat' && dragPos && dragPos.y >= 174 && dragPos.x >= 120 && dragPos.x <= 320;
+  const overPan = dragTool === 'boat' && !isOnPan && dragPos !== null && dragPos.x >= 128 && dragPos.x <= 308 && dragPos.y >= 26 && dragPos.y <= 168;
+  const overChute = dragTool === 'boat' && isOnPan && dragPos !== null && dragPos.y >= 170 && dragPos.x >= 108 && dragPos.x <= 336;
   const boatTilt = overChute ? -34 : 0;
 
-  // Spatula resting coordinates
-  const spatX = dragTool === 'spatula' && dragPos ? dragPos.x : 60;
-  const spatY = dragTool === 'spatula' && dragPos ? dragPos.y : 72;
+  const spatX = dragTool === 'spatula' && dragPos ? dragPos.x : spatHomeX;
+  const spatY = dragTool === 'spatula' && dragPos ? dragPos.y : spatHomeY;
 
-  // Determine training GhostDragCue
+  // Determine training GhostDragCue (strictly hidden in Exam Mode!)
   const nextCue: 'boat-to-pan' | 'tare' | 'spatula-to-boat' | 'boat-to-chute' | null =
     isExam || transferred
       ? null
@@ -489,32 +675,78 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
             ? 'spatula-to-boat'
             : 'boat-to-chute';
 
-  const handleStepTransfer = useCallback(
-    (step: 'salt' | 'sample') => {
-      onTransfer(step);
-      setPourFlash(true);
-      if (flashTimerRef.current !== null) window.clearTimeout(flashTimerRef.current);
-      flashTimerRef.current = window.setTimeout(() => setPourFlash(false), 650);
-      showToast(
-        step === 'salt'
-          ? isAr
-            ? 'تم نقل الملح إلى كأس الاستخلاص — انتقل تلقائياً للمصدر الحيوي!'
-            : 'Buffer salt transferred — switched to raw sample!'
-          : isAr
-            ? 'تم نقل المصدر الحيوي إلى كأس الاستخلاص بنجاح!'
-            : 'Biological sample transferred to beaker!'
-      );
-      if (step === 'salt' && !state.sampleTransferred) {
-        setActiveStep('sample');
-      }
-    },
-    [isAr, onTransfer, showToast, state.sampleTransferred]
-  );
-
   // Subtle mound visual inside weigh boat
   const moundRatio = Math.min(1.15, massG / Math.max(0.2, targetG));
   const moundColor = isSalt ? '#F8FAFC' : preset.accentHex;
   const grainColor = isSalt ? '#E2E8F0' : preset.accentHex;
+
+  // Dynamic font fit for biological source labels inside widened 80px boat
+  const boatFontSize = boatDisplayLabel.length > 13 ? 6.4 : 7.0;
+
+  const renderWeighBoat = () => (
+    <g
+      data-testid="enzyme-weigh-boat"
+      transform={`translate(${boatX}, ${boatY}) rotate(${boatTilt})`}
+      filter={dragTool === 'boat' ? 'url(#enz-bal-shadow)' : undefined}
+      style={{ cursor: dragTool === 'boat' ? 'grabbing' : 'grab', touchAction: 'none' }}
+      onPointerDown={(e) => beginDrag('boat', e)}
+      pointerEvents={dragTool === 'boat' ? 'none' : 'auto'}
+    >
+      {/* Generous invisible thumb hit area (>= 44x44 effective px on 390px phone!) */}
+      <rect x={-46} y={-28} width={92} height={52} rx={8} fill="transparent" />
+      {/* Powder / sample mound */}
+      {massG > 0 && (
+        <path
+          d={`M -25 -2 Q 0 ${-6 - moundRatio * 18} 25 -2 Z`}
+          fill={moundColor}
+          stroke="#94A3B8"
+          strokeWidth={0.9}
+          pointerEvents="none"
+        />
+      )}
+      {/* Widened boat tray so Arabic labels like الكوسا الطازجة sit comfortably inside */}
+      <path
+        d="M -40 -2 L 40 -2 L 34 11 Q 0 13 -34 11 Z"
+        fill="#CBD5E1"
+        stroke={!isExam && withinTarget ? '#10B981' : '#475569'}
+        strokeWidth={!isExam && withinTarget ? 2.2 : 1.3}
+        pointerEvents="none"
+      />
+      <text
+        x={0}
+        y={7.6}
+        textAnchor="middle"
+        fontSize={boatFontSize}
+        fontWeight={900}
+        fill="#0F172A"
+        direction="ltr"
+        style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+        pointerEvents="none"
+      >
+        {boatDisplayLabel}
+      </text>
+    </g>
+  );
+
+  const renderSpatula = () => (
+    <g
+      data-testid="enzyme-spatula"
+      transform={`translate(${spatX}, ${spatY}) rotate(${dosingState === 'pour' || dosingState === 'fine' ? 28 : dosingState === 'scoop-back' ? -24 : 0})`}
+      filter={dragTool === 'spatula' ? 'url(#enz-bal-shadow)' : undefined}
+      style={{ cursor: dragTool === 'spatula' ? 'grabbing' : 'grab', touchAction: 'none' }}
+      onPointerDown={(e) => beginDrag('spatula', e)}
+      pointerEvents={dragTool === 'spatula' ? 'none' : 'auto'}
+    >
+      {/* Generous touch target (>= 44x44 effective px) */}
+      <rect x={-38} y={-23} width={76} height={46} rx={8} fill="transparent" />
+      {/* Stainless handle */}
+      <rect x={-26} y={-3} width={44} height={6} rx={3} fill="#94A3B8" stroke="#475569" strokeWidth={1.1} pointerEvents="none" />
+      {/* Spoon bowl */}
+      <ellipse cx={22} cy={0} rx={10.5} ry={5.2} fill="#E2E8F0" stroke="#475569" strokeWidth={1.1} pointerEvents="none" />
+      {/* Loaded mound on spatula */}
+      <path d="M 13.5 -1 Q 22 -10 30.5 -1 Z" fill={moundColor} stroke="#94A3B8" strokeWidth={0.7} pointerEvents="none" />
+    </g>
+  );
 
   return (
     <div
@@ -552,9 +784,7 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
             type="button"
             data-testid={`balance-step-${tab.id}`}
             onClick={() => {
-              stopDosing();
-              setDragTool(null);
-              setDragPos(null);
+              resetDrag();
               setActiveStep(tab.id);
             }}
             className={`flex-1 min-w-0 rounded-lg px-2 py-1.5 text-[10.5px] sm:text-[11px] font-extrabold cursor-pointer flex items-center justify-center gap-1 transition-colors ${
@@ -580,12 +810,16 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
         ))}
       </div>
 
-      {/* Interactive HPLC Analytical Balance SVG (Standard A — ZERO flat dosing buttons!) */}
+      {/* Interactive HPLC Analytical Balance SVG (Standard A — pan-y on empty space!) */}
       <svg
         ref={svgRef}
-        viewBox="0 0 380 236"
+        viewBox="0 0 392 246"
         preserveAspectRatio="xMidYMid meet"
-        className="w-full min-h-[218px] sm:min-h-[232px] rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50 via-slate-100/70 to-slate-200/70 select-none"
+        style={{ touchAction: 'pan-y', direction: 'ltr' }}
+        onPointerMove={handleSvgPointerMove}
+        onPointerUp={finishSvgDrag}
+        onPointerCancel={finishSvgDrag}
+        className="w-full min-h-[222px] sm:min-h-[242px] rounded-xl border border-slate-200 bg-gradient-to-b from-slate-50 via-slate-100/70 to-slate-200/70 select-none"
       >
         <defs>
           <linearGradient id="enz-bal-body" x1="0" y1="0" x2="0" y2="1">
@@ -594,25 +828,26 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
             <stop offset="100%" stopColor="#CBD5E1" />
           </linearGradient>
           <linearGradient id="enz-bal-glass" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.62" />
-            <stop offset="50%" stopColor="#E0F2FE" stopOpacity="0.16" />
-            <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0.48" />
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.58" />
+            <stop offset="50%" stopColor="#E0F2FE" stopOpacity="0.14" />
+            <stop offset="100%" stopColor="#CBD5E1" stopOpacity="0.44" />
           </linearGradient>
+          <filter id="enz-bal-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#0F172A" floodOpacity="0.24" />
+          </filter>
           <marker id="enz-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
             <path d="M 0 0 L 10 5 L 0 10 z" fill="#0EA5E9" />
           </marker>
         </defs>
 
         {/* Benchtop horizon line */}
-        <line x1={0} y1={184} x2={380} y2={184} stroke="#CBD5E1" strokeWidth={1.5} />
+        <line x1={0} y1={184} x2={392} y2={184} stroke="#CBD5E1" strokeWidth={1.5} pointerEvents="none" />
 
-        {/* === LEFT: REAGENT / SAMPLE JAR === */}
-        <g>
-          {/* Jar shadow */}
-          <ellipse cx={60} cy={176} rx={36} ry={5} fill="rgba(15,23,42,0.14)" />
-          {/* Jar contents */}
+        {/* === LEFT: REAGENT / SAMPLE JAR (purely decorative drop zone!) === */}
+        <g pointerEvents="none">
+          <ellipse cx={58} cy={176} rx={36} ry={5} fill="rgba(15,23,42,0.14)" />
           <rect
-            x={26}
+            x={24}
             y={114}
             width={68}
             height={58}
@@ -621,41 +856,52 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
           />
           {!isSalt && (
             <>
-              <circle cx={42} cy={148} r={7} fill={preset.accentHex} opacity={0.7} />
-              <circle cx={60} cy={156} r={8.5} fill={preset.accentHex} opacity={0.8} />
-              <circle cx={78} cy={145} r={6.5} fill={preset.accentHex} opacity={0.65} />
-              <circle cx={52} cy={132} r={6} fill={preset.accentHex} opacity={0.55} />
-              <circle cx={72} cy={128} r={5.5} fill={preset.accentHex} opacity={0.6} />
+              <circle cx={40} cy={148} r={7} fill={preset.accentHex} opacity={0.7} />
+              <circle cx={58} cy={156} r={8.5} fill={preset.accentHex} opacity={0.8} />
+              <circle cx={76} cy={145} r={6.5} fill={preset.accentHex} opacity={0.65} />
+              <circle cx={50} cy={132} r={6} fill={preset.accentHex} opacity={0.55} />
+              <circle cx={70} cy={128} r={5.5} fill={preset.accentHex} opacity={0.6} />
             </>
           )}
-          {/* Glass jar silhouette */}
           <rect
-            x={24}
+            x={22}
             y={86}
             width={72}
             height={88}
             rx={10}
             fill="url(#enz-bal-glass)"
-            stroke="#64748B"
-            strokeWidth={1.8}
+            stroke={dragTool === 'spatula' && massG > 0 && dosingState === 'scoop-back' ? '#0EA5E9' : '#64748B'}
+            strokeWidth={dragTool === 'spatula' && massG > 0 && dosingState === 'scoop-back' ? 2.4 : 1.8}
           />
-          {/* Open jar rim */}
-          <rect x={28} y={78} width={64} height={9} rx={3} fill="#CBD5E1" stroke="#475569" strokeWidth={1.3} />
-          {/* Jar label */}
-          <rect x={30} y={118} width={60} height={26} rx={4} fill="#FFFFFF" stroke="#94A3B8" strokeWidth={0.9} opacity={0.94} />
-          <text x={60} y={134} textAnchor="middle" fontSize={9} fontWeight={800} fill="#0F172A">
-            {jarLabel.slice(0, 14)}
+          <rect x={26} y={78} width={64} height={9} rx={3} fill="#CBD5E1" stroke="#475569" strokeWidth={1.3} />
+          <rect x={27} y={118} width={62} height={26} rx={4} fill="#FFFFFF" stroke="#94A3B8" strokeWidth={0.9} opacity={0.94} />
+          <text
+            x={58}
+            y={134}
+            textAnchor="middle"
+            fontSize={jarLabel.length > 12 ? 7.4 : 8.5}
+            fontWeight={800}
+            fill="#0F172A"
+            direction="ltr"
+            style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+          >
+            {jarLabel}
           </text>
-          <text x={60} y={189} textAnchor="middle" fontSize={7.8} fontWeight={700} fill="#475569">
-            {isAr ? 'اسحب الملعقة هنا للاسترجاع' : 'Jar (scoop back here)'}
+          {/* Wide padded scoop-back caption badge (never collides with balance or jar edges!) */}
+          <rect x={6} y={190} width={106} height={29} rx={7} fill="#F1F5F9" stroke="#CBD5E1" strokeWidth={1} />
+          <text x={59} y={202.5} textAnchor="middle" fontSize={7.6} fontWeight={800} fill="#334155" direction="ltr">
+            {isAr ? 'اسحب الملعقة هنا' : 'Scoop back over'}
+          </text>
+          <text x={59} y={213.5} textAnchor="middle" fontSize={7.6} fontWeight={800} fill="#475569" direction="ltr">
+            {isAr ? 'للاسترجاع' : 'the reagent jar'}
           </text>
         </g>
 
-        {/* === CENTER: HPLC DRAFT-SHIELD ANALYTICAL BALANCE === */}
-        <g>
-          {/* Side resting ledge for Weigh Boat */}
-          <rect x={312} y={132} width={60} height={7} rx={3} fill="#CBD5E1" stroke="#94A3B8" strokeWidth={1} />
-          <text x={342} y={150} textAnchor="middle" fontSize={7.5} fontWeight={700} fill="#475569">
+        {/* === CENTER: HPLC DRAFT-SHIELD ANALYTICAL BALANCE (non-interactive housing!) === */}
+        <g pointerEvents="none">
+          {/* Side resting ledge for Weigh Boat (widened) */}
+          <rect x={306} y={132} width={76} height={7} rx={3} fill="#CBD5E1" stroke="#94A3B8" strokeWidth={1} />
+          <text x={344} y={151} textAnchor="middle" fontSize={7.8} fontWeight={800} fill="#475569" direction="ltr">
             {isAr ? 'رف القارب' : 'Boat Tray'}
           </text>
 
@@ -667,31 +913,59 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
             height={102}
             rx={8}
             fill="url(#enz-bal-glass)"
-            stroke="#94A3B8"
-            strokeWidth={1.8}
+            stroke={overPan ? (isExam ? '#64748B' : '#10B981') : '#94A3B8'}
+            strokeWidth={overPan ? 2.4 : 1.8}
+            strokeDasharray={overPan ? '5 3' : undefined}
           />
-          {/* Draft shield upper door opening rail */}
           <line x1={148} y1={34} x2={292} y2={34} stroke="#FFFFFF" strokeWidth={2.5} opacity={0.75} />
-          <line x1={146} y1={90} x2={294} y2={90} stroke="#38BDF8" strokeWidth={0.9} strokeDasharray="3 3" opacity={dosingState === 'fine' ? 0.9 : 0.25} />
+          <line
+            x1={146}
+            y1={86}
+            x2={294}
+            y2={86}
+            stroke="#38BDF8"
+            strokeWidth={1}
+            strokeDasharray="3 3"
+            opacity={dosingState === 'fine' ? 0.95 : 0.35}
+          />
           {!isExam && (
-            <text x={220} y={47} textAnchor="middle" fontSize={7.4} fontWeight={800} fill="#0369A1" opacity={0.85}>
-              {isAr ? `منطقة دقيقة (فوق الخط)` : 'Fine dose zone (above line)'}
+            <text x={220} y={46} textAnchor="middle" fontSize={7.5} fontWeight={800} fill="#0369A1" opacity={0.9} direction={isAr ? 'rtl' : 'ltr'}>
+              {isAr ? 'منطقة دقيقة (فوق الخط)' : 'Fine dose zone (above line)'}
             </text>
           )}
-          {/* Target pill inside chamber (training ONLY) */}
+          {/* Target pill above chamber (training ONLY, isolated LTR value) */}
           {!isExam && (
             <g>
-              <rect x={166} y={10} width={108} height={16} rx={8} fill="#E0F2FE" stroke="#7DD3FC" strokeWidth={1} />
-              <text x={220} y={21} textAnchor="middle" fontSize={8.2} fontWeight={800} fill="#0369A1">
-                {isAr
-                  ? `الهدف: \u2066${targetG.toFixed(isSalt ? 2 : 1)} g\u2069`
-                  : `\u2066Target: ${targetG.toFixed(isSalt ? 2 : 1)} g\u2069`}
+              <rect x={162} y={7} width={116} height={18} rx={9} fill="#E0F2FE" stroke="#7DD3FC" strokeWidth={1} />
+              <text x={220} y={19} textAnchor="middle" fontSize={8.4} fontWeight={800} fill="#0369A1" direction={isAr ? 'rtl' : 'ltr'}>
+                {isAr ? (
+                  <>
+                    <tspan>{'الهدف: '}</tspan>
+                    <tspan direction="ltr" fontFamily="JetBrains Mono, monospace">
+                      {`${targetG.toFixed(isSalt ? 2 : 1)} g`}
+                    </tspan>
+                  </>
+                ) : (
+                  <tspan direction="ltr" fontFamily="JetBrains Mono, monospace">
+                    {`Target: ${targetG.toFixed(isSalt ? 2 : 1)} g`}
+                  </tspan>
+                )}
+              </text>
+            </g>
+          )}
+
+          {/* Open-space pan prompt pill cleanly ABOVE pan (never collides with LCD or jar!) */}
+          {!isOnPan && !transferred && (
+            <g>
+              <rect x={156} y={62} width={128} height={17} rx={8.5} fill="#F8FAFC" fillOpacity={0.92} stroke="#94A3B8" strokeWidth={0.9} strokeDasharray="3 2" />
+              <text x={220} y={73.5} textAnchor="middle" fontSize={7.8} fontWeight={800} fill="#334155" direction="ltr">
+                {isAr ? 'ضع القارب على الكفة' : 'Place weigh boat on pan'}
               </text>
             </g>
           )}
 
           {/* Weighing Pan */}
-          <ellipse cx={220} cy={126} rx={44} ry={5} fill="#94A3B8" stroke="#475569" strokeWidth={1.2} />
+          <ellipse cx={220} cy={126} rx={46} ry={5} fill="#94A3B8" stroke="#475569" strokeWidth={1.2} />
           <rect x={213} y={126} width={14} height={6} fill="#64748B" />
 
           {/* Balance Metallic Chassis */}
@@ -708,105 +982,125 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
           <text
             x={135}
             y={141.5}
-            fontSize={6.2}
+            textAnchor="start"
+            fontSize={6.1}
             fontFamily="JetBrains Mono, monospace"
             fontWeight={800}
             fill="#475569"
             direction="ltr"
+            style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
           >
-            {`\u2066ANALYTICAL BALANCE · ±0.001 g\u2069`}
+            {'ANALYTICAL BALANCE · ±0.001 g'}
           </text>
 
           {/* Dark High-Contrast LCD */}
           <rect x={133} y={145} width={126} height={28} rx={6} fill="#020617" stroke="#334155" strokeWidth={1} />
           <text
-            x={140}
+            x={141}
             y={159.5}
-            fontSize={12.5}
+            textAnchor="start"
+            fontSize={12.4}
             fontFamily="JetBrains Mono, monospace"
             fontWeight={800}
             fill={lcdColor}
             direction="ltr"
+            style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
             data-testid="enzyme-balance-display"
           >
-            {`\u2066${displayedG.toFixed(3)} g\u2069`}
+            {`${displayedG.toFixed(3)} g`}
           </text>
           <text
-            x={140}
+            x={141}
             y={169.5}
-            fontSize={6.5}
+            textAnchor="start"
+            fontSize={6.3}
             fontWeight={700}
             fill="#94A3B8"
+            direction="ltr"
+            style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
           >
-            {statusText}
+            {lcdShortStatus}
           </text>
+        </g>
 
-          {/* Physical Clickable TARE Key */}
-          <g
-            data-testid="enzyme-balance-tare"
-            role="button"
-            tabIndex={0}
-            aria-label="TARE"
-            style={{ cursor: 'pointer' }}
-            onClick={() => {
-              if (!isOnPan) {
-                showToast(isAr ? 'ضع قارب الوزن على الكفة أولاً قبل TARE!' : 'Place the weigh boat on the pan first!');
-                return;
-              }
+        {/* Physical Clickable TARE Key (separate interactive layer — NOT swallowed by SVG capture!) */}
+        <g
+          data-testid="enzyme-balance-tare"
+          role="button"
+          tabIndex={0}
+          aria-label="TARE"
+          pointerEvents="auto"
+          style={{ cursor: 'pointer', touchAction: 'manipulation' }}
+          onPointerDown={(e) => {
+            e.stopPropagation();
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            if (!isOnPan) {
+              showToast(
+                isAr
+                  ? 'ضع قارب الوزن على الكفة أولاً قبل TARE!'
+                  : 'Place the weigh boat on the pan first!'
+              );
+              return;
+            }
+            onTare(activeStep);
+          }}
+          onKeyDown={(e) => {
+            if ((e.key === 'Enter' || e.key === ' ') && isOnPan) {
+              e.preventDefault();
               onTare(activeStep);
-            }}
-            onKeyDown={(e) => {
-              if ((e.key === 'Enter' || e.key === ' ') && isOnPan) {
-                e.preventDefault();
-                onTare(activeStep);
-              }
-            }}
+            }
+          }}
+        >
+          {/* Generous invisible tap target */}
+          <rect x={261} y={141} width={52} height={36} rx={8} fill="transparent" />
+          <rect
+            x={265}
+            y={145}
+            width={43}
+            height={28}
+            rx={7}
+            fill={tared ? '#059669' : isOnPan ? '#0EA5E9' : '#64748B'}
+            stroke={tared ? '#047857' : isOnPan ? '#7DD3FC' : '#475569'}
+            strokeWidth={isOnPan && !tared ? 2.2 : 1.2}
+          />
+          <text
+            x={286.5}
+            y={162.5}
+            textAnchor="middle"
+            fontSize={9}
+            fontFamily="JetBrains Mono, monospace"
+            fontWeight={900}
+            fill="#FFFFFF"
+            direction="ltr"
+            pointerEvents="none"
           >
-            <rect
-              x={265}
-              y={145}
-              width={43}
-              height={28}
-              rx={7}
-              fill={tared ? '#059669' : isOnPan ? '#0EA5E9' : '#64748B'}
-              stroke={tared ? '#047857' : isOnPan ? '#7DD3FC' : '#475569'}
-              strokeWidth={isOnPan && !tared ? 2.2 : 1.2}
-            />
-            <text
-              x={286.5}
-              y={162.5}
-              textAnchor="middle"
-              fontSize={9}
-              fontFamily="JetBrains Mono, monospace"
-              fontWeight={900}
-              fill="#FFFFFF"
-              direction="ltr"
-            >
-              TARE
-            </text>
-          </g>
+            TARE
+          </text>
         </g>
 
         {/* === BOTTOM TRANSFER CHUTE TO EXTRACTION BEAKER === */}
-        <g>
+        <g pointerEvents="none">
           <rect
             x={124}
             y={192}
-            width={192}
+            width={198}
             height={34}
             rx={10}
             fill={overChute ? '#DCFCE7' : transferred ? '#ECFDF5' : '#F0F9FF'}
-            stroke={overChute ? '#10B981' : transferred ? '#34D399' : '#38BDF8'}
+            stroke={overChute ? (isExam ? '#64748B' : '#10B981') : transferred ? '#34D399' : '#38BDF8'}
             strokeWidth={overChute ? 2.4 : 1.5}
             strokeDasharray={transferred ? undefined : '5 3'}
           />
           <text
-            x={220}
+            x={223}
             y={212.5}
             textAnchor="middle"
-            fontSize={9.2}
+            fontSize={9.0}
             fontWeight={800}
             fill={overChute || transferred ? '#065F46' : '#0369A1'}
+            direction={isAr ? 'rtl' : 'ltr'}
           >
             {transferred
               ? isAr
@@ -817,89 +1111,21 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
                 : '↓ Drag filled boat here to empty into beaker'}
           </text>
           {pourFlash && (
-            <g className="pointer-events-none">
+            <g>
               {[0, 1, 2, 3, 4].map((i) => (
-                <circle key={i} cx={200 + i * 10} cy={188 + (i % 2) * 8} r={2.5} fill={grainColor} />
+                <circle key={i} cx={202 + i * 10} cy={188 + (i % 2) * 8} r={2.5} fill={grainColor} />
               ))}
             </g>
           )}
         </g>
 
-        {/* === DRAGGABLE WEIGH BOAT === */}
-        {!transferred && (
-          <g
-            data-testid="enzyme-weigh-boat"
-            transform={`translate(${boatX}, ${boatY}) rotate(${boatTilt})`}
-            style={{ cursor: dragTool === 'boat' ? 'grabbing' : 'grab', touchAction: 'none' }}
-            onPointerDown={(e) => {
-              if (!svgRef.current) return;
-              e.preventDefault();
-              safeSetPointerCapture(e.currentTarget, e.pointerId);
-              const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-              setDragTool('boat');
-              setDragPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-            }}
-            onPointerMove={(e) => {
-              if (dragTool !== 'boat' || !svgRef.current) return;
-              const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-              setDragPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-            }}
-            onPointerUp={(e) => {
-              safeReleasePointerCapture(e.currentTarget, e.pointerId);
-              if (dragTool === 'boat' && dragPos) {
-                // Dropped onto balance pan
-                if (!isOnPan && dragPos.x >= 140 && dragPos.x <= 300 && dragPos.y >= 40 && dragPos.y <= 156) {
-                  setBoatOnPan((prev) => ({ ...prev, [activeStep]: true }));
-                } else if (isOnPan && dragPos.y >= 174 && dragPos.x >= 110 && dragPos.x <= 330) {
-                  if (massG > 0) {
-                    handleStepTransfer(activeStep);
-                  } else {
-                    showToast(isAr ? 'أضف المادة بالملعقة قبل النقل!' : 'Scoop powder/sample with the spatula first!');
-                  }
-                }
-              }
-              setDragTool(null);
-              setDragPos(null);
-            }}
-            onPointerCancel={() => {
-              setDragTool(null);
-              setDragPos(null);
-            }}
-          >
-            {/* Invisible thumb hit area */}
-            <rect x={-38} y={-24} width={76} height={38} fill="transparent" />
-            {/* Powder / sample mound */}
-            {massG > 0 && (
-              <path
-                d={`M -22 -2 Q 0 ${-6 - moundRatio * 18} 22 -2 Z`}
-                fill={moundColor}
-                stroke="#94A3B8"
-                strokeWidth={0.9}
-              />
-            )}
-            {/* Boat tray */}
-            <path
-              d="M -32 -2 L 32 -2 L 26 10 Q 0 12 -26 10 Z"
-              fill="#CBD5E1"
-              stroke={!isExam && withinTarget ? '#10B981' : '#475569'}
-              strokeWidth={!isExam && withinTarget ? 2.2 : 1.3}
-            />
-            <text
-              x={0}
-              y={7.2}
-              textAnchor="middle"
-              fontSize={7.2}
-              fontWeight={900}
-              fill="#0F172A"
-            >
-              {boatDisplayLabel.slice(0, 14)}
-            </text>
-          </g>
-        )}
+        {/* === RESTING INTERACTIVE TOOLS (below dragged layer) === */}
+        {!transferred && dragTool !== 'boat' && renderWeighBoat()}
+        {!transferred && dragTool !== 'spatula' && renderSpatula()}
 
         {/* === ANIMATED POWDER / SAMPLE STREAM WHEN DOSING === */}
         {(dosingState === 'pour' || dosingState === 'fine') && (
-          <g className="pointer-events-none">
+          <g pointerEvents="none">
             {[0, 1, 2, 3, 4].map((idx) => (
               <circle
                 key={idx}
@@ -922,74 +1148,30 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
           </g>
         )}
 
-        {/* === DRAGGABLE STAINLESS SPATULA === */}
-        {!transferred && (
-          <g
-            data-testid="enzyme-spatula"
-            transform={`translate(${spatX}, ${spatY}) rotate(${dosingState === 'pour' || dosingState === 'fine' ? 28 : dosingState === 'scoop-back' ? -24 : 0})`}
-            style={{ cursor: dragTool === 'spatula' ? 'grabbing' : 'grab', touchAction: 'none' }}
-            onPointerDown={(e) => {
-              if (!svgRef.current) return;
-              e.preventDefault();
-              safeSetPointerCapture(e.currentTarget, e.pointerId);
-              const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-              setDragTool('spatula');
-              const nx = pt.x;
-              const ny = pt.y - (e.pointerType === 'touch' ? 16 : 0);
-              setDragPos({ x: nx, y: ny });
-              updateSpatulaZone(nx, ny);
-            }}
-            onPointerMove={(e) => {
-              if (dragTool !== 'spatula' || !svgRef.current) return;
-              const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-              const nx = pt.x;
-              const ny = pt.y - (e.pointerType === 'touch' ? 16 : 0);
-              setDragPos({ x: nx, y: ny });
-              updateSpatulaZone(nx, ny);
-            }}
-            onPointerUp={(e) => {
-              safeReleasePointerCapture(e.currentTarget, e.pointerId);
-              stopDosing();
-              setDragTool(null);
-              setDragPos(null);
-            }}
-            onPointerCancel={() => {
-              stopDosing();
-              setDragTool(null);
-              setDragPos(null);
-            }}
-          >
-            {/* Generous touch target */}
-            <rect x={-32} y={-18} width={64} height={36} fill="transparent" />
-            {/* Stainless handle */}
-            <rect x={-26} y={-3} width={44} height={6} rx={3} fill="#94A3B8" stroke="#475569" strokeWidth={1.1} />
-            {/* Spoon bowl */}
-            <ellipse cx={22} cy={0} rx={10} ry={5} fill="#E2E8F0" stroke="#475569" strokeWidth={1.1} />
-            {/* Loaded mound on spatula */}
-            <path d="M 14 -1 Q 22 -10 30 -1 Z" fill={moundColor} stroke="#94A3B8" strokeWidth={0.7} />
-          </g>
-        )}
+        {/* === TOP Z-LAYER: ACTIVELY DRAGGED TOOL === */}
+        {!transferred && dragTool === 'boat' && renderWeighBoat()}
+        {!transferred && dragTool === 'spatula' && renderSpatula()}
 
         {/* === TRAINING-ONLY GHOST DRAG CUE (Strictly hidden in Exam Mode!) === */}
-        {nextCue && (
-          <g className="pointer-events-none" opacity={0.82}>
+        {nextCue && !dragTool && (
+          <g pointerEvents="none" opacity={0.84}>
             {nextCue === 'boat-to-pan' && (
-              <path d="M 328 110 Q 282 78 242 104" fill="none" stroke="#0EA5E9" strokeWidth={2} strokeDasharray="5 3" markerEnd="url(#enz-arrow)" />
+              <path d="M 326 112 Q 282 78 242 104" fill="none" stroke="#0EA5E9" strokeWidth={2} strokeDasharray="5 3" markerEnd="url(#enz-arrow)" />
             )}
             {nextCue === 'tare' && (
               <circle cx={286.5} cy={159} r={24} fill="none" stroke="#0EA5E9" strokeWidth={2} strokeDasharray="4 3" />
             )}
             {nextCue === 'spatula-to-boat' && (
-              <path d="M 92 64 Q 152 44 202 84" fill="none" stroke="#0EA5E9" strokeWidth={2} strokeDasharray="5 3" />
+              <path d="M 92 60 Q 152 44 202 82" fill="none" stroke="#0EA5E9" strokeWidth={2} strokeDasharray="5 3" markerEnd="url(#enz-arrow)" />
             )}
             {nextCue === 'boat-to-chute' && (
-              <path d="M 220 134 L 220 186" fill="none" stroke="#10B981" strokeWidth={2.2} strokeDasharray="5 3" />
+              <path d="M 220 134 L 220 186" fill="none" stroke="#10B981" strokeWidth={2.2} strokeDasharray="5 3" markerEnd="url(#enz-arrow)" />
             )}
           </g>
         )}
       </svg>
 
-      {/* Compact single-line caption with NO flat action buttons */}
+      {/* Compact single-line caption with strict LTR Bidi isolation (NO flat action buttons!) */}
       <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-bold text-slate-500 px-0.5">
         <span>
           {isAr
@@ -997,9 +1179,12 @@ const HplcTactileBalanceStation: React.FC<HplcTactileBalanceStationProps> = ({
             : 'Drag boat to pan → tap TARE → drag spatula over boat → empty into beaker'}
         </span>
         {!isExam && (
-          <ChemText className="text-sky-700 font-extrabold">
-            {isAr ? `المُضاف: ${massG.toFixed(isSalt ? 2 : 1)} / ${targetG.toFixed(isSalt ? 2 : 1)} g` : `${massG.toFixed(isSalt ? 2 : 1)} / ${targetG.toFixed(isSalt ? 2 : 1)} g`}
-          </ChemText>
+          <span className="inline-flex items-center gap-1 text-sky-700 font-extrabold whitespace-nowrap">
+            <span>{isAr ? 'المُضاف:' : 'Added:'}</span>
+            <span dir="ltr" className="font-lab-mono tabular-nums [unicode-bidi:isolate]">
+              {`${massG.toFixed(isSalt ? 2 : 1)} / ${targetG.toFixed(isSalt ? 2 : 1)} g`}
+            </span>
+          </span>
         )}
       </div>
     </div>
@@ -1019,6 +1204,21 @@ type BenchDragTool =
   | 'beaker'
   | 'knob'
   | null;
+
+interface BenchDragSession {
+  tool: Exclude<BenchDragTool, null>;
+  pointerId: number;
+  offsetX: number;
+  offsetY: number;
+  x: number;
+  y: number;
+  touchLift: number;
+  startClientX: number;
+  startClientY: number;
+  startRpm: number;
+  pouring: 'buffer' | 'naoh' | 'hcl' | null;
+  warnedEmpty: boolean;
+}
 
 interface ExtractionTactileBenchSvgProps {
   preset: EnzymePreset;
@@ -1045,49 +1245,15 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
   const [pouringKind, setPouringKind] = useState<'buffer' | 'naoh' | 'hcl' | null>(null);
   const [filteringAnim, setFilteringAnim] = useState(false);
 
+  const dragRef = useRef<BenchDragSession | null>(null);
   const pourTimerRef = useRef<number | null>(null);
   const filterTimerRef = useRef<number | null>(null);
-  const knobStartRef = useRef<{ y: number; x: number; startRpm: number } | null>(null);
-
-  const stopPour = useCallback(() => {
-    setPouringKind(null);
-    if (pourTimerRef.current !== null) {
-      window.clearInterval(pourTimerRef.current);
-      pourTimerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      stopPour();
-      if (filterTimerRef.current !== null) window.clearTimeout(filterTimerRef.current);
-    };
-  }, [stopPour]);
-
-  const startPour = useCallback(
-    (kind: 'buffer' | 'naoh' | 'hcl') => {
-      setPouringKind(kind);
-      if (pourTimerRef.current !== null) return;
-      pourTimerRef.current = window.setInterval(() => {
-        onChangeState((prev) => {
-          if (kind === 'buffer') {
-            return {
-              ...prev,
-              bufferVolumeMl: Math.min(150, prev.bufferVolumeMl + 5),
-            };
-          }
-          if (prev.bufferVolumeMl < 15) return prev;
-          // Gentle Henderson–Hasselbalch-style damped step near neutral buffering region
-          const step = kind === 'naoh' ? 0.16 : -0.16;
-          return {
-            ...prev,
-            bufferPh: Number(Math.max(2.0, Math.min(11.0, prev.bufferPh + step)).toFixed(2)),
-          };
-        });
-      }, 105);
-    },
-    [onChangeState]
-  );
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const onChangeStateRef = useRef(onChangeState);
+  onChangeStateRef.current = onChangeState;
+  const showToastRef = useRef(showToast);
+  showToastRef.current = showToast;
 
   // Beaker geometry centered inside SVG bench
   const beakerCx = 204;
@@ -1096,21 +1262,261 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
   const beakerH = 124;
 
   const overBeakerRim = (x: number, y: number) =>
-    x >= beakerCx - 74 && x <= beakerCx + 74 && y >= 14 && y <= 132;
+    x >= beakerCx - 78 && x <= beakerCx + 78 && y >= 10 && y <= 142;
   const overBeakerBody = (x: number, y: number) =>
-    x >= beakerCx - 70 && x <= beakerCx + 70 && y >= 50 && y <= 198;
-  const overIcePad = (x: number, y: number) => x >= 10 && x <= 134 && y >= 254 && y <= 336;
-  const overHeatPad = (x: number, y: number) => x >= 138 && x <= 254 && y >= 254 && y <= 336;
-  const overFilterFunnel = (x: number, y: number) => x >= 274 && x <= 424 && y >= 218 && y <= 336;
+    x >= beakerCx - 74 && x <= beakerCx + 74 && y >= 38 && y <= 202;
+  const overIcePad = (x: number, y: number) => x >= 8 && x <= 136 && y >= 250 && y <= 340;
+  const overHeatPad = (x: number, y: number) => x >= 136 && x <= 258 && y >= 250 && y <= 340;
+  const overFilterFunnel = (x: number, y: number) => x >= 270 && x <= 426 && y >= 216 && y <= 340;
 
   // Reagent bottle resting coords on left shelf
   const homes = {
     stirbar: { x: 52, y: 42 },
     buffer: { x: 54, y: 112 },
-    naoh: { x: 34, y: 204 },
-    hcl: { x: 86, y: 204 },
+    naoh: { x: 35, y: 198 },
+    hcl: { x: 91, y: 198 },
     probe: { x: 374, y: 112 },
   };
+
+  const stopPour = useCallback(() => {
+    setPouringKind(null);
+    if (dragRef.current) dragRef.current.pouring = null;
+    if (pourTimerRef.current !== null) {
+      window.clearInterval(pourTimerRef.current);
+      pourTimerRef.current = null;
+    }
+  }, []);
+
+  const resetDrag = useCallback(() => {
+    const d = dragRef.current;
+    if (d && svgRef.current) {
+      safeReleasePointerCapture(svgRef.current, d.pointerId);
+    }
+    dragRef.current = null;
+    stopPour();
+    setActiveTool(null);
+    setPos(null);
+  }, [stopPour]);
+
+  useEffect(() => {
+    return () => {
+      stopPour();
+      if (filterTimerRef.current !== null) window.clearTimeout(filterTimerRef.current);
+    };
+  }, [stopPour]);
+
+  // Global pointer cleanup guarantees gestures never get stuck on mobile
+  useEffect(() => {
+    const handleGlobalEnd = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d || d.pointerId !== e.pointerId) return;
+      resetDrag();
+    };
+    window.addEventListener('pointerup', handleGlobalEnd);
+    window.addEventListener('pointercancel', handleGlobalEnd);
+    return () => {
+      window.removeEventListener('pointerup', handleGlobalEnd);
+      window.removeEventListener('pointercancel', handleGlobalEnd);
+    };
+  }, [resetDrag]);
+
+  const startPour = useCallback((kind: 'buffer' | 'naoh' | 'hcl') => {
+    if (dragRef.current) dragRef.current.pouring = kind;
+    setPouringKind(kind);
+    if (pourTimerRef.current !== null) return;
+    pourTimerRef.current = window.setInterval(() => {
+      const activeKind = dragRef.current?.pouring;
+      if (!activeKind) return;
+      onChangeStateRef.current((prev) => {
+        if (activeKind === 'buffer') {
+          return {
+            ...prev,
+            bufferVolumeMl: Math.min(150, prev.bufferVolumeMl + 5),
+          };
+        }
+        if (prev.bufferVolumeMl < 15) return prev;
+        // Gentle Henderson–Hasselbalch-style damped step near neutral buffering region
+        const step = activeKind === 'naoh' ? 0.16 : -0.16;
+        return {
+          ...prev,
+          bufferPh: Number(Math.max(2.0, Math.min(11.0, prev.bufferPh + step)).toFixed(2)),
+        };
+      });
+    }, 105);
+  }, []);
+
+  const checkBottlePour = useCallback(
+    (kind: 'buffer' | 'naoh' | 'hcl', x: number, y: number) => {
+      const d = dragRef.current;
+      if (!d) return;
+      if (overBeakerRim(x, y)) {
+        if (kind !== 'buffer' && stateRef.current.bufferVolumeMl < 15) {
+          stopPour();
+          if (!d.warnedEmpty) {
+            d.warnedEmpty = true;
+            showToastRef.current(
+              isAr ? 'اسكب المنظّم البارد أولاً قبل تعديل pH!' : 'Pour cold buffer first before adjusting pH!'
+            );
+          }
+          return;
+        }
+        if (d.pouring !== kind) startPour(kind);
+      } else {
+        stopPour();
+      }
+    },
+    [isAr, startPour, stopPour]
+  );
+
+  const beginBenchDrag = useCallback(
+    (
+      tool: Exclude<BenchDragTool, null>,
+      e: React.PointerEvent<Element>,
+      initialHome?: { x: number; y: number }
+    ) => {
+      const svg = svgRef.current;
+      if (!svg || dragRef.current) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      const pt = getSvgPoint(svg, e.clientX, e.clientY);
+      const lift = e.pointerType === 'touch' && tool !== 'knob' ? 14 : 0;
+      const hx = initialHome?.x ?? pt.x;
+      const hy = initialHome?.y ?? pt.y;
+      const offsetX = tool === 'knob' ? 0 : Math.max(-22, Math.min(22, pt.x - hx));
+      const offsetY = tool === 'knob' ? 0 : Math.max(-18, Math.min(18, pt.y - hy));
+      const nx = pt.x - offsetX;
+      const ny = pt.y - offsetY - lift;
+
+      // Capture on parent <svg> so docking/undocking child nodes (like pH probe!) NEVER breaks tracking
+      safeSetPointerCapture(svg, e.pointerId);
+
+      dragRef.current = {
+        tool,
+        pointerId: e.pointerId,
+        offsetX,
+        offsetY,
+        x: nx,
+        y: ny,
+        touchLift: lift,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        startRpm: stateRef.current.stirRpm,
+        pouring: null,
+        warnedEmpty: false,
+      };
+
+      setActiveTool(tool);
+      setPos({ x: nx, y: ny });
+
+      if (tool === 'probe' && stateRef.current.phProbeDocked) {
+        onChangeStateRef.current((prev) => ({ ...prev, phProbeDocked: false }));
+      }
+      if (tool === 'buffer' || tool === 'naoh' || tool === 'hcl') {
+        checkBottlePour(tool, nx, ny);
+      }
+    },
+    [checkBottlePour]
+  );
+
+  const handleSvgPointerMove = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      const d = dragRef.current;
+      const svg = svgRef.current;
+      if (!d || !svg || d.pointerId !== e.pointerId) return;
+
+      if (d.tool === 'knob') {
+        const delta = d.startClientY - e.clientY + (e.clientX - d.startClientX) * 0.5;
+        const next = Math.round(Math.max(0, Math.min(1200, d.startRpm + delta * 6)) / 10) * 10;
+        onChangeStateRef.current((prev) => ({ ...prev, stirRpm: next }));
+        return;
+      }
+
+      const pt = getSvgPoint(svg, e.clientX, e.clientY);
+      const nx = Math.max(16, Math.min(416, pt.x - d.offsetX));
+      const ny = Math.max(16, Math.min(328, pt.y - d.offsetY - d.touchLift));
+      d.x = nx;
+      d.y = ny;
+      setPos({ x: nx, y: ny });
+
+      if (d.tool === 'buffer' || d.tool === 'naoh' || d.tool === 'hcl') {
+        checkBottlePour(d.tool, nx, ny);
+      }
+    },
+    [checkBottlePour]
+  );
+
+  const finishSvgDrag = useCallback(
+    (e: React.PointerEvent<SVGSVGElement>) => {
+      const d = dragRef.current;
+      const svg = svgRef.current;
+      if (!d || d.pointerId !== e.pointerId) return;
+      if (svg) safeReleasePointerCapture(svg, e.pointerId);
+
+      if (e.type === 'pointerup') {
+        if (d.tool === 'stirbar' && overBeakerBody(d.x, d.y)) {
+          onChangeStateRef.current((prev) => ({ ...prev, stirBarInBeaker: true }));
+          showToastRef.current(
+            isAr ? '✓ أُسقط قضيب التحريك — أدر قرص RPM للدوامة!' : '✓ Stir bar added — turn RPM dial!'
+          );
+        } else if (d.tool === 'probe' && overBeakerBody(d.x, d.y)) {
+          onChangeStateRef.current((prev) => ({ ...prev, phProbeDocked: true }));
+          showToastRef.current(
+            isAr ? '✓ غُمر قطب pH الزجاجي داخل المحلول!' : '✓ pH electrode docked in liquid!'
+          );
+        } else if (d.tool === 'beaker') {
+          const hasLiquid = stateRef.current.bufferVolumeMl >= 15;
+          if (overIcePad(d.x, d.y)) {
+            if (!hasLiquid) {
+              showToastRef.current(isAr ? 'اسكب المنظّم أولاً!' : 'Pour buffer first!');
+            } else {
+              onChangeStateRef.current((prev) => ({ ...prev, iceBathUsed: true, extractTempC: 4 }));
+              showToastRef.current(
+                isAr ? '✓ نُقل المستخلص إلى الحمام الثلجي (4 °C)!' : '✓ Placed on Ice Bath (4 °C)!'
+              );
+            }
+          } else if (overHeatPad(d.x, d.y)) {
+            if (!hasLiquid) {
+              showToastRef.current(isAr ? 'اسكب المنظّم أولاً!' : 'Pour buffer first!');
+            } else {
+              onChangeStateRef.current((prev) => ({
+                ...prev,
+                iceBathUsed: false,
+                extractTempC: Math.min(80, prev.extractTempC + 18),
+              }));
+              showToastRef.current(
+                isAr
+                  ? 'تم التسخين — راقب أثر التمسّخ على سلامة الإنزيم!'
+                  : 'Heated extract — observe thermal impact!'
+              );
+            }
+          } else if (overFilterFunnel(d.x, d.y)) {
+            if (!hasLiquid) {
+              showToastRef.current(isAr ? 'اسكب المنظّم أولاً!' : 'Pour buffer first!');
+            } else {
+              setFilteringAnim(true);
+              if (filterTimerRef.current !== null) window.clearTimeout(filterTimerRef.current);
+              filterTimerRef.current = window.setTimeout(() => {
+                setFilteringAnim(false);
+                onChangeStateRef.current((prev) => ({ ...prev, filtered: true }));
+                showToastRef.current(
+                  isAr
+                    ? '✓ اكتمل الترشيح بالشاش في الأنبوب المبرّد!'
+                    : '✓ Slurry filtered cleanly through mesh!'
+                );
+              }, 750);
+            }
+          }
+        }
+      }
+
+      dragRef.current = null;
+      stopPour();
+      setActiveTool(null);
+      setPos(null);
+    },
+    [isAr, stopPour]
+  );
 
   const getToolXY = (tool: 'stirbar' | 'buffer' | 'naoh' | 'hcl' | 'probe') =>
     activeTool === tool && pos ? pos : homes[tool];
@@ -1127,20 +1533,204 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
   const probeBulbColor =
     state.bufferPh < 5.5 ? '#F59E0B' : state.bufferPh > 8.0 ? '#0D9488' : '#10B981';
 
-  // Training-only GhostDragCue (strictly hidden in Exam Mode)
+  // Training-only GhostDragCue (strictly hidden in Exam Mode!)
   const benchCue = isExam
     ? null
     : !state.stirBarInBeaker
-      ? isAr ? 'اسحب قضيب التحريك ← الكأس' : 'Drag stir bar → beaker'
+      ? isAr
+        ? 'اسحب قضيب التحريك ← الكأس'
+        : 'Drag stir bar → beaker'
       : state.bufferVolumeMl < 60
-        ? isAr ? 'اسحب المنظّم البارد فوق الكأس' : 'Tilt & pour buffer → beaker'
+        ? isAr
+          ? 'اسحب المنظّم البارد فوق الكأس'
+          : 'Tilt & pour buffer → beaker'
         : !state.phProbeDocked
-          ? isAr ? 'اسحب قطب pH ← الكأس' : 'Dock pH electrode → beaker'
+          ? isAr
+            ? 'اسحب قطب pH ← الكأس'
+            : 'Dock pH electrode → beaker'
           : !state.iceBathUsed
-            ? isAr ? 'اسحب الكأس ← الحمام الثلجي' : 'Drag beaker → Ice Bath'
+            ? isAr
+              ? 'اسحب الكأس ← الحمام الثلجي'
+              : 'Drag beaker → Ice Bath'
             : !state.filtered
-              ? isAr ? 'اسحب الكأس ← قمع الشاش' : 'Pour beaker → Filter funnel'
+              ? isAr
+                ? 'اسحب الكأس ← قمع الشاش'
+                : 'Pour beaker → Filter funnel'
               : null;
+
+  const renderStirBar = () => {
+    const sb = getToolXY('stirbar');
+    return (
+      <g
+        data-testid="enzyme-stirbar-drag"
+        transform={`translate(${sb.x}, ${sb.y})`}
+        filter={activeTool === 'stirbar' ? 'url(#enz-bench-shadow)' : undefined}
+        style={{ cursor: activeTool === 'stirbar' ? 'grabbing' : 'grab', touchAction: 'none' }}
+        pointerEvents={activeTool === 'stirbar' ? 'none' : 'auto'}
+        onPointerDown={(e) => beginBenchDrag('stirbar', e, homes.stirbar)}
+      >
+        <rect x={-32} y={-20} width={64} height={40} rx={8} fill="transparent" />
+        <rect x={-16} y={-4.5} width={32} height={9} rx={4.5} fill="#FFFFFF" stroke="#475569" strokeWidth={1.3} pointerEvents="none" />
+        <line x1={0} y1={-3.5} x2={0} y2={3.5} stroke="#94A3B8" strokeWidth={1.6} pointerEvents="none" />
+      </g>
+    );
+  };
+
+  const renderProbe = () => {
+    const pr = getToolXY('probe');
+    return (
+      <g
+        data-testid="enzyme-probe-drag"
+        transform={`translate(${pr.x}, ${pr.y})`}
+        filter={activeTool === 'probe' ? 'url(#enz-bench-shadow)' : undefined}
+        style={{ cursor: activeTool === 'probe' ? 'grabbing' : 'grab', touchAction: 'none' }}
+        pointerEvents={activeTool === 'probe' ? 'none' : 'auto'}
+        onPointerDown={(e) => beginBenchDrag('probe', e, homes.probe)}
+      >
+        <rect x={-24} y={-50} width={48} height={100} rx={8} fill="transparent" />
+        <rect x={-5.5} y={-46} width={11} height={14} rx={2.5} fill="#0284C7" pointerEvents="none" />
+        <rect x={-4} y={-32} width={8} height={68} rx={3.5} fill="#E2E8F0" stroke="#334155" strokeWidth={1.1} pointerEvents="none" />
+        <rect x={-1.5} y={-20} width={3} height={46} fill="#0F766E" opacity={0.35} pointerEvents="none" />
+        <circle cx={0} cy={38} r={5} fill={probeBulbColor} stroke="#0F172A" strokeWidth={1} pointerEvents="none" />
+      </g>
+    );
+  };
+
+  const renderBufferBottle = () => {
+    const b = getToolXY('buffer');
+    const tilted = pouringKind === 'buffer';
+    return (
+      <g
+        data-testid="enzyme-pour-buffer"
+        transform={`translate(${b.x}, ${b.y}) rotate(${tilted ? 42 : 0})`}
+        filter={activeTool === 'buffer' ? 'url(#enz-bench-shadow)' : undefined}
+        style={{ cursor: activeTool === 'buffer' ? 'grabbing' : 'grab', touchAction: 'none' }}
+        pointerEvents={activeTool === 'buffer' ? 'none' : 'auto'}
+        onPointerDown={(e) => beginBenchDrag('buffer', e, homes.buffer)}
+      >
+        <rect x={-28} y={-36} width={56} height={74} rx={8} fill="transparent" />
+        <rect x={-16} y={-14} width={32} height={42} rx={6} fill="#E0F2FE" stroke="#0284C7" strokeWidth={1.6} pointerEvents="none" />
+        <rect x={-14} y={2} width={28} height={24} rx={4} fill="#7DD3FC" opacity={0.75} pointerEvents="none" />
+        <rect x={-8} y={-24} width={16} height={11} rx={2} fill="#0284C7" pointerEvents="none" />
+        <rect x={-13} y={-5} width={26} height={18} rx={3} fill="#FFFFFF" opacity={0.92} pointerEvents="none" />
+        <text
+          x={0}
+          y={6.5}
+          textAnchor="middle"
+          fontSize={6.2}
+          fontWeight={900}
+          fill="#0369A1"
+          direction="ltr"
+          style={{ direction: 'ltr', unicodeBidi: 'isolate' }}
+          pointerEvents="none"
+        >
+          {preset.extractionBuffer.saltFormula.slice(0, 6)}
+        </text>
+        <text
+          x={0}
+          y={39.5}
+          textAnchor="middle"
+          fontSize={7.8}
+          fontWeight={800}
+          fill="#0C4A6E"
+          direction="ltr"
+          pointerEvents="none"
+        >
+          {isAr ? 'المنظّم البارد' : 'Cold Buffer'}
+        </text>
+      </g>
+    );
+  };
+
+  const renderNaohDropper = () => {
+    const n = getToolXY('naoh');
+    const tilted = pouringKind === 'naoh';
+    return (
+      <g
+        data-testid="enzyme-dropper-naoh"
+        transform={`translate(${n.x}, ${n.y}) rotate(${tilted ? 40 : 0})`}
+        filter={activeTool === 'naoh' ? 'url(#enz-bench-shadow)' : undefined}
+        style={{ cursor: activeTool === 'naoh' ? 'grabbing' : 'grab', touchAction: 'none' }}
+        pointerEvents={activeTool === 'naoh' ? 'none' : 'auto'}
+        onPointerDown={(e) => beginBenchDrag('naoh', e, homes.naoh)}
+      >
+        <rect x={-25} y={-30} width={50} height={68} rx={8} fill="transparent" />
+        <rect x={-12} y={-10} width={24} height={32} rx={5} fill="#CCFBF1" stroke="#0F766E" strokeWidth={1.5} pointerEvents="none" />
+        <path d="M -5 -10 L -2 -22 L 2 -22 L 5 -10 Z" fill="#0D9488" pointerEvents="none" />
+        <text x={0} y={7.5} textAnchor="middle" fontSize={6.4} fontWeight={900} fill="#115E59" direction="ltr" pointerEvents="none">
+          NaOH
+        </text>
+        <text x={0} y={16.5} textAnchor="middle" fontSize={5.8} fontWeight={800} fill="#0F766E" direction="ltr" pointerEvents="none">
+          {'0.2 M ↑'}
+        </text>
+        <text
+          x={0}
+          y={34}
+          textAnchor="middle"
+          fontSize={8.2}
+          fontWeight={800}
+          fill="#0F766E"
+          direction={isAr ? 'rtl' : 'ltr'}
+          pointerEvents="none"
+        >
+          {isAr ? (
+            <>
+              <tspan>{'رفع '}</tspan>
+              <tspan direction="ltr" fontFamily="JetBrains Mono, monospace">pH</tspan>
+            </>
+          ) : (
+            '↑ pH'
+          )}
+        </text>
+      </g>
+    );
+  };
+
+  const renderHclDropper = () => {
+    const h = getToolXY('hcl');
+    const tilted = pouringKind === 'hcl';
+    return (
+      <g
+        data-testid="enzyme-dropper-hcl"
+        transform={`translate(${h.x}, ${h.y}) rotate(${tilted ? 40 : 0})`}
+        filter={activeTool === 'hcl' ? 'url(#enz-bench-shadow)' : undefined}
+        style={{ cursor: activeTool === 'hcl' ? 'grabbing' : 'grab', touchAction: 'none' }}
+        pointerEvents={activeTool === 'hcl' ? 'none' : 'auto'}
+        onPointerDown={(e) => beginBenchDrag('hcl', e, homes.hcl)}
+      >
+        <rect x={-25} y={-30} width={50} height={68} rx={8} fill="transparent" />
+        <rect x={-12} y={-10} width={24} height={32} rx={5} fill="#FEF3C7" stroke="#B45309" strokeWidth={1.5} pointerEvents="none" />
+        <path d="M -5 -10 L -2 -22 L 2 -22 L 5 -10 Z" fill="#D97706" pointerEvents="none" />
+        <text x={0} y={7.5} textAnchor="middle" fontSize={6.8} fontWeight={900} fill="#78350F" direction="ltr" pointerEvents="none">
+          HCl
+        </text>
+        <text x={0} y={16.5} textAnchor="middle" fontSize={5.8} fontWeight={800} fill="#B45309" direction="ltr" pointerEvents="none">
+          {'0.2 M ↓'}
+        </text>
+        <text
+          x={0}
+          y={34}
+          textAnchor="middle"
+          fontSize={8.2}
+          fontWeight={800}
+          fill="#92400E"
+          direction={isAr ? 'rtl' : 'ltr'}
+          pointerEvents="none"
+        >
+          {isAr ? (
+            <>
+              <tspan>{'خفض '}</tspan>
+              <tspan direction="ltr" fontFamily="JetBrains Mono, monospace">pH</tspan>
+            </>
+          ) : (
+            '↓ pH'
+          )}
+        </text>
+      </g>
+    );
+  };
+
+  const dockedElectrodeX = beakerCx - (beakerW / 2) * 0.22;
 
   return (
     <div
@@ -1159,7 +1749,7 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
         </div>
         <div className="flex items-center gap-1.5">
           <span
-            className={`text-[10.5px] font-extrabold px-2 py-0.5 rounded-lg border ${
+            className={`text-[10.5px] font-extrabold px-2 py-0.5 rounded-lg border inline-flex items-center gap-1 ${
               state.iceBathUsed
                 ? 'bg-sky-50 border-sky-300 text-sky-900'
                 : isWarm
@@ -1167,12 +1757,17 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
                   : 'bg-slate-50 border-slate-200 text-slate-700'
             }`}
           >
-            {state.iceBathUsed ? (isAr ? 'ثلجي ' : 'Ice ') : isWarm ? (isAr ? 'دافئ ' : 'Warm ') : ''}
-            <ChemText>{`${state.extractTempC} °C`}</ChemText>
+            {state.iceBathUsed ? (isAr ? 'ثلجي' : 'Ice') : isWarm ? (isAr ? 'دافئ' : 'Warm') : null}
+            <span dir="ltr" className="font-lab-mono tabular-nums [unicode-bidi:isolate]">
+              {`${state.extractTempC} °C`}
+            </span>
           </span>
-          <ChemText className="text-[10.5px] font-extrabold px-2 py-0.5 rounded-lg bg-slate-900 text-emerald-400">
+          <span
+            dir="ltr"
+            className="font-lab-mono tabular-nums text-[10.5px] font-extrabold px-2 py-0.5 rounded-lg bg-slate-900 text-emerald-400 [unicode-bidi:isolate]"
+          >
             {`pH ${state.phProbeDocked ? state.bufferPh.toFixed(2) : '--.--'}`}
-          </ChemText>
+          </span>
         </div>
       </div>
 
@@ -1181,7 +1776,11 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
         ref={svgRef}
         viewBox="0 0 432 342"
         preserveAspectRatio="xMidYMid meet"
-        className="w-full min-h-[300px] sm:min-h-[330px] rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 via-white to-slate-100 select-none"
+        style={{ touchAction: 'pan-y', direction: 'ltr' }}
+        onPointerMove={handleSvgPointerMove}
+        onPointerUp={finishSvgDrag}
+        onPointerCancel={finishSvgDrag}
+        className="w-full min-h-[304px] sm:min-h-[332px] rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 via-white to-slate-100 select-none"
       >
         <defs>
           <linearGradient id="enz-ice-pad" x1="0" y1="0" x2="0" y2="1">
@@ -1192,31 +1791,34 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
             <stop offset="0%" stopColor="#FEF3C7" />
             <stop offset="100%" stopColor="#FED7AA" />
           </linearGradient>
+          <filter id="enz-bench-shadow" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="4" stdDeviation="3" floodColor="#0F172A" floodOpacity="0.24" />
+          </filter>
         </defs>
 
         {/* Subtle bench surface divider */}
-        <line x1={0} y1={258} x2={432} y2={258} stroke="#CBD5E1" strokeWidth={1.3} />
+        <line x1={0} y1={258} x2={432} y2={258} stroke="#CBD5E1" strokeWidth={1.3} pointerEvents="none" />
 
-        {/* === TOP-LEFT: STIR BAR SIDE TRAY === */}
-        <g>
+        {/* === TOP-LEFT: STIR BAR SIDE TRAY (decorative) === */}
+        <g pointerEvents="none">
           <rect x={16} y={24} width={74} height={32} rx={8} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={1.2} />
-          <text x={53} y={18} textAnchor="middle" fontSize={7.8} fontWeight={800} fill="#475569">
+          <text x={53} y={18} textAnchor="middle" fontSize={8.0} fontWeight={800} fill="#475569" direction="ltr">
             {isAr ? 'قضيب التحريك' : 'Stir Bar'}
           </text>
         </g>
 
-        {/* === RIGHT STAND FOR pH ELECTRODE === */}
-        <g>
+        {/* === RIGHT STAND FOR pH ELECTRODE (decorative) === */}
+        <g pointerEvents="none">
           <rect x={346} y={208} width={62} height={8} rx={3} fill="#64748B" />
           <rect x={392} y={40} width={6} height={170} rx={2} fill="#94A3B8" stroke="#475569" strokeWidth={0.9} />
           <rect x={364} y={62} width={34} height={6} rx={2} fill="#475569" />
-          <text x={374} y={32} textAnchor="middle" fontSize={7.8} fontWeight={800} fill="#475569">
+          <text x={374} y={32} textAnchor="middle" fontSize={8.0} fontWeight={800} fill="#475569" direction="ltr">
             {isAr ? 'حامل القطب' : 'pH Stand'}
           </text>
         </g>
 
-        {/* === BOTTOM-LEFT: THERMAL PADS (ICE BATH vs WARM PAD) === */}
-        <g data-testid="enzyme-ice-bath">
+        {/* === BOTTOM-LEFT: THERMAL PADS (ICE BATH vs HEAT PAD — drop zones) === */}
+        <g data-testid="enzyme-ice-bath" pointerEvents="none">
           <rect
             x={14}
             y={268}
@@ -1224,22 +1826,27 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
             height={60}
             rx={12}
             fill="url(#enz-ice-pad)"
-            stroke={state.iceBathUsed || (isBeakerDragged && pos && overIcePad(pos.x, pos.y)) ? '#0284C7' : '#7DD3FC'}
+            stroke={
+              state.iceBathUsed || (isBeakerDragged && pos && overIcePad(pos.x, pos.y))
+                ? isExam
+                  ? '#475569'
+                  : '#0284C7'
+                : '#7DD3FC'
+            }
             strokeWidth={state.iceBathUsed || (isBeakerDragged && pos && overIcePad(pos.x, pos.y)) ? 2.6 : 1.5}
           />
-          {/* Ice cubes */}
-          <rect x={28} y={282} width={14} height={12} rx={3} fill="#FFFFFF" stroke="#38BDF8" strokeWidth={1} opacity={0.9} />
-          <rect x={46} y={286} width={12} height={10} rx={2.5} fill="#F0F9FF" stroke="#38BDF8" strokeWidth={1} opacity={0.9} />
-          <rect x={96} y={284} width={13} height={11} rx={2.5} fill="#FFFFFF" stroke="#38BDF8" strokeWidth={1} opacity={0.9} />
-          <text x={72} y={310} textAnchor="middle" fontSize={9.2} fontWeight={800} fill="#0C4A6E">
+          <rect x={28} y={281} width={14} height={12} rx={3} fill="#FFFFFF" stroke="#38BDF8" strokeWidth={1} opacity={0.9} />
+          <rect x={46} y={285} width={12} height={10} rx={2.5} fill="#F0F9FF" stroke="#38BDF8" strokeWidth={1} opacity={0.9} />
+          <rect x={96} y={283} width={13} height={11} rx={2.5} fill="#FFFFFF" stroke="#38BDF8" strokeWidth={1} opacity={0.9} />
+          <text x={72} y={309} textAnchor="middle" fontSize={9.6} fontWeight={800} fill="#0C4A6E" direction="ltr">
             {isAr ? 'حمام ثلجي' : 'Ice Bath'}
           </text>
-          <text x={72} y={322} textAnchor="middle" fontSize={8} fontFamily="JetBrains Mono, monospace" fontWeight={800} fill="#0369A1" direction="ltr">
-            {`\u20660–4 °C\u2069`}
+          <text x={72} y={322} textAnchor="middle" fontSize={8.4} fontFamily="JetBrains Mono, monospace" fontWeight={800} fill="#0369A1" direction="ltr">
+            {'0–4 °C'}
           </text>
         </g>
 
-        <g data-testid="enzyme-heat-pad">
+        <g data-testid="enzyme-heat-pad" pointerEvents="none">
           <rect
             x={140}
             y={268}
@@ -1247,23 +1854,28 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
             height={60}
             rx={12}
             fill="url(#enz-heat-pad)"
-            stroke={isWarm || (isBeakerDragged && pos && overHeatPad(pos.x, pos.y)) ? '#EA580C' : '#FDBA74'}
+            stroke={
+              isWarm || (isBeakerDragged && pos && overHeatPad(pos.x, pos.y))
+                ? isExam
+                  ? '#475569'
+                  : '#EA580C'
+                : '#FDBA74'
+            }
             strokeWidth={isWarm || (isBeakerDragged && pos && overHeatPad(pos.x, pos.y)) ? 2.6 : 1.5}
           />
-          {/* Heating coil arcs */}
-          <path d="M 164 288 Q 176 280 188 288 T 212 288 T 228 288" fill="none" stroke="#EA580C" strokeWidth={2.2} strokeLinecap="round" opacity={0.75} />
-          <text x={196} y={310} textAnchor="middle" fontSize={9.2} fontWeight={800} fill="#9A3412">
+          <path d="M 164 287 Q 176 279 188 287 T 212 287 T 228 287" fill="none" stroke="#EA580C" strokeWidth={2.2} strokeLinecap="round" opacity={0.75} />
+          <text x={196} y={309} textAnchor="middle" fontSize={9.6} fontWeight={800} fill="#9A3412" direction="ltr">
             {isAr ? 'تسخين' : 'Heat Pad'}
           </text>
           {!isExam && (
-            <text x={196} y={322} textAnchor="middle" fontSize={7.2} fontWeight={700} fill="#C2410C">
+            <text x={196} y={322} textAnchor="middle" fontSize={7.6} fontWeight={700} fill="#C2410C" direction="ltr">
               {isAr ? 'اختبار التلف الحراري' : 'Denaturation trap'}
             </text>
           )}
         </g>
 
         {/* === BOTTOM-RIGHT: CHEESECLOTH FILTRATION FUNNEL + CHILLED TUBE === */}
-        <g data-testid="enzyme-filter-station">
+        <g data-testid="enzyme-filter-station" pointerEvents="none">
           <rect
             x={280}
             y={264}
@@ -1271,10 +1883,15 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
             height={64}
             rx={12}
             fill="#F8FAFC"
-            stroke={state.filtered || (isBeakerDragged && pos && overFilterFunnel(pos.x, pos.y)) ? '#10B981' : '#CBD5E1'}
+            stroke={
+              state.filtered || (isBeakerDragged && pos && overFilterFunnel(pos.x, pos.y))
+                ? isExam
+                  ? '#475569'
+                  : '#10B981'
+                : '#CBD5E1'
+            }
             strokeWidth={state.filtered || (isBeakerDragged && pos && overFilterFunnel(pos.x, pos.y)) ? 2.5 : 1.4}
           />
-          {/* Chilled collection tube */}
           <path
             d="M 332 282 L 332 316 A 14 14 0 0 0 360 316 L 360 282 Z"
             fill="#E0F2FE"
@@ -1282,7 +1899,6 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
             stroke="#64748B"
             strokeWidth={1.6}
           />
-          {/* Filtered golden-amber extract inside tube */}
           {(state.filtered || filteringAnim) && (
             <path
               d="M 333.5 300 L 358.5 300 L 358.5 316 A 12.5 12.5 0 0 1 333.5 316 Z"
@@ -1290,7 +1906,6 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
               fillOpacity={0.78}
             />
           )}
-          {/* Cheesecloth mesh funnel */}
           <path d="M 314 252 L 378 252 L 352 282 L 340 282 Z" fill="#FEF3C7" fillOpacity={0.85} stroke="#92400E" strokeWidth={1.3} />
           <line x1={322} y1={258} x2={370} y2={258} stroke="#B45309" strokeWidth={0.8} strokeDasharray="2 2" />
           <line x1={328} y1={266} x2={364} y2={266} stroke="#B45309" strokeWidth={0.8} strokeDasharray="2 2" />
@@ -1304,7 +1919,7 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
               </circle>
             </>
           )}
-          <text x={346} y={244} textAnchor="middle" fontSize={8.2} fontWeight={800} fill={state.filtered ? '#047857' : '#334155'}>
+          <text x={346} y={244} textAnchor="middle" fontSize={8.5} fontWeight={800} fill={state.filtered ? '#047857' : '#334155'} direction={isAr ? 'rtl' : 'ltr'}>
             {state.filtered ? (isAr ? '✓ الترشيح بالشاش' : '✓ Filtered') : isAr ? 'الترشيح بالشاش' : 'Filter Mesh'}
           </text>
         </g>
@@ -1330,30 +1945,17 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
           showHeaterTemp
           heaterTempC={state.extractTempC}
           isAr={isAr}
-          highlightDropZone={!isExam && (activeTool === 'stirbar' || activeTool === 'buffer' || activeTool === 'naoh' || activeTool === 'hcl' || activeTool === 'probe')}
+          highlightDropZone={
+            !isExam &&
+            (activeTool === 'stirbar' ||
+              activeTool === 'buffer' ||
+              activeTool === 'naoh' ||
+              activeTool === 'hcl' ||
+              activeTool === 'probe')
+          }
           highlightRpmKnob={!isExam && state.stirBarInBeaker && state.bufferVolumeMl >= 25 && state.stirRpm < 150}
           knobDragging={activeTool === 'knob'}
-          onKnobPointerDown={(e) => {
-            e.preventDefault();
-            safeSetPointerCapture(e.currentTarget, e.pointerId);
-            setActiveTool('knob');
-            knobStartRef.current = { y: e.clientY, x: e.clientX, startRpm: state.stirRpm };
-          }}
-          onKnobPointerMove={(e) => {
-            if (activeTool !== 'knob' || !knobStartRef.current) return;
-            const delta = (knobStartRef.current.y - e.clientY) + (e.clientX - knobStartRef.current.x) * 0.5;
-            const next = Math.round(Math.max(0, Math.min(1200, knobStartRef.current.startRpm + delta * 6)) / 10) * 10;
-            onChangeState((prev) => ({ ...prev, stirRpm: next }));
-          }}
-          onKnobPointerUp={(e) => {
-            safeReleasePointerCapture(e.currentTarget, e.pointerId);
-            knobStartRef.current = null;
-            setActiveTool(null);
-          }}
-          onKnobPointerCancel={() => {
-            knobStartRef.current = null;
-            setActiveTool(null);
-          }}
+          onKnobPointerDown={(e) => beginBenchDrag('knob', e)}
           onKnobKeyDown={(e) => {
             if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
               e.preventDefault();
@@ -1364,13 +1966,7 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
             }
           }}
           onElectrodePointerDown={(e) => {
-            if (!svgRef.current) return;
-            e.preventDefault();
-            safeSetPointerCapture(e.currentTarget, e.pointerId);
-            onChangeState((prev) => ({ ...prev, phProbeDocked: false }));
-            const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-            setActiveTool('probe');
-            setPos({ x: pt.x, y: pt.y });
+            beginBenchDrag('probe', e, { x: dockedElectrodeX, y: plateTopY - beakerH + 38 });
           }}
           testIds={{
             chassis: 'enzyme-stirrer-chassis',
@@ -1379,157 +1975,70 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
             electrode: 'enzyme-docked-electrode',
           }}
         >
-          {/* Ice-bath frost shimmer aura inside beaker clip when chilled */}
           {state.iceBathUsed && (
-            <rect x={beakerCx - beakerW / 2} y={plateTopY - beakerH} width={beakerW} height={beakerH} fill="#BAE6FD" fillOpacity={0.14} className="pointer-events-none" />
+            <rect
+              x={beakerCx - beakerW / 2}
+              y={plateTopY - beakerH}
+              width={beakerW}
+              height={beakerH}
+              fill="#BAE6FD"
+              fillOpacity={0.14}
+              pointerEvents="none"
+            />
           )}
         </MagneticStirrerBeakerSvg>
 
-        {/* Transparent Beaker Drag Handle (drag beaker -> Ice Bath / Heat Pad / Filter Funnel!) */}
-        {state.bufferVolumeMl >= 20 && (
+        {/* Transparent Beaker Drag Handle — ALWAYS active, and leaves docked pH electrode column unobstructed! */}
+        <rect
+          data-testid="enzyme-beaker-drag-handle"
+          x={state.phProbeDocked ? beakerCx - 4 : beakerCx - beakerW / 2 + 6}
+          y={plateTopY - beakerH + 12}
+          width={state.phProbeDocked ? beakerW / 2 - 2 : beakerW - 12}
+          height={beakerH - 18}
+          rx={6}
+          fill="transparent"
+          style={{ cursor: isBeakerDragged ? 'grabbing' : 'grab', touchAction: 'none' }}
+          onPointerDown={(e) => beginBenchDrag('beaker', e, { x: beakerCx, y: plateTopY - beakerH / 2 })}
+        />
+
+        {/* Extra left-lower beaker strip clear of docked electrode collar so either side grabs easily */}
+        {state.phProbeDocked && (
           <rect
-            data-testid="enzyme-beaker-drag-handle"
-            x={beakerCx - beakerW / 2 + 8}
-            y={plateTopY - beakerH + 14}
-            width={beakerW - 16}
-            height={beakerH - 20}
+            x={beakerCx - beakerW / 2 + 6}
+            y={plateTopY - 34}
+            width={beakerW / 2 - 12}
+            height={28}
             fill="transparent"
             style={{ cursor: isBeakerDragged ? 'grabbing' : 'grab', touchAction: 'none' }}
-            onPointerDown={(e) => {
-              if (!svgRef.current) return;
-              e.preventDefault();
-              safeSetPointerCapture(e.currentTarget, e.pointerId);
-              const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-              setActiveTool('beaker');
-              setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 12 : 0) });
-            }}
-            onPointerMove={(e) => {
-              if (activeTool !== 'beaker' || !svgRef.current) return;
-              const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-              setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 12 : 0) });
-            }}
-            onPointerUp={(e) => {
-              safeReleasePointerCapture(e.currentTarget, e.pointerId);
-              if (activeTool === 'beaker' && pos) {
-                if (overIcePad(pos.x, pos.y)) {
-                  onChangeState((prev) => ({ ...prev, iceBathUsed: true, extractTempC: 4 }));
-                  showToast(isAr ? '✓ نُقل المستخلص إلى الحمام الثلجي (4 °C)!' : '✓ Placed on Ice Bath (4 °C)!');
-                } else if (overHeatPad(pos.x, pos.y)) {
-                  onChangeState((prev) => ({
-                    ...prev,
-                    iceBathUsed: false,
-                    extractTempC: Math.min(80, prev.extractTempC + 18),
-                  }));
-                  showToast(isAr ? 'تم التسخين — راقب أثر التمسّخ على سلامة الإنزيم!' : 'Heated extract — observe thermal impact!');
-                } else if (overFilterFunnel(pos.x, pos.y)) {
-                  setFilteringAnim(true);
-                  if (filterTimerRef.current !== null) window.clearTimeout(filterTimerRef.current);
-                  filterTimerRef.current = window.setTimeout(() => {
-                    setFilteringAnim(false);
-                    onChangeState((prev) => ({ ...prev, filtered: true }));
-                    showToast(isAr ? '✓ اكتمل الترشيح بالشاش في الأنبوب المبرّد!' : '✓ Slurry filtered cleanly through mesh!');
-                  }, 750);
-                }
-              }
-              setActiveTool(null);
-              setPos(null);
-            }}
-            onPointerCancel={() => {
-              setActiveTool(null);
-              setPos(null);
-            }}
+            onPointerDown={(e) => beginBenchDrag('beaker', e, { x: beakerCx, y: plateTopY - beakerH / 2 })}
           />
         )}
 
-        {/* === DRAGGABLE STIR BAR (WHEN OUTSIDE BEAKER) === */}
-        {!state.stirBarInBeaker && (() => {
-          const sb = getToolXY('stirbar');
-          return (
-            <g
-              data-testid="enzyme-stirbar-drag"
-              transform={`translate(${sb.x}, ${sb.y})`}
-              style={{ cursor: activeTool === 'stirbar' ? 'grabbing' : 'grab', touchAction: 'none' }}
-              onPointerDown={(e) => {
-                if (!svgRef.current) return;
-                e.preventDefault();
-                safeSetPointerCapture(e.currentTarget, e.pointerId);
-                const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-                setActiveTool('stirbar');
-                setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-              }}
-              onPointerMove={(e) => {
-                if (activeTool !== 'stirbar' || !svgRef.current) return;
-                const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-                setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-              }}
-              onPointerUp={(e) => {
-                safeReleasePointerCapture(e.currentTarget, e.pointerId);
-                if (activeTool === 'stirbar' && pos && overBeakerBody(pos.x, pos.y)) {
-                  onChangeState((prev) => ({ ...prev, stirBarInBeaker: true }));
-                  showToast(isAr ? '✓ أُسقط قضيب التحريك — أدر قرص RPM للدوامة!' : '✓ Stir bar added — turn RPM dial!');
-                }
-                setActiveTool(null);
-                setPos(null);
-              }}
-              onPointerCancel={() => {
-                setActiveTool(null);
-                setPos(null);
-              }}
-            >
-              <rect x={-28} y={-16} width={56} height={32} fill="transparent" />
-              <rect x={-16} y={-4.5} width={32} height={9} rx={4.5} fill="#FFFFFF" stroke="#475569" strokeWidth={1.3} />
-              <line x1={0} y1={-3.5} x2={0} y2={3.5} stroke="#94A3B8" strokeWidth={1.6} />
-            </g>
-          );
-        })()}
+        {/* Dedicated top grab hitbox over docked pH electrode so users can ALWAYS pull it out */}
+        {state.phProbeDocked && activeTool !== 'probe' && (
+          <rect
+            x={dockedElectrodeX - 18}
+            y={plateTopY - beakerH - 22}
+            width={36}
+            height={beakerH * 0.72 + 18}
+            fill="transparent"
+            style={{ cursor: 'grab', touchAction: 'none' }}
+            onPointerDown={(e) =>
+              beginBenchDrag('probe', e, { x: dockedElectrodeX, y: plateTopY - beakerH + 38 })
+            }
+          />
+        )}
 
-        {/* === DRAGGABLE pH ELECTRODE (ON RIGHT STAND WHEN UNDOCKED) === */}
-        {!state.phProbeDocked && (() => {
-          const pr = getToolXY('probe');
-          return (
-            <g
-              data-testid="enzyme-probe-drag"
-              transform={`translate(${pr.x}, ${pr.y})`}
-              style={{ cursor: activeTool === 'probe' ? 'grabbing' : 'grab', touchAction: 'none' }}
-              onPointerDown={(e) => {
-                if (!svgRef.current) return;
-                e.preventDefault();
-                safeSetPointerCapture(e.currentTarget, e.pointerId);
-                const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-                setActiveTool('probe');
-                setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-              }}
-              onPointerMove={(e) => {
-                if (activeTool !== 'probe' || !svgRef.current) return;
-                const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-                setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-              }}
-              onPointerUp={(e) => {
-                safeReleasePointerCapture(e.currentTarget, e.pointerId);
-                if (activeTool === 'probe' && pos && overBeakerBody(pos.x, pos.y)) {
-                  onChangeState((prev) => ({ ...prev, phProbeDocked: true }));
-                  showToast(isAr ? '✓ غُمر قطب pH الزجاجي داخل المحلول!' : '✓ pH electrode docked in liquid!');
-                }
-                setActiveTool(null);
-                setPos(null);
-              }}
-              onPointerCancel={() => {
-                setActiveTool(null);
-                setPos(null);
-              }}
-            >
-              <rect x={-18} y={-48} width={36} height={96} fill="transparent" />
-              <rect x={-5.5} y={-46} width={11} height={14} rx={2.5} fill="#0284C7" />
-              <rect x={-4} y={-32} width={8} height={68} rx={3.5} fill="#E2E8F0" stroke="#334155" strokeWidth={1.1} />
-              <rect x={-1.5} y={-20} width={3} height={46} fill="#0F766E" opacity={0.35} />
-              <circle cx={0} cy={38} r={5} fill={probeBulbColor} stroke="#0F172A" strokeWidth={1} />
-            </g>
-          );
-        })()}
+        {/* === RESTING INTERACTIVE TOOLS === */}
+        {!state.stirBarInBeaker && activeTool !== 'stirbar' && renderStirBar()}
+        {!state.phProbeDocked && activeTool !== 'probe' && renderProbe()}
+        {activeTool !== 'buffer' && renderBufferBottle()}
+        {activeTool !== 'naoh' && renderNaohDropper()}
+        {activeTool !== 'hcl' && renderHclDropper()}
 
         {/* === ANIMATED POURING STREAM & DROPS OVER BEAKER === */}
         {pouringKind === 'buffer' && pos && (
-          <g className="pointer-events-none">
+          <g pointerEvents="none">
             <path
               d={`M ${(pos.x + 18).toFixed(1)} ${(pos.y + 12).toFixed(1)} Q ${(pos.x + 28).toFixed(1)} ${(pos.y + 56).toFixed(1)} ${beakerCx} ${plateTopY - 30}`}
               fill="none"
@@ -1545,7 +2054,7 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
           </g>
         )}
         {(pouringKind === 'naoh' || pouringKind === 'hcl') && pos && (
-          <g className="pointer-events-none">
+          <g pointerEvents="none">
             {[0, 1].map((idx) => (
               <circle
                 key={idx}
@@ -1566,213 +2075,90 @@ const ExtractionTactileBenchSvg: React.FC<ExtractionTactileBenchSvgProps> = ({
           </g>
         )}
 
-        {/* === LEFT SHELF: 3 REAL TILT-AND-POUR REAGENT BOTTLES === */}
-        {/* 1. Cold Buffer Bottle */}
-        {(() => {
-          const b = getToolXY('buffer');
-          const tilted = pouringKind === 'buffer';
-          return (
-            <g
-              data-testid="enzyme-pour-buffer"
-              transform={`translate(${b.x}, ${b.y}) rotate(${tilted ? 42 : 0})`}
-              style={{ cursor: activeTool === 'buffer' ? 'grabbing' : 'grab', touchAction: 'none' }}
-              onPointerDown={(e) => {
-                if (!svgRef.current) return;
-                e.preventDefault();
-                safeSetPointerCapture(e.currentTarget, e.pointerId);
-                const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-                setActiveTool('buffer');
-                setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-                if (overBeakerRim(pt.x, pt.y)) startPour('buffer');
-              }}
-              onPointerMove={(e) => {
-                if (activeTool !== 'buffer' || !svgRef.current) return;
-                const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-                setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-                if (overBeakerRim(pt.x, pt.y)) {
-                  if (pouringKind !== 'buffer') startPour('buffer');
-                } else {
-                  stopPour();
-                }
-              }}
-              onPointerUp={(e) => {
-                safeReleasePointerCapture(e.currentTarget, e.pointerId);
-                stopPour();
-                setActiveTool(null);
-                setPos(null);
-              }}
-              onPointerCancel={() => {
-                stopPour();
-                setActiveTool(null);
-                setPos(null);
-              }}
-            >
-              <rect x={-26} y={-34} width={52} height={68} fill="transparent" />
-              <rect x={-16} y={-14} width={32} height={42} rx={6} fill="#E0F2FE" stroke="#0284C7" strokeWidth={1.6} />
-              <rect x={-14} y={2} width={28} height={24} rx={4} fill="#7DD3FC" opacity={0.75} />
-              <rect x={-8} y={-24} width={16} height={11} rx={2} fill="#0284C7" />
-              <rect x={-13} y={-5} width={26} height={18} rx={3} fill="#FFFFFF" opacity={0.92} />
-              <text x={0} y={6.5} textAnchor="middle" fontSize={6.2} fontWeight={900} fill="#0369A1" direction="ltr">
-                {preset.extractionBuffer.saltFormula.slice(0, 6)}
-              </text>
-              <text x={0} y={39} textAnchor="middle" fontSize={7.2} fontWeight={800} fill="#0C4A6E">
-                {isAr ? 'المنظّم البارد' : 'Cold Buffer'}
-              </text>
-            </g>
-          );
-        })()}
-
-        {/* 2. NaOH 0.2 M Dropper Bottle (Teal cap • ↑ pH) */}
-        {(() => {
-          const n = getToolXY('naoh');
-          const tilted = pouringKind === 'naoh';
-          return (
-            <g
-              data-testid="enzyme-dropper-naoh"
-              transform={`translate(${n.x}, ${n.y}) rotate(${tilted ? 40 : 0})`}
-              style={{ cursor: activeTool === 'naoh' ? 'grabbing' : 'grab', touchAction: 'none' }}
-              onPointerDown={(e) => {
-                if (!svgRef.current) return;
-                e.preventDefault();
-                safeSetPointerCapture(e.currentTarget, e.pointerId);
-                const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-                setActiveTool('naoh');
-                setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-                if (overBeakerRim(pt.x, pt.y)) startPour('naoh');
-              }}
-              onPointerMove={(e) => {
-                if (activeTool !== 'naoh' || !svgRef.current) return;
-                const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-                setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-                if (overBeakerRim(pt.x, pt.y)) {
-                  if (pouringKind !== 'naoh') startPour('naoh');
-                } else {
-                  stopPour();
-                }
-              }}
-              onPointerUp={(e) => {
-                safeReleasePointerCapture(e.currentTarget, e.pointerId);
-                stopPour();
-                setActiveTool(null);
-                setPos(null);
-              }}
-              onPointerCancel={() => {
-                stopPour();
-                setActiveTool(null);
-                setPos(null);
-              }}
-            >
-              <rect x={-22} y={-28} width={44} height={60} fill="transparent" />
-              <rect x={-12} y={-10} width={24} height={32} rx={5} fill="#CCFBF1" stroke="#0F766E" strokeWidth={1.5} />
-              <path d="M -5 -10 L -2 -22 L 2 -22 L 5 -10 Z" fill="#0D9488" />
-              <text x={0} y={8} textAnchor="middle" fontSize={6.2} fontWeight={900} fill="#115E59" direction="ltr">
-                NaOH
-              </text>
-              <text x={0} y={16.5} textAnchor="middle" fontSize={5.5} fontWeight={800} fill="#0F766E" direction="ltr">
-                {`\u20660.2 M ↑\u2069`}
-              </text>
-              <text x={0} y={32} textAnchor="middle" fontSize={6.5} fontWeight={800} fill="#0F766E">
-                {isAr ? 'رفع pH' : '↑ pH'}
-              </text>
-            </g>
-          );
-        })()}
-
-        {/* 3. HCl 0.2 M Dropper Bottle (Amber cap • ↓ pH) */}
-        {(() => {
-          const h = getToolXY('hcl');
-          const tilted = pouringKind === 'hcl';
-          return (
-            <g
-              data-testid="enzyme-dropper-hcl"
-              transform={`translate(${h.x}, ${h.y}) rotate(${tilted ? 40 : 0})`}
-              style={{ cursor: activeTool === 'hcl' ? 'grabbing' : 'grab', touchAction: 'none' }}
-              onPointerDown={(e) => {
-                if (!svgRef.current) return;
-                e.preventDefault();
-                safeSetPointerCapture(e.currentTarget, e.pointerId);
-                const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-                setActiveTool('hcl');
-                setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-                if (overBeakerRim(pt.x, pt.y)) startPour('hcl');
-              }}
-              onPointerMove={(e) => {
-                if (activeTool !== 'hcl' || !svgRef.current) return;
-                const pt = clientToSvgPoint(svgRef.current, e.clientX, e.clientY);
-                setPos({ x: pt.x, y: pt.y - (e.pointerType === 'touch' ? 14 : 0) });
-                if (overBeakerRim(pt.x, pt.y)) {
-                  if (pouringKind !== 'hcl') startPour('hcl');
-                } else {
-                  stopPour();
-                }
-              }}
-              onPointerUp={(e) => {
-                safeReleasePointerCapture(e.currentTarget, e.pointerId);
-                stopPour();
-                setActiveTool(null);
-                setPos(null);
-              }}
-              onPointerCancel={() => {
-                stopPour();
-                setActiveTool(null);
-                setPos(null);
-              }}
-            >
-              <rect x={-22} y={-28} width={44} height={60} fill="transparent" />
-              <rect x={-12} y={-10} width={24} height={32} rx={5} fill="#FEF3C7" stroke="#B45309" strokeWidth={1.5} />
-              <path d="M -5 -10 L -2 -22 L 2 -22 L 5 -10 Z" fill="#D97706" />
-              <text x={0} y={8} textAnchor="middle" fontSize={6.5} fontWeight={900} fill="#78350F" direction="ltr">
-                HCl
-              </text>
-              <text x={0} y={16.5} textAnchor="middle" fontSize={5.5} fontWeight={800} fill="#B45309" direction="ltr">
-                {`\u20660.2 M ↓\u2069`}
-              </text>
-              <text x={0} y={32} textAnchor="middle" fontSize={6.5} fontWeight={800} fill="#92400E">
-                {isAr ? 'خفض pH' : '↓ pH'}
-              </text>
-            </g>
-          );
-        })()}
+        {/* === TOP Z-LAYER: ACTIVELY DRAGGED TOOL === */}
+        {!state.stirBarInBeaker && activeTool === 'stirbar' && renderStirBar()}
+        {activeTool === 'probe' && renderProbe()}
+        {activeTool === 'buffer' && renderBufferBottle()}
+        {activeTool === 'naoh' && renderNaohDropper()}
+        {activeTool === 'hcl' && renderHclDropper()}
 
         {/* === DRAGGABLE BEAKER GHOST WHEN MOVING TO ICE BATH / HEAT / FILTRATION === */}
         {isBeakerDragged && pos && (
           <g
             transform={`translate(${pos.x}, ${pos.y}) rotate(${overFilterFunnel(pos.x, pos.y) ? 44 : 0})`}
-            opacity={0.9}
-            className="pointer-events-none"
+            opacity={0.92}
+            filter="url(#enz-bench-shadow)"
+            pointerEvents="none"
           >
-            <rect x={-26} y={-30} width={52} height={58} rx={7} fill="#FFFFFF" fillOpacity={0.7} stroke="#0284C7" strokeWidth={2} />
-            <rect x={-24} y={-4} width={48} height={30} rx={5} fill={liquidHex} fillOpacity={0.75} />
+            <rect x={-26} y={-30} width={52} height={58} rx={7} fill="#FFFFFF" fillOpacity={0.74} stroke="#0284C7" strokeWidth={2} />
+            <rect x={-24} y={-4} width={48} height={30} rx={5} fill={liquidHex} fillOpacity={0.78} />
           </g>
         )}
 
-        {/* === TRAINING-ONLY SUBTLE HINT PILL === */}
-        {benchCue && (
-          <g className="pointer-events-none">
-            <rect x={122} y={8} width={190} height={19} rx={9.5} fill="#0F172A" opacity={0.84} />
-            <text x={217} y={20.5} textAnchor="middle" fontSize={8.2} fontWeight={800} fill="#38BDF8">
+        {/* === TRAINING-ONLY SUBTLE HINT PILL (Strictly hidden in Exam Mode!) === */}
+        {benchCue && !activeTool && (
+          <g pointerEvents="none">
+            <rect x={112} y={7} width={206} height={19} rx={9.5} fill="#0F172A" opacity={0.86} />
+            <text x={215} y={19.6} textAnchor="middle" fontSize={8.2} fontWeight={800} fill="#38BDF8" direction={isAr ? 'rtl' : 'ltr'}>
               {benchCue}
             </text>
           </g>
         )}
       </svg>
 
-      {/* Bottom Readout Line (Integrity + Next Stage only — NO action buttons!) */}
+      {/* Bottom Readout Line with strict LTR Bidi isolation (NO action buttons!) */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px] font-bold text-slate-600">
-        <div className="flex flex-wrap items-center gap-2">
-          <span>
-            {isAr ? 'سلامة الإنزيم:' : 'Enzyme Integrity:'}{' '}
-            <ChemText className="font-lab-mono font-extrabold text-slate-900">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span>{isAr ? 'سلامة الإنزيم:' : 'Enzyme Integrity:'}</span>
+            <span
+              dir="ltr"
+              className="font-lab-mono font-extrabold text-slate-900 tabular-nums [unicode-bidi:isolate]"
+            >
               {`${Math.round(extractionIntegrity * 100)}%`}
-            </ChemText>
+            </span>
           </span>
-          <span className="text-slate-300">|</span>
-          <ChemText className="text-[10.5px] text-teal-800">
-            {isAr ? `NaOH 0.2 M • رفع pH ↑` : `NaOH 0.2 M • ↑ pH`}
-          </ChemText>
-          <ChemText className="text-[10.5px] text-amber-800">
-            {isAr ? `HCl 0.2 M • خفض pH ↓` : `HCl 0.2 M • ↓ pH`}
-          </ChemText>
+          <span className="text-slate-300" aria-hidden="true">|</span>
+          <span className="inline-flex items-center gap-1 text-[10.5px] text-teal-800 whitespace-nowrap">
+            <span dir="ltr" className="font-lab-mono font-extrabold [unicode-bidi:isolate]">
+              NaOH 0.2 M
+            </span>
+            <span>
+              {isAr ? (
+                <>
+                  {'(رفع '}
+                  <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">
+                    pH ↑
+                  </span>
+                  {')'}
+                </>
+              ) : (
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                  (↑ pH)
+                </span>
+              )}
+            </span>
+          </span>
+          <span className="inline-flex items-center gap-1 text-[10.5px] text-amber-800 whitespace-nowrap">
+            <span dir="ltr" className="font-lab-mono font-extrabold [unicode-bidi:isolate]">
+              HCl 0.2 M
+            </span>
+            <span>
+              {isAr ? (
+                <>
+                  {'(خفض '}
+                  <span dir="ltr" className="inline-block font-lab-mono [unicode-bidi:isolate]">
+                    pH ↓
+                  </span>
+                  {')'}
+                </>
+              ) : (
+                <span dir="ltr" className="inline-block [unicode-bidi:isolate]">
+                  (↓ pH)
+                </span>
+              )}
+            </span>
+          </span>
         </div>
       </div>
     </div>
