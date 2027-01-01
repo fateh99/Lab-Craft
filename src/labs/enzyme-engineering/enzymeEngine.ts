@@ -355,6 +355,148 @@ export function computeRemainingActivityPct(state: EnzymeLabState): number {
   );
 }
 
+export interface KineticReadout {
+  rateUml: number;
+  relativeToVmaxPct: number;
+  extractionIntegrityPct: number;
+  combinedRemainingPct: number;
+  thermalFactor: number;
+  phFactor: number;
+  substrateFactor: number;
+}
+
+/**
+ * Consistent Stage 4 kinetic readout separating intrinsic kinetic rate
+ * (v vs Vmax under active T, pH, [S], inhibitor) from Stage 2 extraction integrity.
+ */
+export function computeKineticReadout(state: EnzymeLabState): KineticReadout {
+  const preset = ENZYME_PRESET_MAP[state.presetId];
+  const ext = computeExtractionIntegrity(state);
+  const faultMod =
+    state.trainingStyle === 'mystery' && state.mysteryCase
+      ? getMysteryFaultModifier(state.mysteryCase.fault)
+      : null;
+
+  const tFactor = computeThermalFactor(state.kineticTempC, preset);
+  const pFactor = computePhFactor(
+    state.kineticPh + (faultMod ? faultMod.effectivePhShift : 0),
+    preset
+  );
+  const inh =
+    faultMod && faultMod.effectiveInhibitor !== 'none'
+      ? faultMod.effectiveInhibitor
+      : state.inhibitor;
+  const baseRate = computeMichaelisMentenRate(
+    state.substrateConcMm,
+    preset.vmaxUml,
+    preset.kmMm,
+    inh
+  );
+  const baseScale = faultMod ? faultMod.activityScale : 1;
+  const crushGate = preset.id === 'alliinase' && !state.garlicCrushed ? 0.04 : 1;
+  const ppoBlock =
+    preset.id === 'ppo' && state.ppoInhibitor !== 'none'
+      ? state.ppoInhibitor === 'edta'
+        ? 0.08
+        : state.ppoInhibitor === 'ascorbic'
+          ? 0.1
+          : 0.22
+      : 1;
+
+  const rateUml = baseRate * tFactor * pFactor * baseScale * crushGate * ppoBlock;
+  const sFactor = preset.vmaxUml > 0 ? baseRate / preset.vmaxUml : 0;
+  const relativeToVmaxPct =
+    preset.vmaxUml > 0 ? Math.max(0, Math.min(100, (rateUml / preset.vmaxUml) * 100)) : 0;
+  const combinedRemainingPct = Math.max(0, Math.min(100, ext * relativeToVmaxPct));
+
+  return {
+    rateUml,
+    relativeToVmaxPct,
+    extractionIntegrityPct: Math.round(ext * 100),
+    combinedRemainingPct,
+    thermalFactor: tFactor,
+    phFactor: pFactor,
+    substrateFactor: sFactor,
+  };
+}
+
+export interface IntegrityIssue {
+  code: 'ph' | 'temp' | 'mix' | 'rpm' | 'filter' | 'salt' | 'sample';
+  ar: string;
+  en: string;
+}
+
+/** Human-readable Stage 2 integrity breakdown shown in Training Mode only. */
+export function describeExtractionIntegrityIssues(state: EnzymeLabState): IntegrityIssue[] {
+  if (state.trainingStyle === 'kinetics') return [];
+  const preset = ENZYME_PRESET_MAP[state.presetId];
+  const issues: IntegrityIssue[] = [];
+
+  if (state.saltMassG > 0 && Math.abs(state.saltMassG - preset.extractionBuffer.targetSaltG) > 0.12) {
+    issues.push({
+      code: 'salt',
+      ar: `وزن الملح بعيد عن الهدف (${preset.extractionBuffer.targetSaltG.toFixed(2)} g)`,
+      en: `Salt mass off target (${preset.extractionBuffer.targetSaltG.toFixed(2)} g)`,
+    });
+  }
+  if (state.sampleMassG > 0 && Math.abs(state.sampleMassG - preset.targetSampleMassG) > 1.5) {
+    issues.push({
+      code: 'sample',
+      ar: `وزن العيّنة بعيد عن الهدف (${preset.targetSampleMassG.toFixed(1)} g)`,
+      en: `Sample mass off target (${preset.targetSampleMassG.toFixed(1)} g)`,
+    });
+  }
+  if (state.bufferVolumeMl > 0) {
+    const phFactor = computePhFactor(state.bufferPh, preset);
+    if (phFactor < 0.92) {
+      const actionAr =
+        state.bufferPh < preset.optPh ? 'عاير بالـ NaOH ↑' : 'عاير بالـ HCl ↓';
+      const actionEn =
+        state.bufferPh < preset.optPh ? 'adjust up with NaOH ↑' : 'adjust down with HCl ↓';
+      issues.push({
+        code: 'ph',
+        ar: `pH ${state.bufferPh.toFixed(2)} بعيد عن ${preset.optPh.toFixed(1)} — ${actionAr}`,
+        en: `pH ${state.bufferPh.toFixed(2)} away from ${preset.optPh.toFixed(1)} — ${actionEn}`,
+      });
+    }
+    if (state.homogeneityPct < 60) {
+      issues.push({
+        code: 'mix',
+        ar: 'التجانس < 60% — أضف قضيب التحريك وأدر القرص',
+        en: 'Homogeneity < 60% — drop stir bar & turn RPM dial',
+      });
+    }
+    if (state.stirRpm > 950) {
+      issues.push({
+        code: 'rpm',
+        ar: 'سرعة عالية (> 950 RPM) تسبّب رغوة وقصّاً',
+        en: 'High shear (> 950 RPM) causes foaming',
+      });
+    }
+    if (!state.filtered && state.trainingStyle === 'extraction') {
+      issues.push({
+        code: 'filter',
+        ar: 'لم يُرشَّح المستخلص بعد',
+        en: 'Extract not filtered yet',
+      });
+    }
+  }
+  if (state.extractTempC >= preset.denatureOnsetC || (state.extractTempC > 22 && !state.iceBathUsed)) {
+    issues.push({
+      code: 'temp',
+      ar: `الحرارة ${state.extractTempC.toFixed(0)} °C — انقل الكأس للحمام الثلجي`,
+      en: `Temp ${state.extractTempC.toFixed(0)} °C — move beaker to ice bath`,
+    });
+  } else if (!state.iceBathUsed && state.extractTempC > 8 && state.trainingStyle === 'extraction') {
+    issues.push({
+      code: 'temp',
+      ar: `الحرارة ${state.extractTempC.toFixed(0)} °C > 8 °C — برّده بالثلج`,
+      en: `Temp ${state.extractTempC.toFixed(0)} °C > 8 °C — cool on ice`,
+    });
+  }
+  return issues;
+}
+
 /**
  * Relative tube readout (0..1) for Stage 3 Fresh vs. Boiled vs. Blank tubes.
  * Respects Phase 2 scientific rules: PPO inhibitor stops browning, Alliinase requires crushing,

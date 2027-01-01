@@ -12,13 +12,16 @@ import {
   computeCitrusClearingPct,
   computeEnzymeActivityUml,
   computeExtractionIntegrity,
+  computeKineticReadout,
   computeLineweaverBurkPoints,
   computeLipaseTitrationActivityUml,
   computeMichaelisMentenRate,
   computePctInhibition,
+  computeRemainingActivityPct,
   computeSpecificActivityUmg,
   computeThermalFactor,
   createInitialEnzymeState,
+  describeExtractionIntegrityIssues,
   evaluateEnzymeRun,
   getApparentKinetics,
   pickNextMysteryCase,
@@ -188,4 +191,40 @@ test('Perfect extraction run scores 100% and passes', () => {
   assert.equal(result.score, 100);
   assert.equal(result.passed, true);
   assert.equal(result.errors.length, 0);
+});
+
+test('Stage 3 tubes start un-reacted and Stage 4 Km/Vmax estimate inputs start blank', () => {
+  const s = createInitialEnzymeState('training', 'extraction', 'catalase');
+  assert.equal(s.tubes.fresh.reacted, false);
+  assert.equal(s.tubes.fresh.substrateAdded, false);
+  assert.equal(s.tubes.fresh.enzymeAdded, false);
+  assert.equal(s.tubes.boiled.reacted, false);
+  assert.equal(s.tubes.blank.reacted, false);
+  assert.equal(s.estimatedKmInput, '');
+  assert.equal(s.estimatedVmaxInput, '');
+});
+
+test('Stage 4 kinetic readout separates v/Vmax relative % from Stage 2 extraction integrity', () => {
+  const s = createInitialEnzymeState('training', 'extraction', 'catalase');
+  const p = ENZYME_PRESET_MAP.catalase;
+  s.bufferVolumeMl = 100;
+  s.kineticTempC = p.optTempC;
+  s.kineticPh = p.optPh;
+  s.substrateConcMm = p.kmMm;
+  s.inhibitor = 'none';
+
+  const readout = computeKineticReadout(s);
+  assert.equal(Number(readout.rateUml.toFixed(1)), Number((p.vmaxUml / 2).toFixed(1)));
+  assert.equal(Math.round(readout.relativeToVmaxPct), 50);
+  // With default unadjusted KH2PO4 pH 4.70, homogeneity 0, and unfiltered extract, integrity is ~61%
+  assert.ok(readout.extractionIntegrityPct >= 55 && readout.extractionIntegrityPct <= 68);
+  assert.equal(
+    Math.round(readout.combinedRemainingPct),
+    Math.round(computeRemainingActivityPct(s))
+  );
+
+  const issues = describeExtractionIntegrityIssues(s);
+  assert.ok(issues.some((i) => i.code === 'ph'));
+  assert.ok(issues.some((i) => i.code === 'mix'));
+  assert.ok(issues.some((i) => i.code === 'filter'));
 });

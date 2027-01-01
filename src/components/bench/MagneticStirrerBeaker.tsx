@@ -1020,7 +1020,7 @@ export function MagneticStirrerBeakerSvg({
 
   // Chassis dimensions (exact dark navy metallic Mobile Phase Prep silhouette!)
   const chassisW = Math.max(170, beakerWidth + 48);
-  const chassisH = 64;
+  const chassisH = 67;
   const chassisX = cx - chassisW / 2;
   const chassisY = plateTopY + 6;
   const lcdX = chassisX + 10;
@@ -1642,7 +1642,7 @@ export function MagneticStirrerBeakerSvg({
         </g>
         <text
           x={knobCx}
-          y={chassisY + chassisH - 3.6}
+          y={chassisY + chassisH - 5.2}
           textAnchor="middle"
           fill="#CBD5E1"
           fontSize="5.4"
