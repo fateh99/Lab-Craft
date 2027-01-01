@@ -385,9 +385,9 @@ function GenericBeakerVortexCanvas({
         ctx.fillRect(w / 2 - 2 + sinA * 2, barCenterY - barHeight / 2 + 1, 4, barHeight - 2);
       }
 
-      // Optional Glass pH Electrode docked LEFT-CENTER inside liquid (clear of right-side graduations!)
+      // Optional Glass pH Electrode docked LEFT-CENTER inside liquid (clear of BORO 3.3 & right graduations!)
       if (p.showElectrode) {
-        const probeX = innerX + innerW * 0.25;
+        const probeX = innerX + innerW * 0.41;
         const probeTopY = by - 8;
         const probeTipY = Math.min(innerBottom - 36, Math.max(by + 74, surfaceY + 52));
         const probeGrad = ctx.createLinearGradient(probeX - 7, 0, probeX + 7, 0);
@@ -520,6 +520,7 @@ export function MagneticStirrerBeaker({
   heaterTempC,
   targetHighlightMl,
   compact = false,
+  isAr = true,
   labels,
   beakerDropRef,
   customCanvas,
@@ -530,6 +531,18 @@ export function MagneticStirrerBeaker({
   const isOverRpm = rpm > maxSafeRpm;
   const isMixed = mixPct >= mixedThresholdPct;
   const electrodeActive = showElectrode || electrodeDocked;
+  const resolvedRpmLabel =
+    labels.rpmLabel.trim().toUpperCase() === 'RPM'
+      ? isAr
+        ? 'السرعة'
+        : 'SPEED'
+      : labels.rpmLabel;
+  const resolvedTempLabel =
+    !labels.tempLabel || labels.tempLabel.trim() === '°C'
+      ? isAr
+        ? 'الحرارة'
+        : 'TEMP'
+      : labels.tempLabel;
 
   const canvasNode = customCanvas ?? (
     <GenericBeakerVortexCanvas
@@ -586,7 +599,7 @@ export function MagneticStirrerBeaker({
             <div className="flex-1 min-w-0 rounded-xl bg-slate-950 border border-slate-700/90 px-2 py-1.5 shadow-inner space-y-1">
               <div className="flex items-baseline justify-between gap-1">
                 <span className="text-[9px] font-bold text-slate-400 shrink-0">
-                  {labels.rpmLabel}
+                  {resolvedRpmLabel}
                 </span>
                 <div
                   dir="ltr"
@@ -635,7 +648,7 @@ export function MagneticStirrerBeaker({
                 {showHeaterTemp && (
                   <div className="min-w-0">
                     <div className="text-[8px] font-bold text-slate-500 truncate">
-                      {labels.tempLabel ?? '°C'}
+                      {resolvedTempLabel}
                     </div>
                     <div
                       dir="ltr"
@@ -702,7 +715,7 @@ export function MagneticStirrerBeaker({
             {/* Live RPM Readout */}
             <div className="flex items-baseline justify-between gap-1.5">
               <span className="text-[9px] sm:text-[10px] font-bold text-slate-400 shrink-0">
-                {labels.rpmLabel}
+                {resolvedRpmLabel}
               </span>
               <div
                 dir="ltr"
@@ -753,7 +766,7 @@ export function MagneticStirrerBeaker({
               {showHeaterTemp && (
                 <div className="min-w-0">
                   <div className="text-[8px] sm:text-[9px] font-bold text-slate-500 truncate">
-                    {labels.tempLabel ?? '°C'}
+                    {resolvedTempLabel}
                   </div>
                   <div
                     dir="ltr"
@@ -1032,7 +1045,7 @@ export function MagneticStirrerBeakerSvg({
   const ticks = computeBeakerTicks(maxVolumeMl).filter((ml) => ml <= maxVolumeMl);
   const resolvedLiquidOpacity = liquidOpacity ?? (0.42 + (1 - mixFrac) * 0.2);
   const electrodeActive = showElectrode || electrodeDocked;
-  const electrodeX = cx - halfW * 0.5; // strictly left-center inside liquid!
+  const electrodeX = cx - halfW * 0.22; // clear of BOTH BORO 3.3 / 150 mL left & graduation ticks right!
 
   // Beaker/Erlenmeyer outline paths
   const vesselClipPathD =
@@ -1345,7 +1358,7 @@ export function MagneticStirrerBeakerSvg({
             direction="ltr"
             className="pointer-events-none"
           >
-            {`${maxVolumeMl} mL`}
+            {`\u2066${maxVolumeMl} mL\u2069`}
           </text>
           {/* Right-side graduations */}
           {ticks.map((ml) => {
@@ -1432,7 +1445,7 @@ export function MagneticStirrerBeakerSvg({
           fontSize="6.2"
           fontWeight="700"
         >
-          {isAr ? 'السرعة' : 'RPM'}
+          {isAr ? 'السرعة' : 'SPEED'}
         </text>
         <text
           x={lcdX + lcdW - 6}
@@ -1445,7 +1458,7 @@ export function MagneticStirrerBeakerSvg({
           fontWeight="800"
           direction="ltr"
         >
-          {`${Math.round(rpm)} RPM`}
+          {`\u2066${Math.round(rpm)} RPM\u2069`}
         </text>
         {/* Subtle horizontal LCD divider */}
         <line
@@ -1466,12 +1479,12 @@ export function MagneticStirrerBeakerSvg({
           fontWeight="800"
           direction="ltr"
         >
-          {`${volumeMl >= 100 ? Math.round(volumeMl) : volumeMl.toFixed(1)} mL`}
+          {`\u2066${volumeMl >= 100 ? Math.round(volumeMl) : volumeMl.toFixed(1)} mL\u2069`}
         </text>
         {/* Optional Temp (°C) */}
         {showHeaterTemp && (
           <text
-            x={lcdX + lcdW * 0.52}
+            x={lcdX + lcdW * 0.54}
             y={chassisY + 46}
             textAnchor="middle"
             fill="#FDBA74"
@@ -1480,7 +1493,7 @@ export function MagneticStirrerBeakerSvg({
             fontWeight="800"
             direction="ltr"
           >
-            {`${heaterTempC.toFixed(0)}°C`}
+            {`\u2066${heaterTempC.toFixed(0)} °C\u2069`}
           </text>
         )}
         {/* Homogeneity % */}
@@ -1494,7 +1507,7 @@ export function MagneticStirrerBeakerSvg({
           fontWeight="800"
           direction="ltr"
         >
-          {`${mixPct}%`}
+          {`\u2066${mixPct}%\u2069`}
         </text>
 
         {/* Glowing Cyan Draggable Rotary RPM Knob */}

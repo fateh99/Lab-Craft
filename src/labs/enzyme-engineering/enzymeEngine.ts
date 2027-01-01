@@ -275,23 +275,25 @@ export function computeExtractionIntegrity(state: EnzymeLabState): number {
   if (state.saltMassG > 0 && saltErr > 0.12) factor *= 0.88;
   if (state.sampleMassG > 0 && sampleErr > 1.5) factor *= 0.85;
 
-  if (state.homogeneityPct < 60 && state.bufferVolumeMl > 0) factor *= 0.78;
+  // Mild pending-mix factor while actively preparing; gentle cold stirring (300–600 RPM) does NOT damage enzyme
+  if (state.homogeneityPct < 60 && state.bufferVolumeMl > 0) factor *= 0.92;
+  if (state.stirRpm > 950 && state.bufferVolumeMl > 0) factor *= 0.92; // foaming/shear penalty only
 
   const phFactor = computePhFactor(state.bufferPh, preset);
   if (state.bufferVolumeMl > 0) {
-    factor *= Math.max(0.35, 0.4 + 0.6 * phFactor);
+    factor *= Math.max(0.45, 0.55 + 0.45 * phFactor);
   }
 
   if (state.extractTempC >= preset.denatureOnsetC) {
     factor *= computeThermalFactor(state.extractTempC, preset);
   } else if (state.extractTempC > 22 && !state.iceBathUsed) {
     factor *= 0.68;
-  } else if (!state.iceBathUsed && state.trainingStyle === 'extraction') {
+  } else if (!state.iceBathUsed && state.extractTempC > 8 && state.trainingStyle === 'extraction') {
     factor *= 0.84;
   }
 
   if (!state.filtered && state.trainingStyle === 'extraction' && state.bufferVolumeMl > 0) {
-    factor *= 0.9;
+    factor *= 0.94;
   }
 
   return Math.max(0, Math.min(1, factor));
@@ -476,7 +478,9 @@ export function createInitialEnzymeState(
     homogeneityPct: 0,
     extractTempC: 4,
     phProbeDocked: false,
-    bufferPh: Number((preset.extractionBuffer.targetPh - 0.8).toFixed(2)),
+    bufferPh: preset.extractionBuffer.saltFormula.includes('KH₂PO₄')
+      ? 4.7
+      : Number(Math.max(4.0, Math.min(preset.extractionBuffer.targetPh - 0.8, 6.6)).toFixed(2)),
     iceBathUsed: false,
     filtered: false,
     skippedTarePenalty: false,
