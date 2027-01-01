@@ -12,7 +12,7 @@ export interface RealityBridgeImageSlotProps {
   heading: React.ReactNode;
   iconClassName?: string;
   frameBgClassName?: string;
-  fallbackSvg: React.ReactNode;
+  fallbackSvg?: React.ReactNode;
   testId?: string;
 }
 
@@ -62,7 +62,18 @@ export const RealityBridgeImageSlot: React.FC<RealityBridgeImageSlotProps> = ({
             }`}
           />
         )}
-        {status !== 'loaded' && fallbackSvg}
+        {status !== 'loaded' && (
+          fallbackSvg ?? (
+            <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-slate-100 text-slate-500 px-3 text-center">
+              <Sparkles className="w-5 h-5 text-slate-400" aria-hidden="true" />
+              <span className="text-[11px] font-bold leading-snug">
+                {isAr
+                  ? 'صورة توضيحية فوتوواقعية بانتظار الإضافة'
+                  : 'Illustrative photorealistic image pending'}
+              </span>
+            </div>
+          )
+        )}
 
         {status === 'loaded' && isAi && (
           <span
@@ -126,28 +137,10 @@ export const RealityBridgeImageSlot: React.FC<RealityBridgeImageSlotProps> = ({
             </p>
           ) : null
         ) : (
-          <p className="text-[10.5px] font-semibold text-slate-600 leading-snug">
-            {isAr ? (
-              <>
-                رسم توضيحي • الصورة المرجعية قيد الإضافة{' '}
-                <span
-                  dir="ltr"
-                  className="inline-block [unicode-bidi:isolate] text-slate-500 break-all"
-                >
-                  ({credit.path})
-                </span>
-              </>
-            ) : (
-              <>
-                Schematic view • Reference image pending{' '}
-                <span
-                  dir="ltr"
-                  className="inline-block [unicode-bidi:isolate] text-slate-500 break-all"
-                >
-                  ({credit.path})
-                </span>
-              </>
-            )}
+          <p className="text-[10.5px] font-semibold text-slate-500 leading-snug">
+            {isAr
+              ? 'صورة توضيحية فوتوواقعية بانتظار الإضافة'
+              : 'Illustrative photorealistic image pending'}
           </p>
         )}
       </div>

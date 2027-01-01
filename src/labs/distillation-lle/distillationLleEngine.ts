@@ -53,6 +53,18 @@ export const CO2_BLOWOUT_THRESHOLD = 3; // ≥3 shakes without venting triggers 
 export const SPATULA_COARSE_STEP_G = 0.35;
 export const SPATULA_FINE_STEP_G = 0.08;
 
+/**
+ * Distinct generic textbook dataset for Stage 5's K_D bar chart.
+ * Strictly different from TRAINING_DEFAULT_CASE and every EXAM_CASE_POOL entry
+ * so the chart never spoils the learner's quiz answer.
+ */
+export const GENERIC_KD_CHART_CONFIG = {
+  q0: 12.0,
+  vAqMl: 120,
+  kd: 3.0,
+  totalVorgMl: 90,
+} as const;
+
 export interface DistillationCaseConfig {
   id: string;
   ethanolFeedPct: number; // % v/v ethanol in 50 mL feed
@@ -407,6 +419,7 @@ export interface DistillationLleState {
   hoseInPort: HosePort | null; // target: 'bottom'
   hoseOutPort: HosePort | null; // target: 'top'
   ventOpen: boolean; // closed stopper = critical overpressure hazard!
+  ventVerified: boolean; // false initially so Stage 1 starts honestly at 0/5!
   keckClipCount: number; // 0..3
 
   // Stage 2: Distillation run
@@ -507,7 +520,8 @@ export function createInitialDistillationLleState(
     thermometerOffsetMm: 10, // intentionally misaligned until user drags it
     hoseInPort: null,
     hoseOutPort: null,
-    ventOpen: true, // learner can toggle closed to see hazard or inspect
+    ventOpen: true, // learner can inspect/verify or close to trigger hazard
+    ventVerified: false, // starts honestly at 0/5 until verified by user
     keckClipCount: 0,
 
     // Stage 2
@@ -622,6 +636,34 @@ export function computeTrueRecoveredBenzoicG(state: DistillationLleState): numbe
   const mass = state.caseConfig.initialBenzoicMassG * factor;
   const clamped = Math.max(0.05, Math.min(state.caseConfig.initialBenzoicMassG * 0.98, mass));
   return Math.round(clamped * 100) / 100;
+}
+
+/**
+ * Counts honestly completed Stage 1 setup steps (0..5).
+ * Starts at 0/5 before the user touches anything.
+ */
+export function getStage1CompletedCount(state: DistillationLleState): number {
+  let done = 0;
+  if (state.boilingChipsAdded) done += 1;
+  if (state.columnAttached) done += 1;
+  if (
+    state.thermometerAttached &&
+    getThermometerPlacement(state.thermometerOffsetMm) === 'optimal'
+  ) {
+    done += 1;
+  }
+  if (isCondenserHosesCorrect(state.hoseInPort, state.hoseOutPort)) done += 1;
+  if (state.ventVerified && state.ventOpen) done += 1;
+  return done;
+}
+
+/**
+ * Returns the learner's measured solid mass ONLY after weighing dried Benzoic acid
+ * in Stage 4B; returns null before weighing so Stage 5 never displays a bogus mass.
+ */
+export function getDisplayedRecoveredMassG(state: DistillationLleState): number | null {
+  if (!state.recoveryTransferred || state.recoveryMeasuredG <= 0) return null;
+  return state.recoveryMeasuredG;
 }
 
 /**

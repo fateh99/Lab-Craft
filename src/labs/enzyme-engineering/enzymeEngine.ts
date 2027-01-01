@@ -647,6 +647,15 @@ export function computeAssayRemainingActivityPct(state: EnzymeLabState): number 
   return Math.max(0, Math.min(100, Math.round((freshSig / rawMax) * 100)));
 }
 
+/**
+ * Returns null until the Fresh assay tube has actually received both substrate & extract
+ * (prevents displaying a premature 100% reading while tubes are still empty).
+ */
+export function computeMeasuredAssayRemainingPct(state: EnzymeLabState): number | null {
+  if (!state.tubes.fresh.reacted) return null;
+  return computeAssayRemainingActivityPct(state);
+}
+
 export function computeDiagnosticSubstrateSignal(
   presetId: EnzymePresetId,
   tubeId: SubstrateTubeId,

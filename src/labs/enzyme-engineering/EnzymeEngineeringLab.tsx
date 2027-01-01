@@ -53,6 +53,7 @@ import {
   aspiratePipetteReagent,
   buildEnzymeReport,
   computeAssayRemainingActivityPct,
+  computeMeasuredAssayRemainingPct,
   computeAssayTubeSignal,
   computeBeerLambertRateUmolMin,
   computeCitrusClearingPct,
@@ -2530,6 +2531,7 @@ interface AssayTactileBenchSvgProps {
   isExam: boolean;
   isAr: boolean;
   showCue?: boolean;
+  resetSignal?: number;
   onPipetteChange: (next: PipetteState) => void;
   onDispense: (
     tube: 'fresh' | 'boiled' | 'blank',
@@ -2599,14 +2601,18 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
   isExam,
   isAr,
   showCue = false,
+  resetSignal = 0,
   onPipetteChange,
   onDispense,
   onCrossContaminate,
   showToast,
 }) => {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const pipetteGroupRef = useRef<SVGGElement | null>(null);
+  const guideArrowRef = useRef<SVGPathElement | null>(null);
+
+  // React state ONLY updates on discrete changes (hover target swap, drop, anims) — ZERO re-renders during drag!
   const [dragging, setDragging] = useState(false);
-  const [pipettePos, setPipettePos] = useState<{ x: number; y: number } | null>(null);
   const [hoveredTarget, setHoveredTarget] = useState<string | null>(null);
   const [plungerPressed, setPlungerPressed] = useState(false);
   const [tipSnapFlash, setTipSnapFlash] = useState(false);
@@ -2619,6 +2625,35 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
     key: number;
   } | null>(null);
 
+  // Tightly cropped geometry (viewBox="0 0 444 334") eliminating dead top/bottom space & clearing rack leg
+  const shelfY = 82;
+  const bottleCenters: Record<PipetteReagent, number> = {
+    substrate: 44,
+    fresh: 112,
+    boiled: 180,
+    blank: 248,
+  };
+  const tipBox = { cx: 320, topY: 40, bottomY: 82 };
+  const wasteBin = { cx: 398, topY: 44, bottomY: 82 };
+  const pipetteDock = { x: 394, y: 174 };
+
+  // Twin-tier stainless rack shifted left (right leg ends at x=320; dock starts at x=374 -> 54u clear gap!)
+  const isCatalase = preset.assayType === 'o2-foam';
+  const tubeCoords: { id: 'fresh' | 'boiled' | 'blank'; cx: number; ar: string; en: string }[] = [
+    { id: 'fresh', cx: isCatalase ? 102 : 88, ar: 'طازج', en: 'Fresh' },
+    { id: 'boiled', cx: isCatalase ? 188 : 180, ar: 'مغلي', en: 'Boiled' },
+    { id: 'blank', cx: isCatalase ? 274 : 272, ar: 'شاهد سالب', en: 'Blank' },
+  ];
+  const tubeTopY = 128;
+  const tubeBottomY = 278;
+  const tubeW = 48;
+  const meniscusZeroY = 240;
+  const pxPerMm = 1.62; // 60 mm -> 240 - 97.2 = 142.8 (safely inside tube rim at 128!)
+
+  // Persistent free-parked pipette coordinates (survive misses — only resetSignal docks back!)
+  const parkedPosRef = useRef<{ x: number; y: number }>({ x: pipetteDock.x, y: pipetteDock.y });
+  const pendingRafRef = useRef<number | null>(null);
+  const hoveredTargetRef = useRef<string | null>(null);
   const dragRef = useRef<AssayDragSession | null>(null);
   const pipetteRef = useRef(pipette);
   pipetteRef.current = pipette;
@@ -2630,8 +2665,27 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
   onCrossRef.current = onCrossContaminate;
   const showToastRef = useRef(showToast);
   showToastRef.current = showToast;
-  const stateRef = useRef(state);
-  stateRef.current = state;
+  const presetRef = useRef(preset);
+  presetRef.current = preset;
+  const isArRef = useRef(isAr);
+  isArRef.current = isAr;
+
+  const applyPipetteTransform = useCallback((x: number, y: number, tilt: number) => {
+    const g = pipetteGroupRef.current;
+    if (g) {
+      g.setAttribute('transform', `translate(${x.toFixed(1)}, ${y.toFixed(1)}) rotate(${tilt})`);
+    }
+  }, []);
+
+  // Reset pipette neatly to its dock ONLY when resetSignal changes (e.g. إعادة الأنابيب / preset switch)
+  const prevResetRef = useRef(resetSignal);
+  useEffect(() => {
+    if (prevResetRef.current !== resetSignal) {
+      prevResetRef.current = resetSignal;
+      parkedPosRef.current = { x: pipetteDock.x, y: pipetteDock.y };
+      applyPipetteTransform(pipetteDock.x, pipetteDock.y, 0);
+    }
+  }, [resetSignal, pipetteDock.x, pipetteDock.y, applyPipetteTransform]);
 
   const timersRef = useRef<number[]>([]);
   const schedule = useCallback((fn: () => void, ms: number) => {
@@ -2646,39 +2700,20 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
     return () => {
       timersRef.current.forEach((t) => window.clearTimeout(t));
       timersRef.current = [];
+      if (pendingRafRef.current !== null) {
+        cancelAnimationFrame(pendingRafRef.current);
+        pendingRafRef.current = null;
+      }
+      if (svgRef.current) {
+        svgRef.current.style.touchAction = 'pan-y';
+      }
     };
   }, []);
 
-  // Shelf & station geometry (tightly cropped viewBox="0 0 432 376")
-  const shelfY = 112;
-  const bottleCenters: Record<PipetteReagent, number> = {
-    substrate: 48,
-    fresh: 118,
-    boiled: 188,
-    blank: 258,
-  };
-  const tipBox = { cx: 330, topY: 70, bottomY: 112 };
-  const wasteBin = { cx: 394, topY: 74, bottomY: 112 };
-  const pipetteDock = { x: 388, y: 204 };
-
-  // Twin-tier stainless rack + 3 tall borosilicate test tubes
-  const isCatalase = preset.assayType === 'o2-foam';
-  const tubeCoords: { id: 'fresh' | 'boiled' | 'blank'; cx: number; ar: string; en: string }[] = [
-    { id: 'fresh', cx: isCatalase ? 122 : 108, ar: 'طازج', en: 'Fresh' },
-    { id: 'boiled', cx: isCatalase ? 212 : 202, ar: 'مغلي', en: 'Boiled' },
-    { id: 'blank', cx: isCatalase ? 302 : 296, ar: 'شاهد سالب', en: 'Blank' },
-  ];
-  const tubeTopY = 176;
-  const tubeBottomY = 326;
-  const tubeW = 50;
-  // Exact meniscus zero for Catalase 0–60 mm ruler!
-  const meniscusZeroY = 286;
-  const pxPerMm = 1.68; // 60 mm -> 286 - 100.8 = 185.2 (inside tube rim at 176!)
-
-  // Convert pipette anchor center (x, y) to its tip point (for intuitive aiming!)
+  // Convert pipette anchor center (x, y) to its tip point (for intuitive aiming)
   const getTipPoint = (px: number, py: number) => ({
     x: px,
-    y: py + (pipetteRef.current.hasTip ? 74 : 50),
+    y: py + (pipetteRef.current.hasTip ? 72 : 48),
   });
 
   const hitTestZone = (tipX: number, tipY: number):
@@ -2687,188 +2722,233 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
     | { kind: 'bottle'; reagent: PipetteReagent }
     | { kind: 'tube'; tube: 'fresh' | 'boiled' | 'blank' }
     | null => {
-    // Generous mobile thumb hitboxes!
-    if (tipX >= tipBox.cx - 34 && tipX <= tipBox.cx + 34 && tipY >= 34 && tipY <= 122) {
+    // Generous mobile thumb hitboxes
+    if (tipX >= tipBox.cx - 34 && tipX <= tipBox.cx + 34 && tipY >= 8 && tipY <= 92) {
       return { kind: 'tipbox' };
     }
-    if (tipX >= wasteBin.cx - 32 && tipX <= wasteBin.cx + 36 && tipY >= 40 && tipY <= 126) {
+    if (tipX >= wasteBin.cx - 34 && tipX <= wasteBin.cx + 38 && tipY >= 8 && tipY <= 96) {
       return { kind: 'waste' };
     }
     for (const k of ['substrate', 'fresh', 'boiled', 'blank'] as const) {
       const bx = bottleCenters[k];
-      if (tipX >= bx - 32 && tipX <= bx + 32 && tipY >= 24 && tipY <= 122) {
+      if (tipX >= bx - 30 && tipX <= bx + 30 && tipY >= 6 && tipY <= 94) {
         return { kind: 'bottle', reagent: k };
       }
     }
     for (const tc of tubeCoords) {
-      if (Math.abs(tipX - tc.cx) <= 42 && tipY >= 146 && tipY <= 332) {
+      if (Math.abs(tipX - tc.cx) <= 38 && tipY >= 104 && tipY <= 284) {
         return { kind: 'tube', tube: tc.id };
       }
     }
     return null;
   };
 
-  const resetDrag = useCallback(() => {
-    const d = dragRef.current;
-    if (d && svgRef.current) {
-      safeReleasePointerCapture(svgRef.current, d.pointerId);
-    }
-    dragRef.current = null;
-    setDragging(false);
-    setPipettePos(null);
-    setHoveredTarget(null);
-  }, []);
+  const finishDragSession = useCallback(
+    (clientX: number | null, clientY: number | null, executeDrop: boolean) => {
+      const d = dragRef.current;
+      if (!d) return;
 
+      if (pendingRafRef.current !== null) {
+        cancelAnimationFrame(pendingRafRef.current);
+        pendingRafRef.current = null;
+      }
+
+      const svg = svgRef.current;
+      if (svg) {
+        safeReleasePointerCapture(svg, d.pointerId);
+        svg.style.touchAction = 'pan-y';
+      }
+
+      // Compute final coordinates live on pointerup if pointer coordinates provided
+      if (svg && clientX !== null && clientY !== null) {
+        const raw = getSvgPoint(svg, clientX, clientY);
+        d.x = Math.max(24, Math.min(420, raw.x + d.offsetX));
+        d.y = Math.max(12, Math.min(252, raw.y + d.offsetY - d.touchLift));
+      }
+
+      // FREE PARKING: Always keep pipette right where the user released it!
+      parkedPosRef.current = { x: d.x, y: d.y };
+      applyPipetteTransform(d.x, d.y, 0);
+
+      if (executeDrop) {
+        const tip = getTipPoint(d.x, d.y);
+        const hit = hitTestZone(tip.x, tip.y);
+        const cur = pipetteRef.current;
+        const ar = isArRef.current;
+
+        if (hit?.kind === 'tipbox') {
+          const res = pickPipetteTip(cur);
+          if (res.ok) {
+            onPipetteChangeRef.current(res.next);
+            setTipSnapFlash(true);
+            schedule(() => setTipSnapFlash(false), 380);
+          } else {
+            showToastRef.current(
+              ar
+                ? 'يوجد رأس مركّب بالفعل! تخلّص منه في السلة الحمراء أولاً.'
+                : 'Tip already attached! Eject it into the red waste bin first.'
+            );
+          }
+        } else if (hit?.kind === 'waste') {
+          if (cur.hasTip) {
+            setEjectAnim({ x: wasteBin.cx, y: wasteBin.topY - 6, key: Date.now() });
+            schedule(() => setEjectAnim(null), 520);
+            onPipetteChangeRef.current(ejectPipetteTip(cur));
+          }
+        } else if (hit?.kind === 'bottle') {
+          if (!cur.hasTip) {
+            showToastRef.current(
+              ar
+                ? 'التقط رأساً نظيفاً من صندوق الرؤوس أولاً!'
+                : 'Attach a clean disposable tip from the Tip Box first!'
+            );
+          } else if (cur.loadedReagent !== null) {
+            showToastRef.current(
+              ar
+                ? 'الماصّة مملوءة! أضف السائل إلى الأنبوب أولاً.'
+                : 'Tip already filled! Dispense into a test tube first.'
+            );
+          } else {
+            const res = aspiratePipetteReagent(cur, hit.reagent);
+            if (res.ok) {
+              onPipetteChangeRef.current(res.next);
+              if (res.contaminated && cur.dirtyFrom) {
+                onCrossRef.current(cur.dirtyFrom, hit.reagent);
+              }
+              setPlungerPressed(true);
+              schedule(() => setPlungerPressed(false), 260);
+            }
+          }
+        } else if (hit?.kind === 'tube') {
+          if (!cur.hasTip) {
+            showToastRef.current(
+              ar
+                ? 'التقط رأساً نظيفاً ثم اسحب أحد الكواشف!'
+                : 'Attach a clean tip and aspirate a reagent first!'
+            );
+          } else if (!cur.loadedReagent) {
+            showToastRef.current(
+              ar
+                ? 'الماصّة فارغة! اغمر الرأس في إحدى الزجاجات أولاً.'
+                : 'Tip is empty! Dip into a reagent bottle first.'
+            );
+          } else {
+            const res = dispensePipetteToTube(cur, hit.tube);
+            if (res.ok && res.dispensed) {
+              const tc = tubeCoords.find((t) => t.id === hit.tube)!;
+              setPlungerPressed(true);
+              schedule(() => setPlungerPressed(false), 320);
+              setDropAnim({
+                cx: tc.cx,
+                topY: tubeTopY + 6,
+                bottomY: meniscusZeroY,
+                color: getAssayReagentTint(res.dispensed, presetRef.current),
+                key: Date.now(),
+              });
+              schedule(() => setDropAnim(null), 500);
+              onPipetteChangeRef.current(res.next);
+              onDispenseRef.current(hit.tube, res.dispensed, res.contaminated);
+            }
+          }
+        }
+      }
+
+      dragRef.current = null;
+      hoveredTargetRef.current = null;
+      setHoveredTarget(null);
+      setDragging(false);
+    },
+    [applyPipetteTransform, schedule, tubeCoords]
+  );
+
+  // Window-level listeners during active drag for unbreakable 60fps Android touch tracking
   useEffect(() => {
-    const onGlobalEnd = (e: PointerEvent) => {
-      if (!dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
-      resetDrag();
-    };
-    window.addEventListener('pointerup', onGlobalEnd);
-    window.addEventListener('pointercancel', onGlobalEnd);
-    return () => {
-      window.removeEventListener('pointerup', onGlobalEnd);
-      window.removeEventListener('pointercancel', onGlobalEnd);
-    };
-  }, [resetDrag]);
+    const onWinMove = (e: PointerEvent) => {
+      const d = dragRef.current;
+      const svg = svgRef.current;
+      if (!d || !svg || d.pointerId !== e.pointerId) return;
+      if (e.cancelable) e.preventDefault();
 
-  const handlePipetteDown = (e: React.PointerEvent<SVGGElement>) => {
+      // Recompute live SVG CTM on every move event (never stale across scroll/resize)
+      const raw = getSvgPoint(svg, e.clientX, e.clientY);
+      const nx = Math.max(24, Math.min(420, raw.x + d.offsetX));
+      const ny = Math.max(12, Math.min(252, raw.y + d.offsetY - d.touchLift));
+      d.x = nx;
+      d.y = ny;
+
+      if (pendingRafRef.current === null) {
+        pendingRafRef.current = requestAnimationFrame(() => {
+          pendingRafRef.current = null;
+          const active = dragRef.current;
+          if (!active) return;
+
+          const tip = getTipPoint(active.x, active.y);
+          const hit = hitTestZone(tip.x, tip.y);
+          const nextHover = !hit
+            ? null
+            : hit.kind === 'tipbox'
+              ? 'tipbox'
+              : hit.kind === 'waste'
+                ? 'waste'
+                : hit.kind === 'bottle'
+                  ? `bottle-${hit.reagent}`
+                  : `tube-${hit.tube}`;
+
+          const tilt = nextHover?.startsWith('bottle-') ? -12 : -6;
+          applyPipetteTransform(active.x, active.y, tilt);
+
+          // React setState ONLY when hovered target actually changes!
+          if (hoveredTargetRef.current !== nextHover) {
+            hoveredTargetRef.current = nextHover;
+            setHoveredTarget(nextHover);
+          }
+        });
+      }
+    };
+
+    const onWinUp = (e: PointerEvent) => {
+      if (!dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
+      finishDragSession(e.clientX, e.clientY, true);
+    };
+
+    const onWinCancel = (e: PointerEvent) => {
+      if (!dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
+      finishDragSession(null, null, false);
+    };
+
+    window.addEventListener('pointermove', onWinMove, { passive: false });
+    window.addEventListener('pointerup', onWinUp);
+    window.addEventListener('pointercancel', onWinCancel);
+    return () => {
+      window.removeEventListener('pointermove', onWinMove);
+      window.removeEventListener('pointerup', onWinUp);
+      window.removeEventListener('pointercancel', onWinCancel);
+    };
+  }, [applyPipetteTransform, finishDragSession]);
+
+  const handlePipetteDown = (e: React.PointerEvent<SVGRectElement>) => {
     const svg = svgRef.current;
     if (!svg) return;
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     e.stopPropagation();
+
     const raw = getSvgPoint(svg, e.clientX, e.clientY);
-    const touchLift = e.pointerType === 'touch' ? 22 : 0;
-    const session: AssayDragSession = {
+    const touchLift = e.pointerType === 'touch' ? 28 : 0;
+    const startX = parkedPosRef.current.x;
+    const startY = parkedPosRef.current.y;
+
+    dragRef.current = {
       pointerId: e.pointerId,
-      offsetX: pipetteDock.x - raw.x,
-      offsetY: pipetteDock.y - raw.y,
-      x: pipetteDock.x,
-      y: pipetteDock.y,
+      offsetX: startX - raw.x,
+      offsetY: startY - raw.y,
+      x: startX,
+      y: startY,
       touchLift,
     };
-    dragRef.current = session;
+    svg.style.touchAction = 'none';
     safeSetPointerCapture(svg, e.pointerId);
     setDragging(true);
-    setPipettePos({ x: pipetteDock.x, y: pipetteDock.y });
-  };
-
-  const handleSvgPointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
-    const d = dragRef.current;
-    const svg = svgRef.current;
-    if (!d || !svg || d.pointerId !== e.pointerId) return;
-    const raw = getSvgPoint(svg, e.clientX, e.clientY);
-    const nx = Math.max(28, Math.min(404, raw.x + d.offsetX));
-    const ny = Math.max(16, Math.min(266, raw.y + d.offsetY - d.touchLift));
-    d.x = nx;
-    d.y = ny;
-    setPipettePos({ x: nx, y: ny });
-
-    const tip = getTipPoint(nx, ny);
-    const hit = hitTestZone(tip.x, tip.y);
-    setHoveredTarget(
-      !hit
-        ? null
-        : hit.kind === 'tipbox'
-          ? 'tipbox'
-          : hit.kind === 'waste'
-            ? 'waste'
-            : hit.kind === 'bottle'
-              ? `bottle-${hit.reagent}`
-              : `tube-${hit.tube}`
-    );
-  };
-
-  const handleSvgPointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
-    const d = dragRef.current;
-    if (!d || d.pointerId !== e.pointerId) return;
-    const svg = svgRef.current;
-    if (svg) safeReleasePointerCapture(svg, d.pointerId);
-
-    const tip = getTipPoint(d.x, d.y);
-    const hit = hitTestZone(tip.x, tip.y);
-    const cur = pipetteRef.current;
-
-    if (hit?.kind === 'tipbox') {
-      const res = pickPipetteTip(cur);
-      if (res.ok) {
-        onPipetteChangeRef.current(res.next);
-        setTipSnapFlash(true);
-        schedule(() => setTipSnapFlash(false), 380);
-      } else {
-        showToastRef.current(
-          isAr
-            ? 'يوجد رأس مركّب بالفعل! تخلّص منه في السلة الحمراء أولاً.'
-            : 'Tip already attached! Eject it into the red waste bin first.'
-        );
-      }
-    } else if (hit?.kind === 'waste') {
-      if (cur.hasTip) {
-        setEjectAnim({ x: wasteBin.cx, y: wasteBin.topY - 6, key: Date.now() });
-        schedule(() => setEjectAnim(null), 520);
-        onPipetteChangeRef.current(ejectPipetteTip(cur));
-      }
-    } else if (hit?.kind === 'bottle') {
-      if (!cur.hasTip) {
-        showToastRef.current(
-          isAr
-            ? 'التقط رأساً نظيفاً من صندوق الرؤوس أولاً!'
-            : 'Attach a clean disposable tip from the Tip Box first!'
-        );
-      } else if (cur.loadedReagent !== null) {
-        showToastRef.current(
-          isAr
-            ? 'الماصّة مملوءة! أضف السائل إلى الأنبوب أولاً.'
-            : 'Tip already filled! Dispense into a test tube first.'
-        );
-      } else {
-        const res = aspiratePipetteReagent(cur, hit.reagent);
-        if (res.ok) {
-          onPipetteChangeRef.current(res.next);
-          if (res.contaminated && cur.dirtyFrom) {
-            onCrossRef.current(cur.dirtyFrom, hit.reagent);
-          }
-          setPlungerPressed(true);
-          schedule(() => setPlungerPressed(false), 260);
-        }
-      }
-    } else if (hit?.kind === 'tube') {
-      if (!cur.hasTip) {
-        showToastRef.current(
-          isAr
-            ? 'التقط رأساً نظيفاً ثم اسحب أحد الكواشف!'
-            : 'Attach a clean tip and aspirate a reagent first!'
-        );
-      } else if (!cur.loadedReagent) {
-        showToastRef.current(
-          isAr
-            ? 'الماصّة فارغة! اغمر الرأس في إحدى الزجاجات أولاً.'
-            : 'Tip is empty! Dip into a reagent bottle first.'
-        );
-      } else {
-        const res = dispensePipetteToTube(cur, hit.tube);
-        if (res.ok && res.dispensed) {
-          const tc = tubeCoords.find((t) => t.id === hit.tube)!;
-          setPlungerPressed(true);
-          schedule(() => setPlungerPressed(false), 320);
-          setDropAnim({
-            cx: tc.cx,
-            topY: tubeTopY + 8,
-            bottomY: meniscusZeroY,
-            color: getAssayReagentTint(res.dispensed, preset),
-            key: Date.now(),
-          });
-          schedule(() => setDropAnim(null), 500);
-          onPipetteChangeRef.current(res.next);
-          onDispenseRef.current(hit.tube, res.dispensed, res.contaminated);
-        }
-      }
-    }
-
-    dragRef.current = null;
-    setDragging(false);
-    setPipettePos(null);
-    setHoveredTarget(null);
+    applyPipetteTransform(startX, startY, -6);
   };
 
   // Next guided target strictly in Training mode (hidden in Exam!)
@@ -2878,9 +2958,8 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
     y: number;
   } | null>(() => {
     if (isExam) return null;
-    if (!pipette.hasTip) return { target: 'tipbox', x: tipBox.cx, y: tipBox.topY + 12 };
+    if (!pipette.hasTip) return { target: 'tipbox', x: tipBox.cx, y: tipBox.topY + 8 };
 
-    // Determine next needed reagent/tube pair
     const order: { reagent: PipetteReagent; tube: 'fresh' | 'boiled' | 'blank' }[] = [
       { reagent: 'substrate', tube: 'fresh' },
       { reagent: 'substrate', tube: 'boiled' },
@@ -2895,11 +2974,10 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
         : !state.tubes[o.tube].enzymeAdded
     );
     if (!nextNeed) {
-      return pipette.hasTip ? { target: 'waste', x: wasteBin.cx, y: wasteBin.topY + 10 } : null;
+      return pipette.hasTip ? { target: 'waste', x: wasteBin.cx, y: wasteBin.topY + 8 } : null;
     }
 
     if (pipette.loadedReagent) {
-      // Find first unfulfilled tube matching loaded reagent
       const match =
         order.find(
           (o) =>
@@ -2913,20 +2991,19 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
     }
 
     if (pipette.dirtyFrom && pipette.dirtyFrom !== nextNeed.reagent) {
-      return { target: 'waste', x: wasteBin.cx, y: wasteBin.topY + 10 };
+      return { target: 'waste', x: wasteBin.cx, y: wasteBin.topY + 8 };
     }
 
     return {
       target: `bottle-${nextNeed.reagent}`,
       x: bottleCenters[nextNeed.reagent],
-      y: 64,
+      y: shelfY - 46,
     };
   }, [isExam, pipette, state.tubes, tubeCoords]);
 
   const wasteOpen = hoveredTarget === 'waste' && pipette.hasTip;
-  const pipXY = dragging && pipettePos ? pipettePos : pipetteDock;
-  const pipTilt = dragging ? (hoveredTarget?.startsWith('bottle-') ? -14 : -10) : 0;
   const loadedTint = getAssayReagentTint(pipette.loadedReagent, preset);
+  const pipIdlePos = parkedPosRef.current;
 
   const bottleMeta: {
     id: PipetteReagent;
@@ -2978,13 +3055,10 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
     <svg
       ref={svgRef}
       data-testid="enzyme-assay-bench-svg"
-      viewBox="0 0 432 376"
+      viewBox="0 0 444 334"
       preserveAspectRatio="xMidYMid meet"
       style={{ touchAction: 'pan-y', direction: 'ltr' }}
-      onPointerMove={handleSvgPointerMove}
-      onPointerUp={handleSvgPointerUp}
-      onPointerCancel={resetDrag}
-      className="w-full min-h-[410px] h-[clamp(390px,56dvh,520px)] [@media(max-height:560px)]:min-h-[280px] [@media(max-height:560px)]:h-auto rounded-2xl border border-slate-300 bg-gradient-to-b from-slate-100 via-slate-50 to-slate-200 shadow-inner select-none"
+      className="w-full min-h-[340px] h-[clamp(330px,50dvh,470px)] [@media(max-height:560px)]:min-h-[250px] [@media(max-height:560px)]:h-auto rounded-2xl border border-slate-300 bg-gradient-to-b from-slate-100 via-slate-50 to-slate-200 shadow-inner select-none"
     >
       <defs>
         <linearGradient id="enz-shelf-grad" x1="0" y1="0" x2="0" y2="1">
@@ -3038,19 +3112,19 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
 
       {/* Subtle brushed-slate lab backwall grid lines */}
       <g opacity={0.35} pointerEvents="none">
-        {[40, 80, 120, 160, 200, 240, 280].map((gy) => (
-          <line key={gy} x1={0} y1={gy} x2={432} y2={gy} stroke="#CBD5E1" strokeWidth={0.6} />
+        {[34, 70, 108, 146, 184, 222, 260].map((gy) => (
+          <line key={gy} x1={0} y1={gy} x2={444} y2={gy} stroke="#CBD5E1" strokeWidth={0.6} />
         ))}
       </g>
 
       {/* Ambient shadow under reagent shelf */}
-      <rect x={12} y={shelfY + 7} width={408} height={11} rx={5} fill="#0F172A" opacity={0.1} pointerEvents="none" />
+      <rect x={10} y={shelfY + 7} width={424} height={9} rx={4.5} fill="#0F172A" opacity={0.1} pointerEvents="none" />
       {/* Upper Reagent Shelf */}
-      <rect x={10} y={shelfY} width={412} height={9} rx={3.5} fill="url(#enz-shelf-grad)" stroke="#64748B" strokeWidth={0.9} pointerEvents="none" />
+      <rect x={8} y={shelfY} width={428} height={8} rx={3.5} fill="url(#enz-shelf-grad)" stroke="#64748B" strokeWidth={0.9} pointerEvents="none" />
 
       {/* Lower Brushed Slate Lab Bench Surface */}
-      <rect x={0} y={326} width={432} height={50} fill="url(#enz-bench-top)" pointerEvents="none" />
-      <line x1={0} y1={326} x2={432} y2={326} stroke="#94A3B8" strokeWidth={1.3} pointerEvents="none" />
+      <rect x={0} y={278} width={444} height={56} fill="url(#enz-bench-top)" pointerEvents="none" />
+      <line x1={0} y1={278} x2={444} y2={278} stroke="#94A3B8" strokeWidth={1.3} pointerEvents="none" />
 
       {/* === 4 REALISTIC SHADED CYLINDRICAL GLASS REAGENT BOTTLES === */}
       {bottleMeta.map((b) => {
@@ -3175,10 +3249,10 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
       >
         {(wasteOpen || (showCue && !isExam && nextCue?.target === 'waste')) && (
           <rect
-            x={-26}
-            y={-56}
-            width={52}
-            height={58}
+            x={-30}
+            y={-54}
+            width={60}
+            height={57}
             rx={10}
             fill={wasteOpen ? 'rgba(225,29,72,0.12)' : 'none'}
             stroke="#E11D48"
@@ -3188,12 +3262,13 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
           />
         )}
         {/* Hinged red lid (opens smoothly on hover!) */}
-        <g transform={`translate(-20, -34) rotate(${wasteOpen ? -48 : 0})`}>
-          <rect x={0} y={-6} width={40} height={6} rx={2.5} fill="#BE123C" stroke="#881337" strokeWidth={1} />
-          <rect x={14} y={-10} width={12} height={4} rx={1.5} fill="#9F1239" />
+        <g transform={`translate(-26, -34) rotate(${wasteOpen ? -48 : 0})`}>
+          <rect x={0} y={-6} width={52} height={6} rx={2.5} fill="#BE123C" stroke="#881337" strokeWidth={1} />
+          <rect x={18} y={-10} width={16} height={4} rx={1.5} fill="#9F1239" />
         </g>
-        <path d="M -18 -34 L 18 -34 L 15 0 L -15 0 Z" fill="#E11D48" stroke="#881337" strokeWidth={1.2} />
-        <text x={0} y={-13} textAnchor="middle" fontSize={7.1} fontWeight={900} fill="#FFFFFF" direction={isAr ? 'rtl' : 'ltr'}>
+        {/* Widened waste bin body so "سلة الرؤوس" fits comfortably with side padding */}
+        <path d="M -26 -34 L 26 -34 L 22 0 L -22 0 Z" fill="#E11D48" stroke="#881337" strokeWidth={1.2} />
+        <text x={0} y={-13.5} textAnchor="middle" fontSize={6.2} fontWeight={900} fill="#FFFFFF" direction={isAr ? 'rtl' : 'ltr'}>
           {isAr ? 'سلة الرؤوس' : 'Waste'}
         </text>
       </g>
@@ -3208,40 +3283,40 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
         </g>
       )}
 
-      {/* === TWIN-TIER STAINLESS-STEEL TEST TUBE RACK === */}
+      {/* === TWIN-TIER STAINLESS-STEEL TEST TUBE RACK (shifted left, wide clearance from pipette dock) === */}
       <g pointerEvents="none">
         {/* Back struts */}
-        <rect x={68} y={214} width={7} height={114} rx={2} fill="#64748B" />
-        <rect x={338} y={214} width={7} height={114} rx={2} fill="#64748B" />
+        <rect x={48} y={168} width={7} height={110} rx={2} fill="#64748B" />
+        <rect x={313} y={168} width={7} height={110} rx={2} fill="#64748B" />
         {/* Lower stainless support plate */}
-        <rect x={62} y={316} width={290} height={12} rx={4} fill="url(#enz-steel-grad)" stroke="#334155" strokeWidth={1.1} />
+        <rect x={42} y={268} width={284} height={11} rx={4} fill="url(#enz-steel-grad)" stroke="#334155" strokeWidth={1.1} />
         {/* Middle stainless guide tier */}
-        <rect x={64} y={212} width={286} height={9} rx={3} fill="url(#enz-steel-grad)" stroke="#334155" strokeWidth={1} />
+        <rect x={44} y={166} width={280} height={8} rx={3} fill="url(#enz-steel-grad)" stroke="#334155" strokeWidth={1} />
       </g>
 
       {/* === EXACT MENISCUS-ALIGNED 0–60 mm MILLIMETER RULER (Catalase ONLY) === */}
       {isCatalase && (
         <g data-testid="catalase-foam-ruler" pointerEvents="none">
-          <rect x={22} y={176} width={38} height={122} rx={4} fill="#FFFBEB" stroke="#B45309" strokeWidth={1.3} />
+          <rect x={10} y={132} width={36} height={122} rx={4} fill="#FFFBEB" stroke="#B45309" strokeWidth={1.3} />
           {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60].map((mm) => {
             const y = meniscusZeroY - mm * pxPerMm;
             const isMajor = mm % 10 === 0;
             return (
               <g key={mm}>
                 <line
-                  x1={isMajor ? 45 : 51}
+                  x1={isMajor ? 33 : 39}
                   y1={y}
-                  x2={60}
+                  x2={46}
                   y2={y}
                   stroke="#713F12"
                   strokeWidth={isMajor ? 1.25 : 0.75}
                 />
                 {isMajor && (
                   <text
-                    x={42}
+                    x={30}
                     y={y + 3}
                     textAnchor="end"
-                    fontSize={7.8}
+                    fontSize={7.5}
                     fontWeight={900}
                     fontFamily="JetBrains Mono, monospace"
                     fill="#713F12"
@@ -3254,8 +3329,8 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
             );
           })}
           {/* Reference guide tick connecting 0 mm directly to liquid surface */}
-          <line x1={60} y1={meniscusZeroY} x2={97} y2={meniscusZeroY} stroke="#0284C7" strokeWidth={1.1} strokeDasharray="3 2" opacity={0.85} />
-          <text x={38} y={295} textAnchor="middle" fontSize={6.5} fontWeight={900} fill="#92400E" direction="ltr">
+          <line x1={46} y1={meniscusZeroY} x2={78} y2={meniscusZeroY} stroke="#0284C7" strokeWidth={1.1} strokeDasharray="3 2" opacity={0.85} />
+          <text x={28} y={250} textAnchor="middle" fontSize={6.2} fontWeight={900} fill="#92400E" direction="ltr">
             mm O₂
           </text>
         </g>
@@ -3316,13 +3391,13 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
         }
 
         const hasAny = tubeState.substrateAdded || tubeState.enzymeAdded;
-        // Meniscus aligns STRICTLY to meniscusZeroY (286) once both reagents are added!
+        // Meniscus aligns STRICTLY to meniscusZeroY (240) once both reagents are added; empty tubes show zero liquid!
         const liqTopY =
           tubeState.substrateAdded && tubeState.enzymeAdded
             ? meniscusZeroY
             : hasAny
-              ? 304
-              : 326;
+              ? 258
+              : tubeBottomY;
         const isGelSolid = preset.assayType === 'gelatin-liquefaction' && reacted && sig <= 0.35;
         const balloonInflated = preset.assayType === 'alliinase-crush-balloon' && reacted && sig < 0.25;
         const clipId = `enz-hero-clip-${tc.id}`;
@@ -3369,16 +3444,16 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
               />
             )}
 
-            {/* Tube glass body & internal liquid/foam */}
+            {/* Tube glass body & internal liquid/foam (crystal clear neutral when empty — ZERO phantom blue!) */}
             <g clipPath={`url(#${clipId})`}>
-              <rect x={-tubeW / 2} y={tubeTopY} width={tubeW} height={tubeBottomY - tubeTopY} fill="#FFFFFF" fillOpacity={0.72} />
+              <rect x={-tubeW / 2} y={tubeTopY} width={tubeW} height={tubeBottomY - tubeTopY} fill="#F8FAFC" fillOpacity={0.44} />
 
               {/* Subtle borosilicate volume graduations */}
-              {[210, 235, 260, 286].map((gy) => (
+              {[164, 190, 215, 240].map((gy) => (
                 <line key={gy} x1={12} y1={gy} x2={22} y2={gy} stroke="#64748B" strokeWidth={0.8} opacity={0.45} />
               ))}
 
-              {/* Liquid column */}
+              {/* Liquid column (strictly hidden until reagent is actually dispensed!) */}
               {hasAny && (
                 <>
                   <rect
@@ -3494,22 +3569,22 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
             <rect x={-tubeW / 2 - 4} y={tubeTopY - 3} width={tubeW + 8} height={6} rx={3} fill="#F1F5F9" stroke="#334155" strokeWidth={1.2} />
             <line x1={-tubeW / 2 + 8} y1={tubeTopY + 12} x2={-tubeW / 2 + 8} y2={tubeBottomY - 28} stroke="#FFFFFF" strokeWidth={3} opacity={0.72} strokeLinecap="round" />
 
-            {/* Clean label on slate bench + 2 subtle mini-status pips (ركيزة + عينة) */}
+            {/* Clean label on slate bench + 2 non-overlapping mini-status pips (ركيزة + عينة) */}
             <text
               x={0}
-              y={346}
+              y={297}
               textAnchor="middle"
-              fontSize={9.8}
+              fontSize={9.6}
               fontWeight={900}
               fill="#F8FAFC"
               direction={isAr ? 'rtl' : 'ltr'}
             >
               {isAr ? tc.ar : tc.en}
             </text>
-            <g transform="translate(0, 360)">
-              {/* Substrate pip */}
+            <g transform="translate(0, 315)">
+              {/* Substrate pip (strict clear gap between dot and label in both AR RTL and EN LTR!) */}
               <circle
-                cx={-18}
+                cx={isAr ? -34 : -26}
                 cy={0}
                 r={3.2}
                 fill={
@@ -3517,17 +3592,25 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
                     ? isExam
                       ? '#94A3B8'
                       : '#38BDF8'
-                    : '#334155'
+                    : '#475569'
                 }
-                stroke="#64748B"
+                stroke="#94A3B8"
                 strokeWidth={0.8}
               />
-              <text x={-12} y={2.8} textAnchor="start" fontSize={6.8} fontWeight={700} fill="#CBD5E1" direction={isAr ? 'rtl' : 'ltr'}>
+              <text
+                x={isAr ? -5 : -20}
+                y={2.8}
+                textAnchor={isAr ? 'end' : 'start'}
+                fontSize={7.0}
+                fontWeight={700}
+                fill="#E2E8F0"
+                direction="ltr"
+              >
                 {isAr ? 'ركيزة' : 'S'}
               </text>
               {/* Sample pip */}
               <circle
-                cx={10}
+                cx={isAr ? 8 : 8}
                 cy={0}
                 r={3.2}
                 fill={
@@ -3537,12 +3620,20 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
                       : contaminated
                         ? '#FB7185'
                         : '#34D399'
-                    : '#334155'
+                    : '#475569'
                 }
-                stroke="#64748B"
+                stroke="#94A3B8"
                 strokeWidth={0.8}
               />
-              <text x={16} y={2.8} textAnchor="start" fontSize={6.8} fontWeight={700} fill="#CBD5E1" direction={isAr ? 'rtl' : 'ltr'}>
+              <text
+                x={isAr ? 34 : 14}
+                y={2.8}
+                textAnchor={isAr ? 'end' : 'start'}
+                fontSize={7.0}
+                fontWeight={700}
+                fill="#E2E8F0"
+                direction="ltr"
+              >
                 {isAr ? 'عينة' : 'E'}
               </text>
             </g>
@@ -3568,18 +3659,19 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
         </g>
       )}
 
-      {/* Micropipette vertical docking cradle */}
+      {/* Micropipette vertical docking cradle (clear of rack leg; label sits cleanly ABOVE plunger!) */}
       <g transform={`translate(${pipetteDock.x}, ${pipetteDock.y})`} pointerEvents="none">
-        <rect x={-18} y={-50} width={36} height={114} rx={10} fill="rgba(148,163,184,0.16)" stroke="#94A3B8" strokeWidth={1.1} strokeDasharray="4 3" />
-        <text x={0} y={76} textAnchor="middle" fontSize={7.3} fontWeight={800} fill="#334155" direction={isAr ? 'rtl' : 'ltr'}>
+        <text x={0} y={-60} textAnchor="middle" fontSize={7.6} fontWeight={900} fill="#334155" direction={isAr ? 'rtl' : 'ltr'}>
           {isAr ? 'ماصّة دقيقة' : 'Micropipette'}
         </text>
+        <rect x={-20} y={-52} width={40} height={126} rx={10} fill="rgba(148,163,184,0.14)" stroke="#94A3B8" strokeWidth={1.1} strokeDasharray="4 3" />
       </g>
 
-      {/* Training-only dashed guide arrow pointing from pipette to next step */}
+      {/* Training-only dashed guide arrow pointing from parked pipette to next step */}
       {showCue && !isExam && nextCue && !dragging && (
         <path
-          d={`M ${pipXY.x - 10} ${pipXY.y - 26} Q ${(pipXY.x + nextCue.x) / 2} ${Math.min(pipXY.y, nextCue.y) - 34} ${nextCue.x} ${nextCue.y}`}
+          ref={guideArrowRef}
+          d={`M ${pipIdlePos.x - 10} ${pipIdlePos.y - 24} Q ${(pipIdlePos.x + nextCue.x) / 2} ${Math.min(pipIdlePos.y, nextCue.y) - 30} ${nextCue.x} ${nextCue.y}`}
           fill="none"
           stroke="#0284C7"
           strokeWidth={2.4}
@@ -3589,16 +3681,24 @@ const AssayTactileBenchSvg: React.FC<AssayTactileBenchSvgProps> = ({
         />
       )}
 
-      {/* === HERO DRAGGABLE 100–1000 µL MICROPIPETTE === */}
+      {/* === HERO DRAGGABLE 100–1000 µL MICROPIPETTE (60fps ref+rAF transform, ZERO filter recompute!) === */}
       <g
+        ref={pipetteGroupRef}
         data-testid="enzyme-pipette-drag"
-        transform={`translate(${pipXY.x}, ${pipXY.y}) rotate(${pipTilt})`}
-        filter="url(#enz-stage3-shadow)"
-        style={{ cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none' }}
-        onPointerDown={handlePipetteDown}
+        transform={`translate(${pipIdlePos.x}, ${pipIdlePos.y}) rotate(0)`}
+        style={{ cursor: dragging ? 'grabbing' : 'grab', willChange: 'transform' }}
       >
-        {/* Huge invisible mobile thumb hit area (>= 44x44 effective px on 390px!) */}
-        <rect x={-30} y={-62} width={60} height={148} rx={14} fill="transparent" />
+        {/* Generous invisible mobile thumb hit area (>= 64×152 SVG units, touch-action: none always!) */}
+        <rect
+          x={-32}
+          y={-64}
+          width={64}
+          height={152}
+          rx={14}
+          fill="transparent"
+          style={{ touchAction: 'none' }}
+          onPointerDown={handlePipetteDown}
+        />
 
         {/* Plunger thumb cap (depresses on aspirate/dispense) */}
         <g transform={`translate(0, ${plungerPressed ? 7 : 0})`} pointerEvents="none">
@@ -3732,7 +3832,8 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
   const extractionIntegrity = useMemo(() => computeExtractionIntegrity(state), [state]);
   const report = useMemo(() => buildEnzymeReport(state), [state]);
   const evaluation = report.evaluation;
-  const assayRemainingPct = useMemo(() => computeAssayRemainingActivityPct(state), [state]);
+  const assayRemainingPct = useMemo(() => computeMeasuredAssayRemainingPct(state), [state]);
+  const [pipetteResetSignal, setPipetteResetSignal] = useState(0);
   const assayAdditions = useMemo(() => countAssayAdditions(state.tubes), [state.tubes]);
   const shuffledAppChoices = useMemo(
     () =>
@@ -3744,6 +3845,7 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
 
   const handleResetAssayTubes = useCallback(() => {
     setPipette(createInitialPipetteState());
+    setPipetteResetSignal((n) => n + 1);
     setState((prev) => ({
       ...prev,
       crossContaminated: false,
@@ -4704,6 +4806,7 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                   isExam={isExam}
                   isAr={isAr}
                   showCue={showCue}
+                  resetSignal={pipetteResetSignal}
                   onPipetteChange={setPipette}
                   onCrossContaminate={() => {
                     setState((prev) => ({ ...prev, crossContaminated: true }));
@@ -4771,9 +4874,17 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                       }
                     );
                     const readingLabel = !tubeState.reacted
-                      ? isAr
-                        ? 'بانتظار الإضافة'
-                        : 'Pending'
+                      ? tubeState.substrateAdded && !tubeState.enzymeAdded
+                        ? isAr
+                          ? 'أُضيفت الركيزة (1/2)'
+                          : 'Substrate (1/2)'
+                        : tubeState.enzymeAdded && !tubeState.substrateAdded
+                          ? isAr
+                            ? 'أُضيفت العينة (1/2)'
+                            : 'Sample (1/2)'
+                          : isAr
+                            ? 'بانتظار الإضافة'
+                            : 'Pending'
                       : preset.assayType === 'o2-foam'
                         ? `${getAssayFoamMm(sig, tubeState.reacted, Boolean(tubeState.contaminated), t.id)} mm O₂`
                         : preset.assayType === 'gelatin-liquefaction'
@@ -4846,8 +4957,13 @@ export const EnzymeEngineeringLab: React.FC<EnzymeEngineeringLabProps> = ({
                       data-testid="enzyme-assay-remaining-pct"
                       className="font-lab-mono font-extrabold text-sky-800 [unicode-bidi:isolate]"
                     >
-                      {`${assayRemainingPct}%`}
+                      {assayRemainingPct === null ? '—' : `${assayRemainingPct}%`}
                     </span>
+                    {assayRemainingPct === null && (
+                      <span className="text-[10.5px] font-bold text-slate-500">
+                        {isAr ? '(بانتظار المقايسة)' : '(pending assay)'}
+                      </span>
+                    )}
                   </span>
                   {!isExam && (
                     <span className="inline-flex items-center gap-1 text-slate-500">

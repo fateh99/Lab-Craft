@@ -9,6 +9,7 @@ import {
   aspiratePipetteReagent,
   buildEnzymeReport,
   computeAssayRemainingActivityPct,
+  computeMeasuredAssayRemainingPct,
   computeAssayTubeSignal,
   computeBeerLambertRateUmolMin,
   computeBufferSaltMassG,
@@ -334,6 +335,7 @@ test('Healthy 100% chilled Catalase run reports Remaining Activity 100% (fixes 5
   s.inspectedHotspots = ['heme'];
 
   assert.equal(computeAssayRemainingActivityPct(s), 100);
+  assert.equal(computeMeasuredAssayRemainingPct(s), 100);
   const report = buildEnzymeReport(s);
   assert.equal(report.evaluation.remainingPct, 100);
   assert.equal(report.calculations.remainingActivityPct, 100);
@@ -342,6 +344,26 @@ test('Healthy 100% chilled Catalase run reports Remaining Activity 100% (fixes 5
   assert.equal(report.calculations.specificActivityUmg, 25.0);
   assert.equal(report.mistakes.length, 0);
   assert.ok(report.strengths.length >= 6);
+});
+
+test('Initial Stage 3 mount has all 3 tubes empty and remaining activity null until assayed', () => {
+  const s = createInitialEnzymeState('training', 'extraction', 'catalase');
+  for (const id of ['fresh', 'boiled', 'blank'] as const) {
+    assert.equal(s.tubes[id].substrateAdded, false, `${id} must start with no substrate`);
+    assert.equal(s.tubes[id].enzymeAdded, false, `${id} must start with no enzyme/sample`);
+    assert.equal(s.tubes[id].reacted, false, `${id} must start unreacted`);
+  }
+  assert.equal(countAssayAdditions(s.tubes), 0);
+  assert.equal(computeMeasuredAssayRemainingPct(s), null, 'Unassayed state must return null %');
+
+  // Partial addition (only substrate) must still remain unmeasured
+  s.tubes.fresh.substrateAdded = true;
+  assert.equal(computeMeasuredAssayRemainingPct(s), null);
+
+  // Reacting the Fresh tube unlocks real measured remaining activity
+  s.tubes.fresh.enzymeAdded = true;
+  s.tubes.fresh.reacted = true;
+  assert.notEqual(computeMeasuredAssayRemainingPct(s), null);
 });
 
 test('buildEnzymeReport surfaces distinct autopsy errors and shuffleApplicationChoices reorders stably', () => {
