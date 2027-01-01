@@ -188,6 +188,20 @@ export const LAB_REGISTRY: readonly LabRegistryEntry[] = [
     hasFullExamPhysics: true,
     readinessTier: 'release-ready',
   },
+  {
+    id: 'enzyme-engineering-lab',
+    slug: 'enzyme-engineering-lab',
+    title: {
+      ar: 'هندسة الإنزيمات والاستخلاص الاقتصادي والحركية',
+      en: 'Enzyme Engineering, Frugal Extraction & Kinetics (#46)',
+    },
+    domain: 'molecular-biotech',
+    standards: ['EC 1.11.1.6', 'EC 3.2.1.1', 'EC 3.4.22.32', 'EC 3.2.1.26', 'Michaelis–Menten'],
+    hasMediaGuide: false,
+    hasCalculator: true,
+    hasFullExamPhysics: true,
+    readinessTier: 'release-ready',
+  },
 
   // =========================================================================
   // MICROBIOLOGY & CULTURE-MEDIA LABS

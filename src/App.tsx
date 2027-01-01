@@ -149,6 +149,9 @@ const AspirinWorkbench = lazy(() =>
 const PlasmidGeneticCircuitsLab = lazy(() =>
   import('./components/labs/PlasmidGeneticCircuitsLab').then((m) => ({ default: m.PlasmidGeneticCircuitsLab }))
 );
+const EnzymeEngineeringLab = lazy(() =>
+  import('./labs/enzyme-engineering/EnzymeEngineeringLab').then((m) => ({ default: m.EnzymeEngineeringLab }))
+);
 const ClinicalElisaDiagnosticsLab = lazy(() =>
   import('./components/labs/ClinicalElisaDiagnosticsLab').then((m) => ({
     default: m.ClinicalElisaDiagnosticsLab,
@@ -489,6 +492,7 @@ function LabCraftShell({
       activeMission?.id === 'tlc-rf-chromatography' ||
       activeMission?.id === 'aspirin-synthesis-lab' ||
       activeMission?.id === 'plasmid-genetic-circuits' ||
+      activeMission?.id === 'enzyme-engineering-lab' ||
       activeMission?.id === 'clinical-elisa-diagnostics' ||
       activeMission?.id === 'clinical-pcr-electrophoresis' ||
       activeMission?.id === 'clinical-karyotyping-cytogenetics' ||
@@ -618,6 +622,7 @@ function LabCraftShell({
       mission.id !== 'tlc-rf-chromatography' &&
       mission.id !== 'aspirin-synthesis-lab' &&
       mission.id !== 'plasmid-genetic-circuits' &&
+      mission.id !== 'enzyme-engineering-lab' &&
       mission.id !== 'clinical-elisa-diagnostics' &&
       mission.id !== 'clinical-pcr-electrophoresis' &&
       mission.id !== 'clinical-karyotyping-cytogenetics' &&
@@ -1887,6 +1892,32 @@ function LabCraftShell({
             onExit={exitAspirin}
             onCompleted={(score, passed) => {
               recordCompletedMission('aspirin-synthesis-lab', score, passed, 680);
+            }}
+          />
+        </Suspense>
+      </LabErrorBoundary>
+    );
+  }
+
+  if (activeMission?.id === 'enzyme-engineering-lab') {
+    const exitEnzyme = () => {
+      setActiveInstrumentSimulatorId(null);
+      setActiveMission(null);
+    };
+    return (
+      <LabErrorBoundary
+        scope="simulation"
+        resetKey="enzyme-engineering-lab"
+        onBack={exitEnzyme}
+      >
+        <Suspense fallback={<div className="min-h-[100dvh] bg-slate-100" />}>
+          <EnzymeEngineeringLab
+            mode={missionMode === 'exam' ? 'exam' : 'training'}
+            muted={muted}
+            onToggleMute={handleToggleMute}
+            onExit={exitEnzyme}
+            onCompleted={(score, passed) => {
+              recordCompletedMission('enzyme-engineering-lab', score, passed, 760);
             }}
           />
         </Suspense>

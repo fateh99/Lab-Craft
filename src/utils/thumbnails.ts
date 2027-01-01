@@ -40,6 +40,7 @@ import simBradfordProtein from '../assets/images/bradford_protein_thumb.svg';
 import simTlcChromatography from '../assets/images/tlc_rf_chromatography_thumb.svg';
 import simAspirinSynthesis from '../assets/images/aspirin_synthesis_thumb.svg';
 import simPlasmidGeneticCircuits from '../assets/images/plasmid_genetic_circuits_thumb.svg';
+import simEnzymeEngineering from '../assets/images/enzyme_engineering_cover_1798795661444.jpg';
 import simPatientDiagnosticJourney from '../assets/images/patient_diagnostic_journey_thumb.svg';
 import { ThumbnailKey } from '../types/lab';
 
@@ -214,6 +215,10 @@ export const SIMULATION_THUMBNAILS: Record<
   'plasmid-genetic-circuits': {
     src: simPlasmidGeneticCircuits,
     fallbackGradient: 'from-slate-950 via-indigo-950 to-emerald-900',
+  },
+  'enzyme-engineering-lab': {
+    src: simEnzymeEngineering,
+    fallbackGradient: 'from-slate-950 via-sky-950 to-emerald-900',
   },
   'patient-diagnostic-journey': {
     src: simPatientDiagnosticJourney,

@@ -83,6 +83,7 @@ export type ThumbnailKey =
   | 'tlc-rf-chromatography'
   | 'aspirin-synthesis-lab'
   | 'plasmid-genetic-circuits'
+  | 'enzyme-engineering-lab'
   | 'patient-diagnostic-journey';
 
 export type Difficulty = 'beginner' | 'intermediate' | 'advanced';

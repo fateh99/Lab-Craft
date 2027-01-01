@@ -25,6 +25,7 @@ export type TestStartGuideId =
   | 'tlc-rf-chromatography'
   | 'aspirin-synthesis-lab'
   | 'plasmid-genetic-circuits'
+  | 'enzyme-engineering-lab'
   | 'rapid-biochem-id'
   | 'imvic-tsi-id'
   | 'ziehl-neelsen-afb'
@@ -863,6 +864,48 @@ export const TEST_START_GUIDES: Readonly<
     labTip: {
       ar: 'لا تنسَ \u2066TARE\u2069، لا تغسل البلورات بماء ساخن، ولا ترفع حرارة الانصهار بسرعة حتى لا تحصل على تأخر حراري!',
       en: 'Never skip TARE, never wash crystals with hot water, and keep M.P. ramp ≤2 °C/min to avoid thermal lag!',
+    },
+  },
+  'enzyme-engineering-lab': {
+    id: 'enzyme-engineering-lab',
+    title: {
+      ar: 'هندسة الإنزيمات والاستخلاص الاقتصادي والحركية',
+      en: 'Enzyme Engineering, Extraction & Kinetics (#46)',
+    },
+    objective: {
+      ar: 'استخلاص 4 إنزيمات على البارد، مقايستها ضد شاهد مغلي وسالب، وتحليل حركية Michaelis–Menten والتثبيط.',
+      en: 'Extract 4 enzymes cold, assay against boiled/blank controls, and analyze Michaelis–Menten kinetics & inhibition.',
+    },
+    steps: [
+      {
+        icon: 'flask',
+        ar: 'استكشف الموقع الفعّال واسحب الركيزة، ثم قارن أثر الحرارة وpH.',
+        en: 'Explore active-site induced fit and toggle native, heat-denatured, and extreme pH.',
+      },
+      {
+        icon: 'pipette',
+        ar: 'اضغط TARE، زن الملح والعيّنة، وحرّك المنظّم البارد بالدوامة المخروطية مع قطب pH.',
+        en: 'Press TARE, weigh salt/sample, stir cold buffer with conical vortex, tune pH & filter.',
+      },
+      {
+        icon: 'gauge',
+        ar: 'نفّذ المقايسة الثلاثية (طازج / مغلي / سالب) أو شخّص العيّنة المجهولة (U).',
+        en: 'Run Fresh/Boiled/Blank controls or screen unknown extract U across 4 substrates.',
+      },
+      {
+        icon: 'check',
+        ar: 'اضبط أقراص الحرارة وpH و[S]، قدّر Km وVmax، واربط الإنزيم بتطبيقه الحيوي.',
+        en: 'Turn rotary dials, estimate Km & Vmax, match application, and submit report.',
+      },
+    ],
+    controls: [
+      { id: 'drag-drop', ar: 'الميزان التحليلي والملعقة وسكب المنظّم', en: 'Analytical Balance, Spatula & Tilt-Pour' },
+      { id: 'tap-equip', ar: 'قرص RPM المغناطيسي وأقراص الحركية الدوّارة', en: 'Magnetic Stirrer Dial & Kinetics Knobs' },
+      { id: 'tap-equip', ar: 'الحاسبة العلمية ودفتر LabPad', en: 'Dockable Calculator & LabPad' },
+    ],
+    labTip: {
+      ar: 'حافظ على الحمّام الثلجي (0–4 °C) أثناء الاستخلاص، ولا تنسَ زر TARE أو عامل التخفيف DF عند الحساب!',
+      en: 'Keep extraction on ice (0–4 °C), never skip TARE, and remember DF in U/mL calculations!',
     },
   },
   'plasmid-genetic-circuits': {
@@ -2046,6 +2089,7 @@ const GUIDE_ALIAS_MAP: Readonly<Record<string, TestStartGuideId>> = {
   'tlc-rf-chromatography': 'tlc-rf-chromatography',
   'aspirin-synthesis-lab': 'aspirin-synthesis-lab',
   'plasmid-genetic-circuits': 'plasmid-genetic-circuits',
+  'enzyme-engineering-lab': 'enzyme-engineering-lab',
   'rapid-biochem-id': 'rapid-biochem-id',
   'imvic-tsi-id': 'imvic-tsi-id',
   'ziehl-neelsen-afb': 'ziehl-neelsen-afb',

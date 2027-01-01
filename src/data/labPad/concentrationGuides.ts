@@ -322,6 +322,56 @@ export const CONCENTRATION_GUIDES: Readonly<Record<string, ConcentrationGuideEnt
       en: 'Do not assume acetic anhydride density is 1.00 g/mL (use 1.08 g/mL), never weigh wet crystals (false >100% yield!), and note that both SA and dry Aspirin weighings follow Standard A (HPLC analytical balance + explicit TARE).',
     },
   },
+
+  'enzyme-engineering-lab': {
+    labId: 'enzyme-engineering-lab',
+    formulas: [
+      'm (g) = C (mol/L) × MW (g/mol) × V (L)   |   C₁ × V₁ = C₂ × V₂',
+      'Activity (U/mL) = (µmol product / min) × (1 / V_enzyme_mL) × DF',
+      'Specific Activity (U/mg) = Activity (U/mL) / Protein Conc (mg/mL)',
+      'v = (Vmax · [S]) / (Km + [S])   |   1/v = (Km / Vmax) · (1/[S]) + 1/Vmax',
+      'Lipase U/mL = ((V_NaOH_mL × N_NaOH × 1000) / (t_min × V_enz_mL)) × DF',
+      'Rate (µmol/min) = ((ΔA/min × V_total_L) / (ε × l)) × 10⁶   |   % Inh = ((R_ctrl − R_inh) / R_ctrl) × 100',
+    ],
+    variables: [
+      { symbol: 'C, MW, V', meaning: { ar: 'المولارية، الكتلة المولية، والحجم باللتر', en: 'Molarity (mol/L), molar mass (g/mol), volume (L)' } },
+      { symbol: 'DF', meaning: { ar: 'عامل التخفيف للمستخلص الإنزيمي', en: 'Enzyme extract dilution factor' } },
+      { symbol: 'U/mL · U/mg', meaning: { ar: 'الفعالية الحجمية والفعالية النوعية', en: 'Volumetric activity and specific activity' } },
+      { symbol: 'Km, Vmax', meaning: { ar: 'ثابت ميكايليس والسرعة القصوى', en: 'Michaelis constant (mM) and max velocity (U/mL)' } },
+      { symbol: 'ε, l, N_NaOH', meaning: { ar: 'معامل الامتصاص المولي، طول المسار الضوئي، وعيارية القاعدة', en: 'Molar extinction coeff., path length (cm), NaOH normality' } },
+    ],
+    exampleTitle: {
+      ar: 'أمثلة قياسية عامة (مستقلة عن الامتحان): المنظّم + U/mL + Michaelis–Menten + توسعة المرحلة 2',
+      en: 'Generic Textbook Examples (No Exam Leaks): Buffer + U/mL + Kinetics + Phase 2 Assays',
+    },
+    exampleSteps: [
+      '— Example 1 (Extraction Buffer Molarity — 100 mL of 0.05 M KH₂PO₄, MW = 136.09 g/mol):',
+      'Step 1: Convert volume: V = 100 mL ÷ 1000 = 0.10 L',
+      'Step 2: m = 0.05 mol/L × 136.09 g/mol × 0.10 L = 0.680 g  (never forget mL → L!)',
+      'Step 3: Adjust pH with cold buffer electrode on MagneticStirrerBeaker (C₁V₁ = C₂V₂ if diluting stock)',
+      '— Example 2 (Activity U/mL & Specific Activity U/mg):',
+      'Given: 0.10 mL enzyme (DF = 10) yields 0.40 µmol product in 2.0 min (0.20 µmol/min); protein = 2.0 mg/mL',
+      'Step 1: Activity = (0.20 µmol/min ÷ 0.10 mL) × 10 = 20.0 U/mL',
+      'Step 2: Specific Activity = 20.0 U/mL ÷ 2.0 mg/mL = 10.0 U/mg',
+      '— Example 3 (Michaelis–Menten & Lineweaver–Burk):',
+      'Given: Vmax = 100 U/mL, Km = 5.0 mM, [S] = 5.0 mM',
+      'Step 1: v = (100 × 5.0) / (5.0 + 5.0) = 50.0 U/mL   (exactly Vmax / 2!)',
+      'Step 2: Double-reciprocal: 1/[S] = 0.20 mM⁻¹, 1/v = 0.020 (U/mL)⁻¹',
+      '— Example 4 (Lipase FFA Titration Activity):',
+      'Given: V_NaOH = 1.20 mL, N = 0.010, t = 10.0 min, V_enz = 1.00 mL, DF = 5',
+      'Step 1: U/mL = ((1.20 × 0.010 × 1000) / (10.0 × 1.00)) × 5 = 6.00 U/mL',
+      '— Example 5 (LOX / PPO Spectrophotometric Rate via Beer–Lambert):',
+      'Given: ΔA₂₃₄/min = 0.050, V_total = 0.003 L, ε₂₃₄ ≈ 25,000 M⁻¹·cm⁻¹, l = 1.0 cm',
+      'Step 1: Rate = ((0.050 × 0.003) / 25000) × 10⁶ = 0.006 µmol/min',
+      '— Example 6 (Percent Inhibition — Alliinase / PPO):',
+      'Given: Control rate = 20.0, Treated rate = 5.0',
+      'Step 1: % Inhibition = ((20.0 − 5.0) / 20.0) × 100 = 75.0%',
+    ],
+    commonErrorTip: {
+      ar: 'احذر من: (1) نسيان تحويل mL إلى L، (2) نسيان عامل التخفيف DF عند حساب U/mL، (3) تخطّي TARE قبل الوزن، (4) الخلط بين المثبّط التنافسي وغير التنافسي. ملاحظة علمية (مستخلص قشور الحمضيات citrus_cleaner): هو مستخلص تطبيقي متعدد الإنزيمات وليس إنزيماً نقياً منفرداً؛ الغلي يمسّخ الإنزيمات البروتينية لكنه يُبقي إزالة جزئية للدهون (~48%) بسبب الأحماض العضوية ومركّب D-limonene.',
+      en: 'Avoid: (1) dropping mL → L conversion, (2) omitting DF, (3) skipping TARE, (4) swapping competitive vs. non-competitive shifts. Scientific honesty note (citrus_cleaner): fermented orange-peel cleaner is a multi-enzyme applied extract (not a pure single enzyme); boiling denatures crude protein enzymes while organic acids and D-limonene retain partial grease clearing (~48%).',
+    },
+  },
 };
 
 export function getConcentrationGuide(labId: string | null | undefined): ConcentrationGuideEntry | null {

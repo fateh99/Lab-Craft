@@ -69,6 +69,28 @@ export const REALITY_CREDITS: Record<string, RealityCreditEntry> = {
     },
     notes: 'Swap to verified_real once a licensed FeCl3 positive/negative tubes photo is uploaded.',
   },
+  'enzyme-catalase-foam': {
+    id: 'enzyme-catalase-foam',
+    labId: 'enzyme-engineering-lab',
+    path: 'enzyme_catalase_foam_1798795662355.jpg',
+    sourceType: 'ai_illustrative',
+    title: {
+      ar: 'رغوة الأكسجين O₂ للكاتالاز مقابل الشاهد المغلي',
+      en: 'Catalase O₂ Foam vs. Boiled Control',
+    },
+    notes: 'Photorealistic DSLR-macro AI illustrative reference image; labeled in UI.',
+  },
+  'enzyme-colorimetric': {
+    id: 'enzyme-colorimetric',
+    labId: 'enzyme-engineering-lab',
+    path: 'enzyme_colorimetric_assays_1798795661838.jpg',
+    sourceType: 'ai_illustrative',
+    title: {
+      ar: 'تدرّج Lugol و Benedict اللوني',
+      en: 'Lugol & Benedict Colorimetric Shifts',
+    },
+    notes: 'Photorealistic DSLR-macro AI illustrative reference image; labeled in UI.',
+  },
 };
 
 export const CATALOG_AI_COVER_DISCLOSURE = {

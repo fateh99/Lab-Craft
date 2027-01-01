@@ -2186,6 +2186,56 @@ export const MISSIONS: MissionDefinition[] = [
     ],
   },
   {
+    id: 'enzyme-engineering-lab',
+    category: 'tests',
+    track: 'medical',
+    discipline: 'biochemistry',
+    subCategories: ['molecular-biology', 'immunology-biochem', 'food-dairy'],
+    level: 'university',
+    secondaryLevels: ['beginner', 'professional'],
+    thumbnailKey: 'enzyme-engineering-lab',
+    techniques: [
+      { ar: 'استخلاص بارد بـ Standard A (TARE) و Standard B (MagneticStirrerBeaker)', en: 'Cold Extraction: Standard A (TARE) & Standard B (MagneticStirrerBeaker)' },
+      { ar: '4 إنزيمات: Catalase · Amylase · Bromelain · Invertase', en: '4 Presets: Catalase · Amylase · Bromelain · Invertase' },
+      { ar: 'حركية Michaelis–Menten و Lineweaver–Burk وتحدّي التشخيص المجهول', en: 'Michaelis–Menten, Lineweaver–Burk & Mystery Diagnosis' },
+    ],
+    order: 52,
+    title: {
+      ar: 'هندسة الإنزيمات والاستخلاص الاقتصادي والحركية',
+      en: 'Enzyme Engineering, Frugal Extraction & Kinetics (#46)',
+    },
+    subtitle: {
+      ar: 'استخلاص بارد، 4 إنزيمات متباينة، 3 أنماط تدريب، ومنحنيات Km و Vmax والتثبيط التنافسي وغير التنافسي',
+      en: 'Frugal extraction, 4 contrasting enzymes, 3 training styles, and interactive Km/Vmax & inhibition kinetics',
+    },
+    difficulty: 'intermediate',
+    isFree: true,
+    xpReward: 760,
+    estimatedMinutes: 14,
+    storyCase: {
+      ar: 'مختبر متعدد المسارات يجمع 4 إنزيمات (الكاتالاز، الأميلاز، البروميلين، الإنفرتاز) عبر الاستخلاص البارد والمقايسة الثلاثية (طازج/مغلي/سالب) ودراسة حركية Km و Vmax وتشخيص عيّنة مجهولة.',
+      en: 'A modular lab covering 4 enzymes (Catalase, Amylase, Bromelain, Invertase) across frugal cold extraction, 3-tube assays, #46 kinetics/inhibition, and randomized mystery diagnosis.',
+    },
+    scientificBrief: {
+      ar: 'خمس مراحل تفاعلية: الموقع الفعّال والتلاؤم المستحث، الوزن التحليلي والتحريك المغناطيسي ومعايرة pH، المقايسة الخاصة بكل إنزيم، أقراص الحرارة وpH و[S] ومنحنيي Michaelis–Menten وLineweaver–Burk، ثم التقرير وجسر الواقع.',
+      en: 'Five tactile stages: active-site explorer, Standard A balance & Standard B magnetic stirrer extraction, preset-specific dynamic assays, rotary kinetics dials & dual SVG plots, and final report + Reality Bridge.',
+    },
+    learningObjectives: [
+      {
+        ar: 'تنفيذ استخلاص بارد سليم وتجنّب التمسّخ الحراري أو تخطّي TARE',
+        en: 'Perform cold-chain enzyme extraction avoiding heat denaturation and TARE skips',
+      },
+      {
+        ar: 'حساب تركيز المنظّم والفعالية الحجمية U/mL والفعالية النوعية U/mg',
+        en: 'Calculate buffer molarity, volumetric activity (U/mL), and specific activity (U/mg)',
+      },
+      {
+        ar: 'تمييز المثبّط التنافسي عن غير التنافسي على منحنيي Michaelis–Menten و Lineweaver–Burk',
+        en: 'Distinguish competitive vs. non-competitive inhibition on Michaelis–Menten and Lineweaver–Burk plots',
+      },
+    ],
+  },
+  {
     id: 'aspirin-synthesis-lab',
     category: 'tests',
     track: 'pharma-qc',

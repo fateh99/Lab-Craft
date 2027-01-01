@@ -2325,6 +2325,149 @@ export const PHARMA_CHEM_LAB_PAD = {
       ],
     },
   },
+  'enzyme-engineering-lab': {
+    labId: 'enzyme-engineering-lab',
+    title: {
+      ar: 'هندسة الإنزيمات والاستخلاص الاقتصادي والحركية',
+      en: 'Enzyme Engineering, Frugal Extraction & Kinetics',
+    },
+    trackLabel: {
+      ar: 'التقانة الحيوية والكيمياء الحيوية',
+      en: 'Biotech & Enzyme Kinetics',
+    },
+    standardCode: 'EC 1.11.1.6 · 3.2.1.1 · 3.4.22.32 · 3.2.1.26 · 1.10.3.1 · 3.1.1.3 · 1.13.11.12 · 4.4.1.4 · #46',
+    overview: {
+      objective: {
+        ar: 'استخلاص 8 إنزيمات نقية + مستخلص حمضيات تطبيقي متعدد الإنزيمات على البارد ومقايستها ضد شاهد مغلي وشاهد سالب، ثم دراسة حركية Michaelis–Menten وLineweaver–Burk وتشخيص العيّنات المجهولة.',
+        en: 'Extract 8 pure enzymes plus a multi-enzyme citrus cleaner extract on ice, assay Fresh vs. Boiled vs. Blank controls, quantify U/mL & U/mg, analyze Michaelis–Menten / Lineweaver–Burk kinetics, and diagnose unknown extracts.',
+      },
+      importance: {
+        ar: 'يربط هذا المختبر بين البنية الجزيئية للموقع الفعّال، وأصول الاستخلاص البارد للحفاظ على الفعالية، والتطبيقات الصناعية مثل معالجة البيروكسيد، تحليل النشاء، المنظّفات الحيوية، مضادات التسمّر، وإنتاج السكر المحوّل.',
+        en: 'Connects active-site catalysis and cold-chain extraction directly to peroxide remediation, starch hydrolysis, anti-browning, lipid wastewater, aroma volatiles, bio-preservation, and invert-sugar production.',
+      },
+      specimenContext: {
+        ar: 'تطبّق المرحلة 2 المعيار A (ميزان HPLC التحليلي مع TARE وملعقة دقيقة) لوزن الأملاح والعيّنة الخام، والمعيار B (MagneticStirrerBeaker مع قرص RPM الدوّار والدوامة المخروطية وقطب pH يساراً) لتحضير المنظّم البارد ومعايرة pH.',
+        en: 'Stage 2 enforces Standard A (HPLC analytical balance + explicit TARE) for buffer salts and raw samples, plus Standard B (verbatim MagneticStirrerBeaker with rotary RPM knob, conical vortex & left-center pH electrode).',
+      },
+      keyEquipment: [
+        { ar: 'ميزان تحليلي بواقي هواء وزر TARE (Standard A)', en: 'Draft-shield analytical balance with TARE (Standard A)' },
+        { ar: 'محرك مغناطيسي رقمي + كأس BORO 3.3 + دوامة مخروطية (Standard B)', en: 'Digital magnetic stirrer + BORO 3.3 beaker + conical vortex (Standard B)' },
+        { ar: 'حمّام ثلجي (0–4 °C) وأنابيب مقايسة ومنحنيات حركية', en: 'Ice bath (0–4 °C), colorimetric/UV assay tubes & dual kinetics plots' },
+      ],
+    },
+    missions: [
+      {
+        id: 'enz-1',
+        order: 1,
+        guidedTitle: { ar: 'البنية والموقع الفعّال', en: 'Active-Site Structure' },
+        realisticTitle: { ar: 'التلاؤم المستحث وأثر التمسّخ الحراري وpH', en: 'Induced fit & heat/pH unfolding' },
+        guidedHint: {
+          ar: 'اسحب الركيزة نحو الجيب التحفيزي وقارن بين الحالة الطبيعية والحرارة المفرطة وخلل pH.',
+          en: 'Drag the substrate into the pocket and toggle Native vs. Heat vs. Extreme pH.',
+        },
+      },
+      {
+        id: 'enz-2',
+        order: 2,
+        guidedTitle: { ar: 'الاستخلاص الاقتصادي البارد', en: 'Frugal Cold Extraction' },
+        realisticTitle: { ar: 'تطبيق TARE والسكب البارد والتحريك ومعايرة pH', en: 'TARE, cold buffer stir, pH tuning & filtration' },
+        guidedHint: {
+          ar: 'اضغط TARE قبل الوزن، اسكب المنظّم، حرّك بالدوامة المخروطية واضبط pH، وحافظ على الحمّام الثلجي (0–4 °C).',
+          en: 'Press TARE, pour buffer, stir with conical vortex, adjust pH, keep on ice (0–4 °C), and filter.',
+        },
+      },
+      {
+        id: 'enz-3',
+        order: 3,
+        guidedTitle: { ar: 'المقايسة الثلاثية والتشخيص', en: '3-Tube Assay / Mystery' },
+        realisticTitle: { ar: 'طازج مقابل مغلي مقابل شاهد سالب', en: 'Fresh vs. Boiled vs. Blank proof' },
+        guidedHint: {
+          ar: 'شغّل الأنابيب الثلاثة أو افحص العيّنة المجهولة (U) عبر أنابيب الركائز الثمانية لتحديد الإنزيم والخلل.',
+          en: 'Run all 3 control tubes or screen unknown extract U across the 8 pure-enzyme substrate tubes.',
+        },
+      },
+      {
+        id: 'enz-4',
+        order: 4,
+        guidedTitle: { ar: 'الحركية والتثبيط (#46)', en: 'Kinetics & Inhibition (#46)' },
+        realisticTitle: { ar: 'Michaelis–Menten و Lineweaver–Burk', en: 'Estimate Km & Vmax under inhibition' },
+        guidedHint: {
+          ar: 'قارن تقاطع التثبيط التنافسي على محور y (ثبات Vmax) وغير التنافسي على محور x (ثبات Km).',
+          en: 'Contrast competitive (y-intercept same, Vmax unchanged) vs. non-competitive (x-intercept same, Km unchanged).',
+        },
+      },
+      {
+        id: 'enz-5',
+        order: 5,
+        guidedTitle: { ar: 'التقرير والتطبيق الصناعي', en: 'Report & Application' },
+        realisticTitle: { ar: 'U/mL و U/mg وتشريح الأخطاء', en: 'Specific activity & error autopsy' },
+        guidedHint: {
+          ar: 'اربط الإنزيم بتطبيقه الحيوي وراجع جسر الواقع المخبري بعد الاعتماد.',
+          en: 'Match the biotechnological application and review the Reality Bridge post-submit.',
+        },
+      },
+    ],
+    theory: {
+      principle: {
+        ar: 'تعمل الإنزيمات عبر خفض طاقة التنشيط داخل جيب تحفيزي ثلاثي الأبعاد يعتمد على التلاؤم المستحث (Induced Fit). تشمل الحزمة الموسّعة 8 إنزيمات نقية (Catalase، Amylase [البطاطا أو جل الألوفيرا]، Bromelain، Invertase، PPO، Lipase، LOX، Alliinase) إضافةً إلى مستخلص قشور الحمضيات التطبيقي متعدد الإنزيمات (citrus_cleaner — ليس إنزيماً نقياً منفرداً).',
+        en: 'Enzymes lower activation energy via 3D active-site induced fit. The expanded suite covers 8 pure enzymes (Catalase, Amylase [potato or Aloe vera gel], Bromelain, Invertase, PPO, Lipase, LOX, Alliinase) plus a multi-enzyme fermented orange-peel extract (citrus_cleaner — not a pure single enzyme).',
+      },
+      mechanism: {
+        ar: 'المثبّط التنافسي ينافس الركيزة على الموقع الفعّال فيرفع Km الظاهري بينما يبقى Vmax ثابتاً (تتقاطع الخطوط على محور y في Lineweaver–Burk). أما المثبّط غير التنافسي فيرتبط بموقع مختلف فيخفض Vmax الظاهري بينما يبقى Km ثابتاً (تتقاطع الخطوط على محور x).',
+        en: 'Competitive inhibitors compete at the active site, raising apparent Km while leaving Vmax unchanged (intersecting on the y-axis in Lineweaver–Burk). Non-competitive inhibitors lower Vmax while keeping Km unchanged (intersecting on the x-axis).',
+      },
+      equations: [
+        {
+          formula: 'm (g) = C (mol/L) × MW (g/mol) × V (L)   |   C₁V₁ = C₂V₂',
+          description: {
+            ar: 'تحضير 100 mL من منظّم فوسفات 0.05 M (MW = 136.09) يحتاج 0.680 g من KH₂PO₄.',
+            en: '100 mL of 0.05 M phosphate buffer (MW 136.09 g/mol) requires 0.680 g KH₂PO₄.',
+          },
+        },
+        {
+          formula: 'Activity (U/mL) = (µmol/min) ÷ V_enz (mL) × DF   |   SA (U/mg) = Activity ÷ Protein (mg/mL)',
+          description: {
+            ar: 'مثال: 0.10 mL إنزيم (DF = 10) ينتج 0.40 µmol خلال 2.0 min مع بروتين 2.0 mg/mL ← 20.0 U/mL و 10.0 U/mg.',
+            en: 'Example: 0.10 mL enzyme (DF = 10) forming 0.40 µmol in 2.0 min with 2.0 mg/mL protein → 20.0 U/mL & 10.0 U/mg.',
+          },
+        },
+        {
+          formula: 'Lipase U/mL = ((V_NaOH × N × 1000) / (t × V_enz)) × DF',
+          description: {
+            ar: 'مثال: 1.20 mL × 0.010 N × 1000 ÷ (10.0 × 1.00) × 5 = 6.00 U/mL.',
+            en: 'Example: 1.20 mL × 0.010 N × 1000 / (10.0 × 1.00) × 5 = 6.00 U/mL.',
+          },
+        },
+        {
+          formula: 'Rate = ((ΔA/min × V_L) / (ε × l)) × 10⁶   |   % Inh = ((R_ctrl − R_inh) / R_ctrl) × 100',
+          description: {
+            ar: 'مثال LOX: ΔA₂₃₄ = 0.050 في 0.003 L (ε = 25,000) ← 0.006 µmol/min؛ وتثبيط 20 → 5 يساوي 75.0%.',
+            en: 'LOX example: ΔA₂₃₄ = 0.050 in 0.003 L (ε = 25,000) → 0.006 µmol/min; 20 → 5 rate drop = 75.0% inhibition.',
+          },
+        },
+        {
+          formula: 'v = (Vmax · [S]) / (Km + [S])   |   1/v = (Km / Vmax)·(1/[S]) + 1/Vmax',
+          description: {
+            ar: 'عند [S] = Km = 5.0 mM و Vmax = 100 U/mL تكون السرعة v = 50.0 U/mL (نصف Vmax تماماً).',
+            en: 'At [S] = Km = 5.0 mM and Vmax = 100 U/mL, v = 50.0 U/mL (exactly Vmax / 2).',
+          },
+        },
+      ],
+      acceptanceCriteria: [
+        { parameter: { ar: 'درجة حرارة الاستخلاص البارد', en: 'Cold Extraction Temp' }, limit: '0–4 °C (Ice bath)' },
+        { parameter: { ar: 'الشاهد المغلي للإنزيمات النقية', en: 'Boiled Control (Pure Enzymes)' }, limit: '≤ 2% residual signal' },
+        { parameter: { ar: 'دقة تقدير Km و Vmax', en: 'Km / Vmax Estimate' }, limit: '±20% of apparent value' },
+      ],
+      pitfalls: [
+        { ar: 'تخطّي ضغط زر TARE يضيف كتلة قارب الوزن (1.245 g) للقياس.', en: 'Skipping TARE adds the 1.245 g weigh-boat offset.' },
+        { ar: 'الاستخلاص بدرجة حرارة دافئة أو إغفال الحمّام الثلجي يتلف البنية الثلاثية ويُفقد الفعالية.', en: 'Warm extraction or skipping the ice bath partially/fully denatures the extract.' },
+        { ar: 'عدم هرس الثوم يُبقي Alliinase مفصولاً عن الركيزة فيستمر تخمّر الخميرة (انتفاخ البالون).', en: 'Leaving garlic intact separates Alliinase from alliin so yeast keeps inflating the CO₂ balloon.' },
+        { ar: 'وصف مستخلص الحمضيات (citrus_cleaner) كإنزيم نقي خطأ علمي؛ الغلي يُبقي إزالة جزئية (~48%) بسبب الأحماض والـ D-limonene.', en: 'Labeling citrus_cleaner as a single pure enzyme is inaccurate; boiling leaves ~48% clearing from acids & D-limonene.' },
+        { ar: 'نسيان عامل التخفيف DF أو تحويل mL إلى L يُخطئ حسابات U/mL والكتلة بمضاعفات 10–1000×.', en: 'Omitting DF or mL → L introduces 10×–1000× calculation errors.' },
+        { ar: 'عكس تأثير المثبّط التنافسي وغير التنافسي على Km و Vmax.', en: 'Swapping competitive vs. non-competitive shifts on Km and Vmax.' },
+      ],
+    },
+  },
 } satisfies Record<
   | 'chem-hplc-paracetamol-assay'
   | 'pharma-hplc-assay'
@@ -2345,6 +2488,7 @@ export const PHARMA_CHEM_LAB_PAD = {
   | 'bradford-protein-assay'
   | 'tlc-rf-chromatography'
   | 'aspirin-synthesis-lab'
-  | 'plasmid-genetic-circuits',
+  | 'plasmid-genetic-circuits'
+  | 'enzyme-engineering-lab',
   LabPadContent
 >;

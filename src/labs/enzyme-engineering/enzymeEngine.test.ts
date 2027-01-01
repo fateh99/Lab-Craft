@@ -1,0 +1,191 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  ENZYME_PRESETS,
+  ENZYME_PRESET_MAP,
+  PURE_ENZYME_PRESETS,
+} from './enzymePresets';
+import {
+  computeAssayTubeSignal,
+  computeBeerLambertRateUmolMin,
+  computeBufferSaltMassG,
+  computeCitrusClearingPct,
+  computeEnzymeActivityUml,
+  computeExtractionIntegrity,
+  computeLineweaverBurkPoints,
+  computeLipaseTitrationActivityUml,
+  computeMichaelisMentenRate,
+  computePctInhibition,
+  computeSpecificActivityUmg,
+  computeThermalFactor,
+  createInitialEnzymeState,
+  evaluateEnzymeRun,
+  getApparentKinetics,
+  pickNextMysteryCase,
+  pickNextPresetId,
+} from './enzymeEngine';
+
+test('All 9 enzyme presets load cleanly with distinct substrate fingerprints', () => {
+  assert.equal(ENZYME_PRESETS.length, 9);
+  assert.equal(PURE_ENZYME_PRESETS.length, 8);
+  assert.equal(ENZYME_PRESET_MAP.citrus_cleaner.isPureEnzyme, false);
+  assert.ok(ENZYME_PRESET_MAP.amylase.source.ar.includes('جل الألوفيرا'));
+
+  const tubes = new Set(ENZYME_PRESETS.map((p) => p.assayTubeId));
+  assert.equal(tubes.size, 9, 'Every preset must have a unique assay fingerprint');
+});
+
+test('Boiling kills activity for all pure enzymes while citrus_cleaner retains partial non-enzymatic clearing', () => {
+  for (const preset of PURE_ENZYME_PRESETS) {
+    assert.equal(computeThermalFactor(95, preset), 0, `${preset.id} must denature at 95 °C`);
+    assert.ok(computeAssayTubeSignal(preset, 'boiled', 1) <= 0.01);
+    assert.equal(computeAssayTubeSignal(preset, 'blank', 1), 0);
+  }
+  const citrusRaw = computeAssayTubeSignal(ENZYME_PRESET_MAP.citrus_cleaner, 'fresh', 1);
+  const citrusBoiled = computeAssayTubeSignal(ENZYME_PRESET_MAP.citrus_cleaner, 'boiled', 1);
+  assert.ok(citrusRaw > citrusBoiled);
+  assert.ok(citrusBoiled >= 0.4, 'Boiled citrus bio-extract retains organic acid + D-limonene clearing');
+  assert.ok(computeCitrusClearingPct('raw') > computeCitrusClearingPct('boiled'));
+  assert.ok(computeCitrusClearingPct('boiled') > computeCitrusClearingPct('water'));
+});
+
+test('PPO anti-browning inhibitors sharply stop browning signal', () => {
+  const uninhibited = computeAssayTubeSignal(ENZYME_PRESET_MAP.ppo, 'fresh', 1, 'none', {
+    ppoInhibitor: 'none',
+  });
+  const edta = computeAssayTubeSignal(ENZYME_PRESET_MAP.ppo, 'fresh', 1, 'none', {
+    ppoInhibitor: 'edta',
+  });
+  const ascorbic = computeAssayTubeSignal(ENZYME_PRESET_MAP.ppo, 'fresh', 1, 'none', {
+    ppoInhibitor: 'ascorbic',
+  });
+  assert.ok(uninhibited > 0.85);
+  assert.ok(edta < 0.12);
+  assert.ok(ascorbic < 0.15);
+});
+
+test('Lipase titration worked example equals 6.00 U/mL', () => {
+  const activity = computeLipaseTitrationActivityUml({
+    naohVolumeMl: 1.2,
+    naohNormality: 0.01,
+    timeMin: 10.0,
+    enzymeVolMl: 1.0,
+    dilutionFactor: 5,
+  });
+  assert.equal(Number(activity.toFixed(2)), 6.0);
+});
+
+test('LOX spectrophotometric Beer-Lambert worked example equals 0.006 umol/min', () => {
+  const rate = computeBeerLambertRateUmolMin({
+    deltaAbsPerMin: 0.05,
+    totalVolumeL: 0.003,
+    epsilonMInvCmInv: 25000,
+    pathLengthCm: 1.0,
+  });
+  assert.equal(Number(rate.toFixed(4)), 0.006);
+});
+
+test('Alliinase requires tissue crushing and matches 75.0% yeast inhibition worked example', () => {
+  const intact = computeAssayTubeSignal(ENZYME_PRESET_MAP.alliinase, 'fresh', 1, 'none', {
+    garlicCrushed: false,
+  });
+  const crushed = computeAssayTubeSignal(ENZYME_PRESET_MAP.alliinase, 'fresh', 1, 'none', {
+    garlicCrushed: true,
+  });
+  assert.ok(intact <= 0.05, 'Intact garlic must stay inactive due to compartmentalization');
+  assert.ok(crushed > 0.85, 'Crushed garlic generates allicin strongly');
+  assert.equal(Number(computePctInhibition(20.0, 5.0).toFixed(1)), 75.0);
+});
+
+test('Michaelis-Menten & inhibition shifts match textbook behavior', () => {
+  assert.equal(computeMichaelisMentenRate(5.0, 100, 5.0, 'none'), 50.0);
+  const comp = getApparentKinetics(100, 5.0, 'competitive', 2.0);
+  assert.equal(comp.vmaxApp, 100);
+  assert.equal(comp.kmApp, 10.0);
+
+  const nonComp = getApparentKinetics(100, 5.0, 'noncompetitive', 2.0);
+  assert.equal(nonComp.vmaxApp, 50);
+  assert.equal(nonComp.kmApp, 5.0);
+
+  const pts = computeLineweaverBurkPoints(100, 5.0, 'none', [5, 10, 20]);
+  assert.ok(Math.abs(pts[0].invS - 0.2) < 1e-6);
+  assert.ok(Math.abs(pts[0].invV - 0.02) < 1e-6);
+});
+
+test('Buffer molarity & U/mL / U/mg LabPad worked examples hold exactly', () => {
+  assert.equal(computeBufferSaltMassG(0.05, 136.09, 100), 0.68);
+  const activity = computeEnzymeActivityUml({
+    umolProduct: 0.4,
+    timeMin: 2.0,
+    enzymeVolMl: 0.1,
+    dilutionFactor: 10,
+  });
+  assert.equal(Number(activity.toFixed(1)), 20.0);
+  assert.equal(Number(computeSpecificActivityUmg(activity, 2.0).toFixed(1)), 10.0);
+});
+
+test('Warm extraction / skipping ice bath reduces extraction integrity visibly', () => {
+  const cold = createInitialEnzymeState('training', 'extraction', 'catalase');
+  cold.saltMassG = 0.68;
+  cold.sampleMassG = 10.0;
+  cold.bufferVolumeMl = 100;
+  cold.homogeneityPct = 95;
+  cold.bufferPh = ENZYME_PRESET_MAP.catalase.optPh;
+  cold.extractTempC = 4;
+  cold.iceBathUsed = true;
+  cold.filtered = true;
+
+  const warm = { ...cold, extractTempC: 66, iceBathUsed: false };
+  assert.ok(computeExtractionIntegrity(cold) > 0.95);
+  assert.ok(computeExtractionIntegrity(warm) < 0.25);
+});
+
+test('Mystery case picker covers all 8 pure enzymes (excludes citrus_cleaner) with no immediate repeat', () => {
+  const seen = new Set<string>();
+  let prevKey: string | null = null;
+  for (let i = 0; i < 200; i++) {
+    const next = pickNextMysteryCase(prevKey);
+    assert.notEqual(next.key, prevKey);
+    assert.notEqual(next.presetId, 'citrus_cleaner');
+    seen.add(next.presetId);
+    prevKey = next.key;
+  }
+  assert.equal(seen.size, 8, 'All 8 pure enzymes should be reachable in Mystery Mode');
+
+  let prevPreset = pickNextPresetId(null);
+  for (let i = 0; i < 25; i++) {
+    const nextPreset = pickNextPresetId(prevPreset);
+    assert.notEqual(nextPreset, prevPreset);
+    prevPreset = nextPreset;
+  }
+});
+
+test('Perfect extraction run scores 100% and passes', () => {
+  const s = createInitialEnzymeState('training', 'extraction', 'invertase');
+  const p = ENZYME_PRESET_MAP.invertase;
+  s.saltBalanceTared = true;
+  s.saltMassG = p.extractionBuffer.targetSaltG;
+  s.saltTransferred = true;
+  s.sampleBalanceTared = true;
+  s.sampleMassG = p.targetSampleMassG;
+  s.sampleTransferred = true;
+  s.bufferVolumeMl = 100;
+  s.stirBarInBeaker = true;
+  s.stirRpm = 450;
+  s.homogeneityPct = 98;
+  s.bufferPh = p.optPh;
+  s.extractTempC = 4;
+  s.iceBathUsed = true;
+  s.filtered = true;
+  s.tubes.fresh.reacted = true;
+  s.tubes.boiled.reacted = true;
+  s.tubes.blank.reacted = true;
+  s.estimatedKmInput = String(p.kmMm);
+  s.estimatedVmaxInput = String(p.vmaxUml);
+  s.selectedAppId = p.application.id;
+
+  const result = evaluateEnzymeRun(s);
+  assert.equal(result.score, 100);
+  assert.equal(result.passed, true);
+  assert.equal(result.errors.length, 0);
+});
